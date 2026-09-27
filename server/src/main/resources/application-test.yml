@@ -1,0 +1,15 @@
+spring:
+  flyway:
+    clean-disabled: false
+  session:
+    cookie:
+      secure: false
+  datasource:
+    hikari:
+      schema: sys
+springdoc:
+  api-docs:
+    enabled: true
+eam:
+  file:
+    storage-root: ${java.io.tmpdir}/eam-test-files

@@ -1,0 +1,10 @@
+{
+  "seedVersion": "0.1.0",
+  "counts": {
+    "config": 1,
+    "approval": 1,
+    "rule": 1,
+    "file": 2,
+    "lifecycle": 1
+  }
+}

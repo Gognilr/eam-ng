@@ -1,0 +1,3 @@
+[
+  {"code":"file.av.required","name":"病毒扫描是否必需","content":{"moduleCode":"file","valueType":"BOOLEAN","value":"false","description":"P3 3.2；dev/test 使用可替换扫描适配器"}}
+]

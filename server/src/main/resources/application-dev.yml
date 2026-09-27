@@ -1,0 +1,12 @@
+spring:
+  config:
+    import: optional:file:../.tools/dev/application-dev.local.yml
+  session:
+    cookie:
+      secure: false
+springdoc:
+  api-docs:
+    enabled: true
+eam:
+  file:
+    storage-root: ../.tools/dev/files

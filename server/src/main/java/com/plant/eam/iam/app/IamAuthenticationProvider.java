@@ -1,0 +1,177 @@
+package com.plant.eam.iam.app;
+
+import com.plant.eam.common.security.AuthorityProvider;
+import com.plant.eam.common.security.UserPrincipal;
+import com.plant.eam.config.api.ParamApi;
+import com.plant.eam.iam.api.UserQueryApi;
+import com.plant.eam.iam.api.UserRef;
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+@Component
+public class IamAuthenticationProvider implements AuthenticationProvider {
+
+    private final JdbcTemplate jdbcTemplate;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthorityProvider authorityProvider;
+    private final UserQueryApi userQueryApi;
+    private final ParamApi paramApi;
+    private final Clock clock;
+
+    public IamAuthenticationProvider(
+            JdbcTemplate jdbcTemplate,
+            PasswordEncoder passwordEncoder,
+            AuthorityProvider authorityProvider,
+            UserQueryApi userQueryApi,
+            ParamApi paramApi,
+            Clock clock) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.passwordEncoder = passwordEncoder;
+        this.authorityProvider = authorityProvider;
+        this.userQueryApi = userQueryApi;
+        this.paramApi = paramApi;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional(noRollbackFor = AuthenticationException.class)
+    public Authentication authenticate(Authentication authentication)
+            throws AuthenticationException {
+        String username = authentication.getName();
+        String rawPassword = String.valueOf(authentication.getCredentials());
+        List<Account> matches =
+                jdbcTemplate.query(
+                        "select id, person_id, username, status, password_hash, failed_count, locked_until, must_change_password, password_changed_at from sys.iam_user where username = ?",
+                        (rs, rowNum) ->
+                                new Account(
+                                        rs.getObject("id", UUID.class),
+                                        rs.getObject("person_id", UUID.class),
+                                        rs.getString("username"),
+                                        rs.getString("status"),
+                                        rs.getString("password_hash"),
+                                        rs.getInt("failed_count"),
+                                        rs.getObject("locked_until", OffsetDateTime.class),
+                                        rs.getBoolean("must_change_password"),
+                                        rs.getObject("password_changed_at", OffsetDateTime.class)),
+                        username);
+        if (matches.isEmpty()) {
+            logLogin(null, username, "BAD_CREDENTIAL");
+            throw new BadCredentialsException("账号或口令不正确");
+        }
+        Account account = matches.getFirst();
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        int expiryDays = paramApi.requiredInteger("iam.password.expire-days");
+        boolean passwordExpired =
+                account.passwordChangedAt() == null
+                        || (expiryDays > 0
+                                && !account.passwordChangedAt().plusDays(expiryDays).isAfter(now));
+        if ("LOCKED".equals(account.status())
+                && account.lockedUntil() != null
+                && account.lockedUntil().isAfter(now)) {
+            logLogin(account.id(), username, "LOCKED");
+            throw new LockedException("账号当前处于锁定状态");
+        }
+        if ("LOCKED".equals(account.status())) {
+            jdbcTemplate.update(
+                    "update sys.iam_user set status = 'ACTIVE', failed_count = 0, locked_until = null, updated_at = ?, version = version + 1 where id = ?",
+                    now,
+                    account.id());
+        }
+        if ("DISABLED".equals(account.status())) {
+            logLogin(account.id(), username, "DISABLED");
+            throw new DisabledException("账号已停用");
+        }
+        UserRef user = userQueryApi.user(account.id()).orElse(null);
+        if (user == null || !user.active()) {
+            logLogin(account.id(), username, "DISABLED");
+            throw new DisabledException("账号或人员已停用");
+        }
+        if (account.passwordHash() == null
+                || !passwordEncoder.matches(rawPassword, account.passwordHash())) {
+            recordFailure(account, now);
+            throw new BadCredentialsException("账号或口令不正确");
+        }
+
+        jdbcTemplate.update(
+                "update sys.iam_user set failed_count = 0, locked_until = null, status = 'ACTIVE', last_login_at = ?, updated_at = ?, version = version + 1 where id = ?",
+                now,
+                now,
+                account.id());
+        logLogin(account.id(), username, "SUCCESS");
+        UserPrincipal principal =
+                new UserPrincipal(
+                        account.id(),
+                        user.personId(),
+                        user.orgUnitId(),
+                        account.username(),
+                        account.mustChangePassword() || passwordExpired,
+                        authorityProvider.authorities(account.id()));
+        return UsernamePasswordAuthenticationToken.authenticated(
+                principal,
+                null,
+                principal.getAuthorities().stream()
+                        .map(authority -> new SimpleGrantedAuthority(authority.getAuthority()))
+                        .toList());
+    }
+
+    @Override
+    public boolean supports(Class<?> authentication) {
+        return UsernamePasswordAuthenticationToken.class.isAssignableFrom(authentication);
+    }
+
+    private void recordFailure(Account account, OffsetDateTime now) {
+        int maxFails = paramApi.requiredInteger("iam.login.max-fails");
+        int lockMinutes = paramApi.requiredInteger("iam.login.lock-minutes");
+        int failedCount = account.failedCount() + 1;
+        if (failedCount >= maxFails) {
+            jdbcTemplate.update(
+                    "update sys.iam_user set failed_count = ?, status = 'LOCKED', locked_until = ?, updated_at = ?, version = version + 1 where id = ?",
+                    failedCount,
+                    now.plusMinutes(lockMinutes),
+                    now,
+                    account.id());
+            logLogin(account.id(), account.username(), "LOCKED");
+            throw new LockedException("连续登录失败次数过多，账号已锁定");
+        }
+        jdbcTemplate.update(
+                "update sys.iam_user set failed_count = ?, updated_at = ?, version = version + 1 where id = ?",
+                failedCount,
+                now,
+                account.id());
+        logLogin(account.id(), account.username(), "BAD_CREDENTIAL");
+    }
+
+    private void logLogin(UUID userId, String username, String result) {
+        jdbcTemplate.update(
+                "insert into sys.iam_login_log (user_id, username, login_type, channel, result, logged_at) values (?, ?, 'PASSWORD', 'WEB', ?, ?)",
+                userId,
+                username,
+                result,
+                OffsetDateTime.now(clock));
+    }
+
+    private record Account(
+            UUID id,
+            UUID personId,
+            String username,
+            String status,
+            String passwordHash,
+            int failedCount,
+            OffsetDateTime lockedUntil,
+            boolean mustChangePassword,
+            OffsetDateTime passwordChangedAt) {}
+}

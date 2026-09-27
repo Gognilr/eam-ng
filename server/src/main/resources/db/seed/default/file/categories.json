@@ -1,0 +1,3 @@
+[
+  {"code":"PHOTO","name":"照片","content":{"volumeCode":"LOCAL","pathPattern":"{yyyy}/{MM}/{blobId}.{ext}","maxSizeMb":20,"allowedTypes":["image/jpeg","image/png","image/webp"],"thumbnail":true,"encrypt":false,"imageMaxEdge":1920}}
+]

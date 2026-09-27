@@ -1,0 +1,12 @@
+[
+  {
+    "code": "DEMO_APPROVAL_FLOW",
+    "name": "行走骨架审批流选择",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {"seq":1,"name":"默认单节点审批","condition":{"always":true},"outputs":{"flowCode":"DEMO_SINGLE_APPROVAL"}}
+      ]
+    }
+  }
+]

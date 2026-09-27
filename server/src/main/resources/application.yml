@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: eam
+  profiles:
+    default: dev
+  flyway:
+    locations: classpath:db/migration
+  datasource:
+    hikari:
+      schema: sys
+  session:
+    jdbc:
+      initialize-schema: never
+      table-name: SPRING_SESSION
+    cookie:
+      name: EAMSESSION
+      http-only: true
+      secure: true
+      same-site: lax
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 22MB
+  jackson:
+    default-property-inclusion: non_null
+springdoc:
+  api-docs:
+    path: /api/v1/openapi.json
+    enabled: false
+  swagger-ui:
+    enabled: false
+mybatis-plus:
+  global-config:
+    db-config:
+      schema: wf
+db-scheduler:
+  table-name: sys.scheduled_tasks

@@ -28,7 +28,7 @@
 | PostgreSQL JDBC | 由 Boot 管理 | （42.7.13） | spike 1 后锁定 |
 | Warm-Flow | `org.dromara.warm:warm-flow-mybatis-plus-sb4-starter` | 1.8.9（该版本按 Boot 4.0.2、MyBatis-Plus 3.5.12 构建，与 Boot 4.1 的兼容性由 spike 2 验证） | spike 2 后锁定 |
 | Warm-Flow JSON 插件 | `org.dromara.warm:warm-flow-plugin-json-jackson3` | 1.8.9 | spike 2 后锁定 |
-| db-scheduler | `com.github.kagkarlsson:db-scheduler-spring-boot-starter` | 16.12.0 | spike 1 后锁定 |
+| db-scheduler | `com.github.kagkarlsson:db-scheduler-spring-boot-4-starter` | 16.12.0 | 项目负责人 2026-09-27 决定采用官方 Boot 4 starter；spike 1 已通过 |
 | Caffeine | 由 Boot 管理 | （3.2.4） | spike 1 后锁定 |
 | Resilience4j | `io.github.resilience4j:resilience4j-spring-boot4` | 2.4.0 | spike 1 后锁定 |
 | springdoc-openapi | `org.springdoc:springdoc-openapi-starter-webmvc-ui` | 3.1.1 | spike 1 后锁定 |

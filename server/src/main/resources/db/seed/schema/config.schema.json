@@ -1,0 +1,1 @@
+{"type":"array","items":{"type":"object","required":["code","content"],"properties":{"code":{"type":"string"},"name":{"type":"string"},"content":{"type":"object","required":["moduleCode","valueType","value","description"],"properties":{"moduleCode":{"type":"string"},"valueType":{"type":"string"},"value":{"type":"string"},"description":{"type":"string"}}}}}}
