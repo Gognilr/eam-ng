@@ -1,0 +1,23 @@
+# 编码、换行、缩进：14-目录与命名规范第 1 节
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.{java,kt,kts,sql}]
+indent_size = 4
+
+[*.{ps1,cmd,bat}]
+end_of_line = crlf
+indent_size = 4
+
+[*.md]
+trim_trailing_whitespace = false
+
+[{Makefile,*.mk}]
+indent_style = tab

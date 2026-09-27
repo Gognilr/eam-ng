@@ -1,0 +1,31 @@
+# 需要人工评审的路径（14-目录与命名规范第 2 节；01-项目开发计划第 1 节“人工把关点”）
+# 评审人账号待确认：仓库推送到 GitHub 后，把 @eam-reviewer 替换为技术负责人的 GitHub 账号或团队。
+
+# 开发约定与规划文档
+/AGENTS.md                                         @eam-reviewer
+/CLAUDE.md                                         @eam-reviewer
+/docs/开发规划/                                     @eam-reviewer
+/docs/新系统规划/                                   @eam-reviewer
+/.github/                                          @eam-reviewer
+
+# 安全：认证、权限、数据范围、签名、文件上传、证书
+/server/src/main/java/com/plant/eam/iam/           @eam-reviewer
+/server/src/main/java/com/plant/eam/authz/         @eam-reviewer
+/server/src/main/java/com/plant/eam/audit/         @eam-reviewer
+/server/src/main/java/com/plant/eam/file/          @eam-reviewer
+/server/src/main/java/com/plant/eam/common/security/ @eam-reviewer
+/deploy/ca/                                        @eam-reviewer
+
+# 作业许可
+/server/src/main/java/com/plant/eam/permit/        @eam-reviewer
+/server/src/main/resources/db/migration/permit/    @eam-reviewer
+/web/src/modules/permit/                           @eam-reviewer
+/app/feature/feature-permit/                       @eam-reviewer
+
+# 数据库迁移脚本与默认配置
+/server/src/main/resources/db/migration/           @eam-reviewer
+/server/src/main/resources/db/seed/                @eam-reviewer
+
+# 对外集成
+/server/src/main/java/com/plant/eam/integration/   @eam-reviewer
+/deploy/u8/                                        @eam-reviewer
