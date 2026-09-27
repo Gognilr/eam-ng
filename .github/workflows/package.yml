@@ -1,0 +1,25 @@
+# 发布包（02 第 7 节 package 作业）：打标签时在 Windows 上生成发布包，并完成“安装 → 启动 → 健康检查”冒烟测试
+# WP-0.2 只搭框架；发布包与冒烟测试在 WP-1.18（部署与运维脚本）中实现。
+name: package
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 生成 Windows 发布包 eam-<版本>.zip（WP-1.18）
+        shell: pwsh
+        run: Write-Host "待实现：构建后端 jar 与前端静态文件，打包 deploy/windows 脚本，生成 checksums.sha256"
+
+      - name: 冒烟测试：安装 → 启动 → 健康检查（WP-1.18）
+        shell: pwsh
+        run: Write-Host "待实现：运行 deploy/windows/install.ps1，等待 /actuator/health 返回 UP"

@@ -1,0 +1,70 @@
+// ac-coverage：验收场景覆盖检查（07 第 3 节）。
+// 扫描模块设计文件中的 AC 编号和测试代码中的 @DisplayName("AC-…")：
+// - 已进入开发的模块（config.json 的 acCoverage.enforcedPrefixes）中，没有测试的场景 → 失败；
+// - 测试引用了文档中不存在的场景编号 → 失败；
+// - 其余模块只报告覆盖情况。加 --report 输出每个场景对应的测试。
+import { cli, err, isMain, lineOf, result } from './lib/repo.mjs';
+
+export const name = 'ac-coverage';
+
+const DOC_SCOPE = /^docs\/开发规划\/模块设计\/[^/]+\.md$/;
+const TEST_SCOPE = /^(server\/src\/test\/.+\.java|app\/.+\/src\/test\/.+\.kt|web\/(tests|e2e)\/.+\.ts)$/;
+const AC_ID = /AC-([A-Z]+)-(\d{3})/g;
+const DISPLAY = /@DisplayName\(\s*"(AC-[A-Z]+-\d{3})/g;
+
+export function scan(ctx) {
+  const defined = new Map(); // 编号 → 文档位置
+  for (const f of ctx.files().filter((f) => DOC_SCOPE.test(f))) {
+    const src = ctx.read(f);
+    for (const m of src.matchAll(AC_ID)) if (!defined.has(m[0])) defined.set(m[0], `${f}:${lineOf(src, m.index)}`);
+  }
+  const tested = new Map(); // 编号 → [测试文件位置]
+  for (const f of ctx.files().filter((f) => TEST_SCOPE.test(f))) {
+    const src = ctx.read(f);
+    for (const m of src.matchAll(DISPLAY)) {
+      const list = tested.get(m[1]) ?? [];
+      list.push(`${f}:${lineOf(src, m.index)}`);
+      tested.set(m[1], list);
+    }
+  }
+  return { defined, tested };
+}
+
+export function run(ctx, { argv = [] } = {}) {
+  const errors = [];
+  const notes = [];
+  const enforced = new Set(ctx.config.acCoverage?.enforcedPrefixes ?? []);
+  const { defined, tested } = scan(ctx);
+
+  const byPrefix = new Map();
+  for (const id of defined.keys()) {
+    const prefix = id.split('-')[1];
+    const s = byPrefix.get(prefix) ?? { total: 0, covered: 0 };
+    s.total++;
+    if (tested.has(id)) s.covered++;
+    byPrefix.set(prefix, s);
+    if (enforced.has(prefix) && !tested.has(id)) {
+      const [file, line] = defined.get(id).split(/:(\d+)$/);
+      errors.push(err(file, Number(line), `${id} 没有对应的测试（@DisplayName("${id} …")）`));
+    }
+  }
+  for (const [id, where] of tested) {
+    if (!defined.has(id)) {
+      const [file, line] = where[0].split(/:(\d+)$/);
+      errors.push(err(file, Number(line), `测试引用的 ${id} 不在任何模块设计文件中`));
+    }
+  }
+  for (const p of enforced) if (!byPrefix.has(p)) errors.push(err('tools/checks/config.json', 0, `强制覆盖的前缀 ${p} 在模块设计文件中没有任何场景`));
+
+  const summary = [...byPrefix.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([p, s]) => `${p} ${s.covered}/${s.total}${enforced.has(p) ? '（强制）' : ''}`)
+    .join('，');
+  notes.push(`场景 ${defined.size} 个，已有测试 ${[...defined.keys()].filter((id) => tested.has(id)).length} 个：${summary || '无'}`);
+  if (argv.includes('--report')) {
+    for (const id of [...defined.keys()].sort()) notes.push(`${id}  ${tested.get(id)?.join('，') ?? '（无测试）'}`);
+  }
+  return result(errors, notes);
+}
+
+if (isMain(import.meta.url)) await cli({ name, run });

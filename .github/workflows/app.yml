@@ -1,0 +1,39 @@
+# 安卓 App（02 第 7 节 app 作业）：编译；单元测试；ktlint；构建调试版 APK
+name: app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: App 工程尚未建立时跳过（WP-1.17）
+        id: guard
+        run: echo "exists=$([ -f app/gradlew ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v6
+        if: steps.guard.outputs.exists == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: ktlint、单元测试、调试版 APK
+        if: steps.guard.outputs.exists == 'true'
+        working-directory: app
+        run: ./gradlew ktlintCheck testDebugUnitTest assembleDebug
+
+      - uses: actions/upload-artifact@v7
+        if: steps.guard.outputs.exists == 'true'
+        with:
+          name: app-debug-apk
+          path: app/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore

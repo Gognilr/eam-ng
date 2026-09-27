@@ -1,0 +1,11 @@
+{
+  "layout": {
+    "bigFileWhitelist": ["**/*.woff2", "server/src/main/resources/fonts/**"]
+  },
+  "sqlConcat": {
+    "whitelist": []
+  },
+  "acCoverage": {
+    "enforcedPrefixes": []
+  }
+}

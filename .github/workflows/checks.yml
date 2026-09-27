@@ -1,0 +1,45 @@
+# 自定义检查（02 第 7 节 checks 作业）
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # 密钥扫描需要完整历史
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: 检查脚本自测与全部自定义检查（布局、写死、SQL 拼接、数据范围、验收场景覆盖、默认配置、错误码目录、AGENTS 同步）
+        run: node tools/checks/run-all.mjs --self-test
+
+      - name: 密钥与个人信息扫描（gitleaks）
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks git --config tools/checks/gitleaks.toml --redact --verbose .
+
+      - name: 依赖漏洞扫描（OSV-Scanner：server/pom.xml、web/pnpm-lock.yaml）
+        if: hashFiles('server/pom.xml', 'web/pnpm-lock.yaml') != ''
+        env:
+          OSV_VERSION: 2.6.0
+        run: |
+          curl -sSfL -o osv-scanner "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
+          chmod +x osv-scanner
+          ./osv-scanner scan source --recursive server web
+
+      - name: 许可证检查（禁止 GPL、AGPL 进入发布包）
+        if: hashFiles('server/pom.xml', 'web/pnpm-lock.yaml') != ''
+        run: echo "许可证检查在 WP-1.0 接入：后端 license-maven-plugin，前端 pnpm licenses（见 tools/checks）"

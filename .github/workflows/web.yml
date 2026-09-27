@@ -1,0 +1,47 @@
+# Web 前端（02 第 7 节 web 作业）：安装依赖；类型检查；ESLint；Vitest；构建
+name: web
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 前端工程尚未建立时跳过
+        id: guard
+        working-directory: .
+        run: echo "exists=$([ -f web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@v6
+        if: steps.guard.outputs.exists == 'true'
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v7
+        if: steps.guard.outputs.exists == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - if: steps.guard.outputs.exists == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.guard.outputs.exists == 'true'
+        run: pnpm typecheck
+      - if: steps.guard.outputs.exists == 'true'
+        run: pnpm lint
+      - if: steps.guard.outputs.exists == 'true'
+        run: pnpm test
+      - if: steps.guard.outputs.exists == 'true'
+        run: pnpm build

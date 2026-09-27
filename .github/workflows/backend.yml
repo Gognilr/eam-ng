@@ -1,0 +1,32 @@
+# 后端（02 第 7 节 backend 作业）：编译；单元和集成测试（嵌入式 PostgreSQL）；Spring Modulith 校验；ArchUnit；Spotless；空库执行全部迁移
+name: backend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 后端工程尚未建立时跳过
+        id: guard
+        run: echo "exists=$([ -f server/pom.xml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v6
+        if: steps.guard.outputs.exists == 'true'
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - name: mvnw verify（测试、Modulith、ArchUnit、Spotless、迁移）
+        if: steps.guard.outputs.exists == 'true'
+        working-directory: server
+        run: ./mvnw -B -ntp verify

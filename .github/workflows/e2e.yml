@@ -1,0 +1,24 @@
+# 端到端测试（02 第 7 节 e2e 作业）：每天定时启动完整系统，运行 Playwright
+name: e2e
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # 北京时间 02:00
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 端到端测试尚未建立时跳过
+        id: guard
+        run: echo "exists=$([ -f web/playwright.config.ts ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: 启动完整系统并运行 Playwright（框架，接入时补齐：后端 dev 配置 + 嵌入式或服务容器 PostgreSQL + 前端预览）
+        if: steps.guard.outputs.exists == 'true'
+        run: echo "e2e 作业框架：待端到端测试建立后接入"

@@ -1,0 +1,3 @@
+#!/bin/sh
+# 全部自定义检查的总入口（见 run-all.mjs）
+exec node "$(dirname "$0")/run-all.mjs" "$@"
