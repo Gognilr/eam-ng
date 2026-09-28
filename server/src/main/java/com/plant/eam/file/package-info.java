@@ -7,6 +7,7 @@
             "authz::api",
             "audit::api",
             "config::api",
+            "config::spi",
             "iam::api",
             "org::spi"
         })

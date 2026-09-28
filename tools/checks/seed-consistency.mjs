@@ -1,7 +1,7 @@
 // seed-consistency：默认配置包一致性检查（09 第 2.3 节）。
 // WP-0.2 搭框架：读取配置包、校验格式和 manifest、按 Schema 校验、逐条运行已登记的检查规则。
 // 需要模块清单（权限点、事件、单据类型）的规则在 WP-1.0 及批次 1 中逐条补齐（见 RULES 中 pending 的项）。
-import { cli, err, isMain, result } from './lib/repo.mjs';
+import { cli, err, isMain, lineOf, mask, result } from './lib/repo.mjs';
 import { validate } from './lib/json-schema.mjs';
 
 export const name = 'seed-consistency';
@@ -75,13 +75,13 @@ export const RULES = [
       return errors;
     },
   },
-  { id: 'dict-ref', title: '引用的字典类型、builtin 字典项不存在', pending: 'WP-1.5' },
+  { id: 'dict-ref', title: '引用的字典类型、builtin 字典项不存在', run: checkDictionaryReferences },
   { id: 'rule-output-type', title: '规则集输出字段类型与规则集类型定义不符；引用的流程、组织类型、标签、职务、资格类型不存在', pending: 'WP-1.7' },
   { id: 'flow-ref', title: '审批流引用了不存在的组织类型、标签、职务、资格类型；没有兜底审批人', pending: 'WP-1.9' },
   { id: 'notify-event', title: '通知规则的事件编码不在模块清单声明的事件中', pending: 'WP-1.11' },
-  { id: 'number-rule', title: '需要编号的单据类型没有编码规则', pending: 'WP-1.5' },
+  { id: 'number-rule', title: '需要编号的单据类型没有编码规则', run: checkNumberRules },
   { id: 'signature-policy', title: '代码中使用的签名用途没有策略', pending: 'WP-1.12' },
-  { id: 'role-permission', title: '角色模板的权限点不在任何模块清单中', pending: 'WP-1.5' },
+  { id: 'role-permission', title: '角色模板的权限点不在任何模块清单中', pending: 'Q-084 后续 authz 接入工作包' },
 ];
 
 function checkManifest(seed, errors) {
@@ -126,6 +126,282 @@ export function run(ctx) {
 
 function pendingNotes() {
   return RULES.filter((r) => r.pending).map((r) => `待实现（${r.pending}）：${r.title}`);
+}
+
+function checkDictionaryReferences(seed, ctx) {
+  const errors = [];
+  const dictionaryItems = new Map();
+  const dictionaryTypes = new Set();
+  const declaredBuiltinItems = new Map();
+  for (const item of items(seed, 'config')) {
+    if (!item.rel.startsWith('config/dict/')) continue;
+    const typeCode = item.content?.typeCode;
+    const itemCode = item.content?.code;
+    if (typeof typeCode !== 'string' || typeof itemCode !== 'string') continue;
+    dictionaryTypes.add(typeCode);
+    const typeItems = dictionaryItems.get(typeCode) ?? new Map();
+    typeItems.set(itemCode, { builtin: item.content.builtin === true, file: item.file });
+    dictionaryItems.set(typeCode, typeItems);
+    if (item.code !== `${typeCode}/${itemCode}`) {
+      errors.push(err(item.file, 0, `字典自然键应为 ${typeCode}/${itemCode}`));
+    }
+  }
+
+  const sourceFiles = ctx.files().filter(
+    (file) => file.startsWith('server/src/main/java/com/plant/eam/') && file.endsWith('.java'),
+  );
+  const references = [];
+  const ruleTypes = new Map();
+  for (const file of sourceFiles) {
+    const source = ctx.read(file);
+    for (const call of javaCalls(source, 'ModuleDictionaryTypeDef')) {
+      const typeCode = javaString(call.args[0]);
+      if (!typeCode) continue;
+      dictionaryTypes.add(typeCode);
+      const builtins = declaredBuiltinItems.get(typeCode) ?? new Set();
+      for (const item of javaCalls(call.args[5] ?? '', 'ModuleDictionaryItemDef')) {
+        const itemCode = javaString(item.args[0]);
+        if (itemCode) builtins.add(itemCode);
+      }
+      declaredBuiltinItems.set(typeCode, builtins);
+    }
+    for (const call of javaCalls(source, 'ImportColumn')) {
+      addDictionaryType(references, call.args[5], file, source, call.index, '导入列');
+    }
+    for (const call of javaCalls(source, 'ImportParam')) {
+      addDictionaryType(references, call.args[4], file, source, call.index, '导入参数');
+    }
+    for (const call of javaCalls(source, 'ModuleRuleSetTypeDef')) {
+      const code = javaString(call.args[0]);
+      if (code == null) continue;
+      const facts = javaCalls(call.args[3] ?? '', 'ModuleRuleFactDef')
+        .map((fact) => ({ key: javaString(fact.args[0]), dictType: javaString(fact.args[3]) }))
+        .filter((fact) => fact.key && fact.dictType);
+      const outputs = javaCalls(call.args[4] ?? '', 'ModuleRuleOutputDef')
+        .map((output) => ({ key: javaString(output.args[0]), dictType: javaString(output.args[4]) }))
+        .filter((output) => output.key && output.dictType);
+      facts.forEach((fact) => references.push({
+        typeCode: fact.dictType,
+        file,
+        line: lineOf(source, call.index),
+        kind: `规则集 ${code} 的事实 ${fact.key}`,
+      }));
+      outputs.forEach((output) => references.push({
+        typeCode: output.dictType,
+        file,
+        line: lineOf(source, call.index),
+        kind: `规则集 ${code} 的输出 ${output.key}`,
+      }));
+      ruleTypes.set(code, { facts, outputs, file, line: lineOf(source, call.index) });
+    }
+    for (const call of dictionaryItemCalls(source)) {
+      references.push({
+        typeCode: javaString(call.args[0]),
+        itemCode: javaString(call.args[1]),
+        file,
+        line: lineOf(source, call.index),
+        kind: '代码固定引用的内置字典项',
+        builtin: true,
+      });
+    }
+  }
+
+  for (const reference of references) {
+    if (!reference.typeCode) continue;
+    if (!dictionaryTypes.has(reference.typeCode)) {
+      errors.push(err(
+        reference.file,
+        reference.line,
+        `${reference.kind}引用的字典类型 ${reference.typeCode} 不在默认配置包中`,
+      ));
+    }
+    if (reference.itemCode) {
+      const found = dictionaryItems.get(reference.typeCode)?.get(reference.itemCode);
+      const declaredBuiltin = declaredBuiltinItems.get(reference.typeCode)?.has(reference.itemCode) === true;
+      const itemExists = found != null || declaredBuiltin;
+      const itemIsBuiltin = declaredBuiltin || found?.builtin === true;
+      if (!itemExists || (reference.builtin && !itemIsBuiltin)) {
+        errors.push(err(
+          reference.file,
+          reference.line,
+          `${reference.kind} ${reference.typeCode}/${reference.itemCode} 不存在或未标记 builtin`,
+        ));
+      }
+    }
+  }
+
+  for (const item of items(seed, 'rule')) {
+    const type = ruleTypes.get(item.code);
+    if (!type) continue;
+    for (const row of item.content?.rows ?? []) {
+      for (const fact of type.facts) {
+        for (const value of conditionValues(row.condition, fact.key)) {
+          checkSeedDictionaryItem(errors, item, fact.dictType, value, `规则集 ${item.code} 的事实 ${fact.key}`, dictionaryItems, declaredBuiltinItems);
+        }
+      }
+      for (const output of type.outputs) {
+        const value = row.outputs?.[output.key];
+        for (const code of stringValues(value)) {
+          checkSeedDictionaryItem(errors, item, output.dictType, code, `规则集 ${item.code} 的输出 ${output.key}`, dictionaryItems, declaredBuiltinItems);
+        }
+      }
+    }
+  }
+  return errors;
+}
+
+function checkNumberRules(seed, ctx) {
+  const rules = new Set(
+    items(seed, 'config')
+      .filter((item) => item.rel === 'config/number-rules.json')
+      .map((item) => item.code),
+  );
+  const errors = [];
+  for (const file of ctx.files().filter(
+    (entry) => entry.startsWith('server/src/main/java/com/plant/eam/') && entry.endsWith('.java'),
+  )) {
+    const source = ctx.read(file);
+    for (const call of javaCalls(source, 'ModuleDocTypeDef')) {
+      const docType = javaString(call.args[0]);
+      const ruleCode = javaString(call.args[7]);
+      if (docType && ruleCode && !rules.has(ruleCode)) {
+        errors.push(err(
+          file,
+          lineOf(source, call.index),
+          `单据类型 ${docType} 引用的编码规则 ${ruleCode} 不在默认配置 config/number-rules.json 中`,
+        ));
+      }
+    }
+  }
+  return errors;
+}
+
+function addDictionaryType(references, argument, file, source, index, kind) {
+  const typeCode = javaString(argument);
+  if (typeCode) references.push({ typeCode, file, line: lineOf(source, index), kind });
+}
+
+function checkSeedDictionaryItem(errors, item, typeCode, itemCode, kind, dictionaryItems, declaredBuiltinItems = new Map()) {
+  if (!dictionaryItems.get(typeCode)?.has(itemCode) && !declaredBuiltinItems.get(typeCode)?.has(itemCode)) {
+    errors.push(err(item.file, 0, `${kind} 引用的字典项 ${typeCode}/${itemCode} 不在默认配置包中`));
+  }
+}
+
+function conditionValues(condition, factKey) {
+  const values = [];
+  const visit = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (node.fact === factKey && Object.hasOwn(node, 'value')) values.push(...stringValues(node.value));
+    for (const child of Object.values(node)) {
+      if (Array.isArray(child)) child.forEach(visit);
+      else if (child && typeof child === 'object') visit(child);
+    }
+  };
+  visit(condition);
+  return values;
+}
+
+function stringValues(value) {
+  if (typeof value === 'string') return [value];
+  return Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : [];
+}
+
+function dictionaryItemCalls(source) {
+  const code = mask(source);
+  const pattern = /\b(?:dictionary|dict)[\w$]*\s*\.\s*item\s*\(/gi;
+  const calls = [];
+  let match;
+  while ((match = pattern.exec(code)) != null) {
+    const open = match.index + match[0].lastIndexOf('(');
+    const close = closingParen(code, open);
+    if (close === -1) continue;
+    calls.push({
+      args: splitJavaArguments(source.slice(open + 1, close)),
+      index: match.index,
+    });
+    pattern.lastIndex = close + 1;
+  }
+  return calls;
+}
+
+function javaCalls(source, className) {
+  const calls = [];
+  const code = mask(source);
+  const pattern = new RegExp(`\\bnew\\s+(?:[\\w$.]+\\.)?${className}\\s*\\(`, 'g');
+  let match;
+  while ((match = pattern.exec(code)) != null) {
+    const open = match.index + match[0].lastIndexOf('(');
+    const close = closingParen(code, open);
+    if (close === -1) continue;
+    calls.push({
+      args: splitJavaArguments(code.slice(open + 1, close)),
+      index: match.index,
+    });
+    pattern.lastIndex = close + 1;
+  }
+  return calls;
+}
+
+function closingParen(source, open) {
+  let depth = 0;
+  let quote = null;
+  let escaped = false;
+  for (let index = open; index < source.length; index++) {
+    const character = source[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (character === '\\') escaped = true;
+      else if (character === quote) quote = null;
+      continue;
+    }
+    if (character === '"' || character === "'") quote = character;
+    else if (character === '(') depth++;
+    else if (character === ')' && --depth === 0) return index;
+  }
+  return -1;
+}
+
+function splitJavaArguments(source) {
+  const args = [];
+  let start = 0;
+  let parentheses = 0;
+  let brackets = 0;
+  let braces = 0;
+  let quote = null;
+  let escaped = false;
+  for (let index = 0; index < source.length; index++) {
+    const character = source[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (character === '\\') escaped = true;
+      else if (character === quote) quote = null;
+      continue;
+    }
+    if (character === '"' || character === "'") quote = character;
+    else if (character === '(') parentheses++;
+    else if (character === ')') parentheses--;
+    else if (character === '[') brackets++;
+    else if (character === ']') brackets--;
+    else if (character === '{') braces++;
+    else if (character === '}') braces--;
+    else if (character === ',' && parentheses === 0 && brackets === 0 && braces === 0) {
+      args.push(source.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  const last = source.slice(start).trim();
+  if (last) args.push(last);
+  return args;
+}
+
+function javaString(argument) {
+  const value = argument?.trim();
+  if (!value?.startsWith('"') || !value.endsWith('"')) return null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
 }
 
 if (isMain(import.meta.url)) await cli({ name, run });

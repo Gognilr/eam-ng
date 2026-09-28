@@ -20,6 +20,8 @@ public interface EamModule {
 
     List<ModuleRuleSetTypeDef> ruleSetTypes();
 
+    List<ModuleDictionaryTypeDef> dictionaryTypes();
+
     List<ModuleNotifyEventDef> notifyEvents();
 
     List<ModuleDocTypeDef> docTypes();

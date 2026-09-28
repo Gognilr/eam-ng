@@ -1,6 +1,8 @@
 package com.plant.eam.org;
 
 import com.plant.eam.common.module.EamModule;
+import com.plant.eam.common.module.ModuleDictionaryItemDef;
+import com.plant.eam.common.module.ModuleDictionaryTypeDef;
 import com.plant.eam.common.module.ModuleDocTypeDef;
 import com.plant.eam.common.module.ModuleExtensionDef;
 import com.plant.eam.common.module.ModuleJobDef;
@@ -59,6 +61,26 @@ class OrgModuleDescriptor implements EamModule {
     @Override
     public List<ModuleRuleSetTypeDef> ruleSetTypes() {
         return List.of();
+    }
+
+    @Override
+    public List<ModuleDictionaryTypeDef> dictionaryTypes() {
+        return List.of(
+                new ModuleDictionaryTypeDef(
+                        "SPECIALTY",
+                        "专业",
+                        false,
+                        true,
+                        null,
+                        List.of(
+                                new ModuleDictionaryItemDef(
+                                        "MECH", "机械（动设备）", null, 0, null, null, null),
+                                new ModuleDictionaryItemDef(
+                                        "STATIC", "静设备", null, 1, null, null, null),
+                                new ModuleDictionaryItemDef(
+                                        "ELEC", "电气", null, 2, null, null, null),
+                                new ModuleDictionaryItemDef(
+                                        "INST", "仪表", null, 3, null, null, null))));
     }
 
     @Override

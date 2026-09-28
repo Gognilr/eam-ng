@@ -1,0 +1,6 @@
+[
+  {"code":"SPECIALTY/CIVIL","name":"土建","content":{"typeCode":"SPECIALTY","code":"CIVIL","name":"土建","parentCode":null,"sort":4,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"SPECIALTY/ANTICORR","name":"防腐保温","content":{"typeCode":"SPECIALTY","code":"ANTICORR","name":"防腐保温","parentCode":null,"sort":5,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"SPECIALTY/HVAC","name":"暖通","content":{"typeCode":"SPECIALTY","code":"HVAC","name":"暖通","parentCode":null,"sort":6,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"SPECIALTY/IT","name":"信息","content":{"typeCode":"SPECIALTY","code":"IT","name":"信息","parentCode":null,"sort":7,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}}
+]

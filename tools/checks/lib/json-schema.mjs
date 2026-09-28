@@ -6,7 +6,7 @@
 const SUPPORTED = new Set([
   '$schema', '$id', '$defs', '$ref', 'title', 'description', 'type', 'required', 'properties',
   'additionalProperties', 'items', 'enum', 'const', 'pattern', 'minLength', 'maxLength', 'minimum',
-  'maximum', 'minItems', 'default', 'examples',
+  'maximum', 'minItems', 'anyOf', 'default', 'examples',
 ]);
 
 function typeOf(v) {
@@ -31,6 +31,9 @@ export function validate(schema, value, root = schema, at = '$') {
     const target = m && root.$defs?.[m[1]];
     if (!target) return [...errors, `${at}: 无法解析 $ref ${schema.$ref}`];
     return [...errors, ...validate(target, value, root, at)];
+  }
+  if (schema.anyOf && !schema.anyOf.some((variant) => validate(variant, value, root, at).length === 0)) {
+    errors.push(`${at}: 不符合 anyOf 声明的任何格式`);
   }
   if (schema.type) {
     const types = Array.isArray(schema.type) ? schema.type : [schema.type];

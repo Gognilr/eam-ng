@@ -54,6 +54,11 @@ class AuthzModuleDescriptor implements EamModule {
     }
 
     @Override
+    public List<com.plant.eam.common.module.ModuleDictionaryTypeDef> dictionaryTypes() {
+        return List.of();
+    }
+
+    @Override
     public List<ModuleNotifyEventDef> notifyEvents() {
         return List.of();
     }

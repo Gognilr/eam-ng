@@ -17,7 +17,9 @@ import com.plant.eam.org.spi.OrgPersonAttachmentPort;
 import com.plant.eam.org.spi.OrgQualificationAttachmentPort;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -141,6 +143,51 @@ public class FileService
                 mimeType,
                 category,
                 thumbnailUrl(fileId));
+    }
+
+    @Transactional
+    public UUID storeConfigPackage(byte[] content, String fileName) {
+        FileInfo file = upload(new ConfigPackageMultipartFile(content, fileName), "PACKAGE");
+        CurrentUser current = currentUserApi.current();
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        int activated =
+                jdbcTemplate.update(
+                        "update sys.file_object set status = 'ACTIVE', updated_at = ?, updated_by = ?, version = version + 1 where id = ? and category = 'PACKAGE' and uploader_id = ? and status = 'TEMP'",
+                        now,
+                        current.id(),
+                        file.id(),
+                        current.id());
+        if (activated != 1) {
+            throw notFound();
+        }
+        return file.id();
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] readConfigPackage(UUID fileId) {
+        CurrentUser current = currentUserApi.current();
+        FileObject file =
+                jdbcTemplate
+                        .query(
+                                "select o.id, o.uploader_id, o.original_name, b.mime_type, b.volume_code, b.rel_path, b.thumb_rel_path, b.encrypted, null::varchar as doc_type, null::uuid as doc_id from sys.file_object o join sys.file_blob b on b.id = o.blob_id where o.id = ? and o.category = 'PACKAGE' and o.status in ('TEMP', 'ACTIVE') and o.uploader_id = ?",
+                                (rs, rowNum) ->
+                                        new FileObject(
+                                                rs.getObject("id", UUID.class),
+                                                rs.getObject("uploader_id", UUID.class),
+                                                rs.getString("original_name"),
+                                                rs.getString("mime_type"),
+                                                rs.getString("volume_code"),
+                                                rs.getString("rel_path"),
+                                                rs.getString("thumb_rel_path"),
+                                                rs.getBoolean("encrypted"),
+                                                rs.getString("doc_type"),
+                                                rs.getObject("doc_id", UUID.class)),
+                                fileId,
+                                current.id())
+                        .stream()
+                        .findFirst()
+                        .orElseThrow(FileService::notFound);
+        return readContent(file, false).content();
     }
 
     @Override
@@ -429,7 +476,10 @@ public class FileService
         if (!allowed) {
             throw notFound();
         }
-        FileObject file = matches.getFirst();
+        return readContent(matches.getFirst(), thumbnail);
+    }
+
+    private FilePayload readContent(FileObject file, boolean thumbnail) {
         String relative = thumbnail ? file.thumbnailPath() : file.relativePath();
         if (relative == null) {
             throw notFound();
@@ -699,4 +749,55 @@ public class FileService
             boolean encrypted,
             String docType,
             UUID docId) {}
+
+    private static final class ConfigPackageMultipartFile implements MultipartFile {
+        private final byte[] content;
+        private final String fileName;
+
+        private ConfigPackageMultipartFile(byte[] content, String fileName) {
+            this.content = content.clone();
+            this.fileName =
+                    fileName == null || fileName.isBlank() ? "config-package.zip" : fileName;
+        }
+
+        @Override
+        public String getName() {
+            return "file";
+        }
+
+        @Override
+        public String getOriginalFilename() {
+            return fileName;
+        }
+
+        @Override
+        public String getContentType() {
+            return "application/zip";
+        }
+
+        @Override
+        public boolean isEmpty() {
+            return content.length == 0;
+        }
+
+        @Override
+        public long getSize() {
+            return content.length;
+        }
+
+        @Override
+        public byte[] getBytes() {
+            return content.clone();
+        }
+
+        @Override
+        public InputStream getInputStream() {
+            return new ByteArrayInputStream(content);
+        }
+
+        @Override
+        public void transferTo(File destination) throws IOException {
+            Files.write(destination.toPath(), content);
+        }
+    }
 }

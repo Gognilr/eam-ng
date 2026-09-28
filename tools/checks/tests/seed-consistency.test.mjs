@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { run, SCHEMA_DIR, SEED_DIR } from '../seed-consistency.mjs';
 import { validate } from '../lib/json-schema.mjs';
-import { makeRepo, messages } from './helpers.mjs';
+import { JAVA_MAIN, makeRepo, messages } from './helpers.mjs';
 
 const RULE_SCHEMA = JSON.stringify({
   type: 'array',
@@ -24,10 +24,11 @@ const good = {
   [`${SCHEMA_DIR}/rule.schema.json`]: RULE_SCHEMA,
 };
 
-test('没有默认配置包时通过，并列出待实现的规则', () => {
+test('没有默认配置包时通过并提示尚未建立配置包', () => {
   const r = run(makeRepo({ 'README.md': 'x' }));
   assert.deepEqual(messages(r), []);
   assert.match(r.notes.join('\n'), /尚未建立/);
+  assert.doesNotMatch(r.notes.join('\n'), /待实现（WP-1\.5）/);
 });
 
 test('格式、manifest、Schema、兜底行都正确时通过', () => {
@@ -67,4 +68,114 @@ test('不是数组、编码重复、非法 JSON、缺少 Schema、不符合 Sche
 
 test('Schema 使用不支持的关键字时报错', () => {
   assert.match(validate({ type: 'object', oneOf: [] }, {}).join(), /不支持的关键字 oneOf/);
+});
+
+const CONFIG_SCHEMA = JSON.stringify({
+  type: 'array',
+  items: {
+    type: 'object',
+    required: ['code', 'content'],
+    properties: { code: { type: 'string' }, content: { type: 'object' } },
+  },
+});
+
+const dictionary = (builtin = true) => JSON.stringify([
+  {
+    code: 'STATUS/ACTIVE',
+    name: '启用',
+    content: { typeCode: 'STATUS', code: 'ACTIVE', name: '启用', sort: 0, builtin, enabled: true },
+  },
+]);
+
+const ruleWithStatus = (output = 'ACTIVE') => JSON.stringify([
+  {
+    code: 'DEMO_FLOW',
+    name: '示例规则',
+    content: {
+      hitPolicy: 'FIRST',
+      rows: [
+        { seq: 1, condition: { fact: 'status', op: 'eq', value: 'ACTIVE' }, outputs: { result: output } },
+        { seq: 2, condition: { always: true }, outputs: { result: 'ACTIVE' } },
+      ],
+    },
+  },
+]);
+
+const moduleMetadata = [
+  'package com.plant.eam.demo;',
+  'class DemoModule {',
+  '  Object rule = new ModuleRuleSetTypeDef("DEMO_FLOW", "示例", null,',
+  '      List.of(new ModuleRuleFactDef("status", "状态", RuleFactType.DICT, "STATUS", null, null, null)),',
+  '      List.of(new ModuleRuleOutputDef("result", "结果", RuleOutputType.DICT, true, "STATUS", false, null)),',
+  '      Set.of(), RuleHitPolicy.FIRST, "demo");',
+  '  Object doc = new ModuleDocTypeDef("DEMO_REQ", "示例单据", "demo", "demo.request", List.of(), null, null, "DEMO_REQ", List.of(), "/demo/{id}");',
+  '}',
+].join('\n');
+const ruleMetadata = moduleMetadata.replace(/  Object doc = .*\n/, '');
+
+const schemaFiles = {
+  [`${SCHEMA_DIR}/rule.schema.json`]: RULE_SCHEMA,
+  [`${SCHEMA_DIR}/config.schema.json`]: CONFIG_SCHEMA,
+};
+
+test('规则事实和输出声明的字典类型必须存在', () => {
+  const r = run(makeRepo({
+    ...good,
+    ...schemaFiles,
+    [`${JAVA_MAIN}/demo/DemoModule.java`]: ruleMetadata,
+  }));
+  assert.match(messages(r).join('\n'), /字典类型 STATUS 不在默认配置包中/);
+});
+
+test('规则集字典值必须有默认项，代码固定引用必须是内置项', () => {
+  const r = run(makeRepo({
+    ...good,
+    ...schemaFiles,
+    [`${SEED_DIR}/manifest.json`]: JSON.stringify({ seedVersion: '0.1.0', counts: { rule: 1, config: 1 } }),
+    [`${SEED_DIR}/rule/DEMO_FLOW.json`]: ruleWithStatus('UNKNOWN'),
+    [`${SEED_DIR}/config/dict/STATUS.json`]: dictionary(false),
+    [`${SEED_DIR}/config/params.json`]: JSON.stringify([]),
+    [`${JAVA_MAIN}/demo/DemoModule.java`]: `${ruleMetadata}\nclass DictionaryUse { Object value = dictionaryApi.item("STATUS", "ACTIVE"); }`,
+  }));
+  const output = messages(r).join('\n');
+  assert.match(output, /规则集 DEMO_FLOW 的输出 result 引用的字典项 STATUS\/UNKNOWN/);
+  assert.match(output, /代码固定引用的内置字典项 STATUS\/ACTIVE 不存在或未标记 builtin/);
+});
+
+test('模块声明的字典类型和内置项满足引用检查', () => {
+  const metadata = [
+    'package com.plant.eam.demo;',
+    'class DemoModule {',
+    '  Object dictionary = new ModuleDictionaryTypeDef("STATUS", "状态", false, true, null,',
+    '      List.of(new ModuleDictionaryItemDef("ACTIVE", "启用", null, 0, null, Map.of(), null)));',
+    '  Object rule = new ModuleRuleSetTypeDef("DEMO_FLOW", "示例", null,',
+    '      List.of(new ModuleRuleFactDef("status", "状态", RuleFactType.DICT, "STATUS", null, null, null)),',
+    '      List.of(new ModuleRuleOutputDef("result", "结果", RuleOutputType.DICT, true, "STATUS", false, null)),',
+    '      Set.of(), RuleHitPolicy.FIRST, "demo");',
+    '  Object use = dictionaryApi.item("STATUS", "ACTIVE");',
+    '}',
+  ].join('\n');
+  const r = run(makeRepo({
+    ...good,
+    ...schemaFiles,
+    [`${SEED_DIR}/manifest.json`]: JSON.stringify({ seedVersion: '0.1.0', counts: { rule: 1 } }),
+    [`${SEED_DIR}/rule/DEMO_FLOW.json`]: ruleWithStatus(),
+    [`${JAVA_MAIN}/demo/DemoModule.java`]: metadata,
+  }));
+  assert.deepEqual(messages(r), []);
+});
+
+test('单据类型声明的默认编码规则必须在配置包中', () => {
+  const r = run(makeRepo({
+    ...good,
+    ...schemaFiles,
+    [`${JAVA_MAIN}/demo/DemoModule.java`]: moduleMetadata,
+  }));
+  assert.match(messages(r).join('\n'), /单据类型 DEMO_REQ 引用的编码规则 DEMO_REQ 不在默认配置/);
+});
+
+test('Config Schema 的 anyOf 可校验多个配置格式', () => {
+  const schema = { anyOf: [{ type: 'string' }, { type: 'object', required: ['code'] }] };
+  assert.deepEqual(validate(schema, { code: 'A' }), []);
+  assert.match(validate(schema, 1).join(), /anyOf 声明的任何格式/);
 });
