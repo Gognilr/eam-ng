@@ -1,6 +1,7 @@
 package com.plant.eam.demo.app;
 
 import java.io.InputStream;
+import java.sql.Array;
 import java.sql.PreparedStatement;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,31 +36,47 @@ class DemoDocTypeSeedRunner implements ApplicationRunner {
                         .getInputStream()) {
             for (JsonNode item : objectMapper.readTree(input)) {
                 JsonNode content = item.path("content");
-                List<String> values = new ArrayList<>();
-                content.path("scopeOrgFields").forEach(value -> values.add(value.asString()));
+                List<String> scopeFields = new ArrayList<>();
+                content.path("scopeOrgFields").forEach(value -> scopeFields.add(value.asString()));
+                List<String> attachmentCategories = new ArrayList<>();
+                content.path("attachmentCategoryCodes")
+                        .forEach(value -> attachmentCategories.add(value.asString()));
                 jdbcTemplate.execute(
                         (ConnectionCallback<Integer>)
                                 connection -> {
-                                    java.sql.Array scopeFields =
+                                    Array scopeArray =
                                             connection.createArrayOf(
-                                                    "varchar", values.toArray(String[]::new));
+                                                    "varchar", scopeFields.toArray(String[]::new));
+                                    Array categoryArray =
+                                            connection.createArrayOf(
+                                                    "varchar",
+                                                    attachmentCategories.toArray(String[]::new));
                                     try (PreparedStatement statement =
                                             connection.prepareStatement(
-                                                    "insert into sys.lc_doc_type (code, module_code, name, table_name, scope_org_fields, specialty_field, domain_field, route_template, deprecated) values (?, ?, ?, ?, ?, ?, ?, ?, false) on conflict (code) do nothing")) {
+                                                    """
+                                                            insert into sys.lc_doc_type
+                                                                (code, module_code, name, table_name, scope_org_fields,
+                                                                 specialty_field, domain_field, route_template,
+                                                                 attachment_category_codes, deprecated)
+                                                            values (?, ?, ?, ?, ?, ?, ?, ?, ?, false)
+                                                            on conflict (code) do nothing
+                                                            """)) {
                                         statement.setString(1, item.path("code").asString());
                                         statement.setString(
                                                 2, content.path("moduleCode").asString());
                                         statement.setString(3, item.path("name").asString());
                                         statement.setString(
                                                 4, content.path("tableName").asString());
-                                        statement.setArray(5, scopeFields);
+                                        statement.setArray(5, scopeArray);
                                         statement.setNull(6, java.sql.Types.VARCHAR);
                                         statement.setNull(7, java.sql.Types.VARCHAR);
                                         statement.setString(
                                                 8, content.path("routeTemplate").asString());
+                                        statement.setArray(9, categoryArray);
                                         return statement.executeUpdate();
                                     } finally {
-                                        scopeFields.free();
+                                        scopeArray.free();
+                                        categoryArray.free();
                                     }
                                 });
             }

@@ -165,6 +165,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lifecycle/doc-types/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 修改单据类型配置 */
+        put: operations["lifecycle_doc_types_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/params/{code}": {
         parameters: {
             query?: never;
@@ -652,6 +669,41 @@ export interface paths {
         get: operations["duties"];
         put?: never;
         post: operations["createDuty"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lifecycle/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询单据关联及摘要 */
+        get: operations["lifecycle_links_list"];
+        put?: never;
+        /** 建立单据关联 */
+        post: operations["lifecycle_links_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lifecycle/links/{id}/actions/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 解除单据关联并保留历史 */
+        post: operations["lifecycle_links_remove"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1205,6 +1257,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lifecycle/todos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 汇总当前用户待办 */
+        get: operations["lifecycle_todos_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lifecycle/todos/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询当前用户各类待办数量 */
+        get: operations["lifecycle_todos_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lifecycle/state-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询单据状态时间线 */
+        get: operations["lifecycle_state_logs_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lifecycle/doc-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询单据类型目录 */
+        get: operations["lifecycle_doc_types_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/iam/auth/me": {
         parameters: {
             query?: never;
@@ -1496,25 +1616,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
-            string?: boolean;
             pojo?: boolean;
+            string?: boolean;
             short?: boolean;
             int?: boolean;
-            valueNode?: boolean;
-            bigDecimal?: boolean;
-            missingNode?: boolean;
+            long?: boolean;
+            double?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            boolean?: boolean;
+            binary?: boolean;
+            number?: boolean;
+            bigInteger?: boolean;
             integralNumber?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            bigInteger?: boolean;
+            valueNode?: boolean;
+            bigDecimal?: boolean;
+            missingNode?: boolean;
             floatingPointNumber?: boolean;
-            long?: boolean;
-            double?: boolean;
-            boolean?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            binary?: boolean;
-            number?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -1829,6 +1949,24 @@ export interface components {
             enabled?: boolean;
             /** Format: int64 */
             version?: number;
+        };
+        DocTypeUpdateRequest: {
+            numberRuleCode?: string;
+            extTemplateCode?: string;
+        };
+        DocTypeView: {
+            code?: string;
+            moduleCode?: string;
+            name?: string;
+            tableName?: string;
+            scopeOrgFields?: string[];
+            specialtyField?: string;
+            domainField?: string;
+            numberRuleCode?: string;
+            extTemplateCode?: string;
+            routeTemplate?: string;
+            attachmentCategoryCodes?: string[];
+            deprecated?: boolean;
         };
         ParameterValueRequest: {
             value?: string;
@@ -2199,6 +2337,19 @@ export interface components {
             rank?: number;
             description?: string;
             enabled?: boolean;
+        };
+        LinkCreateRequest: {
+            fromType: string;
+            /** Format: uuid */
+            fromId: string;
+            toType: string;
+            /** Format: uuid */
+            toId: string;
+            /** @enum {string} */
+            linkType: "SOURCE" | "RELATED" | "PARENT" | "FOLLOW_UP";
+        };
+        LinkRemovalRequest: {
+            reason: string;
         };
         UnlockRequest: {
             /** Format: int32 */
@@ -2633,6 +2784,47 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             readAt?: string;
+        };
+        TodoItem: {
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            docNo?: string;
+            title?: string;
+            todoType?: string;
+            /** Format: date-time */
+            dueAt?: string;
+            route?: string;
+        };
+        DocLink: {
+            /** Format: uuid */
+            id?: string;
+            from?: components["schemas"]["DocRef"];
+            to?: components["schemas"]["DocRef"];
+            /** @enum {string} */
+            linkType?: "SOURCE" | "RELATED" | "PARENT" | "FOLLOW_UP";
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            createdBy?: string;
+        };
+        DocLinkView: {
+            link?: components["schemas"]["DocLink"];
+            summary?: components["schemas"]["DocSummary"];
+        };
+        DocRef: {
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            docNo?: string;
+        };
+        DocSummary: {
+            docNo?: string;
+            title?: string;
+            status?: string;
+            equipmentName?: string;
+            organizationName?: string;
+            route?: string;
         };
         CsrfTokenResponse: {
             headerName?: string;
@@ -3113,6 +3305,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OrgDutyView"];
+                };
+            };
+        };
+    };
+    lifecycle_doc_types_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocTypeUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocTypeView"];
                 };
             };
         };
@@ -4226,6 +4444,75 @@ export interface operations {
             };
         };
     };
+    lifecycle_links_list: {
+        parameters: {
+            query: {
+                docType: string;
+                docId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocLinkView"][];
+                };
+            };
+        };
+    };
+    lifecycle_links_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lifecycle_links_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRemovalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     unlock: {
         parameters: {
             query?: never;
@@ -5160,6 +5447,93 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MessagePage"];
+                };
+            };
+        };
+    };
+    lifecycle_todos_list: {
+        parameters: {
+            query: {
+                limit: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TodoItem"][];
+                };
+            };
+        };
+    };
+    lifecycle_todos_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: number;
+                    };
+                };
+            };
+        };
+    };
+    lifecycle_state_logs_list: {
+        parameters: {
+            query: {
+                docType: string;
+                docId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StateLogEntry"][];
+                };
+            };
+        };
+    };
+    lifecycle_doc_types_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocTypeView"][];
                 };
             };
         };

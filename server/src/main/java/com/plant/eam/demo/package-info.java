@@ -9,6 +9,7 @@
             "authz::api",
             "rule::api",
             "lifecycle::api",
+            "lifecycle::spi",
             "approval::api",
             "file::api",
             "notify::api",

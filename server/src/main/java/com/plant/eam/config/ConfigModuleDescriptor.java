@@ -41,6 +41,7 @@ class ConfigModuleDescriptor implements EamModule {
     public List<ModulePermissionDef> permissions() {
         return List.of(
                 permission("sys:dict:edit", "维护字典"),
+                permission("sys:config:view", "查看系统配置"),
                 permission("sys:config:edit", "维护系统配置"),
                 permission("sys:form:edit", "维护表单配置"),
                 permission("sys:package:export", "导出配置包"),
