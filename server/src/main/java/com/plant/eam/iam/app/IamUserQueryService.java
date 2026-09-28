@@ -6,6 +6,7 @@ import com.plant.eam.common.security.NavigationProvider;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.iam.api.CurrentUser;
 import com.plant.eam.iam.api.CurrentUserApi;
+import com.plant.eam.iam.api.UserOptionRef;
 import com.plant.eam.iam.api.UserQueryApi;
 import com.plant.eam.iam.api.UserRef;
 import com.plant.eam.org.api.OrgQueryApi;
@@ -90,6 +91,22 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
     }
 
     @Override
+    public List<UserOptionRef> activeUserOptions() {
+        return jdbcTemplate
+                .query(
+                        "select id, person_id, username from sys.iam_user where status = 'ACTIVE' order by username, id",
+                        (rs, rowNum) ->
+                                new UserOptionAccount(
+                                        rs.getObject("id", UUID.class),
+                                        rs.getObject("person_id", UUID.class),
+                                        rs.getString("username")))
+                .stream()
+                .map(this::toUserOption)
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    @Override
     public CurrentUser current() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null
@@ -124,5 +141,13 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
                                 && "ACTIVE".equals(person.status())));
     }
 
+    private Optional<UserOptionRef> toUserOption(UserOptionAccount account) {
+        return Optional.ofNullable(orgQueryApi.person(account.personId()))
+                .filter(person -> "ACTIVE".equals(person.status()))
+                .map(person -> new UserOptionRef(account.id(), account.username(), person.name()));
+    }
+
     private record AccountRef(UUID id, UUID personId, UUID restrictedOrgId, String accountStatus) {}
+
+    private record UserOptionAccount(UUID id, UUID personId, String username) {}
 }

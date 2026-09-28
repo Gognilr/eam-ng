@@ -11,6 +11,7 @@ import com.plant.eam.common.Ids;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.DataScope;
 import com.plant.eam.common.security.ScopeFilter;
+import com.plant.eam.demo.api.ApproverOption;
 import com.plant.eam.demo.api.DemoRequestPage;
 import com.plant.eam.demo.api.DemoRequestRow;
 import com.plant.eam.demo.api.DemoRequestView;
@@ -18,6 +19,7 @@ import com.plant.eam.demo.domain.DemoErrors;
 import com.plant.eam.file.api.FileApi;
 import com.plant.eam.iam.api.CurrentUser;
 import com.plant.eam.iam.api.CurrentUserApi;
+import com.plant.eam.iam.api.UserOptionRef;
 import com.plant.eam.iam.api.UserQueryApi;
 import com.plant.eam.lifecycle.api.ActionInfo;
 import com.plant.eam.lifecycle.api.StateLogApi;
@@ -148,6 +150,14 @@ public class DemoRequestService {
                                         rs.getLong("version")));
         Long total = namedJdbcTemplate.queryForObject(countSql, parameters, Long.class);
         return new DemoRequestPage(items, total == null ? 0 : total, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ApproverOption> approvers() {
+        return userQueryApi.activeUserOptions().stream()
+                .filter(user -> permissionApi.has(user.id(), "demo:request:approve"))
+                .map(DemoRequestService::approverOption)
+                .toList();
     }
 
     @Transactional
@@ -316,8 +326,12 @@ public class DemoRequestService {
     private DemoRequestView view(RequestRow row) {
         CurrentUser current = currentUserApi.current();
         List<ActionInfo> actions =
-                stateMachineRunner.availableActions(
-                        STATE_MACHINE, row.status(), Set.copyOf(current.permissions()));
+                new java.util.ArrayList<>(
+                        stateMachineRunner.availableActions(
+                                STATE_MACHINE, row.status(), Set.copyOf(current.permissions())));
+        if ("DRAFT".equals(row.status()) && current.permissions().contains("demo:request:create")) {
+            actions.add(new ActionInfo("attachments", "attachments", "添加附件", false));
+        }
         return new DemoRequestView(
                 row.id(),
                 row.title(),
@@ -330,7 +344,7 @@ public class DemoRequestService {
                 row.createdAt(),
                 fileApi.forDocument(DOC_TYPE, row.id()),
                 stateLogApi.forDocument(DOC_TYPE, row.id()),
-                actions);
+                List.copyOf(actions));
     }
 
     private RequestRow find(UUID id) {
@@ -405,6 +419,10 @@ public class DemoRequestService {
     }
 
     public record CreateCommand(String title, String description, UUID approverUserId) {}
+
+    private static ApproverOption approverOption(UserOptionRef user) {
+        return new ApproverOption(user.id(), user.username(), user.displayName());
+    }
 
     private record RequestRow(
             UUID id,

@@ -7,6 +7,8 @@ import com.plant.eam.iam.api.CurrentUserApi;
 import com.plant.eam.iam.app.ChangePasswordService;
 import com.plant.eam.iam.app.LoginRequestDetails;
 import com.plant.eam.iam.app.RecordWebLogoutService;
+import com.plant.eam.iam.config.IamSecurityConfiguration;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -19,6 +21,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,8 +33,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/iam/auth")
 public class AuthController {
 
+    private static final String CSRF_HEADER_NAME = "X-XSRF-TOKEN";
+    private static final String CSRF_PARAMETER_NAME = "_csrf";
+
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
+    private final CookieCsrfTokenRepository csrfTokenRepository;
     private final CurrentUserApi currentUserApi;
     private final ChangePasswordService changePasswordService;
     private final RecordWebLogoutService recordWebLogoutService;
@@ -39,12 +47,14 @@ public class AuthController {
     public AuthController(
             AuthenticationManager authenticationManager,
             SecurityContextRepository securityContextRepository,
+            CookieCsrfTokenRepository csrfTokenRepository,
             CurrentUserApi currentUserApi,
             ChangePasswordService changePasswordService,
             RecordWebLogoutService recordWebLogoutService,
             ParamApi paramApi) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
+        this.csrfTokenRepository = csrfTokenRepository;
         this.currentUserApi = currentUserApi;
         this.changePasswordService = changePasswordService;
         this.recordWebLogoutService = recordWebLogoutService;
@@ -69,6 +79,7 @@ public class AuthController {
                         Math.multiplyExact(
                                 paramApi.requiredInteger("iam.session.idle-minutes"), 60));
         servletRequest.changeSessionId();
+        csrfTokenRepository.saveToken(null, servletRequest, servletResponse);
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
@@ -77,10 +88,11 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletRequest request) {
+    public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
         recordWebLogoutService.record(
                 currentUserApi.current(), request.getRemoteAddr(), request.getHeader("User-Agent"));
         SecurityContextHolder.clearContext();
+        csrfTokenRepository.saveToken(null, request, response);
         if (request.getSession(false) != null) {
             request.getSession(false).invalidate();
         }
@@ -90,6 +102,20 @@ public class AuthController {
     @GetMapping("/me")
     public CurrentUser me() {
         return currentUserApi.current();
+    }
+
+    @GetMapping("/csrf")
+    public CsrfTokenResponse csrf(
+            @Parameter(hidden = true) CsrfToken csrfToken, HttpServletRequest servletRequest) {
+        csrfToken.getToken();
+        CsrfToken rawToken =
+                (CsrfToken)
+                        servletRequest.getAttribute(
+                                IamSecurityConfiguration.RAW_CSRF_TOKEN_ATTRIBUTE);
+        if (rawToken == null) {
+            throw new IllegalStateException("CSRF token 未生成");
+        }
+        return new CsrfTokenResponse(CSRF_HEADER_NAME, CSRF_PARAMETER_NAME, rawToken.getToken());
     }
 
     @PostMapping("/change-password")
@@ -124,6 +150,8 @@ public class AuthController {
 
     public record LoginRequest(
             @NotBlank @Size(max = 50) String username, @NotBlank String password) {}
+
+    public record CsrfTokenResponse(String headerName, String parameterName, String token) {}
 
     public record ChangePasswordRequest(
             @NotBlank String currentPassword, @NotBlank String newPassword) {}

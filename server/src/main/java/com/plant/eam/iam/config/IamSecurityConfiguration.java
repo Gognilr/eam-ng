@@ -24,11 +24,17 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
+import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 @EnableMethodSecurity
 public class IamSecurityConfiguration {
+
+    public static final String RAW_CSRF_TOKEN_ATTRIBUTE =
+            IamSecurityConfiguration.class.getName() + ".rawCsrfToken";
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -49,14 +55,24 @@ public class IamSecurityConfiguration {
     }
 
     @Bean
+    CookieCsrfTokenRepository csrfTokenRepository() {
+        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+    }
+
+    @Bean
     SecurityFilterChain eamSecurityFilterChain(
             HttpSecurity http,
             SecurityContextRepository securityContextRepository,
+            CookieCsrfTokenRepository csrfTokenRepository,
             AuthorityProvider authorityProvider,
             ObjectMapper objectMapper,
             Environment environment)
             throws Exception {
-        http.csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
+        http.csrf(
+                        csrf ->
+                                csrf.csrfTokenRepository(csrfTokenRepository)
+                                        .csrfTokenRequestHandler(
+                                                new CookieSpaCsrfTokenRequestHandler()))
                 .securityContext(
                         context ->
                                 context.securityContextRepository(securityContextRepository)
@@ -130,6 +146,38 @@ public class IamSecurityConfiguration {
     private static AccessDeniedHandler accessDeniedHandler(ObjectMapper objectMapper) {
         return (request, response, exception) ->
                 writeProblem(response, objectMapper, CommonErrors.ACCESS_DENIED);
+    }
+
+    private static final class CookieSpaCsrfTokenRequestHandler implements CsrfTokenRequestHandler {
+
+        private static final String CSRF_HEADER_NAME = "X-XSRF-TOKEN";
+        private final XorCsrfTokenRequestAttributeHandler xor =
+                new XorCsrfTokenRequestAttributeHandler();
+
+        @Override
+        public void handle(
+                jakarta.servlet.http.HttpServletRequest request,
+                jakarta.servlet.http.HttpServletResponse response,
+                java.util.function.Supplier<CsrfToken> csrfToken) {
+            xor.handle(
+                    request,
+                    response,
+                    () -> {
+                        CsrfToken token = csrfToken.get();
+                        request.setAttribute(RAW_CSRF_TOKEN_ATTRIBUTE, token);
+                        return token;
+                    });
+        }
+
+        @Override
+        public String resolveCsrfTokenValue(
+                jakarta.servlet.http.HttpServletRequest request, CsrfToken csrfToken) {
+            String headerToken = request.getHeader(CSRF_HEADER_NAME);
+            if (headerToken != null && !headerToken.isBlank()) {
+                return headerToken;
+            }
+            return xor.resolveCsrfTokenValue(request, csrfToken);
+        }
     }
 
     private static void writeProblem(

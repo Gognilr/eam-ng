@@ -5,6 +5,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface UserQueryApi {
+    List<UserOptionRef> activeUserOptions();
+
     List<UserRef> activeUsers();
 
     Optional<UserRef> user(UUID userId);
