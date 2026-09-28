@@ -350,6 +350,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval/flows/{flowCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取审批流当前草稿或发布版本 */
+        get: operations["draft"];
+        /** 保存审批流草稿 */
+        put: operations["saveDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/delegations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 更新或取消审批委托 */
+        put: operations["update_3"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rule/versions/{id}/actions/validate": {
         parameters: {
             query?: never;
@@ -1092,6 +1127,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval/tasks/{id}/actions/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/tasks/{id}/actions/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["returnTo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/tasks/{id}/actions/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval/tasks/{id}/actions/approve": {
         parameters: {
             query?: never;
@@ -1102,6 +1185,122 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/tasks/{id}/actions/add-sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addSign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/instances/{id}/actions/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/instances/{id}/actions/urge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["urge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/flows/{flowCode}/actions/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 试算审批流经过的节点和审批人员 */
+        post: operations["simulate_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/flows/{flowCode}/actions/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 发布审批流草稿版本 */
+        post: operations["publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/delegations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询我的审批委托 */
+        get: operations["listMine"];
+        put?: never;
+        /** 设置审批委托 */
+        post: operations["create_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/admin/tasks/{id}/actions/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reassign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1589,6 +1788,136 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["current"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/instances/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["instance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/flows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询审批流及其当前草稿或发布版本 */
+        get: operations["list_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["done"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/cc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/admin/users/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询审批流配置可选的活动账号 */
+        get: operations["userOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval/admin/stuck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stuckTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/authz/user-roles/{id}": {
         parameters: {
             query?: never;
@@ -1616,25 +1945,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
-            pojo?: boolean;
             string?: boolean;
-            short?: boolean;
             int?: boolean;
-            long?: boolean;
+            short?: boolean;
+            pojo?: boolean;
             double?: boolean;
-            /** @deprecated */
-            textual?: boolean;
             boolean?: boolean;
             binary?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            long?: boolean;
             number?: boolean;
-            bigInteger?: boolean;
-            integralNumber?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             valueNode?: boolean;
-            bigDecimal?: boolean;
             missingNode?: boolean;
+            bigInteger?: boolean;
             floatingPointNumber?: boolean;
+            integralNumber?: boolean;
+            bigDecimal?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -2156,6 +2485,97 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        ApprovalFlowDefinition: {
+            flowCode?: string;
+            name?: string;
+            docType?: string;
+            gateCode?: string;
+            entryNodeCode?: string;
+            nodes?: components["schemas"]["ApprovalFlowNodeDefinition"][];
+        };
+        ApprovalFlowNodeDefinition: {
+            nodeCode?: string;
+            nodeName?: string;
+            approvers?: components["schemas"]["ApproverStrategyDefinition"][];
+            fallback?: components["schemas"]["ApproverStrategyDefinition"][];
+            multiMode?: string;
+            excludeApplicant?: boolean;
+            allowAddSign?: boolean;
+            allowTransfer?: boolean;
+            returnTargets?: string;
+            /** Format: int32 */
+            timeoutMinutes?: number;
+            signatureRequired?: boolean;
+            cc?: components["schemas"]["ApproverStrategyDefinition"][];
+            transitions?: components["schemas"]["ApprovalTransitionDefinition"][];
+        };
+        ApprovalTransitionDefinition: {
+            nextNodeCode?: string;
+            condition?: components["schemas"]["JsonNode"];
+        };
+        ApproverStrategyDefinition: {
+            type?: string;
+            orgField?: string;
+            orgType?: string;
+            dutyCode?: string;
+            specialtyField?: string;
+            orgTag?: string;
+            qualType?: string;
+            locationField?: string;
+            /** Format: int32 */
+            levelsUp?: number;
+            /** Format: int32 */
+            minDutyRank?: number;
+            /** Format: uuid */
+            orgId?: string;
+            field?: string;
+            userIds?: string[];
+        };
+        SaveDraftRequest: {
+            definition: components["schemas"]["ApprovalFlowDefinition"];
+            /** Format: int64 */
+            expectedVersion: number;
+        };
+        ApprovalFlowDraftView: {
+            /** Format: uuid */
+            flowId?: string;
+            /** Format: uuid */
+            versionId?: string;
+            /** Format: int32 */
+            versionNo?: number;
+            /** Format: int64 */
+            version?: number;
+            status?: string;
+            definition?: components["schemas"]["ApprovalFlowDefinition"];
+        };
+        UpdateDelegationRequest: {
+            /** Format: int64 */
+            version: number;
+            cancelled: boolean;
+            /** Format: uuid */
+            toUserId?: string;
+            docTypes?: string[];
+            /** Format: date-time */
+            startAt?: string;
+            /** Format: date-time */
+            endAt?: string;
+            reason?: string;
+        };
+        ApprovalDelegationView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            toUserId?: string;
+            docTypes?: string[];
+            /** Format: date-time */
+            startAt?: string;
+            /** Format: date-time */
+            endAt?: string;
+            reason?: string;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+        };
         RuleVersionValidationView: {
             valid?: boolean;
             issues?: string[];
@@ -2640,15 +3060,97 @@ export interface components {
             id?: string;
             status?: string;
         };
-        ApproveRequest: {
+        TransferRequest: {
             /** Format: int64 */
             version: number;
+            /** Format: uuid */
+            toUserId: string;
             opinion: string;
         };
         ApprovalActionResult: {
             /** Format: uuid */
             taskId?: string;
             status?: string;
+        };
+        ReturnRequest: {
+            /** Format: int64 */
+            version: number;
+            targetNodeCode: string;
+            opinion: string;
+        };
+        RejectRequest: {
+            /** Format: int64 */
+            version: number;
+            opinion: string;
+        };
+        ApproveRequest: {
+            /** Format: int64 */
+            version: number;
+            opinion: string;
+            credential?: string;
+        };
+        AddSignRequest: {
+            /** Format: int64 */
+            version: number;
+            userIds: string[];
+            /** @enum {string} */
+            position: "BEFORE" | "AFTER";
+            opinion: string;
+        };
+        SimulateRequest: {
+            docType: string;
+            /** Format: uuid */
+            applicantUserId: string;
+            facts: {
+                [key: string]: unknown;
+            };
+        };
+        ApprovalFlowNodeSimulation: {
+            nodeCode?: string;
+            nodeName?: string;
+            approvers?: components["schemas"]["UserRef"][];
+            nodeFallbackUsed?: boolean;
+            administratorFallbackUsed?: boolean;
+            nextNodeCode?: string;
+        };
+        ApprovalFlowSimulation: {
+            flowCode?: string;
+            nodes?: components["schemas"]["ApprovalFlowNodeSimulation"][];
+        };
+        UserRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            personId?: string;
+            /** Format: uuid */
+            orgUnitId?: string;
+            /** Format: uuid */
+            restrictedOrgId?: string;
+            active?: boolean;
+        };
+        PublishRequest: {
+            /** Format: uuid */
+            versionId: string;
+            /** Format: int64 */
+            version: number;
+            changeNote: string;
+        };
+        CreateDelegationRequest: {
+            /** Format: uuid */
+            toUserId: string;
+            docTypes?: string[];
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+            reason?: string;
+        };
+        ReassignRequest: {
+            /** Format: int64 */
+            version: number;
+            /** Format: uuid */
+            toUserId: string;
+            reason: string;
         };
         ModuleRuleFactDef: {
             key?: string;
@@ -2985,11 +3487,105 @@ export interface components {
             createdAt?: string;
             /** Format: int64 */
             version?: number;
+            status?: string;
+            /** Format: date-time */
+            dueAt?: string;
+            /** Format: date-time */
+            doneAt?: string;
+            /** Format: uuid */
+            delegatedFromUserId?: string;
+            delegatedFromUserName?: string;
+            availableActions?: string[];
         };
         TodoPage: {
             items?: components["schemas"]["ApprovalTaskView"][];
             /** Format: int64 */
             total?: number;
+        };
+        ApprovalHistoryItem: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            instanceId?: string;
+            /** Format: uuid */
+            taskId?: string;
+            nodeCode?: string;
+            action?: string;
+            /** Format: uuid */
+            operatorId?: string;
+            operatorName?: string;
+            targetUserIds?: string[];
+            targetNodeCode?: string;
+            opinion?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+        };
+        ApprovalInstanceView: {
+            /** Format: uuid */
+            id?: string;
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            docNo?: string;
+            docTitle?: string;
+            gateCode?: string;
+            flowCode?: string;
+            /** Format: int32 */
+            flowVersionNo?: number;
+            status?: string;
+            /** Format: uuid */
+            applicantUserId?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            tasks?: components["schemas"]["ApprovalTaskView"][];
+            history?: components["schemas"]["ApprovalHistoryItem"][];
+        };
+        ApprovalCcView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            instanceId?: string;
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            docTitle?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            readAt?: string;
+        };
+        CcPage: {
+            items?: components["schemas"]["ApprovalCcView"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        UserOptionRef: {
+            /** Format: uuid */
+            id?: string;
+            username?: string;
+            displayName?: string;
+        };
+        ApprovalStuckTaskView: {
+            /** Format: uuid */
+            taskId?: string;
+            /** Format: int64 */
+            version?: number;
+            /** Format: uuid */
+            instanceId?: string;
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            docTitle?: string;
+            nodeName?: string;
+            /** Format: uuid */
+            assigneeUserId?: string;
+            reason?: string;
+            /** Format: date-time */
+            dueAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
         };
         RevokeUserRoleRequest: {
             /** Format: int64 */
@@ -3747,6 +4343,80 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AttrVersionView"];
+                };
+            };
+        };
+    };
+    draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flowCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalFlowDraftView"];
+                };
+            };
+        };
+    };
+    saveDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flowCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalFlowDraftView"];
+                };
+            };
+        };
+    };
+    update_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDelegationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalDelegationView"];
                 };
             };
         };
@@ -5221,6 +5891,84 @@ export interface operations {
             };
         };
     };
+    transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalActionResult"];
+                };
+            };
+        };
+    };
+    returnTo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalActionResult"];
+                };
+            };
+        };
+    };
+    reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalActionResult"];
+                };
+            };
+        };
+    };
     approve: {
         parameters: {
             query?: never;
@@ -5244,6 +5992,196 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ApprovalActionResult"];
                 };
+            };
+        };
+    };
+    addSign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSignRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalActionResult"];
+                };
+            };
+        };
+    };
+    withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalActionResult"];
+                };
+            };
+        };
+    };
+    urge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalActionResult"];
+                };
+            };
+        };
+    };
+    simulate_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flowCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalFlowSimulation"];
+                };
+            };
+        };
+    };
+    publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flowCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalFlowDraftView"];
+                };
+            };
+        };
+    };
+    listMine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalDelegationView"][];
+                };
+            };
+        };
+    };
+    create_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDelegationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalDelegationView"];
+                };
+            };
+        };
+    };
+    reassign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReassignRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -5871,6 +6809,175 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TodoPage"];
+                };
+            };
+        };
+    };
+    current: {
+        parameters: {
+            query: {
+                docType: string;
+                docId: string;
+                gateCode: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalInstanceView"];
+                };
+            };
+        };
+    };
+    instance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalInstanceView"];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query: {
+                docType: string;
+                docId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalHistoryItem"][];
+                };
+            };
+        };
+    };
+    list_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalFlowDraftView"][];
+                };
+            };
+        };
+    };
+    done: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TodoPage"];
+                };
+            };
+        };
+    };
+    cc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CcPage"];
+                };
+            };
+        };
+    };
+    userOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UserOptionRef"][];
+                };
+            };
+        };
+    };
+    stuckTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalStuckTaskView"][];
                 };
             };
         };

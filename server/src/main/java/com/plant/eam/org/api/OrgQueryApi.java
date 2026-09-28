@@ -24,6 +24,14 @@ public interface OrgQueryApi {
 
     List<PersonRef> specialtyEngineers(String specialtyCode, UUID deptTagOrgId);
 
+    List<OrgUnitRef> unitsWithTag(String tagCode);
+
+    Optional<UUID> supervisorPost(UUID unitId);
+
+    List<PersonRef> personsWithMinDutyRank(UUID unitId, int minDutyRank);
+
+    List<PersonRef> personsWithPost(UUID postId);
+
     PersonRef person(UUID personId);
 
     List<UUID> currentPostIds(UUID personId);

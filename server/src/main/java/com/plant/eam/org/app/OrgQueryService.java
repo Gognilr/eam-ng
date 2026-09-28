@@ -166,6 +166,52 @@ public class OrgQueryService implements OrgQueryApi, QualificationApi {
     }
 
     @Override
+    public List<OrgUnitRef> unitsWithTag(String tagCode) {
+        return jdbcTemplate
+                .query(
+                        "select u.id from sys.org_unit u join sys.org_unit_tag ut on ut.unit_id = u.id join sys.org_tag t on t.code = ut.tag_code where u.status = 'ACTIVE' and t.enabled = true and ut.tag_code = ? order by u.code, u.id",
+                        (rs, rowNum) -> rs.getObject(1, UUID.class),
+                        tagCode)
+                .stream()
+                .map(this::unit)
+                .toList();
+    }
+
+    @Override
+    public Optional<UUID> supervisorPost(UUID unitId) {
+        return jdbcTemplate
+                .query(
+                        "select supervisor_post_id from sys.org_unit where id = ? and status = 'ACTIVE' and supervisor_post_id is not null",
+                        (rs, rowNum) -> rs.getObject(1, UUID.class),
+                        unitId)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
+    public List<PersonRef> personsWithMinDutyRank(UUID unitId, int minDutyRank) {
+        LocalDate today = today();
+        return jdbcTemplate.query(
+                "select distinct p.id, p.name, p.org_unit_id, p.status from sys.org_person p join sys.org_person_post pp on pp.person_id = p.id join sys.org_post post on post.id = pp.post_id join sys.org_duty duty on duty.code = post.duty_code join sys.org_unit u on u.id = post.org_unit_id where post.org_unit_id = ? and duty.rank >= ? and duty.enabled = true and post.enabled = true and u.status = 'ACTIVE' and p.status = 'ACTIVE' and pp.start_date <= ? and (pp.end_date is null or pp.end_date >= ?) order by p.name, p.id",
+                this::personRef,
+                unitId,
+                minDutyRank,
+                today,
+                today);
+    }
+
+    @Override
+    public List<PersonRef> personsWithPost(UUID postId) {
+        LocalDate today = today();
+        return jdbcTemplate.query(
+                "select distinct p.id, p.name, p.org_unit_id, p.status from sys.org_person p join sys.org_person_post pp on pp.person_id = p.id join sys.org_post post on post.id = pp.post_id join sys.org_unit u on u.id = post.org_unit_id where post.id = ? and post.enabled = true and u.status = 'ACTIVE' and p.status = 'ACTIVE' and pp.start_date <= ? and (pp.end_date is null or pp.end_date >= ?) order by p.name, p.id",
+                this::personRef,
+                postId,
+                today,
+                today);
+    }
+
+    @Override
     public PersonRef person(UUID personId) {
         return jdbcTemplate
                 .query(

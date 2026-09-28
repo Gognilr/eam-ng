@@ -6,7 +6,7 @@ import LoginView from "@/modules/iam/views/LoginView.vue";
 import ChangePasswordView from "@/modules/iam/views/ChangePasswordView.vue";
 import NotAvailableView from "@/app/views/NotAvailableView.vue";
 import { demoRequestRoutes } from "@/modules/demo/routes";
-import { approvalRoutes } from "@/modules/approval/routes";
+import { approvalFlowRoutes, approvalRoutes } from "@/modules/approval/routes";
 import { notifyRoutes } from "@/modules/notify/routes";
 import { attrRoutes } from "@/modules/attr/routes";
 import { ruleRoutes } from "@/modules/rule/routes";
@@ -46,6 +46,7 @@ export const router = createRouter({
 const routeSets: Record<string, RouteRecordRaw[]> = {
   "/demo/requests": demoRequestRoutes,
   "/approval/todo": approvalRoutes,
+  "/approval/flows": approvalFlowRoutes,
   "/notify/messages": notifyRoutes,
   "/attr/templates": attrRoutes,
   "/rule/sets": ruleRoutes,

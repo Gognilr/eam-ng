@@ -2,7 +2,9 @@ package com.plant.eam.rule.app;
 
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.module.EamModule;
+import com.plant.eam.common.module.ModuleRuleFactDef;
 import com.plant.eam.common.module.ModuleRuleSetTypeDef;
+import com.plant.eam.rule.api.RuleFactCatalogApi;
 import com.plant.eam.rule.domain.RuleErrors;
 import com.plant.eam.rule.spi.RuleSetTypeContributor;
 import java.util.List;
@@ -12,7 +14,7 @@ import org.springframework.stereotype.Component;
 
 /** 汇总模块和受环境控制的规则集类型目录。 */
 @Component
-public final class RuleSetTypeCatalog {
+public final class RuleSetTypeCatalog implements RuleFactCatalogApi {
 
     private final Map<String, ModuleRuleSetTypeDef> types;
 
@@ -35,6 +37,21 @@ public final class RuleSetTypeCatalog {
         ModuleRuleSetTypeDef type = types.get(code);
         if (type == null) throw new BizException(RuleErrors.RULE_SET_NOT_FOUND);
         return type;
+    }
+
+    @Override
+    public List<ModuleRuleFactDef> factsForDocType(String docType) {
+        Map<String, ModuleRuleFactDef> facts = new TreeMap<>();
+        for (ModuleRuleSetTypeDef type : types.values()) {
+            if (!type.docType().equals(docType)) continue;
+            for (ModuleRuleFactDef fact : type.facts()) {
+                ModuleRuleFactDef previous = facts.putIfAbsent(fact.key(), fact);
+                if (previous != null && !previous.equals(fact)) {
+                    throw new IllegalStateException("同一单据类型的事实定义冲突：" + docType + "/" + fact.key());
+                }
+            }
+        }
+        return List.copyOf(facts.values());
     }
 
     private void addAll(

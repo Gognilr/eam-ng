@@ -8,3 +8,12 @@ export const approvalRoutes: RouteRecordRaw[] = [
     meta: { menuPath: "/approval/todo" },
   },
 ];
+
+export const approvalFlowRoutes: RouteRecordRaw[] = [
+  {
+    path: "approval/flows",
+    name: "approval-flows",
+    component: () => import("./views/ApprovalFlowsView.vue"),
+    meta: { menuPath: "/approval/flows" },
+  },
+];

@@ -77,8 +77,8 @@ export const RULES = [
   },
   { id: 'dict-ref', title: '引用的字典类型、builtin 字典项不存在', run: checkDictionaryReferences },
   { id: 'rule-output-type', title: '规则集输出键、字段类型、多值声明和兜底必填值与规则集类型定义不符', run: checkRuleOutputTypes },
-  { id: 'rule-output-ref', title: '规则输出引用的审批流、组织类型、标签、职务和资格目录项不存在', pending: 'WP-1.9' },
-  { id: 'flow-ref', title: '审批流引用了不存在的组织类型、标签、职务、资格类型；没有兜底审批人', pending: 'WP-1.9' },
+  { id: 'rule-output-ref', title: '规则输出引用的审批流不存在', run: checkRuleOutputReferences },
+  { id: 'flow-ref', title: '审批流引用了不存在的组织类型、标签、职务、资格类型；没有兜底审批人', run: checkApprovalFlowReferences },
   { id: 'notify-event', title: '通知规则的事件编码不在模块清单声明的事件中', pending: 'WP-1.11' },
   { id: 'number-rule', title: '需要编号的单据类型没有编码规则', run: checkNumberRules },
   { id: 'signature-policy', title: '代码中使用的签名用途没有策略', pending: 'WP-1.12' },
@@ -253,24 +253,7 @@ function checkDictionaryReferences(seed, ctx) {
 
 function checkRuleOutputTypes(seed, ctx) {
   const errors = [];
-  const types = new Map();
-  const sourceFiles = ctx.files().filter(
-    (file) => file.startsWith('server/src/main/java/com/plant/eam/') && file.endsWith('.java'),
-  );
-  for (const file of sourceFiles) {
-    const source = ctx.read(file);
-    for (const call of javaCalls(source, 'ModuleRuleSetTypeDef')) {
-      const code = javaString(call.args[0]);
-      if (!code) continue;
-      const outputs = javaCalls(call.args[4] ?? '', 'ModuleRuleOutputDef').map((output) => ({
-        key: javaString(output.args[0]),
-        type: javaEnum(output.args[2], 'RuleOutputType'),
-        required: javaBoolean(output.args[3]),
-        multiple: javaBoolean(output.args[5]),
-      })).filter((output) => output.key);
-      types.set(code, { outputs, file, line: lineOf(source, call.index) });
-    }
-  }
+  const types = ruleSetTypeDefinitions(ctx);
 
   for (const item of items(seed, 'rule')) {
     const type = types.get(item.code);
@@ -315,6 +298,121 @@ function checkRuleOutputTypes(seed, ctx) {
         }
       }
     });
+  }
+  return errors;
+}
+
+function ruleSetTypeDefinitions(ctx) {
+  const types = new Map();
+  const sourceFiles = ctx.files().filter(
+    (file) => file.startsWith('server/src/main/java/com/plant/eam/') && file.endsWith('.java'),
+  );
+  for (const file of sourceFiles) {
+    const source = ctx.read(file);
+    for (const call of javaCalls(source, 'ModuleRuleSetTypeDef')) {
+      const code = javaString(call.args[0]);
+      if (!code) continue;
+      const outputs = javaCalls(call.args[4] ?? '', 'ModuleRuleOutputDef').map((output) => ({
+        key: javaString(output.args[0]),
+        type: javaEnum(output.args[2], 'RuleOutputType'),
+        required: javaBoolean(output.args[3]),
+        dictType: javaString(output.args[4]),
+        multiple: javaBoolean(output.args[5]),
+      })).filter((output) => output.key);
+      types.set(code, { outputs, file, line: lineOf(source, call.index) });
+    }
+  }
+  return types;
+}
+
+function checkRuleOutputReferences(seed, ctx) {
+  const errors = [];
+  const flowCodes = new Set(
+    items(seed, 'approval')
+      .map((item) => item.content?.flowCode)
+      .filter((code) => typeof code === 'string'),
+  );
+  const types = ruleSetTypeDefinitions(ctx);
+  for (const item of items(seed, 'rule')) {
+    const type = types.get(item.code);
+    if (!type) continue;
+    const rows = item.content?.rows;
+    if (!Array.isArray(rows)) continue;
+    for (const [rowIndex, row] of rows.entries()) {
+      for (const output of type.outputs) {
+        const codes = stringValues(row?.outputs?.[output.key]);
+        if (output.type === 'FLOW_CODE') {
+          for (const code of codes) {
+            if (!flowCodes.has(code)) {
+              errors.push(err(item.file, 0, `规则集 ${item.code} 第 ${rowIndex + 1} 行输出 ${output.key} 引用的审批流 ${code} 不存在`));
+            }
+          }
+        }
+      }
+    }
+  }
+  return errors;
+}
+
+function checkApprovalFlowReferences(seed) {
+  const errors = [];
+  const catalogCodes = new Map([
+    ['orgType', new Set(items(seed, 'org').filter((item) => item.rel === 'org/org-types.json').map((item) => item.code))],
+    ['orgTag', new Set(items(seed, 'org').filter((item) => item.rel === 'org/org-tags.json').map((item) => item.code))],
+    ['dutyCode', new Set(items(seed, 'org').filter((item) => item.rel === 'org/duties.json').map((item) => item.code))],
+    ['qualType', new Set(items(seed, 'org').filter((item) => item.rel === 'org/qualification-types.json').map((item) => item.code))],
+  ]);
+  const labels = new Map([
+    ['orgType', '组织类型'],
+    ['orgTag', '组织标签'],
+    ['dutyCode', '职务'],
+    ['qualType', '资格类型'],
+  ]);
+
+  for (const flow of items(seed, 'approval')) {
+    const flowCode = flow.content?.flowCode;
+    if (flowCode !== flow.code) {
+      errors.push(err(flow.file, 0, `审批流配置编码 ${flow.code} 与 content.flowCode ${flowCode ?? '缺失'} 不一致`));
+    }
+    const nodes = flow.content?.nodes;
+    if (!Array.isArray(nodes)) continue;
+    for (const [nodeIndex, node] of nodes.entries()) {
+      const nodeLabel = `审批流 ${flow.code} 节点 ${node?.nodeCode ?? nodeIndex + 1}`;
+      if (!Array.isArray(node?.approvers) || node.approvers.length === 0) {
+        errors.push(err(flow.file, 0, `${nodeLabel} 没有审批人策略`));
+      }
+      if (!Array.isArray(node?.fallback) || node.fallback.length === 0) {
+        errors.push(err(flow.file, 0, `${nodeLabel} 没有兜底审批人策略`));
+      }
+      const strategies = [node?.approvers, node?.fallback, node?.cc]
+        .filter(Array.isArray)
+        .flat();
+      for (const strategy of strategies) {
+        const references = [];
+        switch (strategy?.type) {
+          case 'TERRITORY_DUTY':
+            references.push(['orgType', strategy.orgType], ['dutyCode', strategy.dutyCode]);
+            break;
+          case 'SPECIALTY_ENGINEER':
+            references.push(['orgTag', strategy.orgTag]);
+            break;
+          case 'QUALIFICATION':
+            references.push(['qualType', strategy.qualType]);
+            break;
+          case 'ORG_DUTY':
+            references.push(['dutyCode', strategy.dutyCode]);
+            if (strategy.orgTag != null) references.push(['orgTag', strategy.orgTag]);
+            break;
+          default:
+            break;
+        }
+        for (const [catalog, code] of references) {
+          if (typeof code === 'string' && !catalogCodes.get(catalog)?.has(code)) {
+            errors.push(err(flow.file, 0, `${nodeLabel} 策略引用的${labels.get(catalog)} ${code} 不存在`));
+          }
+        }
+      }
+    }
   }
   return errors;
 }

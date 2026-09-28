@@ -4,13 +4,27 @@
     "name": "行走骨架单节点审批",
     "content": {
       "flowCode": "DEMO_SINGLE_APPROVAL",
+      "name": "行走骨架单节点审批",
       "docType": "DEMO_REQ",
       "gateCode": "APPROVAL",
-      "version": 1,
-      "nodeCode": "review",
-      "nodeName": "审批",
-      "approverStrategy": {"type":"FIELD","field":"approver_user_id"},
-      "excludeApplicant": false
+      "entryNodeCode": "review",
+      "nodes": [
+        {
+          "nodeCode": "review",
+          "nodeName": "审批",
+          "approvers": [{"type":"FIELD","field":"approverUserId"}],
+          "fallback": [{"type":"ORG_LEVEL","orgField":"applicantOrgId","levelsUp":1,"minDutyRank":50}],
+          "multiMode": "ANY",
+          "excludeApplicant": false,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [{"nextNodeCode":"end","condition":{"always":true}}]
+        }
+      ]
     }
   }
 ]

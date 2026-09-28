@@ -19,6 +19,15 @@ public class ApprovalMenuCatalog implements MenuCatalog {
                         "/approval/todo",
                         null,
                         null,
-                        0));
+                        0),
+                new MenuDefinition(
+                        "approval:flow:list",
+                        "approval",
+                        null,
+                        "审批流管理",
+                        "/approval/flows",
+                        null,
+                        "sys:flow:view",
+                        10));
     }
 }

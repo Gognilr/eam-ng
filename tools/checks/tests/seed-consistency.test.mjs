@@ -15,8 +15,29 @@ const RULE_SCHEMA = JSON.stringify({
     },
   },
 });
+const APPROVAL_SCHEMA = JSON.stringify({
+  type: 'array',
+  items: {
+    type: 'object',
+    required: ['code', 'name', 'content'],
+    properties: { code: { type: 'string' }, name: { type: 'string' }, content: { type: 'object' } },
+  },
+});
 
 const ruleSet = (rows) => JSON.stringify([{ code: 'DEMO_FLOW', content: { hitPolicy: 'FIRST', rows } }]);
+const approvalFlow = (approvers = [{ type: 'FIELD', field: 'approverUserId' }], fallback = [{ type: 'USERS', userIds: ['00000000-0000-4000-8000-000000000001'] }]) => JSON.stringify([
+  {
+    code: 'DEMO_STD',
+    name: '示例流程',
+    content: {
+      flowCode: 'DEMO_STD',
+      docType: 'DEMO_REQ',
+      gateCode: 'APPROVAL',
+      entryNodeCode: 'review',
+      nodes: [{ nodeCode: 'review', approvers, fallback }],
+    },
+  },
+]);
 const FALLBACK = { seq: 2, condition: { always: true }, outputs: { flowCode: 'DEMO_STD' } };
 const baseRuleType = [
   'package com.plant.eam.demo;',
@@ -27,9 +48,11 @@ const baseRuleType = [
   '}',
 ].join('\n');
 const good = {
-  [`${SEED_DIR}/manifest.json`]: JSON.stringify({ seedVersion: '0.1.0', counts: { rule: 1 } }),
+  [`${SEED_DIR}/manifest.json`]: JSON.stringify({ seedVersion: '0.1.0', counts: { rule: 1, approval: 1 } }),
   [`${SEED_DIR}/rule/DEMO_FLOW.json`]: ruleSet([{ seq: 1, condition: { fact: 'amount', op: 'GE', value: 1 }, outputs: {} }, FALLBACK]),
+  [`${SEED_DIR}/approval/flows/DEMO_STD.json`]: approvalFlow(),
   [`${SCHEMA_DIR}/rule.schema.json`]: RULE_SCHEMA,
+  [`${SCHEMA_DIR}/approval.schema.json`]: APPROVAL_SCHEMA,
   [`${JAVA_MAIN}/demo/DemoModule.java`]: baseRuleType,
 };
 
@@ -197,7 +220,7 @@ test('规则集字典值必须有默认项，代码固定引用必须是内置�
   const r = run(makeRepo({
     ...good,
     ...schemaFiles,
-    [`${SEED_DIR}/manifest.json`]: JSON.stringify({ seedVersion: '0.1.0', counts: { rule: 1, config: 1 } }),
+    [`${SEED_DIR}/manifest.json`]: JSON.stringify({ seedVersion: '0.1.0', counts: { rule: 1, approval: 1, config: 1 } }),
     [`${SEED_DIR}/rule/DEMO_FLOW.json`]: ruleWithStatus('UNKNOWN'),
     [`${SEED_DIR}/config/dict/STATUS.json`]: dictionary(false),
     [`${SEED_DIR}/config/params.json`]: JSON.stringify([]),
@@ -224,7 +247,7 @@ test('模块声明的字典类型和内置项满足引用检查', () => {
   const r = run(makeRepo({
     ...good,
     ...schemaFiles,
-    [`${SEED_DIR}/manifest.json`]: JSON.stringify({ seedVersion: '0.1.0', counts: { rule: 1 } }),
+    [`${SEED_DIR}/manifest.json`]: JSON.stringify({ seedVersion: '0.1.0', counts: { rule: 1, approval: 1 } }),
     [`${SEED_DIR}/rule/DEMO_FLOW.json`]: ruleWithStatus(),
     [`${JAVA_MAIN}/demo/DemoModule.java`]: metadata,
   }));
@@ -238,6 +261,27 @@ test('单据类型声明的默认编码规则必须在配置包中', () => {
     [`${JAVA_MAIN}/demo/DemoModule.java`]: moduleMetadata,
   }));
   assert.match(messages(r).join('\n'), /单据类型 DEMO_REQ 引用的编码规则 DEMO_REQ 不在默认配置/);
+});
+
+test('规则集 FLOW_CODE 输出必须引用已登记审批流', () => {
+  const seed = ruleSet([
+    { seq: 1, condition: { always: true }, outputs: { flowCode: 'DEMO_NOT_REGISTERED' } },
+  ]);
+  const r = run(makeRepo({ ...good, [`${SEED_DIR}/rule/DEMO_FLOW.json`]: seed }));
+  assert.match(messages(r).join('\n'), /输出 flowCode 引用的审批流 DEMO_NOT_REGISTERED 不存在/);
+});
+
+test('审批流必须登记兜底策略并引用存在的组织目录项', () => {
+  const r = run(makeRepo({
+    ...good,
+    [`${SEED_DIR}/approval/flows/DEMO_STD.json`]: approvalFlow([
+      { type: 'TERRITORY_DUTY', orgField: 'ownerOrgId', orgType: 'MISSING_TYPE', dutyCode: 'MISSING_DUTY' },
+    ], []),
+  }));
+  const output = messages(r).join('\n');
+  assert.match(output, /没有兜底审批人策略/);
+  assert.match(output, /组织类型 MISSING_TYPE 不存在/);
+  assert.match(output, /职务 MISSING_DUTY 不存在/);
 });
 
 test('Config Schema 的 anyOf 可校验多个配置格式', () => {

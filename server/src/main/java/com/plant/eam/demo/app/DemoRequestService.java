@@ -238,10 +238,16 @@ public class DemoRequestService {
         Facts facts =
                 new Facts(
                         Map.of(
-                                "title", row.title(),
-                                "ownerOrgId", row.ownerOrgId().toString(),
-                                "applicantUserId", row.applicantUserId().toString(),
-                                "approverUserId", row.approverUserId().toString()));
+                                "title",
+                                row.title(),
+                                "ownerOrgId",
+                                row.ownerOrgId().toString(),
+                                "applicantOrgId",
+                                row.ownerOrgId().toString(),
+                                "applicantUserId",
+                                row.applicantUserId().toString(),
+                                "approverUserId",
+                                row.approverUserId().toString()));
         Decision decision =
                 ruleEngine.evaluateAndLog(RULE_TYPE, pinnedVersion, facts, DOC_TYPE, id);
         Object flowCode = decision.outputs().get("flowCode");
@@ -258,8 +264,7 @@ public class DemoRequestService {
                                 "APPROVAL",
                                 selectedFlow,
                                 facts.values(),
-                                current.id(),
-                                row.approverUserId()));
+                                current.id()));
         OffsetDateTime now = OffsetDateTime.now(clock);
         int updated =
                 jdbcTemplate.update(

@@ -20,6 +20,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 public abstract class DemoScenarioSupport extends PostgresTestSupport {
 
@@ -294,6 +296,126 @@ public abstract class DemoScenarioSupport extends PostgresTestSupport {
                 "select version from wf.apv_task where id = ?", Long.class, taskId);
     }
 
+    protected void grantUserPermission(UUID userId, String permissionCode) {
+        jdbcTemplate.update(
+                "insert into sys.auth_role_permission (role_id, permission_code) select distinct r.role_id, ? from sys.iam_user u join sys.org_person_post pp on pp.person_id = u.person_id join sys.auth_post_role r on r.post_id = pp.post_id where u.id = ? and not exists (select 1 from sys.auth_role_permission existing where existing.role_id = r.role_id and existing.permission_code = ?)",
+                permissionCode,
+                userId,
+                permissionCode);
+    }
+
+    protected TestUser createAdditionalApprover() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        UUID orgId = UUID.randomUUID();
+        UUID personId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        UUID roleId = UUID.randomUUID();
+        UUID postId = UUID.randomUUID();
+        String username = "demo-approver-extra-" + suffix;
+        String password = randomPassword();
+        String orgType = "DT_C_" + suffix;
+        LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.of("Asia/Shanghai"));
+        jdbcTemplate.update(
+                "insert into sys.org_type (code, name, sort, enabled) values (?, ?, 0, true)",
+                orgType,
+                orgType);
+        insertOrganization(orgId, "ORG_C_" + suffix, orgType);
+        insertPerson(personId, "EMP_C_" + suffix, orgId);
+        insertUser(userId, personId, username, password);
+        insertRole(roleId, "ROLE_C_" + suffix);
+        insertPost(postId, "POST_C_" + suffix, orgId);
+        jdbcTemplate.update(
+                "insert into sys.org_person_post (person_id, post_id, primary_post, start_date) values (?, ?, true, ?)",
+                personId,
+                postId,
+                today);
+        jdbcTemplate.update(
+                "insert into sys.auth_post_role (post_id, role_id) values (?, ?)", postId, roleId);
+        grant(roleId, "demo:request:view");
+        grant(roleId, "demo:request:approve");
+        return new TestUser(userId, username, password);
+    }
+
+    protected ObjectNode flowDefinition(MockHttpSession session, String flowCode) throws Exception {
+        MvcResult result =
+                mockMvc.perform(
+                                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                        .get("/api/v1/approval/flows/{flowCode}", flowCode)
+                                        .session(session))
+                        .andExpect(
+                                responseResult ->
+                                        assertThat(responseResult.getResponse().getStatus())
+                                                .withFailMessage(
+                                                        responseResult
+                                                                .getResponse()
+                                                                .getContentAsString())
+                                                .isEqualTo(200))
+                        .andReturn();
+        return (ObjectNode)
+                objectMapper.readTree(result.getResponse().getContentAsString()).get("definition");
+    }
+
+    protected JsonNode publishFlow(MockHttpSession session, ObjectNode definition)
+            throws Exception {
+        MvcResult draftResult =
+                mockMvc.perform(
+                                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                        .put(
+                                                "/api/v1/approval/flows/{flowCode}",
+                                                definition.path("flowCode").asString())
+                                        .session(session)
+                                        .with(
+                                                org.springframework.security.test.web.servlet
+                                                        .request
+                                                        .SecurityMockMvcRequestPostProcessors
+                                                        .csrf())
+                                        .contentType("application/json")
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        java.util.Map.of(
+                                                                "definition",
+                                                                definition,
+                                                                "expectedVersion",
+                                                                -1))))
+                        .andExpect(
+                                result ->
+                                        assertThat(result.getResponse().getStatus())
+                                                .withFailMessage(
+                                                        result.getResponse().getContentAsString())
+                                                .isEqualTo(200))
+                        .andReturn();
+        JsonNode draft = objectMapper.readTree(draftResult.getResponse().getContentAsString());
+        MvcResult publishResult =
+                mockMvc.perform(
+                                post(
+                                                "/api/v1/approval/flows/{flowCode}/actions/publish",
+                                                definition.path("flowCode").asString())
+                                        .session(session)
+                                        .with(
+                                                org.springframework.security.test.web.servlet
+                                                        .request
+                                                        .SecurityMockMvcRequestPostProcessors
+                                                        .csrf())
+                                        .contentType("application/json")
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        java.util.Map.of(
+                                                                "versionId",
+                                                                draft.get("versionId").asString(),
+                                                                "version",
+                                                                draft.get("version").asLong(),
+                                                                "changeNote",
+                                                                "自动化验收场景流程定义"))))
+                        .andExpect(
+                                result ->
+                                        assertThat(result.getResponse().getStatus())
+                                                .withFailMessage(
+                                                        result.getResponse().getContentAsString())
+                                                .isEqualTo(200))
+                        .andReturn();
+        return objectMapper.readTree(publishResult.getResponse().getContentAsString());
+    }
+
     protected void approve(MockHttpSession session, UUID taskId) throws Exception {
         mockMvc.perform(
                         post("/api/v1/approval/tasks/{id}/actions/approve", taskId)
@@ -358,6 +480,10 @@ public abstract class DemoScenarioSupport extends PostgresTestSupport {
             return authorUserId;
         }
 
+        public UUID authorOrgId() {
+            return authorOrgId;
+        }
+
         public UUID approverUserId() {
             return approverUserId;
         }
@@ -378,4 +504,6 @@ public abstract class DemoScenarioSupport extends PostgresTestSupport {
             return approverPassword;
         }
     }
+
+    public record TestUser(UUID userId, String username, String password) {}
 }
