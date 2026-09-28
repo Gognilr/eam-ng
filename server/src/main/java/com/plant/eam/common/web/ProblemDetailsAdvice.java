@@ -4,6 +4,7 @@ import com.plant.eam.common.CommonErrors;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -38,6 +39,17 @@ public class ProblemDetailsAdvice {
                 ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage());
         detail.setTitle("登录失败");
         detail.setProperty("code", CommonErrors.AUTHENTICATION_REQUIRED.code());
+        detail.setProperty("traceId", UUID.randomUUID().toString());
+        return detail;
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail handleAccessDenied(AccessDeniedException exception) {
+        ProblemDetail detail =
+                ProblemDetail.forStatusAndDetail(
+                        CommonErrors.ACCESS_DENIED.status(), CommonErrors.ACCESS_DENIED.message());
+        detail.setTitle(CommonErrors.ACCESS_DENIED.message());
+        detail.setProperty("code", CommonErrors.ACCESS_DENIED.code());
         detail.setProperty("traceId", UUID.randomUUID().toString());
         return detail;
     }
