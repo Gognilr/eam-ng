@@ -5,10 +5,13 @@ import com.plant.eam.config.api.ParamApi;
 import com.plant.eam.iam.api.CurrentUser;
 import com.plant.eam.iam.api.CurrentUserApi;
 import com.plant.eam.iam.app.ChangePasswordService;
+import com.plant.eam.iam.app.LoginRequestDetails;
+import com.plant.eam.iam.app.RecordWebLogoutService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -30,6 +33,7 @@ public class AuthController {
     private final SecurityContextRepository securityContextRepository;
     private final CurrentUserApi currentUserApi;
     private final ChangePasswordService changePasswordService;
+    private final RecordWebLogoutService recordWebLogoutService;
     private final ParamApi paramApi;
 
     public AuthController(
@@ -37,11 +41,13 @@ public class AuthController {
             SecurityContextRepository securityContextRepository,
             CurrentUserApi currentUserApi,
             ChangePasswordService changePasswordService,
+            RecordWebLogoutService recordWebLogoutService,
             ParamApi paramApi) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.currentUserApi = currentUserApi;
         this.changePasswordService = changePasswordService;
+        this.recordWebLogoutService = recordWebLogoutService;
         this.paramApi = paramApi;
     }
 
@@ -50,10 +56,13 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest servletRequest,
             HttpServletResponse servletResponse) {
-        Authentication authentication =
-                authenticationManager.authenticate(
-                        UsernamePasswordAuthenticationToken.unauthenticated(
-                                request.username(), request.password()));
+        UsernamePasswordAuthenticationToken loginRequest =
+                UsernamePasswordAuthenticationToken.unauthenticated(
+                        request.username(), request.password());
+        loginRequest.setDetails(
+                new LoginRequestDetails(
+                        servletRequest.getRemoteAddr(), servletRequest.getHeader("User-Agent")));
+        Authentication authentication = authenticationManager.authenticate(loginRequest);
         servletRequest
                 .getSession(true)
                 .setMaxInactiveInterval(
@@ -69,6 +78,8 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) {
+        recordWebLogoutService.record(
+                currentUserApi.current(), request.getRemoteAddr(), request.getHeader("User-Agent"));
         SecurityContextHolder.clearContext();
         if (request.getSession(false) != null) {
             request.getSession(false).invalidate();
@@ -110,7 +121,8 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
-    public record LoginRequest(@NotBlank String username, @NotBlank String password) {}
+    public record LoginRequest(
+            @NotBlank @Size(max = 50) String username, @NotBlank String password) {}
 
     public record ChangePasswordRequest(
             @NotBlank String currentPassword, @NotBlank String newPassword) {}

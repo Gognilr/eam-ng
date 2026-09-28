@@ -55,7 +55,7 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
         String rawPassword = String.valueOf(authentication.getCredentials());
         List<Account> matches =
                 jdbcTemplate.query(
-                        "select id, person_id, username, status, password_hash, failed_count, locked_until, must_change_password, password_changed_at from sys.iam_user where username = ?",
+                        "select id, person_id, username, status, password_hash, failed_count, locked_until, must_change_password, password_changed_at from sys.iam_user where username = ? for update",
                         (rs, rowNum) ->
                                 new Account(
                                         rs.getObject("id", UUID.class),
@@ -69,10 +69,11 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
                                         rs.getObject("password_changed_at", OffsetDateTime.class)),
                         username);
         if (matches.isEmpty()) {
-            logLogin(null, username, "BAD_CREDENTIAL");
+            logLogin(null, username, "BAD_CREDENTIAL", requestDetails(authentication));
             throw new BadCredentialsException("账号或口令不正确");
         }
         Account account = matches.getFirst();
+        LoginRequestDetails requestDetails = requestDetails(authentication);
         OffsetDateTime now = OffsetDateTime.now(clock);
         int expiryDays = paramApi.requiredInteger("iam.password.expire-days");
         boolean passwordExpired =
@@ -82,7 +83,7 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
         if ("LOCKED".equals(account.status())
                 && account.lockedUntil() != null
                 && account.lockedUntil().isAfter(now)) {
-            logLogin(account.id(), username, "LOCKED");
+            logLogin(account.id(), username, "LOCKED", requestDetails);
             throw new LockedException("账号当前处于锁定状态");
         }
         if ("LOCKED".equals(account.status())) {
@@ -90,28 +91,30 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
                     "update sys.iam_user set status = 'ACTIVE', failed_count = 0, locked_until = null, updated_at = ?, version = version + 1 where id = ?",
                     now,
                     account.id());
+            account = account.afterTimedUnlock();
         }
         if ("DISABLED".equals(account.status())) {
-            logLogin(account.id(), username, "DISABLED");
+            logLogin(account.id(), username, "DISABLED", requestDetails);
             throw new DisabledException("账号已停用");
         }
         UserRef user = userQueryApi.user(account.id()).orElse(null);
         if (user == null || !user.active()) {
-            logLogin(account.id(), username, "DISABLED");
+            logLogin(account.id(), username, "DISABLED", requestDetails);
             throw new DisabledException("账号或人员已停用");
         }
         if (account.passwordHash() == null
                 || !passwordEncoder.matches(rawPassword, account.passwordHash())) {
-            recordFailure(account, now);
+            recordFailure(account, now, requestDetails);
             throw new BadCredentialsException("账号或口令不正确");
         }
 
         jdbcTemplate.update(
-                "update sys.iam_user set failed_count = 0, locked_until = null, status = 'ACTIVE', last_login_at = ?, updated_at = ?, version = version + 1 where id = ?",
+                "update sys.iam_user set failed_count = 0, locked_until = null, status = 'ACTIVE', last_login_at = ?, last_login_ip = ?, updated_at = ?, version = version + 1 where id = ?",
                 now,
+                requestDetails.remoteAddress(),
                 now,
                 account.id());
-        logLogin(account.id(), username, "SUCCESS");
+        logLogin(account.id(), username, "SUCCESS", requestDetails);
         UserPrincipal principal =
                 new UserPrincipal(
                         account.id(),
@@ -133,7 +136,8 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
         return UsernamePasswordAuthenticationToken.class.isAssignableFrom(authentication);
     }
 
-    private void recordFailure(Account account, OffsetDateTime now) {
+    private void recordFailure(
+            Account account, OffsetDateTime now, LoginRequestDetails requestDetails) {
         int maxFails = paramApi.requiredInteger("iam.login.max-fails");
         int lockMinutes = paramApi.requiredInteger("iam.login.lock-minutes");
         int failedCount = account.failedCount() + 1;
@@ -144,7 +148,7 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
                     now.plusMinutes(lockMinutes),
                     now,
                     account.id());
-            logLogin(account.id(), account.username(), "LOCKED");
+            logLogin(account.id(), account.username(), "LOCKED", requestDetails);
             throw new LockedException("连续登录失败次数过多，账号已锁定");
         }
         jdbcTemplate.update(
@@ -152,16 +156,25 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
                 failedCount,
                 now,
                 account.id());
-        logLogin(account.id(), account.username(), "BAD_CREDENTIAL");
+        logLogin(account.id(), account.username(), "BAD_CREDENTIAL", requestDetails);
     }
 
-    private void logLogin(UUID userId, String username, String result) {
+    private void logLogin(
+            UUID userId, String username, String result, LoginRequestDetails requestDetails) {
         jdbcTemplate.update(
-                "insert into sys.iam_login_log (user_id, username, login_type, channel, result, logged_at) values (?, ?, 'PASSWORD', 'WEB', ?, ?)",
+                "insert into sys.iam_login_log (user_id, username, login_type, channel, ip, user_agent, result, logged_at) values (?, ?, 'PASSWORD', 'WEB', ?, ?, ?, ?)",
                 userId,
                 username,
+                requestDetails.remoteAddress(),
+                IamLoginLog.truncateUserAgent(requestDetails.userAgent()),
                 result,
                 OffsetDateTime.now(clock));
+    }
+
+    private static LoginRequestDetails requestDetails(Authentication authentication) {
+        return authentication.getDetails() instanceof LoginRequestDetails details
+                ? details
+                : new LoginRequestDetails(null, null);
     }
 
     private record Account(
@@ -173,5 +186,19 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
             int failedCount,
             OffsetDateTime lockedUntil,
             boolean mustChangePassword,
-            OffsetDateTime passwordChangedAt) {}
+            OffsetDateTime passwordChangedAt) {
+
+        Account afterTimedUnlock() {
+            return new Account(
+                    id,
+                    personId,
+                    username,
+                    "ACTIVE",
+                    passwordHash,
+                    0,
+                    null,
+                    mustChangePassword,
+                    passwordChangedAt);
+        }
+    }
 }

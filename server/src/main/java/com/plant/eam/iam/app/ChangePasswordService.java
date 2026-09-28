@@ -38,7 +38,7 @@ public class ChangePasswordService {
     public void changePassword(UUID userId, String currentPassword, String newPassword) {
         String currentHash =
                 jdbcTemplate.queryForObject(
-                        "select password_hash from sys.iam_user where id = ? and status = 'ACTIVE'",
+                        "select password_hash from sys.iam_user where id = ? and status = 'ACTIVE' for update",
                         String.class,
                         userId);
         if (currentHash == null || !passwordEncoder.matches(currentPassword, currentHash)) {

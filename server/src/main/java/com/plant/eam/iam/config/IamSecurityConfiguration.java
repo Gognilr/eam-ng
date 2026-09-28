@@ -1,14 +1,17 @@
 package com.plant.eam.iam.config;
 
 import com.plant.eam.common.CommonErrors;
+import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.iam.app.IamAuthenticationProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -60,6 +63,7 @@ public class IamSecurityConfiguration {
                 .authorizeHttpRequests(
                         authorize -> {
                             authorize.requestMatchers("/api/v1/iam/auth/login").permitAll();
+                            authorize.requestMatchers("/api/v1/iam/auth/csrf").permitAll();
                             if (environment.acceptsProfiles(Profiles.of("dev", "test"))) {
                                 authorize
                                         .requestMatchers(
@@ -68,7 +72,32 @@ public class IamSecurityConfiguration {
                                                 "/v3/api-docs/**")
                                         .permitAll();
                             }
-                            authorize.anyRequest().authenticated();
+                            authorize
+                                    .anyRequest()
+                                    .access(
+                                            (authentication, context) -> {
+                                                var current = authentication.get();
+                                                if (current == null
+                                                        || !current.isAuthenticated()
+                                                        || current
+                                                                instanceof
+                                                                AnonymousAuthenticationToken) {
+                                                    return new AuthorizationDecision(false);
+                                                }
+                                                if (current.getPrincipal()
+                                                                instanceof UserPrincipal principal
+                                                        && principal.mustChangePassword()) {
+                                                    return new AuthorizationDecision(
+                                                            allowedDuringPasswordChange(
+                                                                    context.getRequest()
+                                                                            .getMethod(),
+                                                                    context.getRequest()
+                                                                            .getRequestURI(),
+                                                                    context.getRequest()
+                                                                            .getContextPath()));
+                                                }
+                                                return new AuthorizationDecision(true);
+                                            });
                         })
                 .exceptionHandling(
                         errors ->
@@ -81,6 +110,15 @@ public class IamSecurityConfiguration {
                                                                         .AUTHENTICATION_REQUIRED))
                                         .accessDeniedHandler(accessDeniedHandler(objectMapper)));
         return http.build();
+    }
+
+    private static boolean allowedDuringPasswordChange(
+            String method, String requestUri, String contextPath) {
+        String path = requestUri.substring(contextPath.length());
+        return ("GET".equals(method) && "/api/v1/iam/auth/me".equals(path))
+                || ("POST".equals(method)
+                        && ("/api/v1/iam/auth/change-password".equals(path)
+                                || "/api/v1/iam/auth/logout".equals(path)));
     }
 
     private static AccessDeniedHandler accessDeniedHandler(ObjectMapper objectMapper) {
