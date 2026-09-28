@@ -171,6 +171,33 @@ public class OrgQueryService implements OrgQueryApi, QualificationApi {
     }
 
     @Override
+    public List<String> specialtyCodes(UUID personId) {
+        return jdbcTemplate
+                .query(
+                        "select specialty_codes from sys.org_person where id = ? and status = 'ACTIVE'",
+                        (rs, rowNum) -> {
+                            java.sql.Array values = rs.getArray("specialty_codes");
+                            return values == null ? new String[0] : (String[]) values.getArray();
+                        },
+                        personId)
+                .stream()
+                .flatMap(java.util.Arrays::stream)
+                .distinct()
+                .sorted()
+                .toList();
+    }
+
+    @Override
+    public boolean activePost(UUID postId) {
+        Boolean active =
+                jdbcTemplate.queryForObject(
+                        "select exists (select 1 from sys.org_post post join sys.org_unit unit on unit.id = post.org_unit_id where post.id = ? and post.enabled = true and unit.status = 'ACTIVE')",
+                        Boolean.class,
+                        postId);
+        return Boolean.TRUE.equals(active);
+    }
+
+    @Override
     public Optional<String> unitPath(UUID unitId) {
         return jdbcTemplate
                 .query(

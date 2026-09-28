@@ -124,25 +124,16 @@ public class DemoRequestService {
     @DataScope(docType = DOC_TYPE)
     public DemoRequestPage list(int page, int size, ScopeFilter scopeFilter) {
         validatePage(page, size);
-        if (!scopeFilter.allOrganizations() && scopeFilter.orgIds().isEmpty()) {
-            return new DemoRequestPage(List.of(), 0, page, size);
-        }
         MapSqlParameterSource parameters =
                 new MapSqlParameterSource()
+                        .addValue("participantDocIds", scopeFilter.participantDocIdsArray())
+                        .addValue("scopeGrantsJson", scopeFilter.scopeGrantsJson())
                         .addValue("pageSize", size)
                         .addValue("offset", Math.multiplyExact((long) (page - 1), size));
-        String itemSql;
-        String countSql;
-        if (!scopeFilter.allOrganizations()) {
-            parameters.addValue("orgIds", scopeFilter.orgIds());
-            itemSql =
-                    "select id, title, owner_org_id, status, created_at, version from demo.demo_request where owner_org_id in (:orgIds) order by created_at desc, id limit :pageSize offset :offset";
-            countSql = "select count(*) from demo.demo_request where owner_org_id in (:orgIds)";
-        } else {
-            itemSql =
-                    "select id, title, owner_org_id, status, created_at, version from demo.demo_request order by created_at desc, id limit :pageSize offset :offset";
-            countSql = "select count(*) from demo.demo_request";
-        }
+        String itemSql =
+                "select t.id, t.title, t.owner_org_id, t.status, t.created_at, t.version from demo.demo_request t where (t.id = any(cast(:participantDocIds as uuid[])) or exists (select 1 from jsonb_to_recordset(cast(:scopeGrantsJson as jsonb)) as g(all_organizations boolean, org_ids uuid[], all_specialties boolean, specialty_codes varchar[], all_domains boolean, domain_codes varchar[]) where g.all_organizations or t.owner_org_id = any(g.org_ids))) order by t.created_at desc, t.id limit :pageSize offset :offset";
+        String countSql =
+                "select count(*) from demo.demo_request t where (t.id = any(cast(:participantDocIds as uuid[])) or exists (select 1 from jsonb_to_recordset(cast(:scopeGrantsJson as jsonb)) as g(all_organizations boolean, org_ids uuid[], all_specialties boolean, specialty_codes varchar[], all_domains boolean, domain_codes varchar[]) where g.all_organizations or t.owner_org_id = any(g.org_ids)))";
         List<DemoRequestRow> items =
                 namedJdbcTemplate.query(
                         itemSql,

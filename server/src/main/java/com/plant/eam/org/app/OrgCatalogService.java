@@ -5,12 +5,14 @@ import com.plant.eam.audit.api.AuditCommand;
 import com.plant.eam.common.Ids;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.UserPrincipal;
+import com.plant.eam.org.api.OrgAccessDataChanged;
 import com.plant.eam.org.domain.OrgErrors;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -25,12 +27,19 @@ public class OrgCatalogService {
     private final Ids ids;
     private final Clock clock;
     private final AuditApi auditApi;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public OrgCatalogService(JdbcTemplate jdbcTemplate, Ids ids, Clock clock, AuditApi auditApi) {
+    public OrgCatalogService(
+            JdbcTemplate jdbcTemplate,
+            Ids ids,
+            Clock clock,
+            AuditApi auditApi,
+            ApplicationEventPublisher eventPublisher) {
         this.jdbcTemplate = jdbcTemplate;
         this.ids = ids;
         this.clock = clock;
         this.auditApi = auditApi;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -326,6 +335,7 @@ public class OrgCatalogService {
                 "select exists (select 1 from sys.org_post where id = ?)",
                 id,
                 OrgErrors.POST_NOT_FOUND);
+        OrgPostView current = post(id);
         validatePostReferences(command.orgUnitId(), command.dutyCode());
         OffsetDateTime now = OffsetDateTime.now(clock);
         Actor actor = currentActor();
@@ -350,6 +360,10 @@ public class OrgCatalogService {
         }
         requireUpdated(updated);
         audit("org.post.update", "修改岗位", "ORG_POST", id, Map.of("code", command.code()));
+        if (current.enabled() != valueOrTrue(command.enabled())
+                || !current.orgUnitId().equals(command.orgUnitId())) {
+            eventPublisher.publishEvent(new OrgAccessDataChanged(null, now));
+        }
         return post(id);
     }
 

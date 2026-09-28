@@ -5,6 +5,7 @@
             "common::api",
             "common::module",
             "common::security",
+            "audit::api",
             "iam::api",
             "org::api"
         })

@@ -1,6 +1,7 @@
 package com.plant.eam.iam.config;
 
 import com.plant.eam.common.CommonErrors;
+import com.plant.eam.common.security.AuthorityProvider;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.iam.app.IamAuthenticationProvider;
 import org.springframework.context.annotation.Bean;
@@ -19,6 +20,7 @@ import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
@@ -50,6 +52,7 @@ public class IamSecurityConfiguration {
     SecurityFilterChain eamSecurityFilterChain(
             HttpSecurity http,
             SecurityContextRepository securityContextRepository,
+            AuthorityProvider authorityProvider,
             ObjectMapper objectMapper,
             Environment environment)
             throws Exception {
@@ -109,6 +112,9 @@ public class IamSecurityConfiguration {
                                                                 CommonErrors
                                                                         .AUTHENTICATION_REQUIRED))
                                         .accessDeniedHandler(accessDeniedHandler(objectMapper)));
+        http.addFilterBefore(
+                new AuthorizationRefreshFilter(authorityProvider, securityContextRepository),
+                AuthorizationFilter.class);
         return http.build();
     }
 

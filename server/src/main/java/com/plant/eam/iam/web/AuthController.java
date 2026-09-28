@@ -110,6 +110,7 @@ public class AuthController {
                         oldPrincipal.orgUnitId(),
                         oldPrincipal.getUsername(),
                         false,
+                        oldPrincipal.authorizationVersion(),
                         current.permissions());
         Authentication updatedAuthentication =
                 UsernamePasswordAuthenticationToken.authenticated(

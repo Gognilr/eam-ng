@@ -7,6 +7,7 @@ import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.DataScope;
 import com.plant.eam.common.security.ScopeFilter;
 import com.plant.eam.common.security.UserPrincipal;
+import com.plant.eam.org.api.OrgAccessDataChanged;
 import com.plant.eam.org.domain.OrgErrors;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -14,6 +15,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -31,14 +33,20 @@ public class OrgPersonPostService {
     private final Ids ids;
     private final Clock clock;
     private final AuditApi auditApi;
+    private final ApplicationEventPublisher eventPublisher;
 
     public OrgPersonPostService(
-            JdbcTemplate jdbcTemplate, Ids ids, Clock clock, AuditApi auditApi) {
+            JdbcTemplate jdbcTemplate,
+            Ids ids,
+            Clock clock,
+            AuditApi auditApi,
+            ApplicationEventPublisher eventPublisher) {
         this.jdbcTemplate = jdbcTemplate;
         this.namedJdbcTemplate = new NamedParameterJdbcTemplate(jdbcTemplate);
         this.ids = ids;
         this.clock = clock;
         this.auditApi = auditApi;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -93,6 +101,7 @@ public class OrgPersonPostService {
             throw new BizException(OrgErrors.PRIMARY_POST_CONFLICT);
         }
         audit("org.person-post.create", "新增人员任职", id, command, actor);
+        eventPublisher.publishEvent(new OrgAccessDataChanged(command.personId(), now));
         return find(id);
     }
 
@@ -123,6 +132,7 @@ public class OrgPersonPostService {
             throw new BizException(OrgErrors.STALE_VERSION);
         }
         audit("org.person-post.update", "修改人员任职", id, command, actor);
+        eventPublisher.publishEvent(new OrgAccessDataChanged(current.personId(), now));
         return find(id);
     }
 

@@ -81,7 +81,7 @@ export const RULES = [
   { id: 'notify-event', title: '通知规则的事件编码不在模块清单声明的事件中', pending: 'WP-1.11' },
   { id: 'number-rule', title: '需要编号的单据类型没有编码规则', pending: 'WP-1.5' },
   { id: 'signature-policy', title: '代码中使用的签名用途没有策略', pending: 'WP-1.12' },
-  { id: 'role-permission', title: '角色模板的权限点不在任何模块清单中', pending: 'WP-1.4' },
+  { id: 'role-permission', title: '角色模板的权限点不在任何模块清单中', pending: 'WP-1.5' },
 ];
 
 function checkManifest(seed, errors) {

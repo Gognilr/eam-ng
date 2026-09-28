@@ -1,15 +1,20 @@
 package com.plant.eam.iam.app;
 
+import com.plant.eam.common.api.TooManyRequestsException;
 import com.plant.eam.common.security.AuthorityProvider;
+import com.plant.eam.common.security.AuthorizationSnapshot;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.config.api.ParamApi;
 import com.plant.eam.iam.api.UserQueryApi;
 import com.plant.eam.iam.api.UserRef;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementCallback;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
@@ -48,11 +53,13 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
     }
 
     @Override
-    @Transactional(noRollbackFor = AuthenticationException.class)
+    @Transactional(noRollbackFor = {AuthenticationException.class, TooManyRequestsException.class})
     public Authentication authenticate(Authentication authentication)
             throws AuthenticationException {
         String username = authentication.getName();
         String rawPassword = String.valueOf(authentication.getCredentials());
+        LoginRequestDetails requestDetails = requestDetails(authentication);
+        checkLoginRateLimit(username, requestDetails);
         List<Account> matches =
                 jdbcTemplate.query(
                         "select id, person_id, username, status, password_hash, failed_count, locked_until, must_change_password, password_changed_at from sys.iam_user where username = ? for update",
@@ -69,11 +76,10 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
                                         rs.getObject("password_changed_at", OffsetDateTime.class)),
                         username);
         if (matches.isEmpty()) {
-            logLogin(null, username, "BAD_CREDENTIAL", requestDetails(authentication));
+            logLogin(null, username, "BAD_CREDENTIAL", requestDetails);
             throw new BadCredentialsException("账号或口令不正确");
         }
         Account account = matches.getFirst();
-        LoginRequestDetails requestDetails = requestDetails(authentication);
         OffsetDateTime now = OffsetDateTime.now(clock);
         int expiryDays = paramApi.requiredInteger("iam.password.expire-days");
         boolean passwordExpired =
@@ -115,6 +121,7 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
                 now,
                 account.id());
         logLogin(account.id(), username, "SUCCESS", requestDetails);
+        AuthorizationSnapshot authorization = authorityProvider.snapshot(account.id());
         UserPrincipal principal =
                 new UserPrincipal(
                         account.id(),
@@ -122,7 +129,8 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
                         user.orgUnitId(),
                         account.username(),
                         account.mustChangePassword() || passwordExpired,
-                        authorityProvider.authorities(account.id()));
+                        authorization.version(),
+                        authorization.permissions());
         return UsernamePasswordAuthenticationToken.authenticated(
                 principal,
                 null,
@@ -157,6 +165,48 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
                 now,
                 account.id());
         logLogin(account.id(), account.username(), "BAD_CREDENTIAL", requestDetails);
+    }
+
+    private void checkLoginRateLimit(String username, LoginRequestDetails requestDetails) {
+        int maximumRequests = paramApi.requiredInteger("iam.login.rate-limit.max-requests");
+        int windowSeconds = paramApi.requiredInteger("iam.login.rate-limit.window-seconds");
+        if (maximumRequests < 1 || windowSeconds < 1) {
+            throw new IllegalStateException("Web 登录限流参数必须为正整数");
+        }
+
+        String normalizedUsername = username.toLowerCase(Locale.ROOT);
+        jdbcTemplate.execute(
+                "select pg_advisory_xact_lock(hashtextextended(?, 0))",
+                (PreparedStatementCallback<Void>)
+                        statement -> {
+                            statement.setString(1, normalizedUsername);
+                            statement.execute();
+                            return null;
+                        });
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        OffsetDateTime windowStart = now.minusSeconds(windowSeconds);
+        int attemptCount =
+                jdbcTemplate.queryForObject(
+                        "select count(*) from sys.iam_login_log where lower(username) = ? and login_type = 'PASSWORD' and channel = 'WEB' and result <> 'RATE_LIMITED' and logged_at >= ?",
+                        Integer.class,
+                        normalizedUsername,
+                        windowStart);
+        if (attemptCount < maximumRequests) {
+            return;
+        }
+
+        OffsetDateTime oldestAttempt =
+                jdbcTemplate.queryForObject(
+                        "select min(logged_at) from sys.iam_login_log where lower(username) = ? and login_type = 'PASSWORD' and channel = 'WEB' and result <> 'RATE_LIMITED' and logged_at >= ?",
+                        OffsetDateTime.class,
+                        normalizedUsername,
+                        windowStart);
+        OffsetDateTime retryAt = oldestAttempt.plusSeconds(windowSeconds);
+        long retryAfterMillis = Math.max(0, Duration.between(now, retryAt).toMillis());
+        long retryAfterSeconds = Math.max(1, (retryAfterMillis + 999) / 1000);
+        logLogin(null, username, "RATE_LIMITED", requestDetails);
+        throw new TooManyRequestsException(retryAfterSeconds);
     }
 
     private void logLogin(

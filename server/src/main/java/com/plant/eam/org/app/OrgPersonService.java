@@ -10,6 +10,7 @@ import com.plant.eam.common.api.SensitiveFieldApi;
 import com.plant.eam.common.security.DataScope;
 import com.plant.eam.common.security.ScopeFilter;
 import com.plant.eam.common.security.UserPrincipal;
+import com.plant.eam.org.api.OrgAccessDataChanged;
 import com.plant.eam.org.api.OrgQueryApi;
 import com.plant.eam.org.api.PersonRef;
 import com.plant.eam.org.api.QualificationApi;
@@ -30,6 +31,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -51,6 +53,7 @@ public class OrgPersonService {
     private final OrgQueryApi orgQueryApi;
     private final QualificationApi qualificationApi;
     private final ObjectProvider<OrgPersonAttachmentPort> attachmentProvider;
+    private final ApplicationEventPublisher eventPublisher;
 
     public OrgPersonService(
             JdbcTemplate jdbcTemplate,
@@ -60,7 +63,8 @@ public class OrgPersonService {
             SensitiveFieldApi cipher,
             OrgQueryApi orgQueryApi,
             QualificationApi qualificationApi,
-            ObjectProvider<OrgPersonAttachmentPort> attachmentProvider) {
+            ObjectProvider<OrgPersonAttachmentPort> attachmentProvider,
+            ApplicationEventPublisher eventPublisher) {
         this.jdbcTemplate = jdbcTemplate;
         this.namedJdbcTemplate = new NamedParameterJdbcTemplate(jdbcTemplate);
         this.ids = ids;
@@ -70,6 +74,7 @@ public class OrgPersonService {
         this.orgQueryApi = orgQueryApi;
         this.qualificationApi = qualificationApi;
         this.attachmentProvider = attachmentProvider;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -197,6 +202,7 @@ public class OrgPersonService {
                 id,
                 Map.of("orgUnitId", command.orgUnitId(), "mobileProvided", mobile != null),
                 actor);
+        eventPublisher.publishEvent(new OrgAccessDataChanged(id, now));
         return findPerson(id);
     }
 
@@ -268,6 +274,7 @@ public class OrgPersonService {
                 id,
                 Map.of("orgUnitId", command.orgUnitId(), "mobileProvided", mobile != null),
                 actor);
+        eventPublisher.publishEvent(new OrgAccessDataChanged(id, now));
         return findPerson(id);
     }
 

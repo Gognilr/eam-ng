@@ -2,6 +2,7 @@ package com.plant.eam.iam.app;
 
 import com.plant.eam.common.CommonErrors;
 import com.plant.eam.common.api.BizException;
+import com.plant.eam.common.security.NavigationProvider;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.iam.api.CurrentUser;
 import com.plant.eam.iam.api.CurrentUserApi;
@@ -11,6 +12,7 @@ import com.plant.eam.org.api.OrgQueryApi;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -24,10 +26,15 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
 
     private final JdbcTemplate jdbcTemplate;
     private final OrgQueryApi orgQueryApi;
+    private final ObjectProvider<NavigationProvider> navigationProvider;
 
-    public IamUserQueryService(JdbcTemplate jdbcTemplate, OrgQueryApi orgQueryApi) {
+    public IamUserQueryService(
+            JdbcTemplate jdbcTemplate,
+            OrgQueryApi orgQueryApi,
+            ObjectProvider<NavigationProvider> navigationProvider) {
         this.jdbcTemplate = jdbcTemplate;
         this.orgQueryApi = orgQueryApi;
+        this.navigationProvider = navigationProvider;
     }
 
     @Override
@@ -65,6 +72,24 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
     }
 
     @Override
+    public List<UserRef> activeUsers() {
+        List<AccountRef> accounts =
+                jdbcTemplate.query(
+                        "select id, person_id, restricted_org_id, status from sys.iam_user where status = 'ACTIVE' order by id",
+                        (rs, rowNum) ->
+                                new AccountRef(
+                                        rs.getObject("id", UUID.class),
+                                        rs.getObject("person_id", UUID.class),
+                                        rs.getObject("restricted_org_id", UUID.class),
+                                        rs.getString("status")));
+        return accounts.stream()
+                .map(this::toUserRef)
+                .flatMap(Optional::stream)
+                .filter(UserRef::active)
+                .toList();
+    }
+
+    @Override
     public CurrentUser current() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null
@@ -76,13 +101,15 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
                         .map(GrantedAuthority::getAuthority)
                         .sorted()
                         .toList();
+        List<String> menusPermissions = permissions;
         return new CurrentUser(
                 principal.userId(),
                 principal.getUsername(),
                 principal.personId(),
                 principal.orgUnitId(),
                 principal.mustChangePassword(),
-                permissions);
+                menusPermissions,
+                navigationProvider.getObject().menus(principal.userId(), permissions));
     }
 
     private Optional<UserRef> toUserRef(AccountRef account) {

@@ -7,6 +7,7 @@ public enum CommonErrors implements ErrorCode {
     AUTHENTICATION_REQUIRED("COMMON-401", "请先登录", HttpStatus.UNAUTHORIZED),
     ACCESS_DENIED("COMMON-403", "没有执行此操作的权限", HttpStatus.FORBIDDEN),
     NOT_FOUND("COMMON-404", "资源不存在", HttpStatus.NOT_FOUND),
+    TOO_MANY_REQUESTS("COMMON-429", "登录请求过于频繁，请稍后重试", HttpStatus.TOO_MANY_REQUESTS),
     VERSION_CONFLICT("COMMON-409-VERSION", "记录已被其他操作更新", HttpStatus.CONFLICT),
     VALIDATION_FAILED("COMMON-422", "请求不符合业务规则", HttpStatus.UNPROCESSABLE_ENTITY),
     MODULE_DISABLED("COMMON-MODULE-DISABLED", "模块未启用", HttpStatus.NOT_FOUND),

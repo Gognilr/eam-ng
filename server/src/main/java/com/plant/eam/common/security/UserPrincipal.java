@@ -18,6 +18,7 @@ public final class UserPrincipal implements UserDetails, Serializable {
     private final UUID orgUnitId;
     private final String username;
     private final boolean mustChangePassword;
+    private final long authorizationVersion;
     private final List<GrantedAuthority> authorities;
 
     public UserPrincipal(
@@ -27,11 +28,23 @@ public final class UserPrincipal implements UserDetails, Serializable {
             String username,
             boolean mustChangePassword,
             Collection<String> permissions) {
+        this(userId, personId, orgUnitId, username, mustChangePassword, -1, permissions);
+    }
+
+    public UserPrincipal(
+            UUID userId,
+            UUID personId,
+            UUID orgUnitId,
+            String username,
+            boolean mustChangePassword,
+            long authorizationVersion,
+            Collection<String> permissions) {
         this.userId = userId;
         this.personId = personId;
         this.orgUnitId = orgUnitId;
         this.username = username;
         this.mustChangePassword = mustChangePassword;
+        this.authorizationVersion = authorizationVersion;
         this.authorities =
                 permissions.stream()
                         .distinct()
@@ -54,6 +67,10 @@ public final class UserPrincipal implements UserDetails, Serializable {
 
     public boolean mustChangePassword() {
         return mustChangePassword;
+    }
+
+    public long authorizationVersion() {
+        return authorizationVersion;
     }
 
     @Override

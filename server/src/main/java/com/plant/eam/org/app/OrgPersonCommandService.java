@@ -7,6 +7,7 @@ import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.DataScope;
 import com.plant.eam.common.security.ScopeFilter;
 import com.plant.eam.common.security.UserPrincipal;
+import com.plant.eam.org.api.OrgAccessDataChanged;
 import com.plant.eam.org.api.OrgPersonLeft;
 import com.plant.eam.org.domain.OrgErrors;
 import java.time.Clock;
@@ -110,6 +111,7 @@ public class OrgPersonCommandService {
                         Map.of("leftDate", command.leftDate())));
         eventPublisher.publishEvent(
                 new OrgPersonLeft(personId, person.orgUnitId(), command.leftDate(), actor.id()));
+        eventPublisher.publishEvent(new OrgAccessDataChanged(personId, now));
     }
 
     private Actor currentActor() {

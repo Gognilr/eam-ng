@@ -39,10 +39,14 @@ class PermissionCatalogSynchronizer implements ApplicationRunner {
                                                 permission.code(),
                                                 permission.moduleCode(),
                                                 permission.name(),
-                                                permission.type()))
+                                                permission.type(),
+                                                permission.parentCode(),
+                                                permission.sort()))
                         .toList();
         List<PermissionDef> permissions =
                 Stream.concat(legacyPermissions.stream(), modulePermissions.stream()).toList();
         permissionApi.register(permissions);
+        permissionApi.registerMenus(
+                modules.stream().flatMap(module -> module.menus().stream()).toList());
     }
 }

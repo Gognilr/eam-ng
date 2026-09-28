@@ -5,6 +5,7 @@ import com.plant.eam.audit.api.AuditCommand;
 import com.plant.eam.common.Ids;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.UserPrincipal;
+import com.plant.eam.org.api.OrgAccessDataChanged;
 import com.plant.eam.org.api.OrgUnitChanged;
 import com.plant.eam.org.domain.OrgErrors;
 import com.plant.eam.org.spi.OrgUnitUsageGuard;
@@ -590,6 +591,7 @@ public class OrgUnitCommandService {
 
     private void publish(UUID unitId, String changeType, OffsetDateTime changedAt) {
         eventPublisher.publishEvent(new OrgUnitChanged(unitId, changeType, changedAt));
+        eventPublisher.publishEvent(new OrgAccessDataChanged(null, changedAt));
     }
 
     private String writeJson(Object value) {

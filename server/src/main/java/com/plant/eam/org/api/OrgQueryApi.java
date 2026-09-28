@@ -26,6 +26,10 @@ public interface OrgQueryApi {
 
     List<UUID> currentPostOrgUnitIds(UUID personId);
 
+    boolean activePost(UUID postId);
+
+    List<String> specialtyCodes(UUID personId);
+
     Optional<String> unitPath(UUID unitId);
 
     List<UUID> unitsInTree(UUID rootId);
