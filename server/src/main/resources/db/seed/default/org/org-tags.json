@@ -1,0 +1,13 @@
+[
+  {"code":"EQUIP_MGMT","name":"设备管理部门","content":{"description":"专业工程师策略、设备管理部部长节点、月报、合规提醒","uniqueOrganization":true,"enabled":true}},
+  {"code":"SAFETY_MGMT","name":"安全管理部门","content":{"description":"作业许可、隐患、承包商、ACT 评级、MOC 较大以上","uniqueOrganization":true,"enabled":true}},
+  {"code":"PRODUCTION_TECH","name":"生产技术部门","content":{"description":"联锁摘除二级会签、MOC 工艺类","uniqueOrganization":true,"enabled":true}},
+  {"code":"ENV_MGMT","name":"环保管理部门","content":{"description":"LDAR 阈值与修复超期","uniqueOrganization":true,"enabled":true}},
+  {"code":"SECURITY_MGMT","name":"综治部门","content":{"description":"门卫、入厂制证、物资放行、废旧物资出厂","uniqueOrganization":true,"enabled":true}},
+  {"code":"SUPPLY","name":"物资供应部门","content":{"description":"备件、仓库","uniqueOrganization":true,"enabled":true}},
+  {"code":"METROLOGY","name":"计量管理","content":{"description":"计量器具送检","uniqueOrganization":true,"enabled":true}},
+  {"code":"IT_CENTER","name":"信息中心","content":{"description":"IT 资产域、系统运维通知","uniqueOrganization":true,"enabled":true}},
+  {"code":"OPS_SUPPORT","name":"运保（电仪维护）","content":{"description":"维修派工默认值（电气、仪表）、停送电联系单","uniqueOrganization":false,"enabled":true}},
+  {"code":"LEADERSHIP","name":"公司领导","content":{"description":"分管副总、生产副总、总经理节点","uniqueOrganization":true,"enabled":true}},
+  {"code":"HR","name":"人力资源部门","content":{"description":"人员离职、资格授权到期的抄送","uniqueOrganization":true,"enabled":true}}
+]

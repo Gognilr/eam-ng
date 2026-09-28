@@ -1,9 +1,9 @@
-package com.plant.eam.authz.api;
+package com.plant.eam.common.security;
 
 import java.util.Optional;
 import java.util.UUID;
 
-/** 由单据模块提供对象的组织范围字段，避免 authz 跨模块读取业务表。 */
+/** Module-provided owner organization lookup used for object-level scope checks. */
 public interface DocScopeApi {
     String docType();
 

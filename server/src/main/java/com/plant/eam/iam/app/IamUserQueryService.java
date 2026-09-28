@@ -1,8 +1,8 @@
 package com.plant.eam.iam.app;
 
 import com.plant.eam.common.CommonErrors;
+import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.UserPrincipal;
-import com.plant.eam.common.web.BizException;
 import com.plant.eam.iam.api.CurrentUser;
 import com.plant.eam.iam.api.CurrentUserApi;
 import com.plant.eam.iam.api.UserQueryApi;
@@ -86,17 +86,15 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
     }
 
     private Optional<UserRef> toUserRef(AccountRef account) {
-        return orgQueryApi
-                .person(account.personId())
-                .map(
-                        person ->
-                                new UserRef(
-                                        account.id(),
-                                        account.personId(),
-                                        person.orgUnitId(),
-                                        account.restrictedOrgId(),
-                                        "ACTIVE".equals(account.accountStatus())
-                                                && "ACTIVE".equals(person.status())));
+        var person = orgQueryApi.person(account.personId());
+        return Optional.of(
+                new UserRef(
+                        account.id(),
+                        account.personId(),
+                        person.orgUnitId(),
+                        account.restrictedOrgId(),
+                        "ACTIVE".equals(account.accountStatus())
+                                && "ACTIVE".equals(person.status())));
     }
 
     private record AccountRef(UUID id, UUID personId, UUID restrictedOrgId, String accountStatus) {}

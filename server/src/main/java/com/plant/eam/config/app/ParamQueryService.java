@@ -1,6 +1,6 @@
 package com.plant.eam.config.app;
 
-import com.plant.eam.common.web.BizException;
+import com.plant.eam.common.api.BizException;
 import com.plant.eam.config.api.ParamApi;
 import com.plant.eam.config.domain.ConfigErrors;
 import org.springframework.jdbc.core.JdbcTemplate;

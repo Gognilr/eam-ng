@@ -3,7 +3,8 @@ package com.plant.eam.file.app;
 import com.plant.eam.authz.api.DataScopeChecker;
 import com.plant.eam.common.CommonErrors;
 import com.plant.eam.common.Ids;
-import com.plant.eam.common.web.BizException;
+import com.plant.eam.common.api.BizException;
+import com.plant.eam.common.api.FileContentApi;
 import com.plant.eam.config.api.ParamApi;
 import com.plant.eam.file.api.FileApi;
 import com.plant.eam.file.api.FileInfo;
@@ -12,6 +13,8 @@ import com.plant.eam.file.domain.FileErrors;
 import com.plant.eam.file.spi.VirusScanner;
 import com.plant.eam.iam.api.CurrentUser;
 import com.plant.eam.iam.api.CurrentUserApi;
+import com.plant.eam.org.spi.OrgPersonAttachmentPort;
+import com.plant.eam.org.spi.OrgQualificationAttachmentPort;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -24,6 +27,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,19 +36,25 @@ import org.apache.tika.Tika;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
-public class FileService implements FileApi {
+public class FileService
+        implements FileApi, OrgQualificationAttachmentPort, OrgPersonAttachmentPort {
 
     private final JdbcTemplate jdbcTemplate;
+    private final NamedParameterJdbcTemplate namedJdbcTemplate;
     private final DataScopeChecker dataScopeChecker;
     private final CurrentUserApi currentUserApi;
     private final ParamApi paramApi;
     private final ObjectProvider<VirusScanner> virusScannerProvider;
     private final Ids ids;
+    private final FileContentApi fileContentCipher;
     private final Clock clock;
     private final Path storageRoot;
     private final Tika tika = new Tika();
@@ -56,14 +66,17 @@ public class FileService implements FileApi {
             ParamApi paramApi,
             ObjectProvider<VirusScanner> virusScannerProvider,
             Ids ids,
+            FileContentApi fileContentCipher,
             Clock clock,
             @Value("${eam.file.storage-root}") String storageRoot) {
         this.jdbcTemplate = jdbcTemplate;
+        this.namedJdbcTemplate = new NamedParameterJdbcTemplate(jdbcTemplate);
         this.dataScopeChecker = dataScopeChecker;
         this.currentUserApi = currentUserApi;
         this.paramApi = paramApi;
         this.virusScannerProvider = virusScannerProvider;
         this.ids = ids;
+        this.fileContentCipher = fileContentCipher;
         this.clock = clock;
         this.storageRoot = Path.of(storageRoot).toAbsolutePath().normalize();
     }
@@ -90,6 +103,7 @@ public class FileService implements FileApi {
             throw new BizException(FileErrors.MEDIA_TYPE_NOT_ALLOWED);
         }
         String extension = extensionFor(mimeType);
+        scanUpload(rule, content, extension);
         byte[] storedContent =
                 mimeType.startsWith("image/")
                         ? compressImage(
@@ -103,7 +117,7 @@ public class FileService implements FileApi {
                         : content;
         String sha256 = sha256(storedContent);
         UUID blobId =
-                findBlob(sha256)
+                findBlob(sha256, rule.encrypt())
                         .orElseGet(
                                 () -> storeBlob(rule, storedContent, sha256, mimeType, extension));
         CurrentUser current = currentUserApi.current();
@@ -174,6 +188,188 @@ public class FileService implements FileApi {
     }
 
     @Override
+    @Transactional
+    public void attach(UUID qualificationId, List<UUID> fileIds) {
+        CurrentUser current = currentUserApi.current();
+        if (!current.permissions().contains("sys:qual:edit")) {
+            throw new AccessDeniedException("无权维护人员资格附件");
+        }
+        for (UUID fileId : new LinkedHashSet<>(fileIds)) {
+            ObjectRef file =
+                    jdbcTemplate
+                            .query(
+                                    "select id, uploader_id, category, status from sys.file_object where id = ? for update",
+                                    (rs, rowNum) ->
+                                            new ObjectRef(
+                                                    rs.getObject("id", UUID.class),
+                                                    rs.getObject("uploader_id", UUID.class),
+                                                    rs.getString("category"),
+                                                    rs.getString("status")),
+                                    fileId)
+                            .stream()
+                            .findFirst()
+                            .orElseThrow(FileService::notFound);
+            if (!current.id().equals(file.uploaderId()) || !"TEMP".equals(file.status())) {
+                throw notFound();
+            }
+            OffsetDateTime now = OffsetDateTime.now(clock);
+            jdbcTemplate.update(
+                    "insert into sys.file_ref (id, created_at, created_by, updated_at, updated_by, version, file_id, doc_type, doc_id, category, sort, removed) values (?, ?, ?, ?, ?, 0, ?, 'ORG_QUAL', ?, ?, 0, false)",
+                    ids.newId(),
+                    now,
+                    current.id(),
+                    now,
+                    current.id(),
+                    fileId,
+                    qualificationId,
+                    file.category());
+            jdbcTemplate.update(
+                    "update sys.file_object set status = 'ACTIVE', updated_at = ?, updated_by = ?, version = version + 1 where id = ?",
+                    now,
+                    current.id(),
+                    fileId);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void replace(UUID personId, UUID photoFileId, UUID signatureSampleFileId) {
+        CurrentUser current = currentUserApi.current();
+        if (!current.permissions().contains("sys:person:edit")) {
+            throw new AccessDeniedException("无权维护人员照片和签名样本");
+        }
+        dataScopeChecker.requireWrite("ORG_PERSON", personId);
+        if (photoFileId != null && photoFileId.equals(signatureSampleFileId)) {
+            throw notFound();
+        }
+
+        List<PersonAttachmentRef> existing =
+                jdbcTemplate.query(
+                        "select id, file_id, category from sys.file_ref where doc_type = 'ORG_PERSON' and doc_id = ? and category in ('PHOTO', 'SIGNATURE') and removed = false for update",
+                        (rs, rowNum) ->
+                                new PersonAttachmentRef(
+                                        rs.getObject("id", UUID.class),
+                                        rs.getObject("file_id", UUID.class),
+                                        rs.getString("category")),
+                        personId);
+        UUID currentPhoto =
+                existing.stream()
+                        .filter(reference -> "PHOTO".equals(reference.category()))
+                        .map(PersonAttachmentRef::fileId)
+                        .findFirst()
+                        .orElse(null);
+        UUID currentSignature =
+                existing.stream()
+                        .filter(reference -> "SIGNATURE".equals(reference.category()))
+                        .map(PersonAttachmentRef::fileId)
+                        .findFirst()
+                        .orElse(null);
+        validateNewPersonAttachment(photoFileId, currentPhoto, "PHOTO", current);
+        validateNewPersonAttachment(signatureSampleFileId, currentSignature, "SIGNATURE", current);
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        for (PersonAttachmentRef reference : existing) {
+            UUID requested =
+                    "PHOTO".equals(reference.category()) ? photoFileId : signatureSampleFileId;
+            if (!reference.fileId().equals(requested)) {
+                jdbcTemplate.update(
+                        "update sys.file_ref set removed = true, updated_at = ?, updated_by = ?, version = version + 1 where id = ? and removed = false",
+                        now,
+                        current.id(),
+                        reference.id());
+            }
+        }
+        attachPersonFileIfChanged(personId, photoFileId, currentPhoto, "PHOTO", current, now);
+        attachPersonFileIfChanged(
+                personId, signatureSampleFileId, currentSignature, "SIGNATURE", current, now);
+    }
+
+    private void validateNewPersonAttachment(
+            UUID fileId, UUID currentFileId, String category, CurrentUser current) {
+        if (fileId == null || fileId.equals(currentFileId)) {
+            return;
+        }
+        ObjectRef file =
+                jdbcTemplate
+                        .query(
+                                "select id, uploader_id, category, status from sys.file_object where id = ? for update",
+                                (rs, rowNum) ->
+                                        new ObjectRef(
+                                                rs.getObject("id", UUID.class),
+                                                rs.getObject("uploader_id", UUID.class),
+                                                rs.getString("category"),
+                                                rs.getString("status")),
+                                fileId)
+                        .stream()
+                        .findFirst()
+                        .orElseThrow(FileService::notFound);
+        if (!current.id().equals(file.uploaderId())
+                || !"TEMP".equals(file.status())
+                || !category.equals(file.category())) {
+            throw notFound();
+        }
+    }
+
+    private void attachPersonFileIfChanged(
+            UUID personId,
+            UUID fileId,
+            UUID currentFileId,
+            String category,
+            CurrentUser current,
+            OffsetDateTime now) {
+        if (fileId == null || fileId.equals(currentFileId)) {
+            return;
+        }
+        jdbcTemplate.update(
+                "insert into sys.file_ref (id, created_at, created_by, updated_at, updated_by, version, file_id, doc_type, doc_id, category, sort, removed) values (?, ?, ?, ?, ?, 0, ?, 'ORG_PERSON', ?, ?, 0, false)",
+                ids.newId(),
+                now,
+                current.id(),
+                now,
+                current.id(),
+                fileId,
+                personId,
+                category);
+        int updated =
+                jdbcTemplate.update(
+                        "update sys.file_object set status = 'ACTIVE', updated_at = ?, updated_by = ?, version = version + 1 where id = ? and status = 'TEMP'",
+                        now,
+                        current.id(),
+                        fileId);
+        if (updated != 1) {
+            throw notFound();
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasAttachment(UUID qualificationId) {
+        Boolean found =
+                jdbcTemplate.queryForObject(
+                        "select exists (select 1 from sys.file_ref where doc_type = 'ORG_QUAL' and doc_id = ? and removed = false)",
+                        Boolean.class,
+                        qualificationId);
+        return Boolean.TRUE.equals(found);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean allTemporaryFilesOwnedByCurrentUser(List<UUID> fileIds) {
+        List<UUID> distinctFileIds = fileIds.stream().distinct().toList();
+        if (distinctFileIds.isEmpty()) {
+            return true;
+        }
+        CurrentUser current = currentUserApi.current();
+        Integer ownedCount =
+                namedJdbcTemplate.queryForObject(
+                        "select count(*) from sys.file_object where id in (:fileIds) and uploader_id = :uploaderId and status = 'TEMP'",
+                        new MapSqlParameterSource("fileIds", distinctFileIds)
+                                .addValue("uploaderId", current.id()),
+                        Integer.class);
+        return ownedCount != null && ownedCount == distinctFileIds.size();
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<FileInfo> forDocument(String docType, UUID docId) {
         dataScopeChecker.requireRead(docType, docId);
@@ -196,7 +392,7 @@ public class FileService implements FileApi {
         CurrentUser current = currentUserApi.current();
         List<FileObject> matches =
                 jdbcTemplate.query(
-                        "select o.id, o.uploader_id, o.original_name, b.mime_type, b.volume_code, b.rel_path, b.thumb_rel_path, r.doc_type, r.doc_id from sys.file_object o join sys.file_blob b on b.id = o.blob_id left join sys.file_ref r on r.file_id = o.id and r.removed = false where o.id = ? and o.status = 'ACTIVE'",
+                        "select o.id, o.uploader_id, o.original_name, b.mime_type, b.volume_code, b.rel_path, b.thumb_rel_path, b.encrypted, r.doc_type, r.doc_id from sys.file_object o join sys.file_blob b on b.id = o.blob_id left join sys.file_ref r on r.file_id = o.id and r.removed = false where o.id = ? and o.status = 'ACTIVE'",
                         (rs, rowNum) ->
                                 new FileObject(
                                         rs.getObject("id", UUID.class),
@@ -206,6 +402,7 @@ public class FileService implements FileApi {
                                         rs.getString("volume_code"),
                                         rs.getString("rel_path"),
                                         rs.getString("thumb_rel_path"),
+                                        rs.getBoolean("encrypted"),
                                         rs.getString("doc_type"),
                                         rs.getObject("doc_id", UUID.class)),
                         fileId);
@@ -239,10 +436,16 @@ public class FileService implements FileApi {
         }
         Path path = safePath(volumeRoot(file.volumeCode()), relative);
         try {
+            byte[] content = Files.readAllBytes(path);
+            if (file.encrypted()) {
+                try {
+                    content = fileContentCipher.decrypt(content);
+                } catch (IllegalStateException exception) {
+                    throw new BizException(FileErrors.FILE_CONTENT_DECRYPTION_FAILED);
+                }
+            }
             return new FilePayload(
-                    Files.readAllBytes(path),
-                    thumbnail ? "image/jpeg" : file.mimeType(),
-                    file.originalName());
+                    content, thumbnail ? "image/jpeg" : file.mimeType(), file.originalName());
         } catch (IOException exception) {
             throw new BizException(FileErrors.CONTENT_NOT_FOUND);
         }
@@ -265,15 +468,15 @@ public class FileService implements FileApi {
         Path path = safePath(root, relative);
         try {
             Files.createDirectories(path.getParent());
-            Files.write(path, content);
-            VirusScanner scanner = virusScannerProvider.getIfAvailable();
-            if (scanner == null
-                    && Boolean.parseBoolean(paramApi.requiredValue("file.av.required"))) {
-                throw new BizException(FileErrors.VIRUS_SCANNER_UNAVAILABLE);
+            byte[] fileContent = content;
+            if (rule.encrypt()) {
+                try {
+                    fileContent = fileContentCipher.encrypt(content);
+                } catch (IllegalStateException exception) {
+                    throw new BizException(FileErrors.FILE_CONTENT_ENCRYPTION_FAILED);
+                }
             }
-            if (scanner != null) {
-                scanner.scan(path);
-            }
+            Files.write(path, fileContent);
             if (rule.thumbnail() && mimeType.startsWith("image/")) {
                 Path relativePath = Path.of(relative);
                 String baseName = relativePath.getFileName().toString();
@@ -295,7 +498,15 @@ public class FileService implements FileApi {
                                     paramApi.requiredInteger("file.thumbnail.max-edge"))
                             .outputFormat("jpg")
                             .toOutputStream(output);
-                    Files.write(thumbnail, output.toByteArray());
+                    byte[] thumbnailContent = output.toByteArray();
+                    if (rule.encrypt()) {
+                        try {
+                            thumbnailContent = fileContentCipher.encrypt(thumbnailContent);
+                        } catch (IllegalStateException exception) {
+                            throw new BizException(FileErrors.FILE_CONTENT_ENCRYPTION_FAILED);
+                        }
+                    }
+                    Files.write(thumbnail, thumbnailContent);
                 }
                 java.awt.image.BufferedImage image =
                         javax.imageio.ImageIO.read(new ByteArrayInputStream(content));
@@ -309,7 +520,7 @@ public class FileService implements FileApi {
         }
         OffsetDateTime now = OffsetDateTime.now(clock);
         jdbcTemplate.update(
-                "insert into sys.file_blob (id, created_at, updated_at, version, sha256, size_bytes, mime_type, volume_code, rel_path, thumb_rel_path, width, height, encrypted, status) values (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, false, 'ACTIVE') on conflict (sha256) do nothing",
+                "insert into sys.file_blob (id, created_at, updated_at, version, sha256, size_bytes, mime_type, volume_code, rel_path, thumb_rel_path, width, height, encrypted, status) values (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE') on conflict (sha256, encrypted) do nothing",
                 id,
                 now,
                 now,
@@ -320,14 +531,43 @@ public class FileService implements FileApi {
                 relative.replace('\\', '/'),
                 thumbnailRelative,
                 width == 0 ? null : width,
-                height == 0 ? null : height);
-        return findBlob(sha256).orElse(id);
+                height == 0 ? null : height,
+                rule.encrypt());
+        return findBlob(sha256, rule.encrypt()).orElse(id);
+    }
+
+    private void scanUpload(CategoryRule rule, byte[] content, String extension) {
+        VirusScanner scanner = virusScannerProvider.getIfAvailable();
+        if (scanner == null) {
+            if (Boolean.parseBoolean(paramApi.requiredValue("file.av.required"))) {
+                throw new BizException(FileErrors.VIRUS_SCANNER_UNAVAILABLE);
+            }
+            return;
+        }
+        Path scanFile = null;
+        try {
+            Path scanDirectory = volumeRoot(rule.volumeCode());
+            Files.createDirectories(scanDirectory);
+            scanFile = Files.createTempFile(scanDirectory, ".eam-scan-", "." + extension);
+            Files.write(scanFile, content);
+            scanner.scan(scanFile);
+        } catch (IOException exception) {
+            throw new BizException(FileErrors.FILE_SAVE_FAILED);
+        } finally {
+            if (scanFile != null) {
+                try {
+                    Files.deleteIfExists(scanFile);
+                } catch (IOException exception) {
+                    throw new BizException(FileErrors.FILE_SAVE_FAILED);
+                }
+            }
+        }
     }
 
     private CategoryRule categoryRule(String category) {
         return jdbcTemplate
                 .query(
-                        "select volume_code, path_pattern, max_size_mb, allowed_types, thumbnail, image_max_edge from sys.file_category_rule where category = ?",
+                        "select volume_code, path_pattern, max_size_mb, allowed_types, thumbnail, encrypt, image_max_edge from sys.file_category_rule where category = ?",
                         (rs, rowNum) ->
                                 new CategoryRule(
                                         rs.getString("volume_code"),
@@ -335,6 +575,7 @@ public class FileService implements FileApi {
                                         rs.getInt("max_size_mb"),
                                         stringArray(rs.getArray("allowed_types")),
                                         rs.getBoolean("thumbnail"),
+                                        rs.getBoolean("encrypt"),
                                         rs.getObject("image_max_edge", Integer.class)),
                         category)
                 .stream()
@@ -363,12 +604,13 @@ public class FileService implements FileApi {
         return path;
     }
 
-    private Optional<UUID> findBlob(String sha256) {
+    private Optional<UUID> findBlob(String sha256, boolean encrypted) {
         return jdbcTemplate
                 .query(
-                        "select id from sys.file_blob where sha256 = ?",
+                        "select id from sys.file_blob where sha256 = ? and encrypted = ?",
                         (rs, rowNum) -> rs.getObject(1, UUID.class),
-                        sha256)
+                        sha256,
+                        encrypted)
                 .stream()
                 .findFirst();
     }
@@ -439,9 +681,12 @@ public class FileService implements FileApi {
             int maxSizeMb,
             List<String> allowedTypes,
             boolean thumbnail,
+            boolean encrypt,
             Integer imageMaxEdge) {}
 
     private record ObjectRef(UUID id, UUID uploaderId, String category, String status) {}
+
+    private record PersonAttachmentRef(UUID id, UUID fileId, String category) {}
 
     private record FileObject(
             UUID id,
@@ -451,6 +696,7 @@ public class FileService implements FileApi {
             String volumeCode,
             String relativePath,
             String thumbnailPath,
+            boolean encrypted,
             String docType,
             UUID docId) {}
 }

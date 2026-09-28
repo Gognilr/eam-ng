@@ -1,9 +1,10 @@
-package com.plant.eam.common.web;
+package com.plant.eam.common.api;
 
 import com.plant.eam.common.ErrorCode;
 import java.text.MessageFormat;
 import org.springframework.http.HttpStatus;
 
+/** Carries a stable business error across module APIs to the common HTTP advice. */
 public final class BizException extends RuntimeException {
 
     private final ErrorCode errorCode;

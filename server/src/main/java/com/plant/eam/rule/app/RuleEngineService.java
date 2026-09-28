@@ -1,6 +1,6 @@
 package com.plant.eam.rule.app;
 
-import com.plant.eam.common.web.BizException;
+import com.plant.eam.common.api.BizException;
 import com.plant.eam.rule.api.Decision;
 import com.plant.eam.rule.api.Facts;
 import com.plant.eam.rule.api.RuleEngine;

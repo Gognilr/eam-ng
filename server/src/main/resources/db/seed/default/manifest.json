@@ -4,7 +4,8 @@
     "config": 1,
     "approval": 1,
     "rule": 1,
-    "file": 2,
-    "lifecycle": 1
+    "file": 4,
+    "lifecycle": 1,
+    "org": 60
   }
 }

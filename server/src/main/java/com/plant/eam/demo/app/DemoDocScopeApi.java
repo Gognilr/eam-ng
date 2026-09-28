@@ -1,6 +1,6 @@
 package com.plant.eam.demo.app;
 
-import com.plant.eam.authz.api.DocScopeApi;
+import com.plant.eam.common.security.DocScopeApi;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;

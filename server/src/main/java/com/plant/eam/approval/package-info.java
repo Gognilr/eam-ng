@@ -2,7 +2,7 @@
         displayName = "审批",
         allowedDependencies = {
             "common",
-            "common::web",
+            "common::api",
             "lifecycle::api",
             "rule::api",
             "authz::api",

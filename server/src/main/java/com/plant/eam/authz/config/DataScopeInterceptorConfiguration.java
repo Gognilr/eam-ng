@@ -1,8 +1,8 @@
 package com.plant.eam.authz.config;
 
-import com.plant.eam.authz.api.ScopeFilter;
 import com.plant.eam.authz.api.UserScopeApi;
 import com.plant.eam.common.security.DataScope;
+import com.plant.eam.common.security.ScopeFilter;
 import com.plant.eam.iam.api.CurrentUserApi;
 import java.lang.reflect.Method;
 import org.aopalliance.intercept.MethodInterceptor;
@@ -58,7 +58,7 @@ public class DataScopeInterceptorConfiguration {
                                     .scopeOf(
                                             currentUserApi.getObject().current().id(),
                                             dataScope.docType(),
-                                            false);
+                                            dataScope.writeAccess());
                     return ((ProxyMethodInvocation) invocation).invocableClone(arguments).proceed();
                 };
         return new DefaultPointcutAdvisor(pointcut, advice);

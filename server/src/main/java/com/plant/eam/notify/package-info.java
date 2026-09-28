@@ -2,7 +2,7 @@
         displayName = "通知",
         allowedDependencies = {
             "common",
-            "common::web",
+            "common::api",
             "org::api",
             "iam::api",
             "authz::api",

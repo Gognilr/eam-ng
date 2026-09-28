@@ -4,11 +4,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-final class MasterKeyLoader {
+public final class MasterKeyLoader {
 
     private MasterKeyLoader() {}
 
-    static byte[] load(Path path) {
+    public static byte[] load(Path path) {
         final byte[] key;
         try {
             key = Files.readAllBytes(path);

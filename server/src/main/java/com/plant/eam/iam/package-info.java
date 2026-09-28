@@ -2,8 +2,8 @@
         displayName = "身份与账号",
         allowedDependencies = {
             "common",
+            "common::api",
             "common::module",
-            "common::web",
             "common::security",
             "org::api",
             "config::api",

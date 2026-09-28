@@ -1,7 +1,7 @@
 package com.plant.eam.notify.web;
 
 import com.plant.eam.common.CommonErrors;
-import com.plant.eam.common.web.BizException;
+import com.plant.eam.common.api.BizException;
 import com.plant.eam.iam.api.CurrentUserApi;
 import com.plant.eam.notify.api.NotifyApi;
 import com.plant.eam.notify.api.NotifyMessage;

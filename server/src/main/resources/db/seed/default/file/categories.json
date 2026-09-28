@@ -1,3 +1,5 @@
 [
-  {"code":"PHOTO","name":"照片","content":{"volumeCode":"LOCAL","pathPattern":"{yyyy}/{MM}/{blobId}.{ext}","maxSizeMb":20,"allowedTypes":["image/jpeg","image/png","image/webp"],"thumbnail":true,"encrypt":false,"imageMaxEdge":1920}}
+  {"code":"PHOTO","name":"照片","content":{"volumeCode":"LOCAL","pathPattern":"{yyyy}/{MM}/{blobId}.{ext}","maxSizeMb":20,"allowedTypes":["image/jpeg","image/png","image/webp"],"thumbnail":true,"encrypt":false,"imageMaxEdge":1920}},
+  {"code":"SIGNATURE","name":"签名样本","content":{"volumeCode":"LOCAL","pathPattern":"{yyyy}/{MM}/{blobId}.{ext}","maxSizeMb":20,"allowedTypes":["image/jpeg","image/png","image/webp"],"thumbnail":true,"encrypt":false,"imageMaxEdge":1920}},
+  {"code":"QUALIFICATION","name":"资格证明","content":{"volumeCode":"LOCAL","pathPattern":"{yyyy}/{MM}/{blobId}.{ext}","maxSizeMb":20,"allowedTypes":["application/pdf","image/jpeg","image/png"],"thumbnail":false,"encrypt":true}}
 ]

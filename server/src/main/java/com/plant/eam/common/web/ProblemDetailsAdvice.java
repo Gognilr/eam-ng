@@ -1,6 +1,7 @@
 package com.plant.eam.common.web;
 
 import com.plant.eam.common.CommonErrors;
+import com.plant.eam.common.api.BizException;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;

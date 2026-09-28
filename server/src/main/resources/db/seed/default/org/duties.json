@@ -1,0 +1,21 @@
+[
+  {"code":"GM","name":"总经理","content":{"rank":100,"enabled":true}},
+  {"code":"VGM_PROD","name":"生产副总经理","content":{"rank":90,"enabled":true}},
+  {"code":"VGM_EQUIP","name":"分管设备副总经理","content":{"rank":90,"enabled":true}},
+  {"code":"VGM_SAFETY","name":"分管安全副总经理（安全总监）","content":{"rank":90,"enabled":true}},
+  {"code":"VGM","name":"其他副总经理","content":{"rank":90,"enabled":true}},
+  {"code":"CHIEF_ENGINEER","name":"总工程师","content":{"rank":90,"enabled":true}},
+  {"code":"DEPT_HEAD","name":"部门负责人（部长）","content":{"rank":70,"enabled":true}},
+  {"code":"DEPT_DEPUTY","name":"部门副职","content":{"rank":65,"enabled":true}},
+  {"code":"WORKSHOP_DIRECTOR","name":"车间主任","content":{"rank":60,"enabled":true}},
+  {"code":"WORKSHOP_DEPUTY","name":"车间副主任","content":{"rank":55,"enabled":true}},
+  {"code":"ENGINEER","name":"专业工程师","content":{"rank":40,"enabled":true}},
+  {"code":"WS_EQUIP_OFFICER","name":"车间设备员","content":{"rank":30,"enabled":true}},
+  {"code":"WS_SAFETY_OFFICER","name":"车间安全员","content":{"rank":30,"enabled":true}},
+  {"code":"WS_TECHNICIAN","name":"车间技术员","content":{"rank":30,"enabled":true}},
+  {"code":"STAFF","name":"管理人员","content":{"rank":20,"enabled":true}},
+  {"code":"TEAM_LEADER","name":"班长","content":{"rank":20,"enabled":true}},
+  {"code":"OPERATOR","name":"操作工","content":{"rank":10,"enabled":true}},
+  {"code":"MAINT_WORKER","name":"维修工","content":{"rank":10,"enabled":true}},
+  {"code":"GUARD","name":"门卫","content":{"rank":10,"enabled":true}}
+]

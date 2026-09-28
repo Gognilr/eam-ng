@@ -2,11 +2,12 @@
         displayName = "文件",
         allowedDependencies = {
             "common",
-            "common::web",
+            "common::api",
             "lifecycle::api",
             "authz::api",
             "audit::api",
             "config::api",
-            "iam::api"
+            "iam::api",
+            "org::spi"
         })
 package com.plant.eam.file;

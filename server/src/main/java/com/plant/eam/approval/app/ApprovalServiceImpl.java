@@ -16,7 +16,7 @@ import com.plant.eam.audit.api.AuditCommand;
 import com.plant.eam.authz.api.ParticipantApi;
 import com.plant.eam.common.CommonErrors;
 import com.plant.eam.common.Ids;
-import com.plant.eam.common.web.BizException;
+import com.plant.eam.common.api.BizException;
 import com.plant.eam.iam.api.CurrentUser;
 import com.plant.eam.iam.api.CurrentUserApi;
 import com.plant.eam.notify.api.NotifyApi;

@@ -83,7 +83,8 @@ class DefaultFileSeedRunner implements ApplicationRunner {
                                         "varchar", allowedTypes.toArray(String[]::new)));
                         statement.setBoolean(9, content.path("thumbnail").asBoolean());
                         statement.setBoolean(10, content.path("encrypt").asBoolean());
-                        if (content.path("imageMaxEdge").isNull()) {
+                        if (content.path("imageMaxEdge").isMissingNode()
+                                || content.path("imageMaxEdge").isNull()) {
                             statement.setNull(11, java.sql.Types.INTEGER);
                         } else {
                             statement.setInt(11, content.path("imageMaxEdge").asInt());

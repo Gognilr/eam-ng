@@ -2,8 +2,8 @@
         displayName = "权限与数据范围",
         allowedDependencies = {
             "common",
+            "common::api",
             "common::module",
-            "common::web",
             "common::security",
             "iam::api",
             "org::api"

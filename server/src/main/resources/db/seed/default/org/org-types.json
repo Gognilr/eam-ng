@@ -1,0 +1,9 @@
+[
+  {"code":"COMPANY","name":"公司","content":{"description":"组织树的根","sort":0,"enabled":true}},
+  {"code":"LEADERSHIP","name":"公司领导","content":{"description":"放置公司领导岗位的虚拟组织","sort":1,"enabled":true}},
+  {"code":"DEPARTMENT","name":"职能部门","content":{"description":"公司职能管理部门","sort":2,"enabled":true}},
+  {"code":"WORKSHOP","name":"生产车间","content":{"description":"属地单位；规则中的属地车间按此类型向上查找","sort":3,"enabled":true}},
+  {"code":"SERVICE_UNIT","name":"驻厂服务单位","content":{"description":"驻厂服务单位，例如运保单位","sort":4,"enabled":true}},
+  {"code":"CENTER","name":"中心","content":{"description":"计量、信息、质检等中心","sort":5,"enabled":true}},
+  {"code":"TEAM","name":"班组","content":{"description":"车间或服务单位下的班组","sort":6,"enabled":true}}
+]

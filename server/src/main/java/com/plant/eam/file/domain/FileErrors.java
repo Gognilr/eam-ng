@@ -15,7 +15,9 @@ public enum FileErrors implements ErrorCode {
     CATEGORY_NOT_CONFIGURED("FILE-009", "文件分类未配置", HttpStatus.UNPROCESSABLE_ENTITY),
     STORAGE_PATH_INVALID("FILE-010", "文件卷路径不在当前存储根目录内", HttpStatus.INTERNAL_SERVER_ERROR),
     RELATIVE_PATH_INVALID("FILE-011", "文件路径无效", HttpStatus.BAD_REQUEST),
-    IMAGE_PROCESSING_FAILED("FILE-012", "图片内容无法压缩处理", HttpStatus.UNPROCESSABLE_ENTITY);
+    IMAGE_PROCESSING_FAILED("FILE-012", "图片内容无法压缩处理", HttpStatus.UNPROCESSABLE_ENTITY),
+    FILE_CONTENT_ENCRYPTION_FAILED("FILE-013", "文件内容加密失败", HttpStatus.INTERNAL_SERVER_ERROR),
+    FILE_CONTENT_DECRYPTION_FAILED("FILE-014", "文件内容解密失败", HttpStatus.INTERNAL_SERVER_ERROR);
 
     private final String code;
     private final String message;

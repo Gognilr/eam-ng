@@ -11,4 +11,6 @@ public @interface DataScope {
     String docType();
 
     String alias() default "t";
+
+    boolean writeAccess() default false;
 }

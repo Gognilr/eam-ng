@@ -1,7 +1,7 @@
 package com.plant.eam.lifecycle.app;
 
 import com.plant.eam.common.CommonErrors;
-import com.plant.eam.common.web.BizException;
+import com.plant.eam.common.api.BizException;
 import com.plant.eam.lifecycle.api.ActionInfo;
 import com.plant.eam.lifecycle.api.StateLogApi;
 import com.plant.eam.lifecycle.api.StateLogEntry;

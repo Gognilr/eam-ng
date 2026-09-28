@@ -3,7 +3,7 @@ package com.plant.eam.iam.app;
 import com.plant.eam.audit.api.AuditApi;
 import com.plant.eam.audit.api.AuditCommand;
 import com.plant.eam.common.CommonErrors;
-import com.plant.eam.common.web.BizException;
+import com.plant.eam.common.api.BizException;
 import com.plant.eam.iam.api.CurrentUserApi;
 import com.plant.eam.iam.domain.IamErrors;
 import java.time.Clock;

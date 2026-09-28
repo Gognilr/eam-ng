@@ -1,6 +1,6 @@
 package com.plant.eam.iam.app;
 
-import com.plant.eam.common.web.BizException;
+import com.plant.eam.common.api.BizException;
 import com.plant.eam.config.api.ParamApi;
 import com.plant.eam.iam.domain.IamErrors;
 import java.time.Clock;

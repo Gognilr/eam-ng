@@ -2,7 +2,7 @@
         displayName = "行走骨架示例",
         allowedDependencies = {
             "common",
-            "common::web",
+            "common::api",
             "common::security",
             "iam::api",
             "org::api",

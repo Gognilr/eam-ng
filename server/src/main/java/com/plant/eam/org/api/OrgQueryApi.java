@@ -6,7 +6,21 @@ import java.util.UUID;
 
 /** 组织与人员的只读查询接口。 */
 public interface OrgQueryApi {
-    Optional<PersonRef> person(UUID personId);
+    OrgUnitRef unit(UUID id);
+
+    boolean isUnder(UUID unitId, UUID ancestorId);
+
+    boolean hasTag(UUID unitId, String tagCode);
+
+    boolean hasType(UUID unitId, String typeCode);
+
+    java.util.Optional<OrgUnitRef> nearestWithType(UUID unitId, String typeCode);
+
+    List<PersonRef> personsWithDuty(UUID unitId, String dutyCode);
+
+    List<PersonRef> specialtyEngineers(String specialtyCode, UUID deptTagOrgId);
+
+    PersonRef person(UUID personId);
 
     List<UUID> currentPostIds(UUID personId);
 

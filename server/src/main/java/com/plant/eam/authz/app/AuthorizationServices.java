@@ -1,16 +1,16 @@
 package com.plant.eam.authz.app;
 
 import com.plant.eam.authz.api.DataScopeChecker;
-import com.plant.eam.authz.api.DocScopeApi;
 import com.plant.eam.authz.api.ParticipantApi;
 import com.plant.eam.authz.api.PermissionApi;
 import com.plant.eam.authz.api.PermissionDef;
-import com.plant.eam.authz.api.ScopeFilter;
 import com.plant.eam.authz.api.UserScopeApi;
 import com.plant.eam.authz.domain.AuthzErrors;
 import com.plant.eam.common.CommonErrors;
+import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.AuthorityProvider;
-import com.plant.eam.common.web.BizException;
+import com.plant.eam.common.security.DocScopeApi;
+import com.plant.eam.common.security.ScopeFilter;
 import com.plant.eam.iam.api.CurrentUserApi;
 import com.plant.eam.iam.api.UserQueryApi;
 import com.plant.eam.iam.api.UserRef;
@@ -180,8 +180,7 @@ class AuthorizationServices
                         .filter(provider -> provider.docType().equals(docType))
                         .findFirst()
                         .flatMap(provider -> provider.ownerOrgId(docId));
-        if (ownerOrg.isEmpty()
-                || (!filter.allOrganizations() && !filter.orgIds().contains(ownerOrg.get()))) {
+        if (ownerOrg.isEmpty() || !filter.includes(ownerOrg.get())) {
             throw notFound();
         }
     }
