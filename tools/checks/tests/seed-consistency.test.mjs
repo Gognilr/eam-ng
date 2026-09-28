@@ -18,10 +18,19 @@ const RULE_SCHEMA = JSON.stringify({
 
 const ruleSet = (rows) => JSON.stringify([{ code: 'DEMO_FLOW', content: { hitPolicy: 'FIRST', rows } }]);
 const FALLBACK = { seq: 2, condition: { always: true }, outputs: { flowCode: 'DEMO_STD' } };
+const baseRuleType = [
+  'package com.plant.eam.demo;',
+  'class DemoRuleModule {',
+  '  Object rule = new ModuleRuleSetTypeDef("DEMO_FLOW", "示例", null, List.of(),',
+  '      List.of(new ModuleRuleOutputDef("flowCode", "审批流", RuleOutputType.FLOW_CODE, true, null, false, null)),',
+  '      Set.of(), RuleHitPolicy.FIRST, "demo");',
+  '}',
+].join('\n');
 const good = {
   [`${SEED_DIR}/manifest.json`]: JSON.stringify({ seedVersion: '0.1.0', counts: { rule: 1 } }),
   [`${SEED_DIR}/rule/DEMO_FLOW.json`]: ruleSet([{ seq: 1, condition: { fact: 'amount', op: 'GE', value: 1 }, outputs: {} }, FALLBACK]),
   [`${SCHEMA_DIR}/rule.schema.json`]: RULE_SCHEMA,
+  [`${JAVA_MAIN}/demo/DemoModule.java`]: baseRuleType,
 };
 
 test('没有默认配置包时通过并提示尚未建立配置包', () => {
@@ -38,6 +47,63 @@ test('格式、manifest、Schema、兜底行都正确时通过', () => {
 test('缺少兜底行', () => {
   const r = run(makeRepo({ ...good, [`${SEED_DIR}/rule/DEMO_FLOW.json`]: ruleSet([{ seq: 1, condition: { fact: 'x', op: 'EQ', value: 1 }, outputs: {} }]) }));
   assert.match(messages(r).join('\n'), /最后一行不是兜底行/);
+});
+
+test('规则集输出类型、多值声明、未声明键和兜底必填项必须一致', () => {
+  const metadata = baseRuleType.replace(
+    'new ModuleRuleOutputDef("flowCode", "审批流", RuleOutputType.FLOW_CODE, true, null, false, null)',
+    'new ModuleRuleOutputDef("flowCode", "审批流", RuleOutputType.FLOW_CODE, true, null, false, null), new ModuleRuleOutputDef("reviewers", "审批人", RuleOutputType.PERSON, false, null, true, null)',
+  );
+  const seed = ruleSet([
+    { seq: 1, condition: { fact: 'x', op: 'EQ', value: 1 }, outputs: { flowCode: 42, reviewers: 'person-id', unknown: 'value' } },
+    { seq: 2, condition: { always: true }, outputs: {} },
+  ]);
+  const r = run(makeRepo({
+    ...good,
+    [`${JAVA_MAIN}/demo/DemoModule.java`]: metadata,
+    [`${SEED_DIR}/rule/DEMO_FLOW.json`]: seed,
+  }));
+  const output = messages(r).join('\n');
+  assert.match(output, /输出 flowCode 与声明类型 FLOW_CODE 不符/);
+  assert.match(output, /输出 reviewers 与声明类型 PERSON 不符/);
+  assert.match(output, /输出键 unknown 未在规则集类型中声明/);
+  assert.match(output, /兜底行缺少必填输出 flowCode/);
+});
+
+test('多值规则输出必须是符合声明元素类型的数组', () => {
+  const metadata = baseRuleType.replace(
+    'new ModuleRuleOutputDef("flowCode", "审批流", RuleOutputType.FLOW_CODE, true, null, false, null)',
+    'new ModuleRuleOutputDef("flowCode", "审批流", RuleOutputType.FLOW_CODE, true, null, true, null)',
+  );
+  const seed = ruleSet([
+    { seq: 1, condition: { fact: 'x', op: 'EQ', value: 1 }, outputs: {} },
+    { seq: 2, condition: { always: true }, outputs: { flowCode: ['DEMO_STD', 3] } },
+  ]);
+  const r = run(makeRepo({
+    ...good,
+    [`${JAVA_MAIN}/demo/DemoModule.java`]: metadata,
+    [`${SEED_DIR}/rule/DEMO_FLOW.json`]: seed,
+  }));
+  assert.match(messages(r).join('\n'), /输出 flowCode 与声明类型 FLOW_CODE 不符/);
+});
+
+test('JSON 和 APPROVER_SPEC 输出在契约补齐前保持 fail-closed', () => {
+  for (const [outputType, expected] of [
+    ['JSON', /没有可验证的 JSON Schema（Q-107）/],
+    ['APPROVER_SPEC', /结构尚未明确（Q-110）/],
+  ]) {
+    const metadata = baseRuleType.replace('RuleOutputType.FLOW_CODE', `RuleOutputType.${outputType}`);
+    const seed = ruleSet([
+      { seq: 1, condition: { fact: 'x', op: 'EQ', value: 1 }, outputs: { flowCode: { example: true } } },
+      { seq: 2, condition: { always: true }, outputs: { flowCode: { example: true } } },
+    ]);
+    const r = run(makeRepo({
+      ...good,
+      [`${JAVA_MAIN}/demo/DemoModule.java`]: metadata,
+      [`${SEED_DIR}/rule/DEMO_FLOW.json`]: seed,
+    }));
+    assert.match(messages(r).join('\n'), expected);
+  }
 });
 
 test('manifest 条目数不符、版本号格式错误', () => {

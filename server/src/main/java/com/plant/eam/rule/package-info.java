@@ -7,6 +7,9 @@
             "common::security",
             "org::api",
             "config::api",
-            "config::spi"
+            "config::spi",
+            "authz::api",
+            "audit::api",
+            "iam::api"
         })
 package com.plant.eam.rule;

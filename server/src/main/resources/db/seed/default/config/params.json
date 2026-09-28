@@ -1,3 +1,4 @@
 [
-  {"code":"file.av.required","name":"病毒扫描是否必需","content":{"moduleCode":"file","valueType":"BOOLEAN","value":"false","description":"P3 3.2；dev/test 使用可替换扫描适配器"}}
+  {"code":"file.av.required","name":"病毒扫描是否必需","content":{"moduleCode":"file","valueType":"BOOLEAN","value":"false","description":"P3 3.2；dev/test 使用可替换扫描适配器"}},
+  {"code":"rule.batch-simulation-lookback-months","name":"规则批量试算历史时间窗（月）","content":{"moduleCode":"rule","valueType":"INTEGER","value":"12","description":"P2 1.5；规则批量试算历史单据时间窗"}}
 ]

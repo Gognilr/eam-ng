@@ -76,7 +76,8 @@ export const RULES = [
     },
   },
   { id: 'dict-ref', title: '引用的字典类型、builtin 字典项不存在', run: checkDictionaryReferences },
-  { id: 'rule-output-type', title: '规则集输出字段类型与规则集类型定义不符；引用的流程、组织类型、标签、职务、资格类型不存在', pending: 'WP-1.7' },
+  { id: 'rule-output-type', title: '规则集输出键、字段类型、多值声明和兜底必填值与规则集类型定义不符', run: checkRuleOutputTypes },
+  { id: 'rule-output-ref', title: '规则输出引用的审批流、组织类型、标签、职务和资格目录项不存在', pending: 'WP-1.9' },
   { id: 'flow-ref', title: '审批流引用了不存在的组织类型、标签、职务、资格类型；没有兜底审批人', pending: 'WP-1.9' },
   { id: 'notify-event', title: '通知规则的事件编码不在模块清单声明的事件中', pending: 'WP-1.11' },
   { id: 'number-rule', title: '需要编号的单据类型没有编码规则', run: checkNumberRules },
@@ -250,6 +251,101 @@ function checkDictionaryReferences(seed, ctx) {
   return errors;
 }
 
+function checkRuleOutputTypes(seed, ctx) {
+  const errors = [];
+  const types = new Map();
+  const sourceFiles = ctx.files().filter(
+    (file) => file.startsWith('server/src/main/java/com/plant/eam/') && file.endsWith('.java'),
+  );
+  for (const file of sourceFiles) {
+    const source = ctx.read(file);
+    for (const call of javaCalls(source, 'ModuleRuleSetTypeDef')) {
+      const code = javaString(call.args[0]);
+      if (!code) continue;
+      const outputs = javaCalls(call.args[4] ?? '', 'ModuleRuleOutputDef').map((output) => ({
+        key: javaString(output.args[0]),
+        type: javaEnum(output.args[2], 'RuleOutputType'),
+        required: javaBoolean(output.args[3]),
+        multiple: javaBoolean(output.args[5]),
+      })).filter((output) => output.key);
+      types.set(code, { outputs, file, line: lineOf(source, call.index) });
+    }
+  }
+
+  for (const item of items(seed, 'rule')) {
+    const type = types.get(item.code);
+    if (!type) {
+      errors.push(err(item.file, 0, `规则集 ${item.code} 未在模块清单声明类型`));
+      continue;
+    }
+    const outputsByKey = new Map(type.outputs.map((output) => [output.key, output]));
+    const rows = item.content?.rows;
+    if (!Array.isArray(rows)) continue;
+    rows.forEach((row, index) => {
+      const values = row?.outputs;
+      if (!values || typeof values !== 'object' || Array.isArray(values)) {
+        errors.push(err(item.file, 0, `规则集 ${item.code} 第 ${index + 1} 行输出必须是对象`));
+        return;
+      }
+      for (const key of Object.keys(values)) {
+        const definition = outputsByKey.get(key);
+        if (!definition) {
+          errors.push(err(item.file, 0, `规则集 ${item.code} 第 ${index + 1} 行输出键 ${key} 未在规则集类型中声明`));
+          continue;
+        }
+        const value = values[key];
+        const valid = definition.multiple
+          ? Array.isArray(value) && value.every((entry) => matchesRuleOutputType(definition.type, entry))
+          : matchesRuleOutputType(definition.type, value);
+        if (!valid) {
+          let reason;
+          if (definition.type === 'JSON') reason = '没有可验证的 JSON Schema（Q-107）';
+          else if (definition.type === 'APPROVER_SPEC') reason = '结构尚未明确（Q-110）';
+          else reason = `与声明类型 ${definition.type ?? '未知'} 不符`;
+          errors.push(err(item.file, 0, `规则集 ${item.code} 第 ${index + 1} 行输出 ${key} ${reason}`));
+        }
+      }
+
+      const isFallback = JSON.stringify(row?.condition) === JSON.stringify({ always: true });
+      if (isFallback) {
+        for (const output of type.outputs) {
+          if (output.required && !Object.hasOwn(values, output.key)) {
+            errors.push(err(item.file, 0, `规则集 ${item.code} 兜底行缺少必填输出 ${output.key}`));
+          }
+        }
+      }
+    });
+  }
+  return errors;
+}
+
+function matchesRuleOutputType(type, value) {
+  if (value == null) return false;
+  switch (type) {
+    case 'STRING':
+    case 'DICT':
+    case 'ORG':
+    case 'PERSON':
+    case 'ROLE':
+    case 'FLOW_CODE':
+    case 'TEXT':
+      return typeof value === 'string';
+    case 'NUMBER':
+    case 'MONEY':
+      return typeof value === 'number' && Number.isFinite(value);
+    case 'INTEGER':
+    case 'DURATION_MIN':
+      return typeof value === 'number' && Number.isInteger(value);
+    case 'BOOLEAN':
+      return typeof value === 'boolean';
+    case 'APPROVER_SPEC':
+    case 'JSON':
+      return false;
+    default:
+      return false;
+  }
+}
+
 function checkNumberRules(seed, ctx) {
   const rules = new Set(
     items(seed, 'config')
@@ -402,6 +498,15 @@ function javaString(argument) {
   } catch {
     return null;
   }
+}
+
+function javaEnum(argument, enumName) {
+  const match = argument?.trim().match(new RegExp(`(?:${enumName}\\.)?([A-Z][A-Z0-9_]*)$`));
+  return match?.[1] ?? null;
+}
+
+function javaBoolean(argument) {
+  return argument?.trim() === 'true';
 }
 
 if (isMain(import.meta.url)) await cli({ name, run });

@@ -2,7 +2,6 @@ package com.plant.eam.rule.app;
 
 import com.plant.eam.common.Ids;
 import com.plant.eam.common.api.BizException;
-import com.plant.eam.common.module.EamModule;
 import com.plant.eam.common.module.ModuleRuleOutputDef;
 import com.plant.eam.common.module.ModuleRuleSetTypeDef;
 import com.plant.eam.common.module.RuleHitPolicy;
@@ -24,7 +23,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -44,7 +42,7 @@ class RuleConfigContributor implements ConfigContributor {
     private final ObjectMapper objectMapper;
     private final Ids ids;
     private final Clock clock;
-    private final Map<String, ModuleRuleSetTypeDef> types;
+    private final RuleSetTypeCatalog typeCatalog;
     private final RuleSetValidator ruleSetValidator = new RuleSetValidator();
 
     RuleConfigContributor(
@@ -52,20 +50,12 @@ class RuleConfigContributor implements ConfigContributor {
             ObjectMapper objectMapper,
             Ids ids,
             Clock clock,
-            List<EamModule> modules) {
+            RuleSetTypeCatalog typeCatalog) {
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
         this.ids = ids;
         this.clock = clock;
-        Map<String, ModuleRuleSetTypeDef> registered = new TreeMap<>();
-        for (EamModule module : modules) {
-            for (ModuleRuleSetTypeDef type : module.ruleSetTypes()) {
-                if (registered.putIfAbsent(type.code(), type) != null) {
-                    throw new IllegalStateException("规则集类型编码重复：" + type.code());
-                }
-            }
-        }
-        this.types = Map.copyOf(registered);
+        this.typeCatalog = typeCatalog;
     }
 
     @Override
@@ -82,7 +72,8 @@ class RuleConfigContributor implements ConfigContributor {
                         (rs, rowNum) -> rs.getString("type_code"));
         List<ConfigItem> result = new ArrayList<>();
         for (String code : codes) {
-            if (!types.containsKey(code) || !scope.includes(code)) {
+            if (typeCatalog.all().stream().noneMatch(type -> type.code().equals(code))
+                    || !scope.includes(code)) {
                 continue;
             }
             RuleSetState state = state(code);
@@ -216,7 +207,7 @@ class RuleConfigContributor implements ConfigContributor {
         VersionHeader version = versions.getFirst();
         List<Map<String, Object>> rows =
                 jdbcTemplate.query(
-                        "select seq, name, condition::text, outputs::text, enabled, remark from sys.rule_row where version_id = ? order by seq",
+                        "select seq, name, condition::text, outputs::text, enabled, remark from sys.rule_row where version_id = ? and deleted_at is null order by seq",
                         (rs, rowNum) -> {
                             Map<String, Object> row = new LinkedHashMap<>();
                             row.put("seq", rs.getInt("seq"));
@@ -246,12 +237,12 @@ class RuleConfigContributor implements ConfigContributor {
                 .orElse(null);
     }
 
-    private ModuleRuleSetTypeDef requireRegisteredType(String code) {
-        ModuleRuleSetTypeDef type = types.get(code);
-        if (type == null) {
+    private com.plant.eam.common.module.ModuleRuleSetTypeDef requireRegisteredType(String code) {
+        try {
+            return typeCatalog.require(code);
+        } catch (BizException exception) {
             throw invalid("规则集类型未由模块声明：" + code);
         }
-        return type;
     }
 
     private RuleDefinition validate(ConfigItem item, ModuleRuleSetTypeDef type) {

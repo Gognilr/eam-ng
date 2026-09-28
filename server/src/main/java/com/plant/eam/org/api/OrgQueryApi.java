@@ -8,11 +8,15 @@ import java.util.UUID;
 public interface OrgQueryApi {
     OrgUnitRef unit(UUID id);
 
+    java.util.Optional<OrgUnitRef> unitByCode(String code);
+
     boolean isUnder(UUID unitId, UUID ancestorId);
 
     boolean hasTag(UUID unitId, String tagCode);
 
     boolean hasType(UUID unitId, String typeCode);
+
+    boolean hasDuty(UUID personId, String dutyCode);
 
     java.util.Optional<OrgUnitRef> nearestWithType(UUID unitId, String typeCode);
 

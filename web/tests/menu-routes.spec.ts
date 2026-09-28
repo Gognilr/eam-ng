@@ -8,6 +8,7 @@ describe("server menu route registration", () => {
       "demo-request-create",
       "demo-request-detail",
     ]);
+    expect(routesForMenuPath("/rule/sets").map((route) => route.name)).toEqual(["rule-sets"]);
   });
 
   it("does not register unknown or empty server route paths", () => {

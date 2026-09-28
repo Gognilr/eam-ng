@@ -9,6 +9,7 @@ import { demoRequestRoutes } from "@/modules/demo/routes";
 import { approvalRoutes } from "@/modules/approval/routes";
 import { notifyRoutes } from "@/modules/notify/routes";
 import { attrRoutes } from "@/modules/attr/routes";
+import { ruleRoutes } from "@/modules/rule/routes";
 
 type AuthMenuItem = NonNullable<components["schemas"]["CurrentUser"]["menus"]>[number];
 
@@ -47,6 +48,7 @@ const routeSets: Record<string, RouteRecordRaw[]> = {
   "/approval/todo": approvalRoutes,
   "/notify/messages": notifyRoutes,
   "/attr/templates": attrRoutes,
+  "/rule/sets": ruleRoutes,
 };
 const removeMenuRoutes: Array<() => void> = [];
 let registeredMenuKey = "";

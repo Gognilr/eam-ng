@@ -3,6 +3,7 @@ package com.plant.eam.demo.scenario;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.plant.eam.demo.web.DemoRequestController;
+import com.plant.eam.rule.spi.RuleSetTypeContributor;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -21,6 +22,20 @@ class AC_DEMO_001_ProfileIsolationTest {
                 .run(context -> assertThat(context).doesNotHaveBean(DemoRequestController.class));
     }
 
+    @Test
+    @DisplayName("AC-DEMO-001 示例规则类型仅在 dev、test 环境登记")
+    void demoRuleTypeIsNotRegisteredInProduction() {
+        new ApplicationContextRunner()
+                .withInitializer(context -> context.getEnvironment().setActiveProfiles("prod"))
+                .withUserConfiguration(DemoRuleTypeScan.class)
+                .run(context -> assertThat(context).doesNotHaveBean(RuleSetTypeContributor.class));
+
+        new ApplicationContextRunner()
+                .withInitializer(context -> context.getEnvironment().setActiveProfiles("test"))
+                .withUserConfiguration(DemoRuleTypeScan.class)
+                .run(context -> assertThat(context).hasSingleBean(RuleSetTypeContributor.class));
+    }
+
     @Configuration(proxyBeanMethods = false)
     @ComponentScan(
             basePackageClasses = DemoRequestController.class,
@@ -30,4 +45,14 @@ class AC_DEMO_001_ProfileIsolationTest {
                             type = FilterType.ASSIGNABLE_TYPE,
                             classes = DemoRequestController.class))
     static class DemoControllerScan {}
+
+    @Configuration(proxyBeanMethods = false)
+    @ComponentScan(
+            basePackages = "com.plant.eam.rule.app",
+            useDefaultFilters = false,
+            includeFilters =
+                    @ComponentScan.Filter(
+                            type = FilterType.ASSIGNABLE_TYPE,
+                            classes = RuleSetTypeContributor.class))
+    static class DemoRuleTypeScan {}
 }

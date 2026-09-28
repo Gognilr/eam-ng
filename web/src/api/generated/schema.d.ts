@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/rule/versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 整体保存规则草稿 */
+        put: operations["rule_version_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/org/units/{id}": {
         parameters: {
             query?: never;
@@ -310,6 +327,91 @@ export interface paths {
         /** 修改属性模板草稿 */
         put: operations["attr_template_version_update"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule/versions/{id}/actions/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 校验规则草稿 */
+        post: operations["rule_version_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule/versions/{id}/actions/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 单张规则试算 */
+        post: operations["rule_version_simulate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule/versions/{id}/actions/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 发布规则集版本 */
+        post: operations["rule_version_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule/versions/{id}/actions/batch-simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 创建批量规则试算任务 */
+        post: operations["rule_version_batch_simulate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule/sets/{typeCode}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 基于当前版本创建规则草稿 */
+        post: operations["rule_version_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -954,6 +1056,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rule/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询规则集类型及目录 */
+        get: operations["rule_type_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule/simulations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询批量试算任务 */
+        get: operations["rule_simulation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule/simulations/{id}/differences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页查询批量试算差异 */
+        get: operations["rule_simulation_differences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule/sets/{typeCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询规则集及版本 */
+        get: operations["rule_set_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按单据查看规则决策依据 */
+        get: operations["rule_decision_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/org/units/{id}/change-logs": {
         parameters: {
             query?: never;
@@ -1302,6 +1489,88 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        JsonNode: {
+            empty?: boolean;
+            array?: boolean;
+            null?: boolean;
+            object?: boolean;
+            float?: boolean;
+            container?: boolean;
+            string?: boolean;
+            pojo?: boolean;
+            short?: boolean;
+            int?: boolean;
+            valueNode?: boolean;
+            bigDecimal?: boolean;
+            missingNode?: boolean;
+            integralNumber?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            bigInteger?: boolean;
+            floatingPointNumber?: boolean;
+            long?: boolean;
+            double?: boolean;
+            boolean?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            binary?: boolean;
+            number?: boolean;
+            embeddedValue?: boolean;
+        };
+        RuleRowRequest: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            sequence: number;
+            name?: string;
+            condition: components["schemas"]["JsonNode"];
+            outputs: {
+                [key: string]: unknown;
+            };
+            enabled?: boolean;
+            remark?: string;
+        };
+        UpdateRuleVersionRequest: {
+            /** @enum {string} */
+            hitPolicy: "FIRST" | "MERGE" | "COLLECT";
+            rows: components["schemas"]["RuleRowRequest"][];
+            changeNote?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        RuleRowView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            sequence?: number;
+            name?: string;
+            condition?: components["schemas"]["JsonNode"];
+            outputs?: {
+                [key: string]: unknown;
+            };
+            enabled?: boolean;
+            remark?: string;
+        };
+        RuleVersionView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            ruleSetId?: string;
+            /** Format: int32 */
+            versionNo?: number;
+            status?: string;
+            hitPolicy?: string;
+            /** Format: date-time */
+            effectiveFrom?: string;
+            /** Format: date-time */
+            publishedAt?: string;
+            /** Format: uuid */
+            publishedBy?: string;
+            changeNote?: string;
+            /** Format: int64 */
+            version?: number;
+            rows?: components["schemas"]["RuleRowView"][];
+        };
         UpdateUnitRequest: {
             /** Format: int64 */
             version?: number;
@@ -1749,6 +2018,59 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        RuleVersionValidationView: {
+            valid?: boolean;
+            issues?: string[];
+        };
+        SingleSimulationRequest: {
+            facts?: {
+                [key: string]: unknown;
+            };
+            /** Format: uuid */
+            docId?: string;
+        };
+        Decision: {
+            /** Format: uuid */
+            versionId?: string;
+            matchedRowIds?: string[];
+            outputs?: {
+                [key: string]: unknown;
+            };
+            trace?: {
+                [key: string]: unknown;
+            };
+        };
+        PublishRuleVersionRequest: {
+            /** Format: date-time */
+            effectiveFrom?: string;
+            changeNote: string;
+            /** Format: int64 */
+            version: number;
+        };
+        RuleSimulationJobView: {
+            /** Format: uuid */
+            id?: string;
+            ruleTypeCode?: string;
+            /** Format: uuid */
+            draftVersionId?: string;
+            /** Format: uuid */
+            currentVersionId?: string;
+            /** Format: int32 */
+            lookbackMonths?: number;
+            status?: string;
+            /** Format: int64 */
+            scannedCount?: number;
+            /** Format: int64 */
+            differenceCount?: number;
+            errorSummary?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            completedAt?: string;
+        };
+        CreateVersionRequest: {
+            changeNote?: string;
+        };
         CreateUnitRequest: {
             name: string;
             /** Format: uuid */
@@ -2162,34 +2484,6 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
-        JsonNode: {
-            empty?: boolean;
-            array?: boolean;
-            null?: boolean;
-            object?: boolean;
-            float?: boolean;
-            container?: boolean;
-            integralNumber?: boolean;
-            valueNode?: boolean;
-            bigDecimal?: boolean;
-            floatingPointNumber?: boolean;
-            missingNode?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            bigInteger?: boolean;
-            double?: boolean;
-            short?: boolean;
-            long?: boolean;
-            string?: boolean;
-            boolean?: boolean;
-            pojo?: boolean;
-            int?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            binary?: boolean;
-            number?: boolean;
-            embeddedValue?: boolean;
-        };
         AttrMigrationAccepted: {
             /** Format: uuid */
             id?: string;
@@ -2204,6 +2498,85 @@ export interface components {
             /** Format: uuid */
             taskId?: string;
             status?: string;
+        };
+        ModuleRuleFactDef: {
+            key?: string;
+            label?: string;
+            /** @enum {string} */
+            type?: "STRING" | "DICT" | "DICT_SET" | "NUMBER" | "INTEGER" | "MONEY" | "BOOLEAN" | "DATE" | "DATETIME" | "ORG" | "LOCATION" | "CLASS" | "PERSON";
+            dictType?: string;
+            group?: string;
+            description?: string;
+            pickerKind?: string;
+        };
+        ModuleRuleOutputDef: {
+            key?: string;
+            label?: string;
+            /** @enum {string} */
+            type?: "STRING" | "NUMBER" | "INTEGER" | "MONEY" | "BOOLEAN" | "DURATION_MIN" | "DICT" | "ORG" | "PERSON" | "ROLE" | "FLOW_CODE" | "APPROVER_SPEC" | "TEXT" | "JSON";
+            required?: boolean;
+            dictType?: string;
+            multiple?: boolean;
+            pickerKind?: string;
+        };
+        ModuleRuleSetTypeDef: {
+            code?: string;
+            name?: string;
+            docType?: string;
+            facts?: components["schemas"]["ModuleRuleFactDef"][];
+            outputs?: components["schemas"]["ModuleRuleOutputDef"][];
+            allowedHitPolicies?: ("FIRST" | "MERGE" | "COLLECT")[];
+            /** @enum {string} */
+            defaultHitPolicy?: "FIRST" | "MERGE" | "COLLECT";
+            specRef?: string;
+        };
+        PageResultRuleSimulationDifference: {
+            items?: components["schemas"]["RuleSimulationDifference"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        RuleSimulationDifference: {
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            currentMatchedRowIds?: string[];
+            draftMatchedRowIds?: string[];
+            currentOutputs?: {
+                [key: string]: unknown;
+            };
+            draftOutputs?: {
+                [key: string]: unknown;
+            };
+        };
+        RuleSetDetail: {
+            /** Format: uuid */
+            id?: string;
+            typeCode?: string;
+            name?: string;
+            description?: string;
+            /** Format: uuid */
+            currentVersionId?: string;
+            versions?: components["schemas"]["RuleVersionView"][];
+        };
+        RuleDecisionView: {
+            /** Format: uuid */
+            id?: string;
+            ruleTypeCode?: string;
+            /** Format: uuid */
+            versionId?: string;
+            matchedRowIds?: string[];
+            outputs?: {
+                [key: string]: unknown;
+            };
+            factsDigest?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            evaluatedAt?: string;
         };
         OrgChangeLogView: {
             /** Format: uuid */
@@ -2440,6 +2813,32 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    rule_version_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRuleVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RuleVersionView"];
+                };
+            };
+        };
+    };
     getUnit: {
         parameters: {
             query?: never;
@@ -3130,6 +3529,128 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AttrVersionView"];
+                };
+            };
+        };
+    };
+    rule_version_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RuleVersionValidationView"];
+                };
+            };
+        };
+    };
+    rule_version_simulate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SingleSimulationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Decision"];
+                };
+            };
+        };
+    };
+    rule_version_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishRuleVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RuleVersionView"];
+                };
+            };
+        };
+    };
+    rule_version_batch_simulate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RuleSimulationJobView"];
+                };
+            };
+        };
+    };
+    rule_version_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RuleVersionView"];
                 };
             };
         };
@@ -4435,6 +4956,118 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApprovalActionResult"];
+                };
+            };
+        };
+    };
+    rule_type_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModuleRuleSetTypeDef"][];
+                };
+            };
+        };
+    };
+    rule_simulation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RuleSimulationJobView"];
+                };
+            };
+        };
+    };
+    rule_simulation_differences: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultRuleSimulationDifference"];
+                };
+            };
+        };
+    };
+    rule_set_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RuleSetDetail"];
+                };
+            };
+        };
+    };
+    rule_decision_list: {
+        parameters: {
+            query: {
+                docType: string;
+                docId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RuleDecisionView"][];
                 };
             };
         };

@@ -66,6 +66,21 @@ public class OrgQueryService implements OrgQueryApi, QualificationApi {
     }
 
     @Override
+    public Optional<OrgUnitRef> unitByCode(String code) {
+        if (code == null || code.isBlank()) {
+            return Optional.empty();
+        }
+        return jdbcTemplate
+                .query(
+                        "select id from sys.org_unit where code = ?",
+                        (rs, rowNum) -> rs.getObject("id", UUID.class),
+                        code)
+                .stream()
+                .findFirst()
+                .map(this::unit);
+    }
+
+    @Override
     public boolean isUnder(UUID unitId, UUID ancestorId) {
         Boolean result =
                 jdbcTemplate.queryForObject(
@@ -93,6 +108,20 @@ public class OrgQueryService implements OrgQueryApi, QualificationApi {
                         Boolean.class,
                         unitId,
                         typeCode);
+        return Boolean.TRUE.equals(result);
+    }
+
+    @Override
+    public boolean hasDuty(UUID personId, String dutyCode) {
+        LocalDate today = today();
+        Boolean result =
+                jdbcTemplate.queryForObject(
+                        "select exists (select 1 from sys.org_person p join sys.org_person_post pp on pp.person_id = p.id join sys.org_post post on post.id = pp.post_id join sys.org_duty duty on duty.code = post.duty_code where p.id = ? and p.status = 'ACTIVE' and pp.start_date <= ? and (pp.end_date is null or pp.end_date >= ?) and post.enabled = true and duty.code = ? and duty.enabled = true)",
+                        Boolean.class,
+                        personId,
+                        today,
+                        today,
+                        dutyCode);
         return Boolean.TRUE.equals(result);
     }
 
