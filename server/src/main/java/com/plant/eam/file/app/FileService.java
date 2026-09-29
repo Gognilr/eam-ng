@@ -36,7 +36,6 @@ import java.util.UUID;
 import net.coobird.thumbnailator.Thumbnails;
 import org.apache.tika.Tika;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -54,11 +53,11 @@ public class FileService
     private final DataScopeChecker dataScopeChecker;
     private final CurrentUserApi currentUserApi;
     private final ParamApi paramApi;
+    private final FileSecurityAuditService fileSecurityAuditService;
     private final ObjectProvider<VirusScanner> virusScannerProvider;
     private final Ids ids;
     private final FileContentApi fileContentCipher;
     private final Clock clock;
-    private final Path storageRoot;
     private final Tika tika = new Tika();
 
     public FileService(
@@ -66,21 +65,21 @@ public class FileService
             DataScopeChecker dataScopeChecker,
             CurrentUserApi currentUserApi,
             ParamApi paramApi,
+            FileSecurityAuditService fileSecurityAuditService,
             ObjectProvider<VirusScanner> virusScannerProvider,
             Ids ids,
             FileContentApi fileContentCipher,
-            Clock clock,
-            @Value("${eam.file.storage-root}") String storageRoot) {
+            Clock clock) {
         this.jdbcTemplate = jdbcTemplate;
         this.namedJdbcTemplate = new NamedParameterJdbcTemplate(jdbcTemplate);
         this.dataScopeChecker = dataScopeChecker;
         this.currentUserApi = currentUserApi;
         this.paramApi = paramApi;
+        this.fileSecurityAuditService = fileSecurityAuditService;
         this.virusScannerProvider = virusScannerProvider;
         this.ids = ids;
         this.fileContentCipher = fileContentCipher;
         this.clock = clock;
-        this.storageRoot = Path.of(storageRoot).toAbsolutePath().normalize();
     }
 
     @Override
@@ -89,18 +88,44 @@ public class FileService
         if (file.isEmpty()) {
             throw new BizException(FileErrors.EMPTY_UPLOAD);
         }
-        CategoryRule rule = categoryRule(category);
-        long maxBytes = Math.multiplyExact((long) rule.maxSizeMb(), 1024L * 1024L);
-        if (file.getSize() > maxBytes) {
-            throw new BizException(FileErrors.FILE_TOO_LARGE);
-        }
         byte[] content;
         try {
             content = file.getBytes();
         } catch (IOException exception) {
             throw new BizException(FileErrors.FILE_READ_FAILED);
         }
-        String mimeType = tika.detect(content, file.getOriginalFilename());
+        return uploadBytes(content, file.getOriginalFilename(), category, ids.newId(), null, null);
+    }
+
+    @Transactional
+    public FileInfo uploadBytes(
+            byte[] content,
+            String originalName,
+            String category,
+            UUID fileId,
+            UUID deviceId,
+            String fixedVolumeCode) {
+        if (content.length == 0) {
+            throw new BizException(FileErrors.EMPTY_UPLOAD);
+        }
+        CategoryRule configuredRule = categoryRule(category);
+        CategoryRule rule =
+                fixedVolumeCode == null
+                        ? configuredRule
+                        : new CategoryRule(
+                                fixedVolumeCode,
+                                configuredRule.pathPattern(),
+                                configuredRule.maxSizeMb(),
+                                configuredRule.allowedTypes(),
+                                configuredRule.thumbnail(),
+                                configuredRule.encrypt(),
+                                configuredRule.imageMaxEdge());
+        long maxBytes = Math.multiplyExact((long) rule.maxSizeMb(), 1024L * 1024L);
+        if (content.length > maxBytes) {
+            throw new BizException(FileErrors.FILE_TOO_LARGE);
+        }
+        String safeName = safeName(originalName);
+        String mimeType = tika.detect(content, safeName);
         if (!rule.allowedTypes().contains(mimeType)) {
             throw new BizException(FileErrors.MEDIA_TYPE_NOT_ALLOWED);
         }
@@ -123,10 +148,9 @@ public class FileService
                         .orElseGet(
                                 () -> storeBlob(rule, storedContent, sha256, mimeType, extension));
         CurrentUser current = currentUserApi.current();
-        UUID fileId = ids.newId();
         OffsetDateTime now = OffsetDateTime.now(clock);
         jdbcTemplate.update(
-                "insert into sys.file_object (id, created_at, created_by, updated_at, updated_by, version, blob_id, category, original_name, ext, uploader_id, status) values (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'TEMP')",
+                "insert into sys.file_object (id, created_at, created_by, updated_at, updated_by, version, blob_id, category, original_name, ext, uploader_id, device_id, status) values (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 'TEMP')",
                 fileId,
                 now,
                 current.id(),
@@ -134,15 +158,11 @@ public class FileService
                 current.id(),
                 blobId,
                 category,
-                safeName(file.getOriginalFilename()),
+                safeName,
                 extension,
-                current.id());
-        return new FileInfo(
-                fileId,
-                safeName(file.getOriginalFilename()),
-                mimeType,
-                category,
-                thumbnailUrl(fileId));
+                current.id(),
+                deviceId);
+        return new FileInfo(fileId, safeName, mimeType, category, thumbnailUrl(fileId));
     }
 
     @Transactional
@@ -169,7 +189,7 @@ public class FileService
         FileObject file =
                 jdbcTemplate
                         .query(
-                                "select o.id, o.uploader_id, o.original_name, b.mime_type, b.volume_code, b.rel_path, b.thumb_rel_path, b.encrypted, null::varchar as doc_type, null::uuid as doc_id from sys.file_object o join sys.file_blob b on b.id = o.blob_id where o.id = ? and o.category = 'PACKAGE' and o.status in ('TEMP', 'ACTIVE') and o.uploader_id = ?",
+                                "select o.id, o.uploader_id, o.original_name, b.mime_type, b.volume_code, b.rel_path, b.thumb_rel_path, b.thumb_volume_code, b.encrypted, b.status as blob_status, v.status as volume_status, v.name as volume_name, null::varchar as doc_type, null::uuid as doc_id from sys.file_object o join sys.file_blob b on b.id = o.blob_id join sys.file_volume v on v.code = b.volume_code where o.id = ? and o.category = 'PACKAGE' and o.status in ('TEMP', 'ACTIVE') and o.uploader_id = ?",
                                 (rs, rowNum) ->
                                         new FileObject(
                                                 rs.getObject("id", UUID.class),
@@ -179,7 +199,11 @@ public class FileService
                                                 rs.getString("volume_code"),
                                                 rs.getString("rel_path"),
                                                 rs.getString("thumb_rel_path"),
+                                                rs.getString("thumb_volume_code"),
                                                 rs.getBoolean("encrypted"),
+                                                rs.getString("blob_status"),
+                                                rs.getString("volume_status"),
+                                                rs.getString("volume_name"),
                                                 rs.getString("doc_type"),
                                                 rs.getObject("doc_id", UUID.class)),
                                 fileId,
@@ -439,7 +463,7 @@ public class FileService
         CurrentUser current = currentUserApi.current();
         List<FileObject> matches =
                 jdbcTemplate.query(
-                        "select o.id, o.uploader_id, o.original_name, b.mime_type, b.volume_code, b.rel_path, b.thumb_rel_path, b.encrypted, r.doc_type, r.doc_id from sys.file_object o join sys.file_blob b on b.id = o.blob_id left join sys.file_ref r on r.file_id = o.id and r.removed = false where o.id = ? and o.status = 'ACTIVE'",
+                        "select o.id, o.uploader_id, o.original_name, b.mime_type, b.volume_code, b.rel_path, b.thumb_rel_path, b.thumb_volume_code, b.encrypted, b.status as blob_status, v.status as volume_status, v.name as volume_name, r.doc_type, r.doc_id from sys.file_object o join sys.file_blob b on b.id = o.blob_id join sys.file_volume v on v.code = b.volume_code left join sys.file_ref r on r.file_id = o.id and r.removed = false where o.id = ? and o.status = 'ACTIVE'",
                         (rs, rowNum) ->
                                 new FileObject(
                                         rs.getObject("id", UUID.class),
@@ -449,7 +473,11 @@ public class FileService
                                         rs.getString("volume_code"),
                                         rs.getString("rel_path"),
                                         rs.getString("thumb_rel_path"),
+                                        rs.getString("thumb_volume_code"),
                                         rs.getBoolean("encrypted"),
+                                        rs.getString("blob_status"),
+                                        rs.getString("volume_status"),
+                                        rs.getString("volume_name"),
                                         rs.getString("doc_type"),
                                         rs.getObject("doc_id", UUID.class)),
                         fileId);
@@ -484,7 +512,17 @@ public class FileService
         if (relative == null) {
             throw notFound();
         }
-        Path path = safePath(volumeRoot(file.volumeCode()), relative);
+        if (!thumbnail
+                && "ARCHIVED".equals(file.blobStatus())
+                && "OFFLINE".equals(file.volumeStatus())) {
+            throw new BizException(
+                    FileErrors.ARCHIVED_OFFLINE, file.volumeName(), file.volumeCode());
+        }
+        String volumeCode = thumbnail ? file.thumbnailVolumeCode() : file.volumeCode();
+        if (volumeCode == null || "PURGED".equals(file.blobStatus())) {
+            throw notFound();
+        }
+        Path path = safePath(volumeRoot(volumeCode), relative);
         try {
             byte[] content = Files.readAllBytes(path);
             if (file.encrypted()) {
@@ -504,7 +542,7 @@ public class FileService
     private UUID storeBlob(
             CategoryRule rule, byte[] content, String sha256, String mimeType, String extension) {
         UUID id = ids.newId();
-        Path root = volumeRoot(rule.volumeCode());
+        Path root = writableVolumeRoot(rule.volumeCode());
         LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.of("Asia/Shanghai"));
         String relative =
                 rule.pathPattern()
@@ -570,7 +608,7 @@ public class FileService
         }
         OffsetDateTime now = OffsetDateTime.now(clock);
         jdbcTemplate.update(
-                "insert into sys.file_blob (id, created_at, updated_at, version, sha256, size_bytes, mime_type, volume_code, rel_path, thumb_rel_path, width, height, encrypted, status) values (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE') on conflict (sha256, encrypted) do nothing",
+                "insert into sys.file_blob (id, created_at, updated_at, version, sha256, size_bytes, mime_type, volume_code, rel_path, thumb_volume_code, thumb_rel_path, width, height, encrypted, status) values (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE') on conflict (sha256, encrypted) do nothing",
                 id,
                 now,
                 now,
@@ -579,6 +617,7 @@ public class FileService
                 mimeType,
                 rule.volumeCode(),
                 relative.replace('\\', '/'),
+                thumbnailRelative == null ? null : rule.volumeCode(),
                 thumbnailRelative,
                 width == 0 ? null : width,
                 height == 0 ? null : height,
@@ -588,19 +627,22 @@ public class FileService
 
     private void scanUpload(CategoryRule rule, byte[] content, String extension) {
         VirusScanner scanner = virusScannerProvider.getIfAvailable();
-        if (scanner == null) {
-            if (Boolean.parseBoolean(paramApi.requiredValue("file.av.required"))) {
-                throw new BizException(FileErrors.VIRUS_SCANNER_UNAVAILABLE);
-            }
-            return;
-        }
         Path scanFile = null;
         try {
-            Path scanDirectory = volumeRoot(rule.volumeCode());
+            if (scanner == null) {
+                if (Boolean.parseBoolean(paramApi.requiredValue("file.av.required"))) {
+                    throw new BizException(FileErrors.VIRUS_SCANNER_UNAVAILABLE);
+                }
+                return;
+            }
+            Path scanDirectory = writableVolumeRoot(rule.volumeCode());
             Files.createDirectories(scanDirectory);
             scanFile = Files.createTempFile(scanDirectory, ".eam-scan-", "." + extension);
             Files.write(scanFile, content);
             scanner.scan(scanFile);
+        } catch (BizException exception) {
+            fileSecurityAuditService.virusScanRejected(exception.code());
+            throw exception;
         } catch (IOException exception) {
             throw new BizException(FileErrors.FILE_SAVE_FAILED);
         } finally {
@@ -633,20 +675,32 @@ public class FileService
                 .orElseThrow(() -> new BizException(FileErrors.CATEGORY_NOT_CONFIGURED));
     }
 
-    private Path volumeRoot(String volumeCode) {
-        String configuredRoot =
-                jdbcTemplate.queryForObject(
-                        "select root_path from sys.file_volume where code = ? and status = 'ONLINE'",
-                        String.class,
-                        volumeCode);
-        Path root = Path.of(configuredRoot).toAbsolutePath().normalize();
-        if (!root.startsWith(storageRoot) && !root.equals(storageRoot)) {
-            throw new BizException(FileErrors.STORAGE_PATH_INVALID);
-        }
-        return root;
+    Path volumeRoot(String volumeCode) {
+        return configuredVolumeRoot(volumeCode, false);
     }
 
-    private static Path safePath(Path root, String relative) {
+    Path writableVolumeRoot(String volumeCode) {
+        return configuredVolumeRoot(volumeCode, true);
+    }
+
+    private Path configuredVolumeRoot(String volumeCode, boolean writable) {
+        List<VolumePath> volumes =
+                jdbcTemplate.query(
+                        "select root_path, status from sys.file_volume where code = ?",
+                        (rs, rowNum) ->
+                                new VolumePath(rs.getString("root_path"), rs.getString("status")),
+                        volumeCode);
+        if (volumes.isEmpty()) {
+            throw new BizException(FileErrors.STORAGE_PATH_INVALID);
+        }
+        VolumePath volume = volumes.getFirst();
+        if ("OFFLINE".equals(volume.status()) || (writable && !"ONLINE".equals(volume.status()))) {
+            throw new BizException(FileErrors.STORAGE_PATH_INVALID);
+        }
+        return Path.of(volume.rootPath()).toAbsolutePath().normalize();
+    }
+
+    static Path safePath(Path root, String relative) {
         Path path = root.resolve(relative).normalize();
         if (!path.startsWith(root)) {
             throw new BizException(FileErrors.RELATIVE_PATH_INVALID);
@@ -734,6 +788,8 @@ public class FileService
             boolean encrypt,
             Integer imageMaxEdge) {}
 
+    private record VolumePath(String rootPath, String status) {}
+
     private record ObjectRef(UUID id, UUID uploaderId, String category, String status) {}
 
     private record PersonAttachmentRef(UUID id, UUID fileId, String category) {}
@@ -746,7 +802,11 @@ public class FileService
             String volumeCode,
             String relativePath,
             String thumbnailPath,
+            String thumbnailVolumeCode,
             boolean encrypted,
+            String blobStatus,
+            String volumeStatus,
+            String volumeName,
             String docType,
             UUID docId) {}
 

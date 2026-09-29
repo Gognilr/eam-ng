@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/mapi/v1/file/uploads/{fileId}/chunks/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["putChunk"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/file/uploads/{fileId}/chunks/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["putChunk_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rule/versions/{id}": {
         parameters: {
             query?: never;
@@ -175,6 +207,38 @@ export interface paths {
         get?: never;
         /** 修改单据类型配置 */
         put: operations["lifecycle_doc_types_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/file/volumes/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateVolume"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/file/category-rules/{category}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateCategoryRule"];
         post?: never;
         delete?: never;
         options?: never;
@@ -379,6 +443,70 @@ export interface paths {
         /** 更新或取消审批委托 */
         put: operations["update_3"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/file/uploads/{fileId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/file/uploads/{fileId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["complete_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/file/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["initialize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/file/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["initialize_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -809,6 +937,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/file/volumes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["volumes"];
+        put?: never;
+        post: operations["createVolume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/file/files": {
         parameters: {
             query?: never;
@@ -825,6 +969,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/file/archive-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demo/requests": {
         parameters: {
             query?: never;
@@ -834,7 +994,7 @@ export interface paths {
         };
         get: operations["list_2"];
         put?: never;
-        post: operations["create_2"];
+        post: operations["create_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1284,7 +1444,7 @@ export interface paths {
         get: operations["listMine"];
         put?: never;
         /** 设置审批委托 */
-        post: operations["create_3"];
+        post: operations["create_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1556,6 +1716,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/file/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/file/files/{id}/thumbnail": {
         parameters: {
             query?: never;
@@ -1580,6 +1756,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["content"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/file/category-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["categoryRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/file/archive-jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["job"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1945,25 +2153,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
-            string?: boolean;
-            int?: boolean;
-            short?: boolean;
-            pojo?: boolean;
-            double?: boolean;
-            boolean?: boolean;
-            binary?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            long?: boolean;
-            number?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             valueNode?: boolean;
             missingNode?: boolean;
-            bigInteger?: boolean;
-            floatingPointNumber?: boolean;
-            integralNumber?: boolean;
             bigDecimal?: boolean;
+            bigInteger?: boolean;
+            integralNumber?: boolean;
+            floatingPointNumber?: boolean;
+            string?: boolean;
+            int?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            pojo?: boolean;
+            number?: boolean;
+            long?: boolean;
+            double?: boolean;
+            boolean?: boolean;
+            binary?: boolean;
+            short?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -2297,6 +2505,63 @@ export interface components {
             attachmentCategoryCodes?: string[];
             deprecated?: boolean;
         };
+        FileVolumeCommand: {
+            code?: string;
+            name?: string;
+            rootPath?: string;
+            kind?: string;
+            status?: string;
+            /** Format: int64 */
+            capacityBytes?: number;
+            /** Format: int32 */
+            warnPercent?: number;
+            description?: string;
+        };
+        FileVolumeView: {
+            code?: string;
+            name?: string;
+            rootPath?: string;
+            kind?: string;
+            status?: string;
+            /** Format: int64 */
+            capacityBytes?: number;
+            /** Format: int64 */
+            observedCapacityBytes?: number;
+            /** Format: int32 */
+            warnPercent?: number;
+            /** Format: int64 */
+            usedBytes?: number;
+            /** Format: int64 */
+            freeBytes?: number;
+            /** Format: date-time */
+            lastCheckAt?: string;
+            description?: string;
+        };
+        FileCategoryRuleCommand: {
+            volumeCode?: string;
+            pathPattern?: string;
+            /** Format: int32 */
+            maxSizeMb?: number;
+            allowedTypes?: string[];
+            thumbnail?: boolean;
+            encrypt?: boolean;
+            /** Format: int32 */
+            imageMaxEdge?: number;
+            retention?: components["schemas"]["JsonNode"];
+        };
+        FileCategoryRuleView: {
+            category?: string;
+            volumeCode?: string;
+            pathPattern?: string;
+            /** Format: int32 */
+            maxSizeMb?: number;
+            allowedTypes?: string[];
+            thumbnail?: boolean;
+            encrypt?: boolean;
+            /** Format: int32 */
+            imageMaxEdge?: number;
+            retention?: components["schemas"]["JsonNode"];
+        };
         ParameterValueRequest: {
             value?: string;
             /** Format: int64 */
@@ -2576,6 +2841,34 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        FileInfo: {
+            /** Format: uuid */
+            id?: string;
+            originalName?: string;
+            mimeType?: string;
+            category?: string;
+            thumbnailUrl?: string;
+        };
+        FileUploadInitRequest: {
+            /** Format: uuid */
+            fileId?: string;
+            category?: string;
+            originalName?: string;
+            /** Format: int64 */
+            totalSize?: number;
+            expectedSha256?: string;
+            /** Format: uuid */
+            deviceId?: string;
+        };
+        FileUploadSessionView: {
+            /** Format: uuid */
+            fileId?: string;
+            /** Format: int32 */
+            chunkSize?: number;
+            received?: number[];
+            /** Format: date-time */
+            expiresAt?: string;
+        };
         RuleVersionValidationView: {
             valid?: boolean;
             issues?: string[];
@@ -2806,13 +3099,33 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
-        FileInfo: {
+        FileArchiveJobCommand: {
+            /** Format: int32 */
+            year?: number;
+            categories?: string[];
+            targetVolumeCode?: string;
+            deleteOnline?: boolean;
+        };
+        FileArchiveJobView: {
             /** Format: uuid */
             id?: string;
-            originalName?: string;
-            mimeType?: string;
-            category?: string;
-            thumbnailUrl?: string;
+            /** Format: int32 */
+            year?: number;
+            categories?: string[];
+            targetVolumeCode?: string;
+            deleteOnline?: boolean;
+            status?: string;
+            /** Format: int32 */
+            totalCount?: number;
+            /** Format: int32 */
+            copiedCount?: number;
+            /** Format: int32 */
+            verifiedCount?: number;
+            /** Format: int32 */
+            failedCount?: number;
+            /** Format: int32 */
+            skippedCount?: number;
+            log?: components["schemas"]["JsonNode"];
         };
         CreateRequest: {
             title: string;
@@ -3333,6 +3646,30 @@ export interface components {
             parameterName?: string;
             token?: string;
         };
+        FileStorageStatsView: {
+            volumes?: components["schemas"]["VolumeStats"][];
+        };
+        MonthGrowth: {
+            month?: string;
+            /** Format: int64 */
+            addedBytes?: number;
+        };
+        VolumeStats: {
+            code?: string;
+            kind?: string;
+            status?: string;
+            /** Format: int64 */
+            usedBytes?: number;
+            /** Format: int64 */
+            freeBytes?: number;
+            /** Format: int64 */
+            capacityBytes?: number;
+            /** Format: date-time */
+            lastCheckAt?: string;
+            /** Format: date-time */
+            estimatedFullAt?: string;
+            monthlyGrowth?: components["schemas"]["MonthGrowth"][];
+        };
         DemoRequestPage: {
             items?: components["schemas"]["DemoRequestRow"][];
             /** Format: int64 */
@@ -3601,6 +3938,56 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    putChunk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putChunk_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     rule_version_update: {
         parameters: {
             query?: never;
@@ -3927,6 +4314,58 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DocTypeView"];
+                };
+            };
+        };
+    };
+    updateVolume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileVolumeCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FileVolumeView"];
+                };
+            };
+        };
+    };
+    updateCategoryRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileCategoryRuleCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FileCategoryRuleView"];
                 };
             };
         };
@@ -4417,6 +4856,98 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApprovalDelegationView"];
+                };
+            };
+        };
+    };
+    complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FileInfo"];
+                };
+            };
+        };
+    };
+    complete_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FileInfo"];
+                };
+            };
+        };
+    };
+    initialize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileUploadInitRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FileUploadSessionView"];
+                };
+            };
+        };
+    };
+    initialize_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileUploadInitRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FileUploadSessionView"];
                 };
             };
         };
@@ -5271,6 +5802,50 @@ export interface operations {
             };
         };
     };
+    volumes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FileVolumeView"][];
+                };
+            };
+        };
+    };
+    createVolume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileVolumeCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FileVolumeView"];
+                };
+            };
+        };
+    };
     upload: {
         parameters: {
             query: {
@@ -5300,6 +5875,30 @@ export interface operations {
             };
         };
     };
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileArchiveJobCommand"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FileArchiveJobView"];
+                };
+            };
+        };
+    };
     list_2: {
         parameters: {
             query?: {
@@ -5323,7 +5922,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -6137,7 +6736,7 @@ export interface operations {
             };
         };
     };
-    create_3: {
+    create_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -6516,6 +7115,26 @@ export interface operations {
             };
         };
     };
+    stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FileStorageStatsView"];
+                };
+            };
+        };
+    };
     thumbnail: {
         parameters: {
             query?: never;
@@ -6541,7 +7160,9 @@ export interface operations {
     content: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                Range?: string;
+            };
             path: {
                 id: string;
             };
@@ -6556,6 +7177,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    categoryRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FileCategoryRuleView"][];
+                };
+            };
+        };
+    };
+    job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FileArchiveJobView"];
                 };
             };
         };

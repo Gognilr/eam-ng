@@ -32,6 +32,19 @@ test('编号唯一、前缀正确、目录最新时通过', () => {
   assert.match(ctx.read(CATALOG), /\| DEMO-002 \| demo \| DemoErrors\.NO_FLOW \| 消息；含分号 \|/);
 });
 
+test('仅放行 Q-142 登记的 P3 文件离线错误码', () => {
+  const ctx = repoWith({
+    [`${JAVA_MAIN}/file/domain/FileErrors.java`]: `package com.plant.eam.file.domain;
+public enum FileErrors implements ErrorCode {
+    ARCHIVED_OFFLINE("FILE-ARCHIVED-OFFLINE", "原图已归档"),
+    OTHER_SPECIAL("FILE-OFFLINE-OTHER", "其他错误");
+}`,
+  });
+  const m = messages(run(ctx)).join('\n');
+  assert.doesNotMatch(m, /FILE-ARCHIVED-OFFLINE 不符合格式/);
+  assert.match(m, /FILE-OFFLINE-OTHER 不符合格式/);
+});
+
 test('前缀与模块不一致、格式错误、重复、不在 domain 包', () => {
   const ctx = repoWith({
     [`${JAVA_MAIN}/demo/domain/DemoErrors.java`]: demoErrors([['A', 'MAINT-001'], ['B', 'DEMO-01'], ['C', 'DEMO-003'], ['D', 'DEMO-003']]),

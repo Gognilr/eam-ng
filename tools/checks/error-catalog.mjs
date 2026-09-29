@@ -1,5 +1,5 @@
 // error-catalog：错误码目录（02 第 3.5 节）。
-// 扫描全部实现 ErrorCode 的枚举：编号唯一、前缀与模块一致、格式为 前缀-三位数字；
+// 扫描全部实现 ErrorCode 的枚举：编号唯一、前缀与模块一致、格式为 前缀-三位数字；保留 Q-142 登记的 P3 文件离线错误码例外。
 // 生成 docs/开发规划/生成/错误码目录.md。默认只比对（目录过期即失败），加 --write 重新生成。
 import { cli, err, isMain, lineOf, mask, moduleOf, result } from './lib/repo.mjs';
 
@@ -21,6 +21,7 @@ export function prefixOf(module) {
 
 const ENUM_DECL = /\benum\s+(\w+)\s+implements\s+[^{]*\bErrorCode\b[^{]*\{/g;
 const ENTRY = /(?:^|[\s,{])([A-Z][A-Z0-9_]*)\s*\(\s*"([^"]*)"\s*,\s*"((?:[^"\\]|\\.)*)"/g;
+const REGISTERED_EXCEPTION = new Set(['file:FILE-ARCHIVED-OFFLINE']);
 
 export function collect(ctx) {
   const entries = [];
@@ -68,7 +69,7 @@ export function run(ctx, { argv = [] } = {}) {
   for (const e of entries) {
     const prefix = prefixOf(e.module ?? '');
     const format = e.module === 'common' ? /^COMMON-[0-9A-Z]+(-[0-9A-Z]+)*$/ : new RegExp(`^${prefix}-\\d{3}$`);
-    if (!format.test(e.code)) {
+    if (!format.test(e.code) && !REGISTERED_EXCEPTION.has(`${e.module}:${e.code}`)) {
       errors.push(err(e.file, e.line, `错误码 ${e.code} 不符合格式 ${e.module === 'common' ? 'COMMON-…' : `${prefix}-三位数字`}（模块 ${e.module}）`));
     }
     if (seen.has(e.code)) errors.push(err(e.file, e.line, `错误码 ${e.code} 重复（另见 ${seen.get(e.code)}）`));

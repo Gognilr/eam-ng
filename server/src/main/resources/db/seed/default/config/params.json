@@ -1,4 +1,6 @@
 [
-  {"code":"file.av.required","name":"病毒扫描是否必需","content":{"moduleCode":"file","valueType":"BOOLEAN","value":"false","description":"P3 3.2；dev/test 使用可替换扫描适配器"}},
+  {"code":"file.av.required","name":"病毒扫描是否必需","content":{"moduleCode":"file","valueType":"BOOLEAN","value":"true","description":"P3 3.2；dev/test 使用可替换扫描适配器，缺失扫描器时拒绝上传"}},
+  {"code":"file.av.command","name":"病毒扫描命令参数","content":{"moduleCode":"file","valueType":"JSON","value":"[\"MpCmdRun.exe\",\"-Scan\",\"-ScanType\",\"3\",\"-File\",\"{file}\",\"-DisableRemediation\"]","description":"P3 3.2；JSON argv，不经过 shell"}},
+  {"code":"file.av.timeout-seconds","name":"病毒扫描超时秒数","content":{"moduleCode":"file","valueType":"INTEGER","value":"300","description":"P3 3.2；病毒扫描进程最长运行时间"}},
   {"code":"rule.batch-simulation-lookback-months","name":"规则批量试算历史时间窗（月）","content":{"moduleCode":"rule","valueType":"INTEGER","value":"12","description":"P2 1.5；规则批量试算历史单据时间窗"}}
 ]
