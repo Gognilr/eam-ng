@@ -2585,25 +2585,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
-            valueNode?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            missingNode?: boolean;
-            short?: boolean;
-            boolean?: boolean;
             pojo?: boolean;
-            string?: boolean;
-            int?: boolean;
-            binary?: boolean;
+            number?: boolean;
+            double?: boolean;
             /** @deprecated */
             textual?: boolean;
-            number?: boolean;
+            string?: boolean;
+            binary?: boolean;
+            int?: boolean;
+            boolean?: boolean;
+            short?: boolean;
             long?: boolean;
-            double?: boolean;
-            integralNumber?: boolean;
+            valueNode?: boolean;
+            missingNode?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             floatingPointNumber?: boolean;
-            bigInteger?: boolean;
             bigDecimal?: boolean;
+            bigInteger?: boolean;
+            integralNumber?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {

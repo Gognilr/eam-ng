@@ -56,6 +56,20 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
     }
 
     @Override
+    public Optional<String> activeDingtalkUserId(UUID userId) {
+        if (userId == null || user(userId).filter(UserRef::active).isEmpty())
+            return Optional.empty();
+        return jdbcTemplate
+                .query(
+                        "select dingtalk_user_id from sys.iam_user where id = ? and status = 'ACTIVE'",
+                        (rs, row) -> rs.getString("dingtalk_user_id"),
+                        userId)
+                .stream()
+                .filter(value -> value != null && !value.isBlank())
+                .findFirst();
+    }
+
+    @Override
     public Optional<UserRef> userOfPerson(UUID personId) {
         return jdbcTemplate
                 .query(

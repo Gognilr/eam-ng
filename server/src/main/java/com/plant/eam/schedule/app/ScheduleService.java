@@ -210,9 +210,15 @@ public class ScheduleService implements ScheduleApi {
                 || !taskCatalogProvider.getObject().isOneTime(jobCode)) {
             throw new BizException(ScheduleErrors.ONE_TIME_TASK_INVALID);
         }
-        schedulerClientProvider
-                .getObject()
-                .cancel(TaskInstanceId.of(jobCode, instanceId.toString()));
+        try {
+            schedulerClientProvider
+                    .getObject()
+                    .cancel(TaskInstanceId.of(jobCode, instanceId.toString()));
+        } catch (
+                com.github.kagkarlsson.scheduler.exceptions.TaskInstanceNotFoundException
+                        exception) {
+            // 规格：P4 5.1/Q-173；取消操作幂等，业务完成时任务可能未创建或已执行。
+        }
     }
 
     @Override

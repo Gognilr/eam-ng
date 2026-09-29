@@ -5,8 +5,6 @@ import com.github.kagkarlsson.scheduler.task.helper.RecurringTask;
 import com.github.kagkarlsson.scheduler.task.helper.Tasks;
 import com.github.kagkarlsson.scheduler.task.schedule.Schedules;
 import java.time.Duration;
-import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,9 +20,7 @@ class NotifySchedulerConfiguration {
 
     @Bean
     RecurringTask<Void> notifyDigestTask(NotifyService service) {
-        return Tasks.recurring(
-                        "notify.digest",
-                        Schedules.daily(ZoneId.of("Asia/Shanghai"), LocalTime.of(8, 0)))
+        return Tasks.recurring("notify.digest", Schedules.fixedDelay(Duration.ofSeconds(10)))
                 .execute((instance, context) -> service.dispatchDigest());
     }
 

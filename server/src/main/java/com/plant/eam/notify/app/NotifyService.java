@@ -82,6 +82,7 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
     private final List<DocScopeApi> documentScopes;
     private final ObjectProvider<DocSummaryProvider> documentSummaryProviders;
     private final NotifyAppPushGateway appPush;
+    private final DingTalkDeliveryService dingtalk;
     private final Map<UUID, CopyOnWriteArrayList<Consumer<NotifyStreamEvent>>> subscribers =
             new ConcurrentHashMap<>();
 
@@ -103,7 +104,8 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
             UserScopeApi userScopes,
             List<DocScopeApi> documentScopes,
             ObjectProvider<DocSummaryProvider> documentSummaryProviders,
-            NotifyAppPushGateway appPush) {
+            NotifyAppPushGateway appPush,
+            DingTalkDeliveryService dingtalk) {
         this.jdbc = jdbc;
         this.currentUser = currentUser;
         this.ids = ids;
@@ -122,6 +124,7 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
         this.documentScopes = List.copyOf(documentScopes);
         this.documentSummaryProviders = documentSummaryProviders;
         this.appPush = appPush;
+        this.dingtalk = dingtalk;
     }
 
     /** Compatibility entry point retained for existing module API callers. */
@@ -466,6 +469,8 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
                         },
                         NotifyService::deliveryRow);
         for (DeliveryRow row : due) dispatch(row, now);
+        dingtalk.enqueueDue(false);
+        dingtalk.enqueuePolls();
     }
 
     @Transactional
@@ -523,6 +528,7 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
 
     @Transactional
     public void dispatchDigest() {
+        dingtalk.enqueueDue(true);
         OffsetDateTime now = timing.now();
         List<UUID> browserUsers = onlineBrowserUsers();
         List<UUID> appUsers = List.copyOf(appPush.onlineUserIds());
@@ -615,6 +621,12 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
                         title,
                         body,
                         created.id());
+                jdbc.update(
+                        "update sys.ntf_message set masked_body = ? where id = ?",
+                        blank(template.maskedTemplate())
+                                ? null
+                                : renderer.render(template.maskedTemplate(), values),
+                        created.id());
                 addDocument(created.id(), docType, docId);
                 registerMessageEvent(
                         recipient.id(),
@@ -627,6 +639,12 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
                         created.mergedCount());
                 continue;
             }
+            jdbc.update(
+                    "update sys.ntf_message set masked_body = ? where id = ?",
+                    blank(template.maskedTemplate())
+                            ? null
+                            : renderer.render(template.maskedTemplate(), values),
+                    created.id());
             addDocument(created.id(), docType, docId);
             createDeliveries(
                     created.id(),

@@ -30,20 +30,19 @@ class NotifyTimingPolicy {
         ZonedDateTime now = clock.instant().atZone(policy.zone());
         if (category == NotifyCategory.URGENT) return now.toOffsetDateTime();
         if ("DAILY_DIGEST".equals(frequency)) {
+            if (isQuiet(policy.digestTime(), policy))
+                throw new BizException(NotifyErrors.INVALID_CONFIGURATION);
             var date =
                     now.toLocalTime().isBefore(policy.digestTime())
                             ? now.toLocalDate()
                             : now.toLocalDate().plusDays(1);
             ZonedDateTime digest = date.atTime(policy.digestTime()).atZone(policy.zone());
-            while (isQuiet(digest.toLocalTime(), policy)) {
-                digest = digest.plusDays(1);
-            }
             return digest.toOffsetDateTime();
         }
         if (respectQuiet && isQuiet(now.toLocalTime(), policy)) {
             var date =
-                    now.toLocalTime().isAfter(policy.quietStart())
-                                    || now.toLocalTime().equals(policy.quietStart())
+                    !policy.quietStart().isBefore(policy.quietEnd())
+                                    && !now.toLocalTime().isBefore(policy.quietStart())
                             ? now.toLocalDate().plusDays(1)
                             : now.toLocalDate();
             return date.atTime(policy.quietEnd()).atZone(policy.zone()).toOffsetDateTime();

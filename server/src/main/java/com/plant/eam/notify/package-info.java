@@ -10,6 +10,7 @@
             "authz::api",
             "config::api",
             "integration::api",
+            "integration::spi",
             "feature::api",
             "rule::api",
             "lifecycle::api",

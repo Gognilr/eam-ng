@@ -31,6 +31,6 @@ public interface ScheduleApi {
     boolean scheduleOnce(
             String jobCode, UUID instanceId, OffsetDateTime runAt, Map<String, String> data);
 
-    /** Cancels a durable one-time task declared by a module. */
+    /** 幂等取消已登记的一次性任务；不存在或已执行时不抛出任务不存在异常。 */
     void cancelOneTime(String jobCode, UUID instanceId);
 }

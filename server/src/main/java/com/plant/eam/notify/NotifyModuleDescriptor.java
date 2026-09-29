@@ -83,7 +83,7 @@ class NotifyModuleDescriptor implements EamModule {
     public List<ModuleJobDef> jobs() {
         return List.of(
                 new ModuleJobDef("notify.dispatch", "每 10 秒", "投递到期的通知渠道记录", true),
-                new ModuleJobDef("notify.digest", "每天 08:00", "按接收人和渠道投递每日汇总", true),
+                new ModuleJobDef("notify.digest", "每 10 秒复核计划时间", "按参数计算的时间投递每日汇总", true),
                 new ModuleJobDef("notify.escalation", "一次性", "升级未确认或未处理的通知", false),
                 new ModuleJobDef("notify.repeat", "一次性", "重复投递未处理的通知", false));
     }

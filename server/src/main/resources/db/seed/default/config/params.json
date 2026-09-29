@@ -7,5 +7,6 @@
   {"code":"integration.breaker-failure-threshold","name":"集成熔断连续失败阈值","content":{"moduleCode":"integration","valueType":"INTEGER","value":"5","description":"P4 4.1；达到阈值后状态改为 DOWN"}},
   {"code":"integration.sending-lease-minutes","name":"集成发件箱领取租约（分钟）","content":{"moduleCode":"integration","valueType":"INTEGER","value":"10","description":"P4 4.1；SENDING 超时后按原消息 ID 恢复重试"}},
   {"code":"pm.generate-ahead-days","name":"周期任务提前生成天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"7","description":"P4 5.1；周期到期实例提前生成天数"}},
-  {"code":"notify.digest","name":"通知静默和汇总时间","content":{"moduleCode":"notify","valueType":"JSON","value":"{\"quietStart\":\"22:00\",\"quietEnd\":\"07:00\",\"dailyDigestTime\":\"08:00\",\"timeZone\":\"Asia/Shanghai\"}","description":"P4 1.3、09 第 11 节、Q-163；静默时段与每日汇总时点"}}
+  {"code":"notify.digest","name":"通知静默和汇总时间","content":{"moduleCode":"notify","valueType":"JSON","value":"{\"quietStart\":\"22:00\",\"quietEnd\":\"07:00\",\"dailyDigestTime\":\"08:00\",\"timeZone\":\"Asia/Shanghai\"}","description":"P4 1.3、09 第 11 节、Q-163；静默时段与每日汇总时点"}},
+  {"code":"notify.dingtalk","name":"钉钉结果查询和调用时限","content":{"moduleCode":"notify","valueType":"JSON","value":"{\"pollIntervalSeconds\":60,\"resultTimeoutMinutes\":60,\"httpTimeoutSeconds\":10}","description":"P4 1.5、09 第 11 节、Q-168；结果未知时不自动重发"}}
 ]
