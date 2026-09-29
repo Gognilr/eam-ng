@@ -214,6 +214,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integration/configs/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/file/volumes/{code}": {
         parameters: {
             query?: never;
@@ -873,6 +889,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integration/recon-runs/{id}/actions/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/outbox/{id}/actions/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryOutbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/outbox/{id}/actions/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["abandonOutbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/inbound/{code}/{operation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/configs/{code}/actions/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/iam/users/{id}/actions/unlock": {
         parameters: {
             query?: never;
@@ -979,6 +1075,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feature/modules/{code}/actions/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["enable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feature/modules/{code}/actions/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["disable"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1684,6 +1812,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integration/recon-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reconciliationRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/outbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["outbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/configs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["configs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/iam/auth/me": {
         parameters: {
             query?: never;
@@ -1796,6 +1988,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/feature/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feature/modules/{code}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["logs_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feature/modules/{code}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["impact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demo/requests/{id}": {
         parameters: {
             query?: never;
@@ -1819,7 +2059,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2052,7 +2292,7 @@ export interface paths {
             cookie?: never;
         };
         /** 查询审批流及其当前草稿或发布版本 */
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2152,26 +2392,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            container?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            valueNode?: boolean;
-            missingNode?: boolean;
-            bigDecimal?: boolean;
-            bigInteger?: boolean;
-            integralNumber?: boolean;
-            floatingPointNumber?: boolean;
-            string?: boolean;
-            int?: boolean;
+            number?: boolean;
+            boolean?: boolean;
+            pojo?: boolean;
+            short?: boolean;
+            double?: boolean;
             /** @deprecated */
             textual?: boolean;
-            pojo?: boolean;
-            number?: boolean;
             long?: boolean;
-            double?: boolean;
-            boolean?: boolean;
+            string?: boolean;
+            int?: boolean;
             binary?: boolean;
-            short?: boolean;
+            missingNode?: boolean;
+            valueNode?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            floatingPointNumber?: boolean;
+            bigInteger?: boolean;
+            integralNumber?: boolean;
+            bigDecimal?: boolean;
+            container?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -2504,6 +2744,35 @@ export interface components {
             routeTemplate?: string;
             attachmentCategoryCodes?: string[];
             deprecated?: boolean;
+        };
+        IntegrationConfigCommand: {
+            enabled: boolean;
+            mode?: string;
+            params?: components["schemas"]["JsonNode"];
+            secrets?: components["schemas"]["JsonNode"];
+            /** Format: int32 */
+            version: number;
+        };
+        IntegrationConfigView: {
+            code?: string;
+            name?: string;
+            ownerModule?: string;
+            enabled?: boolean;
+            mode?: string;
+            params?: components["schemas"]["JsonNode"];
+            hasSecrets?: boolean;
+            status?: string;
+            /** Format: int32 */
+            consecutiveFailures?: number;
+            /** Format: date-time */
+            lastSuccessAt?: string;
+            /** Format: date-time */
+            lastFailureAt?: string;
+            /** Format: date-time */
+            lastTestAt?: string;
+            lastTestResult?: string;
+            /** Format: int32 */
+            version?: number;
         };
         FileVolumeCommand: {
             code?: string;
@@ -3064,6 +3333,19 @@ export interface components {
         LinkRemovalRequest: {
             reason: string;
         };
+        IntegrationActionCommand: {
+            reason?: string;
+            payload?: components["schemas"]["JsonNode"];
+            /** Format: int32 */
+            version: number;
+        };
+        IntegrationTestView: {
+            integrationCode?: string;
+            success?: boolean;
+            /** Format: date-time */
+            testedAt?: string;
+            summary?: components["schemas"]["JsonNode"];
+        };
         UnlockRequest: {
             /** Format: int32 */
             version?: number;
@@ -3126,6 +3408,25 @@ export interface components {
             /** Format: int32 */
             skippedCount?: number;
             log?: components["schemas"]["JsonNode"];
+        };
+        ModuleToggleCommand: {
+            reason: string;
+            /** Format: int32 */
+            version: number;
+        };
+        ModuleStateView: {
+            code?: string;
+            name?: string;
+            parentCode?: string;
+            toggleable?: boolean;
+            enabled?: boolean;
+            degradationNote?: string;
+            /** Format: date-time */
+            changedAt?: string;
+            /** Format: uuid */
+            changedBy?: string;
+            /** Format: int32 */
+            version?: number;
         };
         CreateRequest: {
             title: string;
@@ -3641,6 +3942,63 @@ export interface components {
             organizationName?: string;
             route?: string;
         };
+        IntegrationReconRunView: {
+            /** Format: uuid */
+            id?: string;
+            integrationCode?: string;
+            /** Format: date-time */
+            runAt?: string;
+            status?: string;
+            /** Format: int32 */
+            diffCount?: number;
+            differences?: components["schemas"]["JsonNode"];
+            /** Format: date-time */
+            resolvedAt?: string;
+            /** Format: uuid */
+            resolvedBy?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        IntegrationOutboxView: {
+            /** Format: uuid */
+            id?: string;
+            integrationCode?: string;
+            messageType?: string;
+            businessKey?: string;
+            payload?: components["schemas"]["JsonNode"];
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            status?: string;
+            /** Format: int32 */
+            attempts?: number;
+            /** Format: date-time */
+            nextAttemptAt?: string;
+            lastError?: string;
+            /** Format: date-time */
+            sentAt?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        IntegrationLogView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            loggedAt?: string;
+            integrationCode?: string;
+            direction?: string;
+            operation?: string;
+            /** Format: uuid */
+            outboxId?: string;
+            requestSummary?: components["schemas"]["JsonNode"];
+            responseSummary?: components["schemas"]["JsonNode"];
+            /** Format: int32 */
+            httpStatus?: number;
+            /** Format: int32 */
+            durationMs?: number;
+            success?: boolean;
+            error?: string;
+        };
         CsrfTokenResponse: {
             headerName?: string;
             parameterName?: string;
@@ -3669,6 +4027,28 @@ export interface components {
             /** Format: date-time */
             estimatedFullAt?: string;
             monthlyGrowth?: components["schemas"]["MonthGrowth"][];
+        };
+        ModuleToggleLogView: {
+            /** Format: uuid */
+            id?: string;
+            moduleCode?: string;
+            action?: string;
+            reason?: string;
+            impact?: components["schemas"]["JsonNode"];
+            /** Format: uuid */
+            operatorId?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+        };
+        ModuleImpactItem: {
+            kind?: string;
+            description?: string;
+            /** Format: int64 */
+            count?: number;
+        };
+        ModuleImpactView: {
+            moduleCode?: string;
+            items?: components["schemas"]["ModuleImpactItem"][];
         };
         DemoRequestPage: {
             items?: components["schemas"]["DemoRequestRow"][];
@@ -4314,6 +4694,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DocTypeView"];
+                };
+            };
+        };
+    };
+    updateConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationConfigCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IntegrationConfigView"];
                 };
             };
         };
@@ -5714,6 +6120,125 @@ export interface operations {
             };
         };
     };
+    resolveReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationActionCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    retryOutbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationActionCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    abandonOutbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationActionCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                operation: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    testConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IntegrationTestView"];
+                };
+            };
+        };
+    };
     unlock: {
         parameters: {
             query?: never;
@@ -5895,6 +6420,58 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FileArchiveJobView"];
+                };
+            };
+        };
+    };
+    enable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleToggleCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModuleStateView"];
+                };
+            };
+        };
+    };
+    disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleToggleCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModuleStateView"];
                 };
             };
         };
@@ -7075,6 +7652,90 @@ export interface operations {
             };
         };
     };
+    reconciliationRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IntegrationReconRunView"][];
+                };
+            };
+        };
+    };
+    outbox: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IntegrationOutboxView"][];
+                };
+            };
+        };
+    };
+    logs: {
+        parameters: {
+            query?: {
+                integrationCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IntegrationLogView"][];
+                };
+            };
+        };
+    };
+    configs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IntegrationConfigView"][];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -7223,6 +7884,70 @@ export interface operations {
             };
         };
     };
+    list_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModuleStateView"][];
+                };
+            };
+        };
+    };
+    logs_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModuleToggleLogView"][];
+                };
+            };
+        };
+    };
+    impact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModuleImpactView"];
+                };
+            };
+        };
+    };
     get_1: {
         parameters: {
             query?: never;
@@ -7245,7 +7970,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -7545,7 +8270,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query?: never;
             header?: never;

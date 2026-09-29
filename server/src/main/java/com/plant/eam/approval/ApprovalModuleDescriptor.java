@@ -67,7 +67,11 @@ class ApprovalModuleDescriptor implements EamModule {
 
     @Override
     public List<com.plant.eam.common.module.ModuleJobDef> jobs() {
-        return List.of();
+        return List.of(
+                new com.plant.eam.common.module.ModuleJobDef(
+                        "approval.task-timeout", "每 10 分钟", "处理超时审批任务", true),
+                new com.plant.eam.common.module.ModuleJobDef(
+                        "approval.delegation-expire", "每 1 小时", "结束过期审批委托", true));
     }
 
     @Override

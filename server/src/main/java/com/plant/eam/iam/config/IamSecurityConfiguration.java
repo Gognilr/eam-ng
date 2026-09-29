@@ -71,6 +71,7 @@ public class IamSecurityConfiguration {
         http.csrf(
                         csrf ->
                                 csrf.csrfTokenRepository(csrfTokenRepository)
+                                        .ignoringRequestMatchers("/api/v1/integration/inbound/**")
                                         .csrfTokenRequestHandler(
                                                 new CookieSpaCsrfTokenRequestHandler()))
                 .securityContext(
@@ -83,6 +84,7 @@ public class IamSecurityConfiguration {
                         authorize -> {
                             authorize.requestMatchers("/api/v1/iam/auth/login").permitAll();
                             authorize.requestMatchers("/api/v1/iam/auth/csrf").permitAll();
+                            authorize.requestMatchers("/api/v1/integration/inbound/**").permitAll();
                             if (environment.acceptsProfiles(Profiles.of("dev", "test"))) {
                                 authorize
                                         .requestMatchers(

@@ -1,0 +1,236 @@
+package com.plant.eam.feature.app;
+
+import com.plant.eam.audit.api.AuditApi;
+import com.plant.eam.audit.api.AuditCommand;
+import com.plant.eam.common.CommonErrors;
+import com.plant.eam.common.Ids;
+import com.plant.eam.common.api.BizException;
+import com.plant.eam.common.api.ModuleStatusApi;
+import com.plant.eam.common.module.EamModule;
+import com.plant.eam.feature.api.ModuleImpactItem;
+import com.plant.eam.feature.api.ModuleImpactView;
+import com.plant.eam.feature.api.ModuleStateView;
+import com.plant.eam.feature.api.ModuleToggleCommand;
+import com.plant.eam.feature.api.ModuleToggleLogView;
+import com.plant.eam.feature.api.ModuleToggled;
+import com.plant.eam.feature.domain.FeatureErrors;
+import com.plant.eam.feature.spi.ModuleToggleImpactProvider;
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@Service
+public class FeatureManagementService implements ModuleStatusApi {
+
+    private final JdbcTemplate jdbcTemplate;
+    private final Ids ids;
+    private final Clock clock;
+    private final ObjectMapper objectMapper;
+    private final AuditApi auditApi;
+    private final ApplicationEventPublisher eventPublisher;
+    private final List<EamModule> modules;
+    private final List<ModuleToggleImpactProvider> impactProviders;
+
+    public FeatureManagementService(
+            JdbcTemplate jdbcTemplate,
+            Ids ids,
+            Clock clock,
+            ObjectMapper objectMapper,
+            AuditApi auditApi,
+            ApplicationEventPublisher eventPublisher,
+            List<EamModule> modules,
+            List<ModuleToggleImpactProvider> impactProviders) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.ids = ids;
+        this.clock = clock;
+        this.objectMapper = objectMapper;
+        this.auditApi = auditApi;
+        this.eventPublisher = eventPublisher;
+        this.modules = modules;
+        this.impactProviders = impactProviders;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ModuleStateView> list() {
+        return jdbcTemplate.query(
+                "select code, name, parent_code, toggleable, enabled, degradation_note, changed_at, changed_by, version from sys.mod_module order by parent_code nulls first, code",
+                (rs, rowNum) ->
+                        new ModuleStateView(
+                                rs.getString("code"),
+                                rs.getString("name"),
+                                rs.getString("parent_code"),
+                                rs.getBoolean("toggleable"),
+                                rs.getBoolean("enabled"),
+                                rs.getString("degradation_note"),
+                                rs.getObject("changed_at", OffsetDateTime.class),
+                                rs.getObject("changed_by", UUID.class),
+                                rs.getInt("version")));
+    }
+
+    @Transactional(readOnly = true)
+    public ModuleImpactView impact(String moduleCode) {
+        requireModule(moduleCode);
+        List<ModuleImpactItem> items = new ArrayList<>();
+        for (EamModule module : modules) {
+            if (module.dependsOn().contains(moduleCode) && isEnabled(module.code())) {
+                items.add(
+                        new ModuleImpactItem(
+                                "DEPENDENT_MODULE", "启用中的模块依赖“" + module.name() + "”", 1));
+            }
+        }
+        for (ModuleToggleImpactProvider provider : impactProviders) {
+            if (provider.moduleCode().equals(moduleCode)) {
+                items.addAll(provider.impacts());
+            }
+        }
+        return new ModuleImpactView(moduleCode, items);
+    }
+
+    @Transactional
+    public ModuleStateView toggle(
+            String moduleCode, boolean enabled, ModuleToggleCommand command, UUID operatorId) {
+        ModuleStateView current = requireModule(moduleCode);
+        if (!current.toggleable()) {
+            throw new BizException(FeatureErrors.MODULE_NOT_TOGGLEABLE);
+        }
+        if (operatorId == null) {
+            throw new BizException(CommonErrors.AUTHENTICATION_REQUIRED);
+        }
+        if (command == null || command.reason() == null) {
+            throw new BizException(CommonErrors.VALIDATION_FAILED);
+        }
+        String reason = command.reason().strip();
+        if (reason.isEmpty()) {
+            throw new BizException(CommonErrors.VALIDATION_FAILED);
+        }
+        if (current.version() != command.version()) {
+            throw new BizException(CommonErrors.VERSION_CONFLICT);
+        }
+        if (current.enabled() == enabled) {
+            return current;
+        }
+
+        ModuleImpactView impact = impact(moduleCode);
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        int updated =
+                jdbcTemplate.update(
+                        "update sys.mod_module set enabled = ?, changed_at = ?, changed_by = ?, updated_at = ?, updated_by = ?, version = version + 1 where code = ? and toggleable = true and version = ?",
+                        enabled,
+                        now,
+                        operatorId,
+                        now,
+                        operatorId,
+                        moduleCode,
+                        command.version());
+        if (updated != 1) {
+            throw new BizException(FeatureErrors.MODULE_STATE_CONFLICT);
+        }
+        insertLog(moduleCode, enabled ? "ENABLE" : "DISABLE", reason, impact, operatorId, now);
+        auditApi.log(
+                new AuditCommand(
+                        "CONFIG",
+                        enabled ? "MODULE_ENABLE" : "MODULE_DISABLE",
+                        "feature",
+                        null,
+                        null,
+                        operatorId,
+                        null,
+                        enabled ? "模块已启用" : "模块已停用",
+                        new ModuleToggleAuditDetail(moduleCode, reason, impact.items())));
+        eventPublisher.publishEvent(new ModuleToggled(moduleCode, enabled, operatorId, now));
+        return requireModule(moduleCode);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ModuleToggleLogView> logs(String moduleCode) {
+        requireModule(moduleCode);
+        return jdbcTemplate.query(
+                "select id, module_code, action, reason, impact::text as impact, operator_id, occurred_at from sys.mod_toggle_log where module_code = ? order by occurred_at desc, id desc",
+                (rs, rowNum) ->
+                        new ModuleToggleLogView(
+                                rs.getObject("id", UUID.class),
+                                rs.getString("module_code"),
+                                rs.getString("action"),
+                                rs.getString("reason"),
+                                parseJson(rs.getString("impact")),
+                                rs.getObject("operator_id", UUID.class),
+                                rs.getObject("occurred_at", OffsetDateTime.class)),
+                moduleCode);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isEnabled(String moduleCode) {
+        return Boolean.TRUE.equals(
+                jdbcTemplate.query(
+                        "select module.enabled and coalesce(parent.enabled, true) from sys.mod_module module left join sys.mod_module parent on parent.code = module.parent_code where module.code = ?",
+                        rs -> rs.next() ? rs.getBoolean(1) : null,
+                        moduleCode));
+    }
+
+    private ModuleStateView requireModule(String moduleCode) {
+        ModuleStateView module =
+                jdbcTemplate.query(
+                        "select code, name, parent_code, toggleable, enabled, degradation_note, changed_at, changed_by, version from sys.mod_module where code = ?",
+                        rs ->
+                                rs.next()
+                                        ? new ModuleStateView(
+                                                rs.getString("code"),
+                                                rs.getString("name"),
+                                                rs.getString("parent_code"),
+                                                rs.getBoolean("toggleable"),
+                                                rs.getBoolean("enabled"),
+                                                rs.getString("degradation_note"),
+                                                rs.getObject("changed_at", OffsetDateTime.class),
+                                                rs.getObject("changed_by", UUID.class),
+                                                rs.getInt("version"))
+                                        : null,
+                        moduleCode);
+        if (module == null) {
+            throw new BizException(CommonErrors.NOT_FOUND);
+        }
+        return module;
+    }
+
+    private void insertLog(
+            String moduleCode,
+            String action,
+            String reason,
+            ModuleImpactView impact,
+            UUID operatorId,
+            OffsetDateTime occurredAt) {
+        try {
+            jdbcTemplate.update(
+                    "insert into sys.mod_toggle_log (id, module_code, action, reason, impact, operator_id, occurred_at) values (?, ?, ?, ?, ?::jsonb, ?, ?)",
+                    ids.newId(),
+                    moduleCode,
+                    action,
+                    reason,
+                    objectMapper.writeValueAsString(impact),
+                    operatorId,
+                    occurredAt);
+        } catch (JacksonException exception) {
+            throw new IllegalStateException("模块影响清单无法序列化", exception);
+        }
+    }
+
+    private JsonNode parseJson(String value) {
+        try {
+            return objectMapper.readTree(value);
+        } catch (JacksonException exception) {
+            throw new IllegalStateException("模块启停记录格式无效", exception);
+        }
+    }
+
+    private record ModuleToggleAuditDetail(
+            String moduleCode, String reason, List<ModuleImpactItem> impact) {}
+}

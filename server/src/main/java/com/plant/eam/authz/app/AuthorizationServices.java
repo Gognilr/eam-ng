@@ -11,6 +11,7 @@ import com.plant.eam.authz.api.UserScopeApi;
 import com.plant.eam.authz.domain.AuthzErrors;
 import com.plant.eam.common.CommonErrors;
 import com.plant.eam.common.api.BizException;
+import com.plant.eam.common.api.ModuleStatusApi;
 import com.plant.eam.common.module.ModuleMenuDef;
 import com.plant.eam.common.security.AuthorityProvider;
 import com.plant.eam.common.security.AuthorizationSnapshot;
@@ -63,6 +64,7 @@ class AuthorizationServices
     private final UserQueryApi userQueryApi;
     private final CurrentUserApi currentUserApi;
     private final OrgQueryApi orgQueryApi;
+    private final ModuleStatusApi moduleStatusApi;
     private final List<DocScopeApi> docScopeApis;
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
@@ -77,6 +79,7 @@ class AuthorizationServices
             UserQueryApi userQueryApi,
             CurrentUserApi currentUserApi,
             OrgQueryApi orgQueryApi,
+            ModuleStatusApi moduleStatusApi,
             List<DocScopeApi> docScopeApis,
             Clock clock,
             ApplicationEventPublisher eventPublisher) {
@@ -85,6 +88,7 @@ class AuthorizationServices
         this.userQueryApi = userQueryApi;
         this.currentUserApi = currentUserApi;
         this.orgQueryApi = orgQueryApi;
+        this.moduleStatusApi = moduleStatusApi;
         this.docScopeApis = docScopeApis;
         this.clock = clock;
         this.eventPublisher = eventPublisher;
@@ -277,6 +281,7 @@ class AuthorizationServices
                                         rs.getInt("sort")));
         Map<String, MenuNode> visible =
                 rows.stream()
+                        .filter(row -> moduleStatusApi.isEnabled(row.moduleCode()))
                         .filter(
                                 row ->
                                         row.permissionCode() == null

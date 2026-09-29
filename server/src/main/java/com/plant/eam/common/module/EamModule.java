@@ -28,6 +28,10 @@ public interface EamModule {
 
     List<ModuleJobDef> jobs();
 
+    default List<ModuleFeatureDef> subFeatures() {
+        return List.of();
+    }
+
     List<ModuleExtensionDef> extensions();
 
     List<ModuleSyncDatasetDef> syncDatasets();

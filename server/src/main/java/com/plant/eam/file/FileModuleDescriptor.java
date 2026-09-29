@@ -71,7 +71,10 @@ class FileModuleDescriptor implements EamModule {
 
     @Override
     public List<ModuleJobDef> jobs() {
-        return List.of();
+        return List.of(
+                new ModuleJobDef("file.archive-process", "每 5 秒", "处理待归档文件", true),
+                new ModuleJobDef("file.upload-expiry", "每 1 小时", "清理过期分片上传", true),
+                new ModuleJobDef("file.temporary-object-expiry", "每 1 小时", "清理过期临时对象", true));
     }
 
     @Override

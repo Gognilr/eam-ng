@@ -12,7 +12,7 @@ class AuditSchedulerConfiguration {
 
     @Bean
     RecurringTask<Void> auditHashSealTask(AuditHashService auditHashService) {
-        return Tasks.recurring("audit.hash-seal", Schedules.fixedDelay(Duration.ofSeconds(5)))
+        return Tasks.recurring("audit.seal", Schedules.fixedDelay(Duration.ofSeconds(5)))
                 .execute((instance, context) -> auditHashService.sealPending());
     }
 }

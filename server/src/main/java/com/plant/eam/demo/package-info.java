@@ -3,6 +3,7 @@
         allowedDependencies = {
             "common",
             "common::api",
+            "common::module",
             "common::security",
             "iam::api",
             "org::api",

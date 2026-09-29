@@ -2,5 +2,9 @@
   {"code":"file.av.required","name":"病毒扫描是否必需","content":{"moduleCode":"file","valueType":"BOOLEAN","value":"true","description":"P3 3.2；dev/test 使用可替换扫描适配器，缺失扫描器时拒绝上传"}},
   {"code":"file.av.command","name":"病毒扫描命令参数","content":{"moduleCode":"file","valueType":"JSON","value":"[\"MpCmdRun.exe\",\"-Scan\",\"-ScanType\",\"3\",\"-File\",\"{file}\",\"-DisableRemediation\"]","description":"P3 3.2；JSON argv，不经过 shell"}},
   {"code":"file.av.timeout-seconds","name":"病毒扫描超时秒数","content":{"moduleCode":"file","valueType":"INTEGER","value":"300","description":"P3 3.2；病毒扫描进程最长运行时间"}},
-  {"code":"rule.batch-simulation-lookback-months","name":"规则批量试算历史时间窗（月）","content":{"moduleCode":"rule","valueType":"INTEGER","value":"12","description":"P2 1.5；规则批量试算历史单据时间窗"}}
+  {"code":"rule.batch-simulation-lookback-months","name":"规则批量试算历史时间窗（月）","content":{"moduleCode":"rule","valueType":"INTEGER","value":"12","description":"P2 1.5；规则批量试算历史单据时间窗"}},
+  {"code":"integration.retry-intervals-minutes","name":"集成发件箱重试间隔（分钟）","content":{"moduleCode":"integration","valueType":"JSON","value":"[1,5,15,60,180,360]","description":"P4 4.1；按连续失败次数依序取值"}},
+  {"code":"integration.breaker-failure-threshold","name":"集成熔断连续失败阈值","content":{"moduleCode":"integration","valueType":"INTEGER","value":"5","description":"P4 4.1；达到阈值后状态改为 DOWN"}},
+  {"code":"integration.sending-lease-minutes","name":"集成发件箱领取租约（分钟）","content":{"moduleCode":"integration","valueType":"INTEGER","value":"10","description":"P4 4.1；SENDING 超时后按原消息 ID 恢复重试"}},
+  {"code":"pm.generate-ahead-days","name":"周期任务提前生成天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"7","description":"P4 5.1；周期到期实例提前生成天数"}}
 ]
