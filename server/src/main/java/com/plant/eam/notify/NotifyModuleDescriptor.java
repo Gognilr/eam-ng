@@ -29,7 +29,17 @@ class NotifyModuleDescriptor implements EamModule {
 
     @Override
     public Set<String> dependsOn() {
-        return Set.of("org", "iam", "authz", "config", "integration", "feature");
+        return Set.of(
+                "org",
+                "iam",
+                "authz",
+                "config",
+                "integration",
+                "feature",
+                "rule",
+                "lifecycle",
+                "schedule",
+                "audit");
     }
 
     @Override
@@ -71,7 +81,11 @@ class NotifyModuleDescriptor implements EamModule {
 
     @Override
     public List<ModuleJobDef> jobs() {
-        return List.of();
+        return List.of(
+                new ModuleJobDef("notify.dispatch", "每 10 秒", "投递到期的通知渠道记录", true),
+                new ModuleJobDef("notify.digest", "每天 08:00", "按接收人和渠道投递每日汇总", true),
+                new ModuleJobDef("notify.escalation", "一次性", "升级未确认或未处理的通知", false),
+                new ModuleJobDef("notify.repeat", "一次性", "重复投递未处理的通知", false));
     }
 
     @Override

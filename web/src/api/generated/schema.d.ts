@@ -197,6 +197,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notify/templates/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 更新通知模板 */
+        put: operations["notify_template_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 更新通知规则 */
+        put: operations["notify_rule_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询当前用户的通知设置 */
+        get: operations["notify_preferences_get"];
+        /** 保存当前用户的通知设置 */
+        put: operations["notify_preferences_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lifecycle/doc-types/{code}": {
         parameters: {
             query?: never;
@@ -848,6 +900,110 @@ export interface paths {
         get: operations["duties"];
         put?: never;
         post: operations["createDuty"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询通知模板 */
+        get: operations["notify_template_list"];
+        put?: never;
+        /** 创建通知模板 */
+        post: operations["notify_template_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询通知规则 */
+        get: operations["notify_rule_list"];
+        put?: never;
+        /** 创建通知规则 */
+        post: operations["notify_rule_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/rules/{id}/actions/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 用事件示例变量向当前管理员试发站内通知 */
+        post: operations["notify_rule_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/messages/{id}/actions/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 标记通知为已读 */
+        post: operations["notify_message_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/messages/{id}/actions/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 确认紧急通知 */
+        post: operations["notify_message_ack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/messages/actions/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 将当前用户的通知全部标记为已读 */
+        post: operations["notify_message_read_all"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1719,7 +1875,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["stream"];
+        /** 订阅当前用户通知的 SSE 流 */
+        get: operations["notify_stream_subscribe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询通知送达与响应统计 */
+        get: operations["notify_stats_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1735,7 +1909,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["messages"];
+        /** 分页查询当前用户的通知 */
+        get: operations["notify_message_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询可配置的通知事件和变量目录 */
+        get: operations["notify_event_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2392,26 +2584,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            number?: boolean;
-            boolean?: boolean;
-            pojo?: boolean;
-            short?: boolean;
-            double?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            long?: boolean;
-            string?: boolean;
-            int?: boolean;
-            binary?: boolean;
-            missingNode?: boolean;
+            container?: boolean;
             valueNode?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            missingNode?: boolean;
+            short?: boolean;
+            boolean?: boolean;
+            pojo?: boolean;
+            string?: boolean;
+            int?: boolean;
+            binary?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            number?: boolean;
+            long?: boolean;
+            double?: boolean;
+            integralNumber?: boolean;
             floatingPointNumber?: boolean;
             bigInteger?: boolean;
-            integralNumber?: boolean;
             bigDecimal?: boolean;
-            container?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -2726,6 +2918,43 @@ export interface components {
             enabled?: boolean;
             /** Format: int64 */
             version?: number;
+        };
+        NotifyTemplateCommand: {
+            code?: string;
+            titleTemplate?: string;
+            bodyTemplate?: string;
+            maskedTemplate?: string;
+        };
+        NotifyTemplateView: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            titleTemplate?: string;
+            bodyTemplate?: string;
+            maskedTemplate?: string;
+        };
+        NotifyRuleCommand: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            eventCode?: string;
+            condition?: components["schemas"]["JsonNode"];
+            recipients?: components["schemas"]["JsonNode"];
+            channels?: string[];
+            advanceDays?: number[];
+            frequency?: string;
+            /** Format: int32 */
+            repeatMinutes?: number;
+            escalation?: components["schemas"]["JsonNode"];
+            ackRequired?: boolean;
+            respectQuiet?: boolean;
+            templateCode?: string;
+            mergeKeyExpr?: string;
+            enabled?: boolean;
+        };
+        NotifyPreference: {
+            category?: string;
+            channels?: string[];
         };
         DocTypeUpdateRequest: {
             numberRuleCode?: string;
@@ -3877,6 +4106,37 @@ export interface components {
             /** Format: int64 */
             timeout?: number;
         };
+        NotifyStats: {
+            /** Format: int64 */
+            pending?: number;
+            /** Format: int64 */
+            sent?: number;
+            /** Format: int64 */
+            failed?: number;
+            /** Format: int64 */
+            acknowledged?: number;
+        };
+        NotifyRuleView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            eventCode?: string;
+            condition?: components["schemas"]["JsonNode"];
+            recipients?: components["schemas"]["JsonNode"];
+            channels?: string[];
+            advanceDays?: number[];
+            frequency?: string;
+            /** Format: int32 */
+            repeatMinutes?: number;
+            escalation?: components["schemas"]["JsonNode"];
+            ackRequired?: boolean;
+            respectQuiet?: boolean;
+            templateCode?: string;
+            mergeKeyExpr?: string;
+            enabled?: boolean;
+            /** Format: int32 */
+            version?: number;
+        };
         MessagePage: {
             items?: components["schemas"]["NotifyMessage"][];
             /** Format: int64 */
@@ -3885,6 +4145,12 @@ export interface components {
             page?: number;
             /** Format: int32 */
             size?: number;
+        };
+        NotifyDocumentRef: {
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            route?: string;
         };
         NotifyMessage: {
             /** Format: uuid */
@@ -3900,6 +4166,32 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             readAt?: string;
+            /** Format: int32 */
+            mergedCount?: number;
+            ackRequired?: boolean;
+            /** Format: date-time */
+            ackedAt?: string;
+            /** Format: date-time */
+            handledAt?: string;
+            documents?: components["schemas"]["NotifyDocumentRef"][];
+            availableActions?: string[];
+        };
+        ModuleNotifyEventDef: {
+            code?: string;
+            /** @enum {string} */
+            category?: "URGENT" | "TODO" | "WARNING" | "DUE" | "RESULT";
+            variables?: components["schemas"]["ModuleNotifyVariableDef"][];
+            docType?: string;
+            dueEvent?: boolean;
+            handlesEventCodes?: string[];
+        };
+        ModuleNotifyVariableDef: {
+            code?: string;
+            /** @enum {string} */
+            type?: "STRING" | "DICT" | "DICT_SET" | "NUMBER" | "INTEGER" | "MONEY" | "BOOLEAN" | "DATE" | "DATETIME" | "ORG" | "LOCATION" | "CLASS" | "PERSON";
+            /** @enum {string} */
+            sensitivity?: "SAFE" | "BUSINESS";
+            required?: boolean;
         };
         TodoItem: {
             docType?: string;
@@ -4669,6 +4961,98 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["OrgDutyView"];
                 };
+            };
+        };
+    };
+    notify_template_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyTemplateCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotifyTemplateView"];
+                };
+            };
+        };
+    };
+    notify_rule_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyRuleCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    notify_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotifyPreference"][];
+                };
+            };
+        };
+    };
+    notify_preferences_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyPreference"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6048,6 +6432,178 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["OrgDutyView"];
                 };
+            };
+        };
+    };
+    notify_template_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotifyTemplateView"][];
+                };
+            };
+        };
+    };
+    notify_template_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyTemplateCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotifyTemplateView"];
+                };
+            };
+        };
+    };
+    notify_rule_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotifyRuleView"][];
+                };
+            };
+        };
+    };
+    notify_rule_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyRuleCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    notify_rule_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    notify_message_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    notify_message_ack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    notify_message_read_all: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -7522,7 +8078,7 @@ export interface operations {
             };
         };
     };
-    stream: {
+    notify_stream_subscribe: {
         parameters: {
             query?: never;
             header?: never;
@@ -7542,11 +8098,33 @@ export interface operations {
             };
         };
     };
-    messages: {
+    notify_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotifyStats"];
+                };
+            };
+        };
+    };
+    notify_message_list: {
         parameters: {
             query?: {
                 page?: number;
                 size?: number;
+                unread?: boolean;
+                category?: string;
             };
             header?: never;
             path?: never;
@@ -7561,6 +8139,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MessagePage"];
+                };
+            };
+        };
+    };
+    notify_event_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModuleNotifyEventDef"][];
                 };
             };
         };

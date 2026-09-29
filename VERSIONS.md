@@ -23,6 +23,7 @@
 | Spring Boot | `org.springframework.boot:spring-boot-dependencies` | 4.1.1 | spike 1 后锁定 |
 | Spring Modulith | `org.springframework.modulith:spring-modulith-bom` | 2.1.1 | spike 1 后锁定 |
 | Spring Security、Spring Session JDBC | 由 Boot 管理 | （Spring Session 4.1.1） | spike 1 后锁定 |
+| Spring WebSocket、Messaging | 由 Boot 管理 | Spring Boot 4.1.1 管理 | WP-1.11 App 通知 WebSocket |
 | MyBatis-Plus | `com.baomidou:mybatis-plus-spring-boot4-starter` | 3.5.17 | spike 1 后锁定 |
 | Flyway | 由 Boot 管理 | （12.4.0） | spike 1 后锁定 |
 | PostgreSQL JDBC | 由 Boot 管理 | （42.7.13） | spike 1 后锁定 |
@@ -36,7 +37,7 @@
 | uuid-creator | `com.github.f4b6a3:uuid-creator` | 6.1.1 | spike 1 后锁定 |
 | Apache POI | `org.apache.poi:poi-ooxml` | 5.5.1 | spike 1 后锁定 |
 | poi-tl | `com.deepoove:poi-tl` | 1.12.2 | spike 1 后锁定 |
-| Handlebars.java | `com.github.jknack:handlebars` | 4.5.5 | spike 1 后锁定 |
+| Handlebars.java | `com.github.jknack:handlebars` | 4.5.5 | spike 1 后锁定；WP-1.11 使用受限变量模板 |
 | Playwright for Java | `com.microsoft.playwright:playwright` | 1.63.0 | spike 8 后锁定 |
 | ZXing | `com.google.zxing:core` | 3.5.4 | spike 1 后锁定 |
 | Apache Tika（core） | `org.apache.tika:tika-core` | 3.3.2（02 第 1.1 节要求 3.x；4.0.0 已发布，不采用） | spike 1 后锁定 |

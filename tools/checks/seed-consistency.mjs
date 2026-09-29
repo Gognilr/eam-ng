@@ -79,11 +79,39 @@ export const RULES = [
   { id: 'rule-output-type', title: '规则集输出键、字段类型、多值声明和兜底必填值与规则集类型定义不符', run: checkRuleOutputTypes },
   { id: 'rule-output-ref', title: '规则输出引用的审批流不存在', run: checkRuleOutputReferences },
   { id: 'flow-ref', title: '审批流引用了不存在的组织类型、标签、职务、资格类型；没有兜底审批人', run: checkApprovalFlowReferences },
-  { id: 'notify-event', title: '通知规则的事件编码不在模块清单声明的事件中', pending: 'WP-1.11' },
+  { id: 'notify-event', title: '通知规则的事件编码不在模块清单声明的事件中', run: checkNotifyEventReferences },
   { id: 'number-rule', title: '需要编号的单据类型没有编码规则', run: checkNumberRules },
   { id: 'signature-policy', title: '代码中使用的签名用途没有策略', pending: 'WP-1.12' },
   { id: 'role-permission', title: '角色模板的权限点不在任何模块清单中', pending: 'Q-084 后续 authz 接入工作包' },
 ];
+
+function checkNotifyEventReferences(seed, ctx) {
+  const events = new Set();
+  const sourceFiles = ctx.files().filter(
+    (file) => file.startsWith('server/src/main/java/com/plant/eam/') && file.endsWith('.java'),
+  );
+  for (const file of sourceFiles) {
+    const source = ctx.read(file);
+    for (const call of javaCalls(source, 'ModuleNotifyEventDef')) {
+      const eventCode = javaString(call.args[0]);
+      if (eventCode) events.add(eventCode);
+    }
+  }
+
+  const errors = [];
+  for (const item of items(seed, 'notify')) {
+    if (item.rel !== 'notify/rules.json') continue;
+    const eventCode = item.content?.eventCode;
+    if (typeof eventCode !== 'string' || !events.has(eventCode)) {
+      errors.push(err(
+        item.file,
+        0,
+        `通知规则 ${item.code} 的事件编码 ${typeof eventCode === 'string' ? eventCode : '(缺失)'} 不在模块清单声明中`,
+      ));
+    }
+  }
+  return errors;
+}
 
 function checkManifest(seed, errors) {
   const file = `${SEED_DIR}/manifest.json`;

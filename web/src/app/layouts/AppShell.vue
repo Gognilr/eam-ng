@@ -34,6 +34,20 @@ onMounted(() => {
     void queryClient.invalidateQueries({ queryKey: ["approval", "todo"] });
   };
   stream.addEventListener("notify.message", refresh);
+  stream.addEventListener("notify.browser", (event) => {
+    refresh();
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    try {
+      const data = JSON.parse((event as MessageEvent<string>).data) as {
+        payload?: { title?: string; body?: string };
+      };
+      new Notification(data.payload?.title ?? "设备资产管理系统", {
+        body: data.payload?.body ?? "您有一条新通知。",
+      });
+    } catch {
+      // 浏览器通知内容无法解析时仍保留站内消息，不中断 SSE 连接。
+    }
+  });
   stream.addEventListener("todo.changed", refresh);
 });
 

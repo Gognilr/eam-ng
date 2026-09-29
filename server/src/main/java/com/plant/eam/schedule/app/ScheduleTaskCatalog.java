@@ -1,6 +1,7 @@
 package com.plant.eam.schedule.app;
 
 import com.github.kagkarlsson.scheduler.task.Task;
+import com.github.kagkarlsson.scheduler.task.helper.OneTimeTask;
 import com.plant.eam.common.module.EamModule;
 import com.plant.eam.common.module.ModuleJobDef;
 import java.util.List;
@@ -11,7 +12,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 class ScheduleTaskCatalog {
-
     private final Map<String, String> ownerByJobCode;
     private final Map<String, Task<?>> taskByCode;
 
@@ -69,5 +69,10 @@ class ScheduleTaskCatalog {
 
     Task<?> task(String jobCode) {
         return taskByCode.get(jobCode);
+    }
+
+    boolean isOneTime(String jobCode) {
+        Task<?> task = taskByCode.get(jobCode);
+        return task instanceof OneTimeTask<?>;
     }
 }

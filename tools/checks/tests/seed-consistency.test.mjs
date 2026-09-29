@@ -23,6 +23,18 @@ const APPROVAL_SCHEMA = JSON.stringify({
     properties: { code: { type: 'string' }, name: { type: 'string' }, content: { type: 'object' } },
   },
 });
+const NOTIFY_SCHEMA = JSON.stringify({
+  type: 'array',
+  items: {
+    type: 'object',
+    required: ['code', 'content'],
+    properties: { code: { type: 'string' }, content: { type: 'object' } },
+    anyOf: [
+      { properties: { content: { required: ['eventCode'] } } },
+      { properties: { content: { required: ['titleTemplate'] } } },
+    ],
+  },
+});
 
 const ruleSet = (rows) => JSON.stringify([{ code: 'DEMO_FLOW', content: { hitPolicy: 'FIRST', rows } }]);
 const approvalFlow = (approvers = [{ type: 'FIELD', field: 'approverUserId' }], fallback = [{ type: 'USERS', userIds: ['00000000-0000-4000-8000-000000000001'] }]) => JSON.stringify([
@@ -282,6 +294,35 @@ test('审批流必须登记兜底策略并引用存在的组织目录项', () =>
   assert.match(output, /没有兜底审批人策略/);
   assert.match(output, /组织类型 MISSING_TYPE 不存在/);
   assert.match(output, /职务 MISSING_DUTY 不存在/);
+});
+
+test('默认通知规则只能引用模块清单已声明的事件', () => {
+  const fixture = {
+    ...good,
+    [`${SEED_DIR}/manifest.json`]: JSON.stringify({ seedVersion: '0.1.0', counts: { rule: 1, approval: 1, notify: 2 } }),
+    [`${SEED_DIR}/notify/rules.json`]: JSON.stringify([
+      { code: 'DEMO_NOTIFY', content: { eventCode: 'demo.request.created' } },
+    ]),
+    [`${SEED_DIR}/notify/templates/demo.request.created.json`]: JSON.stringify([
+      { code: 'demo.request.created', content: { titleTemplate: '示例通知' } },
+    ]),
+    [`${SCHEMA_DIR}/notify.schema.json`]: NOTIFY_SCHEMA,
+    [`${JAVA_MAIN}/demo/DemoEvents.java`]: [
+      'package com.plant.eam.demo;',
+      'class DemoEvents {',
+      '  Object event = new ModuleNotifyEventDef("demo.request.created", NotifyCategory.RESULT, List.of(), null, false);',
+      '}',
+    ].join('\n'),
+  };
+  assert.deepEqual(messages(run(makeRepo(fixture))), []);
+
+  const invalid = {
+    ...fixture,
+    [`${SEED_DIR}/notify/rules.json`]: JSON.stringify([
+      { code: 'DEMO_NOTIFY', content: { eventCode: 'demo.request.missing' } },
+    ]),
+  };
+  assert.match(messages(run(makeRepo(invalid))).join('\n'), /通知规则 DEMO_NOTIFY 的事件编码 demo\.request\.missing 不在模块清单声明中/);
 });
 
 test('Config Schema 的 anyOf 可校验多个配置格式', () => {

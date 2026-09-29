@@ -14,6 +14,7 @@ import com.plant.eam.common.module.ModuleRuleSetTypeDef;
 import com.plant.eam.common.module.ModuleSyncDatasetDef;
 import com.plant.eam.common.module.NotifyCategory;
 import com.plant.eam.common.module.NotifyVariableSensitivity;
+import com.plant.eam.common.module.RuleFactType;
 import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Component;
@@ -91,14 +92,25 @@ class OrgModuleDescriptor implements EamModule {
                         NotifyCategory.DUE,
                         List.of(
                                 new ModuleNotifyVariableDef(
-                                        "qualificationId", NotifyVariableSensitivity.BUSINESS),
-                                new ModuleNotifyVariableDef(
-                                        "personId", NotifyVariableSensitivity.BUSINESS),
-                                new ModuleNotifyVariableDef(
-                                        "qualificationTypeCode",
+                                        "qualificationId",
+                                        RuleFactType.STRING,
                                         NotifyVariableSensitivity.BUSINESS),
                                 new ModuleNotifyVariableDef(
-                                        "validTo", NotifyVariableSensitivity.BUSINESS)),
+                                        "personId",
+                                        RuleFactType.PERSON,
+                                        NotifyVariableSensitivity.BUSINESS),
+                                new ModuleNotifyVariableDef(
+                                        "qualificationTypeCode",
+                                        RuleFactType.STRING,
+                                        NotifyVariableSensitivity.BUSINESS),
+                                new ModuleNotifyVariableDef(
+                                        "validTo",
+                                        RuleFactType.DATE,
+                                        NotifyVariableSensitivity.BUSINESS),
+                                new ModuleNotifyVariableDef(
+                                        "dueDate",
+                                        RuleFactType.DATE,
+                                        NotifyVariableSensitivity.BUSINESS)),
                         "ORG_PERSON_QUAL",
                         true));
     }

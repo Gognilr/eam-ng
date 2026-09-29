@@ -1,5 +1,8 @@
 package com.plant.eam.schedule.app;
 
+import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.task.TaskInstance;
+import com.github.kagkarlsson.scheduler.task.TaskInstanceId;
 import com.plant.eam.audit.api.AuditApi;
 import com.plant.eam.audit.api.AuditCommand;
 import com.plant.eam.common.Ids;
@@ -29,6 +32,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -108,6 +112,8 @@ public class ScheduleService implements ScheduleApi {
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final AuditApi auditApi;
+    private final ObjectProvider<SchedulerClient> schedulerClientProvider;
+    private final ObjectProvider<ScheduleTaskCatalog> taskCatalogProvider;
     private final ScheduleParameterService parameters;
     private final ScheduleCycleCalculator cycleCalculator = new ScheduleCycleCalculator();
     private final List<DueHandler> dueHandlers;
@@ -120,6 +126,8 @@ public class ScheduleService implements ScheduleApi {
             ObjectMapper objectMapper,
             ApplicationEventPublisher eventPublisher,
             AuditApi auditApi,
+            ObjectProvider<SchedulerClient> schedulerClientProvider,
+            ObjectProvider<ScheduleTaskCatalog> taskCatalogProvider,
             ScheduleParameterService parameters,
             List<DueHandler> dueHandlers,
             List<RuntimeProvider> runtimeProviders) {
@@ -129,6 +137,8 @@ public class ScheduleService implements ScheduleApi {
         this.objectMapper = objectMapper;
         this.eventPublisher = eventPublisher;
         this.auditApi = auditApi;
+        this.schedulerClientProvider = schedulerClientProvider;
+        this.taskCatalogProvider = taskCatalogProvider;
         this.parameters = parameters;
         this.dueHandlers = List.copyOf(dueHandlers);
         this.runtimeProviders = List.copyOf(runtimeProviders);
@@ -168,6 +178,41 @@ public class ScheduleService implements ScheduleApi {
                 validated.enabled(),
                 now,
                 now);
+    }
+
+    @Override
+    @Transactional
+    public boolean scheduleOnce(
+            String jobCode, UUID instanceId, OffsetDateTime runAt, Map<String, String> data) {
+        if (jobCode == null
+                || instanceId == null
+                || runAt == null
+                || data == null
+                || !taskCatalogProvider.getObject().isOneTime(jobCode)) {
+            throw new BizException(ScheduleErrors.ONE_TIME_TASK_INVALID);
+        }
+        try {
+            return schedulerClientProvider
+                    .getObject()
+                    .scheduleIfNotExists(
+                            new TaskInstance<>(jobCode, instanceId.toString(), Map.copyOf(data)),
+                            runAt.toInstant());
+        } catch (RuntimeException exception) {
+            throw new BizException(ScheduleErrors.ONE_TIME_TASK_INVALID);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void cancelOneTime(String jobCode, UUID instanceId) {
+        if (jobCode == null
+                || instanceId == null
+                || !taskCatalogProvider.getObject().isOneTime(jobCode)) {
+            throw new BizException(ScheduleErrors.ONE_TIME_TASK_INVALID);
+        }
+        schedulerClientProvider
+                .getObject()
+                .cancel(TaskInstanceId.of(jobCode, instanceId.toString()));
     }
 
     @Override

@@ -8,9 +8,20 @@ public record ModuleNotifyEventDef(
         NotifyCategory category,
         List<ModuleNotifyVariableDef> variables,
         String docType,
-        boolean dueEvent) {
+        boolean dueEvent,
+        List<String> handlesEventCodes) {
 
     public ModuleNotifyEventDef {
         variables = List.copyOf(variables);
+        handlesEventCodes = handlesEventCodes == null ? List.of() : List.copyOf(handlesEventCodes);
+    }
+
+    public ModuleNotifyEventDef(
+            String code,
+            NotifyCategory category,
+            List<ModuleNotifyVariableDef> variables,
+            String docType,
+            boolean dueEvent) {
+        this(code, category, variables, docType, dueEvent, List.of());
     }
 }

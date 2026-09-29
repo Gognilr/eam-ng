@@ -234,6 +234,24 @@ class AuthorizationServices
 
     @Override
     @Transactional(readOnly = true)
+    public List<UserRef> users(String docType, UUID docId, String roleOrNull) {
+        List<UUID> userIds =
+                jdbcTemplate.query(
+                        "select user_id from sys.auth_doc_participant where doc_type = ? and doc_id = ? and (? is null or part_role = ?) order by user_id",
+                        (rs, rowNum) -> rs.getObject(1, UUID.class),
+                        docType,
+                        docId,
+                        roleOrNull,
+                        roleOrNull);
+        return userIds.stream()
+                .map(userQueryApi::user)
+                .flatMap(Optional::stream)
+                .filter(UserRef::active)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public ScopeFilter scopeOf(UUID userId, String docType, boolean writeAccess) {
         Optional<UserRef> optionalUser = userQueryApi.user(userId);
         if (optionalUser.isEmpty()) {
