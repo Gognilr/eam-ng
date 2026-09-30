@@ -57,7 +57,7 @@ class ScheduleJobLogService {
             throw new IllegalArgumentException("任务记录条数超出范围");
         }
         return jdbcTemplate.query(
-                "select id, job_code, started_at, finished_at, status, items, message, manual from sys.sch_job_log where (? is null or job_code = ?) order by started_at desc, id desc limit ?",
+                "select id, job_code, started_at, finished_at, status, items, message, manual from sys.sch_job_log where (?::varchar is null or job_code = ?) order by started_at desc, id desc limit ?",
                 (rs, rowNum) ->
                         new ScheduleJobView(
                                 rs.getObject("id", UUID.class),

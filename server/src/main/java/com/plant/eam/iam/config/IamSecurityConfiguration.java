@@ -117,6 +117,23 @@ public class IamSecurityConfiguration {
                                                                     context.getRequest()
                                                                             .getContextPath()));
                                                 }
+                                                String requestPath =
+                                                        context.getRequest()
+                                                                .getRequestURI()
+                                                                .substring(
+                                                                        context.getRequest()
+                                                                                .getContextPath()
+                                                                                .length());
+                                                if (requestPath.equals("/actuator")
+                                                        || requestPath.startsWith("/actuator/")) {
+                                                    return new AuthorizationDecision(
+                                                            current.getAuthorities().stream()
+                                                                    .anyMatch(
+                                                                            a ->
+                                                                                    a.getAuthority()
+                                                                                            .equals(
+                                                                                                    "ops:health:view")));
+                                                }
                                                 return new AuthorizationDecision(true);
                                             });
                         })

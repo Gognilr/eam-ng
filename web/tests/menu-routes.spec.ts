@@ -15,4 +15,11 @@ describe("server menu route registration", () => {
     expect(routesForMenuPath("/admin/unregistered")).toEqual([]);
     expect(routesForMenuPath(null)).toEqual([]);
   });
+
+  it("registers WP-1.14 tool views only for their server menus", () => {
+    expect(routesForMenuPath("/imports").map((r) => r.name)).toEqual(["imports"]);
+    expect(routesForMenuPath("/print/templates").map((r) => r.name)).toEqual(["print-templates"]);
+    expect(routesForMenuPath("/search").map((r) => r.name)).toEqual(["search"]);
+    expect(routesForMenuPath("/ops").map((r) => r.name)).toEqual(["ops"]);
+  });
 });

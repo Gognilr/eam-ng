@@ -12,7 +12,9 @@ public enum ScheduleErrors implements ErrorCode {
     DUE_HANDLER_UNAVAILABLE("SCH-006", "周期任务所属模块未提供到期处理器", HttpStatus.SERVICE_UNAVAILABLE),
     RUNTIME_PROVIDER_UNAVAILABLE("SCH-007", "周期任务所属设备未提供运行小时", HttpStatus.SERVICE_UNAVAILABLE),
     RULE_CALCULATION_FAILED("SCH-008", "周期规则无法计算下次到期时间", HttpStatus.UNPROCESSABLE_ENTITY),
-    ONE_TIME_TASK_INVALID("SCH-009", "一次性定时任务未登记、未实现或参数无效", HttpStatus.BAD_REQUEST);
+    ONE_TIME_TASK_INVALID("SCH-009", "一次性定时任务未登记、未实现或参数无效", HttpStatus.BAD_REQUEST),
+    JOB_NOT_FOUND("SCH-010", "定时任务不存在", HttpStatus.NOT_FOUND),
+    JOB_NOT_RUNNABLE("SCH-011", "定时任务不能手动排期或已有待执行请求", HttpStatus.CONFLICT);
 
     private final String code;
     private final String message;

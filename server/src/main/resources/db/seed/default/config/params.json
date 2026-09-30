@@ -1,4 +1,9 @@
 [
+  {"code":"ops.backup.status-dir","name":"备份状态目录","content":{"moduleCode":"ops","valueType":"STRING","value":"backup/status","description":"P4 7；由部署指定专用状态目录"}},
+  {"code":"ops.backup.max-age-min","name":"数据库成功备份最长间隔（分钟）","content":{"moduleCode":"ops","valueType":"INTEGER","value":"1560","description":"P4 7；超过该时限告警"}},
+  {"code":"ops.backup.notice","name":"备份告警站内提醒","content":{"moduleCode":"ops","valueType":"JSON","value":"{\"title\":\"数据库备份告警\",\"body\":\"数据库备份超过配置时限，请查看运维控制台。\"}","description":"P4 7；安全站内配置文本，不含状态原文或目录"}},
+  {"code":"print.pdf.timeout-seconds","name":"PDF 生成超时秒数","content":{"moduleCode":"print","valueType":"INTEGER","value":"30","description":"P3 5；离线 Chromium 单批 PDF 生成超时"}},
+  {"code":"print.pdf.max-batch-size","name":"PDF 单批最大张数","content":{"moduleCode":"print","valueType":"INTEGER","value":"100","description":"P3 5；批量打印资源保护上限"}},
   {"code":"file.av.required","name":"病毒扫描是否必需","content":{"moduleCode":"file","valueType":"BOOLEAN","value":"true","description":"P3 3.2；dev/test 使用可替换扫描适配器，缺失扫描器时拒绝上传"}},
   {"code":"file.av.command","name":"病毒扫描命令参数","content":{"moduleCode":"file","valueType":"JSON","value":"[\"MpCmdRun.exe\",\"-Scan\",\"-ScanType\",\"3\",\"-File\",\"{file}\",\"-DisableRemediation\"]","description":"P3 3.2；JSON argv，不经过 shell"}},
   {"code":"file.av.timeout-seconds","name":"病毒扫描超时秒数","content":{"moduleCode":"file","valueType":"INTEGER","value":"300","description":"P3 3.2；病毒扫描进程最长运行时间"}},

@@ -1,5 +1,7 @@
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vitest/config";
+import packageMetadata from "./package.json" with { type: "json" };
+const packageVersion = packageMetadata.version;
 
 const sourceDirectory = decodeURIComponent(new URL("./src", import.meta.url).pathname).replace(
   /^\/([A-Za-z]:\/)/,
@@ -7,6 +9,7 @@ const sourceDirectory = decodeURIComponent(new URL("./src", import.meta.url).pat
 );
 
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(packageVersion) },
   plugins: [vue()],
   resolve: {
     alias: {

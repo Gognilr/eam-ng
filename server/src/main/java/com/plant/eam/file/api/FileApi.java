@@ -12,4 +12,10 @@ public interface FileApi {
     List<FileInfo> forDocument(String docType, UUID docId);
 
     FilePayload content(UUID fileId, boolean thumbnail);
+
+    /** 仅读取当前上传人的未绑定临时文件。 */
+    FilePayload uploaded(UUID fileId);
+
+    /** 由私有任务提供方验证对象权限，仍要求当前上传人的临时文件。 */
+    void attachPrivate(UUID fileId, String docType, UUID ownerId, String category);
 }

@@ -4,6 +4,8 @@ import { useQueryClient } from "@tanstack/vue-query";
 import { useRoute, useRouter } from "vue-router";
 import type { components } from "@/api/generated/schema";
 import { useAuthStore } from "@/app/stores/auth";
+import { beginFeedback, clearFeedbackContext } from "@/modules/ops/feedback-context";
+import { ref } from "vue";
 
 type AuthMenuItem = NonNullable<components["schemas"]["CurrentUser"]["menus"]>[number];
 const auth = useAuthStore();
@@ -11,15 +13,28 @@ const route = useRoute();
 const router = useRouter();
 const queryClient = useQueryClient();
 const menus = computed(() =>
-  (auth.user?.menus ?? []).filter((menu): menu is AuthMenuItem & { routePath: string } => Boolean(menu.routePath)),
+  (auth.user?.menus ?? []).filter((menu): menu is AuthMenuItem & { routePath: string } =>
+    Boolean(menu.routePath),
+  ),
 );
 let stream: EventSource | undefined;
+const preparingFeedback = ref(false);
+async function openFeedback(): Promise<void> {
+  preparingFeedback.value = true;
+  try {
+    await beginFeedback(route.path);
+    await router.push("/ops");
+  } finally {
+    preparingFeedback.value = false;
+  }
+}
 
 function isActive(menu: AuthMenuItem): boolean {
   return Boolean(menu.routePath && route.path.startsWith(menu.routePath));
 }
 
 async function signOut(): Promise<void> {
+  clearFeedbackContext();
   try {
     await auth.signOut();
   } finally {
@@ -108,6 +123,13 @@ onBeforeUnmount(() => stream?.close());
           设备资产管理系统
         </div>
         <div class="account-area">
+          <el-button
+            text
+            :loading="preparingFeedback"
+            @click="openFeedback"
+          >
+            问题反馈
+          </el-button>
           <span class="account-name">{{ auth.user?.username }}</span>
           <el-button
             text

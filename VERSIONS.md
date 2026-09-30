@@ -37,7 +37,8 @@
 | uuid-creator | `com.github.f4b6a3:uuid-creator` | 6.1.1 | spike 1 后锁定 |
 | Apache POI | `org.apache.poi:poi-ooxml` | 5.5.1 | spike 1 后锁定 |
 | poi-tl | `com.deepoove:poi-tl` | 1.12.2 | spike 1 后锁定 |
-| Handlebars.java | `com.github.jknack:handlebars` | 4.5.5 | spike 1 后锁定；WP-1.11 使用受限变量模板 |
+| Handlebars.java | `com.github.jknack:handlebars` | 4.5.5 | spike 1 后锁定；受限变量及 Java 白名单函数；Q-205 排除 Nashorn 脚本引擎 |
+| jsoup | `org.jsoup:jsoup` | 1.22.2 | MIT；本机已缓存；WP-1.14 打印 HTML 结构白名单 |
 | Playwright for Java | `com.microsoft.playwright:playwright` | 1.63.0 | spike 8 后锁定 |
 | ZXing | `com.google.zxing:core` | 3.5.4 | spike 1 后锁定 |
 | Apache Tika（core） | `org.apache.tika:tika-core` | 3.3.2（02 第 1.1 节要求 3.x；4.0.0 已发布，不采用） | spike 1 后锁定 |

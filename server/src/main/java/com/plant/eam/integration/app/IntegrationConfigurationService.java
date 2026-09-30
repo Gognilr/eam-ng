@@ -28,7 +28,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
-public class IntegrationConfigurationService {
+public class IntegrationConfigurationService
+        implements com.plant.eam.integration.api.IntegrationOperationsApi {
 
     private final JdbcTemplate jdbcTemplate;
     private final IntegrationLogService logService;
@@ -74,6 +75,21 @@ public class IntegrationConfigurationService {
                                             throw new IllegalStateException(
                                                     "集成连接测试器重复：" + first.integrationCode());
                                         }));
+    }
+
+    @Override
+    public List<com.plant.eam.integration.api.IntegrationOperationsApi.State> operationalStates() {
+        return jdbcTemplate.query(
+                "select code,name,enabled,status,consecutive_failures,last_success_at,last_failure_at from sys.itg_config order by code",
+                (rs, row) ->
+                        new com.plant.eam.integration.api.IntegrationOperationsApi.State(
+                                rs.getString("code"),
+                                rs.getString("name"),
+                                rs.getBoolean("enabled"),
+                                rs.getString("status"),
+                                rs.getInt("consecutive_failures"),
+                                rs.getObject("last_success_at", OffsetDateTime.class),
+                                rs.getObject("last_failure_at", OffsetDateTime.class)));
     }
 
     public List<IntegrationConfigView> list() {

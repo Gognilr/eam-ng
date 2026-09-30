@@ -18,6 +18,10 @@ public interface ImportDef {
 
     List<String> dependsOn();
 
+    default List<String> attachmentCategories() {
+        return List.of();
+    }
+
     /** Permission codes that the import center must check before validation and confirmation. */
     List<String> requiredPermissions();
 

@@ -57,6 +57,11 @@ public class OrgQualificationImportDef implements ImportDef {
     }
 
     @Override
+    public List<String> attachmentCategories() {
+        return List.of("QUALIFICATION");
+    }
+
+    @Override
     public List<ImportColumn> columns(Map<String, Object> params) {
         return List.of(
                 OrgImportSupport.column("empNo", "工号", ImportValueType.CODE, true, null),

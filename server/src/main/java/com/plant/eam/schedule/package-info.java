@@ -4,6 +4,7 @@
             "common",
             "common::api",
             "common::module",
+            "common::security",
             "audit::api",
             "config::api",
             "feature::api"

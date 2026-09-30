@@ -10,6 +10,7 @@ import com.plant.eam.file.api.FileApi;
 import com.plant.eam.file.api.FileInfo;
 import com.plant.eam.file.api.FilePayload;
 import com.plant.eam.file.domain.FileErrors;
+import com.plant.eam.file.spi.PrivateFileOwnerProvider;
 import com.plant.eam.file.spi.VirusScanner;
 import com.plant.eam.iam.api.CurrentUser;
 import com.plant.eam.iam.api.CurrentUserApi;
@@ -58,6 +59,7 @@ public class FileService
     private final Ids ids;
     private final FileContentApi fileContentCipher;
     private final Clock clock;
+    private final List<PrivateFileOwnerProvider> privateOwners;
     private final Tika tika = new Tika();
 
     public FileService(
@@ -69,7 +71,8 @@ public class FileService
             ObjectProvider<VirusScanner> virusScannerProvider,
             Ids ids,
             FileContentApi fileContentCipher,
-            Clock clock) {
+            Clock clock,
+            List<PrivateFileOwnerProvider> privateOwners) {
         this.jdbcTemplate = jdbcTemplate;
         this.namedJdbcTemplate = new NamedParameterJdbcTemplate(jdbcTemplate);
         this.dataScopeChecker = dataScopeChecker;
@@ -80,6 +83,7 @@ public class FileService
         this.ids = ids;
         this.fileContentCipher = fileContentCipher;
         this.clock = clock;
+        this.privateOwners = privateOwners;
     }
 
     @Override
@@ -218,11 +222,25 @@ public class FileService
     @Transactional
     public void attach(UUID fileId, String docType, UUID docId, String category) {
         dataScopeChecker.requireWrite(docType, docId);
+        attachAuthorized(fileId, docType, docId, category);
+    }
+
+    @Override
+    @Transactional
+    public void attachPrivate(UUID fileId, String docType, UUID docId, String category) {
+        var owners = privateOwners.stream().filter(p -> docType.equals(p.docType())).toList();
+        if (owners.size() != 1
+                || !owners.getFirst().canAccess(currentUserApi.current().id(), docId))
+            throw notFound();
+        attachAuthorized(fileId, docType, docId, category);
+    }
+
+    private void attachAuthorized(UUID fileId, String docType, UUID docId, String category) {
         CurrentUser current = currentUserApi.current();
         ObjectRef file =
                 jdbcTemplate
                         .query(
-                                "select id, uploader_id, category, status from sys.file_object where id = ?",
+                                "select id, uploader_id, category, status from sys.file_object where id = ? for update",
                                 (rs, rowNum) ->
                                         new ObjectRef(
                                                 rs.getObject("id", UUID.class),
@@ -487,7 +505,16 @@ public class FileService
         boolean allowed = false;
         for (FileObject file : matches) {
             if (file.docType() != null) {
-                if (dataScopeChecker.canRead(file.docType(), file.docId())) {
+                var owners =
+                        privateOwners.stream()
+                                .filter(p -> file.docType().equals(p.docType()))
+                                .toList();
+                boolean readable =
+                        owners.isEmpty()
+                                ? dataScopeChecker.canRead(file.docType(), file.docId())
+                                : owners.size() == 1
+                                        && owners.getFirst().canAccess(current.id(), file.docId());
+                if (readable) {
                     allowed = true;
                     break;
                 }
@@ -500,6 +527,34 @@ public class FileService
             throw notFound();
         }
         return readContent(matches.getFirst(), thumbnail);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public FilePayload uploaded(UUID fileId) {
+        var matches =
+                jdbcTemplate.query(
+                        "select o.id, o.uploader_id, o.original_name, b.mime_type, b.volume_code, b.rel_path, b.thumb_rel_path, b.thumb_volume_code, b.encrypted, b.status as blob_status, v.status as volume_status, v.name as volume_name from sys.file_object o join sys.file_blob b on b.id=o.blob_id join sys.file_volume v on v.code=b.volume_code where o.id=? and o.uploader_id=? and o.status='TEMP'",
+                        (rs, n) ->
+                                new FileObject(
+                                        rs.getObject("id", UUID.class),
+                                        rs.getObject("uploader_id", UUID.class),
+                                        rs.getString("original_name"),
+                                        rs.getString("mime_type"),
+                                        rs.getString("volume_code"),
+                                        rs.getString("rel_path"),
+                                        rs.getString("thumb_rel_path"),
+                                        rs.getString("thumb_volume_code"),
+                                        rs.getBoolean("encrypted"),
+                                        rs.getString("blob_status"),
+                                        rs.getString("volume_status"),
+                                        rs.getString("volume_name"),
+                                        null,
+                                        null),
+                        fileId,
+                        currentUserApi.current().id());
+        if (matches.size() != 1) throw notFound();
+        return readContent(matches.getFirst(), false);
     }
 
     private FilePayload readContent(FileObject file, boolean thumbnail) {

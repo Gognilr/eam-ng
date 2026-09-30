@@ -67,6 +67,14 @@ class ScheduleTaskCatalog {
         return ownerByJobCode.get(jobCode);
     }
 
+    List<String> codes() {
+        return ownerByJobCode.keySet().stream().sorted().toList();
+    }
+
+    List<Task<?>> tasks() {
+        return List.copyOf(taskByCode.values());
+    }
+
     Task<?> task(String jobCode) {
         return taskByCode.get(jobCode);
     }

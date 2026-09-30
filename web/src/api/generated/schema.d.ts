@@ -53,6 +53,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/print/admin/versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 保存受限 HTML/CSS 或纵向字段布局草稿 */
+        put: operations["print_admin_version_save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/org/units/{id}": {
         parameters: {
             query?: never;
@@ -535,6 +552,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/ops/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 以可信身份提交脱敏反馈；不接受自报终端身份 */
+        post: operations["ops_feedback_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 反馈处理列表 */
+        get: operations["ops_feedback_list"];
+        put?: never;
+        /** 以可信身份提交脱敏反馈；不接受自报终端身份 */
+        post: operations["ops_feedback_submit_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/file/uploads/{fileId}/complete": {
         parameters: {
             query?: never;
@@ -593,6 +645,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["initialize_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/admin/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 异步重建来源快照索引，停用过期记录 */
+        post: operations["search_rebuild_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -678,6 +747,75 @@ export interface paths {
         put?: never;
         /** 基于当前版本创建规则草稿 */
         post: operations["rule_version_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/print/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 异步生成批量 PDF；任务和输出仅本人且全部单据仍可读时可见 */
+        post: operations["print_pdf_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/print/admin/versions/{id}/actions/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 乐观锁发布不可修改版本 */
+        post: operations["print_admin_version_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/print/admin/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询全部打印模板 */
+        get: operations["print_admin_template_list"];
+        put?: never;
+        /** 创建打印模板及首个草稿 */
+        post: operations["print_admin_template_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/print/admin/templates/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 从当前发布版建立后续草稿 */
+        post: operations["print_admin_version_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -924,6 +1062,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ops/jobs/{code}/actions/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 手动重排已有周期实例，不制造一次性参数 */
+        post: operations["ops_job_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/feedback/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 版本校验后执行反馈状态动作 */
+        post: operations["ops_feedback_handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notify/templates": {
         parameters: {
             query?: never;
@@ -1143,6 +1315,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 使用本人上传的源工作簿及附件执行全量预校验 */
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/jobs/{id}/actions/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 重新验证权限并按 500 行事务确认导入 */
+        post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/iam/users/{id}/actions/unlock": {
         parameters: {
             query?: never;
@@ -1248,7 +1454,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["create_2"];
+        post: operations["create_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1296,7 +1502,7 @@ export interface paths {
         };
         get: operations["list_2"];
         put?: never;
-        post: operations["create_3"];
+        post: operations["create_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1763,7 +1969,7 @@ export interface paths {
         get: operations["listMine"];
         put?: never;
         /** 设置审批委托 */
-        post: operations["create_4"];
+        post: operations["create_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1780,6 +1986,57 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["reassign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/print/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取共用发布模板和脱敏打印模型；多个模板须明确选择 */
+        get: operations["mobile_print_model"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 中文全文检索；返回前复核当前来源权限和发布范围 */
+        get: operations["search_query"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/admin/rebuilds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取检索重建技术任务状态 */
+        get: operations["search_rebuild_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1871,6 +2128,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/print/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询某类单据可用的发布打印模板 */
+        get: operations["print_template_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/print/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 校验单据读范围后渲染发布模板 */
+        get: operations["print_render"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/print/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取本人批量 PDF 任务状态 */
+        get: operations["print_job_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/print/admin/versions/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 使用版本示例模型预览安全票面片段 */
+        get: operations["print_admin_version_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/print/admin/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询打印模板和版本 */
+        get: operations["print_admin_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/org/units/{id}/change-logs": {
         parameters: {
             query?: never;
@@ -1895,6 +2237,108 @@ export interface paths {
             cookie?: never;
         };
         get: operations["options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 显式时间窗聚合统计；未完成业务指标不伪造零值 */
+        get: operations["ops_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取启动发布版本的只追加历史 */
+        get: operations["ops_releases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 定时任务及最近执行，服务器返回可用动作 */
+        get: operations["ops_jobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 实时读取安全健康与模块摘要 */
+        get: operations["ops_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/feedback/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人或处理权限者读取反馈 */
+        get: operations["ops_feedback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取备份状态记录及告警，不代表恢复验收 */
+        get: operations["ops_backups"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2103,6 +2547,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取本人导入任务、错误统计和前 100 行预览 */
+        get: operations["job"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/jobs/{id}/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 下载本人任务错误工作簿，逐行附错误原因 */
+        get: operations["errors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/defs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前操作人有权使用的导入定义 */
+        get: operations["definitions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/defs/{code}/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 下载带必填标记、字典下拉及说明的 XLSX 模板 */
+        get: operations["template"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/iam/auth/me": {
         parameters: {
             query?: never;
@@ -2206,7 +2718,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["job"];
+        get: operations["job_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2688,25 +3200,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
-            valueNode?: boolean;
-            missingNode?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             integralNumber?: boolean;
-            bigInteger?: boolean;
             floatingPointNumber?: boolean;
             bigDecimal?: boolean;
-            string?: boolean;
-            short?: boolean;
+            bigInteger?: boolean;
+            double?: boolean;
             long?: boolean;
-            binary?: boolean;
-            boolean?: boolean;
             /** @deprecated */
             textual?: boolean;
+            boolean?: boolean;
             number?: boolean;
-            int?: boolean;
+            string?: boolean;
             pojo?: boolean;
-            double?: boolean;
+            short?: boolean;
+            int?: boolean;
+            binary?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            missingNode?: boolean;
+            valueNode?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -2762,6 +3274,40 @@ export interface components {
             /** Format: int64 */
             version?: number;
             rows?: components["schemas"]["RuleRowView"][];
+        };
+        PrintVersionSaveRequest: {
+            /** Format: int32 */
+            version?: number;
+            html: string;
+            css: string;
+            layout?: {
+                [key: string]: unknown;
+            };
+            sampleModel?: {
+                [key: string]: unknown;
+            };
+        };
+        PrintVersionView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            templateId?: string;
+            /** Format: int32 */
+            versionNo?: number;
+            /** Format: int32 */
+            version?: number;
+            status?: string;
+            html?: string;
+            css?: string;
+            layout?: {
+                [key: string]: unknown;
+            };
+            sampleModel?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            publishedAt?: string;
+            availableActions?: string[];
         };
         UpdateUnitRequest: {
             /** Format: int64 */
@@ -3447,6 +3993,47 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        FeedbackCommand: {
+            channel?: string;
+            /** Format: uuid */
+            deviceId?: string;
+            route?: string;
+            appVersion?: string;
+            description?: string;
+            /** Format: uuid */
+            screenshotFileId?: string;
+            clientLog?: {
+                [key: string]: unknown;
+            }[];
+        };
+        FeedbackActionInfo: {
+            code?: string;
+            label?: string;
+        };
+        FeedbackView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            userId?: string;
+            channel?: string;
+            route?: string;
+            appVersion?: string;
+            description?: string;
+            /** Format: uuid */
+            screenshotFileId?: string;
+            clientLog?: {
+                [key: string]: unknown;
+            }[];
+            status?: string;
+            resolution?: string;
+            /** Format: uuid */
+            handledBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int32 */
+            version?: number;
+            availableActions?: components["schemas"]["FeedbackActionInfo"][];
+        };
         FileInfo: {
             /** Format: uuid */
             id?: string;
@@ -3474,6 +4061,17 @@ export interface components {
             received?: number[];
             /** Format: date-time */
             expiresAt?: string;
+        };
+        SearchRebuildView: {
+            /** Format: uuid */
+            id?: string;
+            status?: string;
+            /** Format: int32 */
+            indexedCount?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
         };
         RuleVersionValidationView: {
             valid?: boolean;
@@ -3527,6 +4125,50 @@ export interface components {
         };
         CreateVersionRequest: {
             changeNote?: string;
+        };
+        PrintPdfRequest: {
+            template: string;
+            docIds: string[];
+        };
+        PrintJobView: {
+            /** Format: uuid */
+            id?: string;
+            status?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            fileId?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        PrintVersionRequest: {
+            /** Format: int32 */
+            version?: number;
+        };
+        PrintTemplateCreateRequest: {
+            code: string;
+            name: string;
+            docType: string;
+            paper: string;
+            orientation: string;
+        };
+        PrintTemplateView: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            docType?: string;
+            paper?: string;
+            orientation?: string;
+            /** Format: uuid */
+            currentVersionId?: string;
+            /** Format: int32 */
+            version?: number;
+            enabled?: boolean;
+            versions?: components["schemas"]["PrintVersionView"][];
+            availableActions?: string[];
         };
         CreateUnitRequest: {
             name: string;
@@ -3657,6 +4299,15 @@ export interface components {
             description?: string;
             enabled?: boolean;
         };
+        OpsRunAccepted: {
+            /** Format: uuid */
+            id?: string;
+        };
+        FeedbackHandleRequest: {
+            /** Format: int32 */
+            version?: number;
+            resolution?: string;
+        };
         LinkCreateRequest: {
             fromType: string;
             /** Format: uuid */
@@ -3682,6 +4333,63 @@ export interface components {
             /** Format: date-time */
             testedAt?: string;
             summary?: components["schemas"]["JsonNode"];
+        };
+        ImportAttachment: {
+            /** Format: uuid */
+            fileId?: string;
+            category?: string;
+        };
+        ImportJobCreateRequest: {
+            defCode: string;
+            /** Format: uuid */
+            sourceFileId: string;
+            params: {
+                [key: string]: unknown;
+            };
+            attachments: components["schemas"]["ImportAttachment"][];
+        };
+        ImportJobAction: {
+            code?: string;
+            name?: string;
+        };
+        ImportJobView: {
+            /** Format: uuid */
+            id?: string;
+            defCode?: string;
+            status?: string;
+            statusName?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: int32 */
+            totalRows?: number;
+            /** Format: int32 */
+            errorRows?: number;
+            /** Format: int32 */
+            createdRows?: number;
+            /** Format: int32 */
+            updatedRows?: number;
+            /** Format: int32 */
+            failedRows?: number;
+            /** Format: uuid */
+            errorFileId?: string;
+            /** Format: uuid */
+            resultFileId?: string;
+            preview?: components["schemas"]["ImportRow"][];
+            availableActions?: components["schemas"]["ImportJobAction"][];
+        };
+        ImportRow: {
+            /** Format: int32 */
+            sheetIndex?: number;
+            sheetName?: string;
+            /** Format: int32 */
+            rowNumber?: number;
+            values?: {
+                [key: string]: unknown;
+            };
+        };
+        ImportConfirmRequest: {
+            /** Format: int32 */
+            version?: number;
         };
         UnlockRequest: {
             /** Format: int32 */
@@ -4121,6 +4829,43 @@ export interface components {
             toUserId: string;
             reason: string;
         };
+        PrintModelView: {
+            templateCode?: string;
+            /** Format: uuid */
+            versionId?: string;
+            /** Format: int32 */
+            versionNo?: number;
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            paper?: string;
+            orientation?: string;
+            templateHtml?: string;
+            css?: string;
+            model?: {
+                [key: string]: unknown;
+            };
+            html?: string;
+        };
+        Hit: {
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            title?: string;
+            snippet?: string;
+            highlightedSnippet?: string;
+            /** Format: date-time */
+            sourceUpdatedAt?: string;
+        };
+        SearchPage: {
+            items?: components["schemas"]["Hit"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
         ModuleRuleFactDef: {
             key?: string;
             label?: string;
@@ -4200,6 +4945,9 @@ export interface components {
             /** Format: date-time */
             evaluatedAt?: string;
         };
+        PrintHtmlResult: {
+            html?: string;
+        };
         OrgChangeLogView: {
             /** Format: uuid */
             id?: string;
@@ -4227,6 +4975,149 @@ export interface components {
             name?: string;
             /** Format: uuid */
             orgUnitId?: string;
+        };
+        LoginCounts: {
+            /** Format: int64 */
+            activeUsers?: number;
+            /** Format: int64 */
+            loggedInUsers?: number;
+            /** Format: double */
+            loginRate?: number;
+        };
+        Metric: {
+            code?: string;
+            available?: boolean;
+            /** Format: double */
+            value?: number;
+        };
+        OperationCount: {
+            moduleCode?: string;
+            action?: string;
+            /** Format: int64 */
+            count?: number;
+        };
+        OpsUsageView: {
+            /** Format: date-time */
+            from?: string;
+            /** Format: date-time */
+            to?: string;
+            login?: components["schemas"]["LoginCounts"];
+            operations?: components["schemas"]["OperationCount"][];
+            businessMetrics?: components["schemas"]["Metric"][];
+        };
+        ReleaseView: {
+            /** Format: uuid */
+            id?: string;
+            releaseVersion?: string;
+            /** Format: date-time */
+            buildTime?: string;
+            gitCommit?: string;
+            /** Format: date-time */
+            firstStartedAt?: string;
+            previousVersion?: string;
+        };
+        ScheduleJobView: {
+            /** Format: uuid */
+            id?: string;
+            jobCode?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            status?: string;
+            /** Format: int32 */
+            items?: number;
+            message?: string;
+            manual?: boolean;
+        };
+        ScheduledJobSummary: {
+            code?: string;
+            ownerModule?: string;
+            enabled?: boolean;
+            oneTime?: boolean;
+            recentExecutions?: components["schemas"]["ScheduleJobView"][];
+            availableActions?: string[];
+        };
+        FeatureOperationalState: {
+            code?: string;
+            name?: string;
+            toggleable?: boolean;
+            enabled?: boolean;
+        };
+        FileStorageStatsView: {
+            volumes?: components["schemas"]["VolumeStats"][];
+        };
+        IntegrationOperationalState: {
+            code?: string;
+            name?: string;
+            enabled?: boolean;
+            status?: string;
+            /** Format: int32 */
+            consecutiveFailures?: number;
+            /** Format: date-time */
+            lastSuccessAt?: string;
+            /** Format: date-time */
+            lastFailureAt?: string;
+        };
+        MonthGrowth: {
+            month?: string;
+            /** Format: int64 */
+            addedBytes?: number;
+        };
+        OpsHealthView: {
+            status?: string;
+            /** Format: date-time */
+            observedAt?: string;
+            metrics?: {
+                [key: string]: number;
+            };
+            storage?: components["schemas"]["FileStorageStatsView"];
+            integrations?: components["schemas"]["IntegrationOperationalState"][];
+            modules?: components["schemas"]["FeatureOperationalState"][];
+            terminalsAvailable?: boolean;
+        };
+        VolumeStats: {
+            code?: string;
+            kind?: string;
+            status?: string;
+            /** Format: int64 */
+            usedBytes?: number;
+            /** Format: int64 */
+            freeBytes?: number;
+            /** Format: int64 */
+            capacityBytes?: number;
+            /** Format: date-time */
+            lastCheckAt?: string;
+            /** Format: date-time */
+            estimatedFullAt?: string;
+            monthlyGrowth?: components["schemas"]["MonthGrowth"][];
+        };
+        BackupRunView: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            status?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            target?: string;
+            message?: string;
+            sourceFile?: string;
+        };
+        BackupState: {
+            overdue?: boolean;
+            /** Format: date-time */
+            lastSuccess?: string;
+            /** Format: int64 */
+            thresholdMinutes?: number;
+            reason?: string;
+        };
+        OpsBackupsView: {
+            state?: components["schemas"]["BackupState"];
+            runs?: components["schemas"]["BackupRunView"][];
         };
         SseEmitter: {
             /** Format: int64 */
@@ -4417,34 +5308,26 @@ export interface components {
             success?: boolean;
             error?: string;
         };
+        ImportDefinitionView: {
+            code?: string;
+            name?: string;
+            params?: components["schemas"]["ImportParam"][];
+            dependsOn?: string[];
+            attachmentCategories?: string[];
+        };
+        ImportParam: {
+            code?: string;
+            name?: string;
+            /** @enum {string} */
+            type?: "TEXT" | "CODE" | "INTEGER" | "DECIMAL" | "BOOLEAN" | "DATE" | "DATETIME" | "UUID" | "FILE";
+            required?: boolean;
+            dictionaryCode?: string;
+            description?: string;
+        };
         CsrfTokenResponse: {
             headerName?: string;
             parameterName?: string;
             token?: string;
-        };
-        FileStorageStatsView: {
-            volumes?: components["schemas"]["VolumeStats"][];
-        };
-        MonthGrowth: {
-            month?: string;
-            /** Format: int64 */
-            addedBytes?: number;
-        };
-        VolumeStats: {
-            code?: string;
-            kind?: string;
-            status?: string;
-            /** Format: int64 */
-            usedBytes?: number;
-            /** Format: int64 */
-            freeBytes?: number;
-            /** Format: int64 */
-            capacityBytes?: number;
-            /** Format: date-time */
-            lastCheckAt?: string;
-            /** Format: date-time */
-            estimatedFullAt?: string;
-            monthlyGrowth?: components["schemas"]["MonthGrowth"][];
         };
         ModuleToggleLogView: {
             /** Format: uuid */
@@ -4917,6 +5800,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RuleVersionView"];
+                };
+            };
+        };
+    };
+    print_admin_version_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintVersionSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintVersionView"];
                 };
             };
         };
@@ -5927,6 +6836,76 @@ export interface operations {
             };
         };
     };
+    ops_feedback_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FeedbackView"];
+                };
+            };
+        };
+    };
+    ops_feedback_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FeedbackView"][];
+                };
+            };
+        };
+    };
+    ops_feedback_submit_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FeedbackView"];
+                };
+            };
+        };
+    };
     complete: {
         parameters: {
             query?: never;
@@ -6015,6 +6994,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FileUploadSessionView"];
+                };
+            };
+        };
+    };
+    search_rebuild_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SearchRebuildView"];
                 };
             };
         };
@@ -6137,6 +7136,124 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RuleVersionView"];
+                };
+            };
+        };
+    };
+    print_pdf_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintPdfRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintJobView"];
+                };
+            };
+        };
+    };
+    print_admin_version_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintVersionView"];
+                };
+            };
+        };
+    };
+    print_admin_template_list: {
+        parameters: {
+            query?: {
+                docType?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintTemplateView"][];
+                };
+            };
+        };
+    };
+    print_admin_template_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintTemplateCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintTemplateView"];
+                };
+            };
+        };
+    };
+    print_admin_version_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintVersionView"];
                 };
             };
         };
@@ -6712,6 +7829,55 @@ export interface operations {
             };
         };
     };
+    ops_job_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OpsRunAccepted"];
+                };
+            };
+        };
+    };
+    ops_feedback_handle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackHandleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FeedbackView"];
+                };
+            };
+        };
+    };
     notify_template_list: {
         parameters: {
             query?: never;
@@ -7072,6 +8238,56 @@ export interface operations {
             };
         };
     };
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportJobCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ImportJobView"];
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ImportJobView"];
+                };
+            };
+        };
+    };
     unlock: {
         parameters: {
             query?: never;
@@ -7233,7 +8449,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -7332,7 +8548,7 @@ export interface operations {
             };
         };
     };
-    create_3: {
+    create_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -8170,7 +9386,7 @@ export interface operations {
             };
         };
     };
-    create_4: {
+    create_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -8215,6 +9431,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    mobile_print_model: {
+        parameters: {
+            query: {
+                docType: string;
+                docId: string;
+                template?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintModelView"];
+                };
+            };
+        };
+    };
+    search_query: {
+        parameters: {
+            query: {
+                q: string;
+                types?: string[];
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SearchPage"];
+                };
+            };
+        };
+    };
+    search_rebuild_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SearchRebuildView"];
+                };
             };
         };
     };
@@ -8330,6 +9617,117 @@ export interface operations {
             };
         };
     };
+    print_template_list: {
+        parameters: {
+            query?: {
+                docType?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintTemplateView"][];
+                };
+            };
+        };
+    };
+    print_render: {
+        parameters: {
+            query: {
+                template: string;
+                docId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    print_job_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintJobView"];
+                };
+            };
+        };
+    };
+    print_admin_version_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintHtmlResult"];
+                };
+            };
+        };
+    };
+    print_admin_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintTemplateView"];
+                };
+            };
+        };
+    };
     changeLogs: {
         parameters: {
             query?: never;
@@ -8375,6 +9773,135 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PersonOption"][];
+                };
+            };
+        };
+    };
+    ops_usage: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OpsUsageView"];
+                };
+            };
+        };
+    };
+    ops_releases: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReleaseView"][];
+                };
+            };
+        };
+    };
+    ops_jobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduledJobSummary"][];
+                };
+            };
+        };
+    };
+    ops_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OpsHealthView"];
+                };
+            };
+        };
+    };
+    ops_feedback_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FeedbackView"];
+                };
+            };
+        };
+    };
+    ops_backups: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OpsBackupsView"];
                 };
             };
         };
@@ -8635,6 +10162,96 @@ export interface operations {
             };
         };
     };
+    job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ImportJobView"];
+                };
+            };
+        };
+    };
+    errors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    definitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ImportDefinitionView"][];
+                };
+            };
+        };
+    };
+    template: {
+        parameters: {
+            query: {
+                params: {
+                    [key: string]: string;
+                };
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -8761,7 +10378,7 @@ export interface operations {
             };
         };
     };
-    job: {
+    job_1: {
         parameters: {
             query?: never;
             header?: never;

@@ -19,16 +19,19 @@ public class ScheduleJobExecutionInterceptor implements ExecutionInterceptor {
     private final ScheduleJobLogService logs;
     private final ModuleStatusApi moduleStatusApi;
     private final Clock clock;
+    private final ManualJobClaims claims;
 
     public ScheduleJobExecutionInterceptor(
             ScheduleTaskCatalog catalog,
             ScheduleJobLogService logs,
             ModuleStatusApi moduleStatusApi,
-            Clock clock) {
+            Clock clock,
+            ManualJobClaims claims) {
         this.catalog = catalog;
         this.logs = logs;
         this.moduleStatusApi = moduleStatusApi;
         this.clock = clock;
+        this.claims = claims;
     }
 
     @Override
@@ -40,9 +43,15 @@ public class ScheduleJobExecutionInterceptor implements ExecutionInterceptor {
         if (ownerModule == null) {
             throw new IllegalStateException("未登记的定时任务：" + jobCode);
         }
-        UUID logId = logs.start(jobCode, false);
-        if (!moduleStatusApi.isEnabled(ownerModule)) {
-            return skippedHandler(logId, jobCode, taskInstance, context);
+        var claim = claims.startExecution(jobCode, "recurring".equals(taskInstance.getId()));
+        UUID logId = claim.logId();
+        if (!moduleStatusApi.isEnabled(ownerModule) || !claim.allowed()) {
+            return skippedHandler(
+                    logId,
+                    jobCode,
+                    taskInstance,
+                    context,
+                    claim.allowed() ? "所属模块已停用" : "手动请求人的权限已失效");
         }
         try {
             CompletionHandler downstream = chain.proceed(taskInstance, context);
@@ -62,7 +71,11 @@ public class ScheduleJobExecutionInterceptor implements ExecutionInterceptor {
     }
 
     private CompletionHandler<?> skippedHandler(
-            UUID logId, String jobCode, TaskInstance<?> taskInstance, ExecutionContext context) {
+            UUID logId,
+            String jobCode,
+            TaskInstance<?> taskInstance,
+            ExecutionContext context,
+            String reason) {
         Instant skippedAt = clock.instant();
         return (completion, operations) -> {
             Instant next =
@@ -76,7 +89,7 @@ public class ScheduleJobExecutionInterceptor implements ExecutionInterceptor {
             } else {
                 operations.reschedule(skipped, next);
             }
-            logs.finish(logId, "SKIPPED", null, "所属模块已停用");
+            logs.finish(logId, "SKIPPED", null, reason);
         };
     }
 }

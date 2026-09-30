@@ -29,7 +29,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
-public class FeatureManagementService implements ModuleStatusApi {
+public class FeatureManagementService
+        implements ModuleStatusApi, com.plant.eam.feature.api.FeatureOperationsApi {
 
     private final JdbcTemplate jdbcTemplate;
     private final Ids ids;
@@ -57,6 +58,17 @@ public class FeatureManagementService implements ModuleStatusApi {
         this.eventPublisher = eventPublisher;
         this.modules = modules;
         this.impactProviders = impactProviders;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<com.plant.eam.feature.api.FeatureOperationsApi.State> operationalStates() {
+        return list().stream()
+                .map(
+                        m ->
+                                new com.plant.eam.feature.api.FeatureOperationsApi.State(
+                                        m.code(), m.name(), m.toggleable(), m.enabled()))
+                .toList();
     }
 
     @Transactional(readOnly = true)

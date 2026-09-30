@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { currentUser, type CurrentUser } from "@/api/auth";
 import { logout as logoutRequest } from "@/api/auth";
 import { hasPermission } from "@/utils/permissions";
+import { clearRecentActions } from "@/api/recent-actions";
 
 export const useAuthStore = defineStore("auth", () => {
   const user = ref<CurrentUser | null>(null);
@@ -27,11 +28,13 @@ export const useAuthStore = defineStore("auth", () => {
       await logoutRequest();
     } finally {
       user.value = null;
+      clearRecentActions();
     }
   }
 
   function clear(): void {
     user.value = null;
+    clearRecentActions();
   }
 
   return { user, isAuthenticated, setUser, loadCurrentUser, can, signOut, clear };

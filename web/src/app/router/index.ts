@@ -10,6 +10,10 @@ import { approvalFlowRoutes, approvalRoutes } from "@/modules/approval/routes";
 import { notifyRoutes } from "@/modules/notify/routes";
 import { attrRoutes } from "@/modules/attr/routes";
 import { ruleRoutes } from "@/modules/rule/routes";
+import { importsRoutes } from "@/modules/imports/routes";
+import { printRoutes } from "@/modules/print/routes";
+import { searchRoutes } from "@/modules/search/routes";
+import { opsRoutes } from "@/modules/ops/routes";
 
 type AuthMenuItem = NonNullable<components["schemas"]["CurrentUser"]["menus"]>[number];
 
@@ -50,12 +54,16 @@ const routeSets: Record<string, RouteRecordRaw[]> = {
   "/notify/messages": notifyRoutes,
   "/attr/templates": attrRoutes,
   "/rule/sets": ruleRoutes,
+  "/imports": importsRoutes,
+  "/print/templates": printRoutes,
+  "/search": searchRoutes,
+  "/ops": opsRoutes,
 };
 const removeMenuRoutes: Array<() => void> = [];
 let registeredMenuKey = "";
 
 export function routesForMenuPath(routePath: string | null | undefined): RouteRecordRaw[] {
-  return routePath ? routeSets[routePath] ?? [] : [];
+  return routePath ? (routeSets[routePath] ?? []) : [];
 }
 
 export function registerMenuRoutes(menus: AuthMenuItem[] | undefined): void {
@@ -71,7 +79,10 @@ export function registerMenuRoutes(menus: AuthMenuItem[] | undefined): void {
 }
 
 function firstMenuPath(menus: AuthMenuItem[] | undefined): string | undefined {
-  return (menus ?? []).find((menu) => routesForMenuPath(menu.routePath).length > 0)?.routePath ?? undefined;
+  return (
+    (menus ?? []).find((menu) => routesForMenuPath(menu.routePath).length > 0)?.routePath ??
+    undefined
+  );
 }
 
 router.beforeEach(async (to) => {
