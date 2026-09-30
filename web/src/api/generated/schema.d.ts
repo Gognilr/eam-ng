@@ -299,6 +299,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/iam/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_1"];
+        put: operations["update_3"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iam/ca/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["installActive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/file/volumes/{code}": {
         parameters: {
             query?: never;
@@ -544,8 +576,72 @@ export interface paths {
         };
         get?: never;
         /** 更新或取消审批委托 */
-        put: operations["update_3"];
+        put: operations["update_4"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/sync/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["status"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/sync/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["push"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/sync/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pull"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/sync/full-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["fullReset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -581,6 +677,150 @@ export interface paths {
         put?: never;
         /** 以可信身份提交脱敏反馈；不接受自报终端身份 */
         post: operations["ops_feedback_submit_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/iam/devices/wiped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmWiped"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/iam/devices/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["renew"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/iam/devices/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["enroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/iam/cards/bind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["bind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/iam/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/iam/auth/quick-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["quickLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/iam/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/iam/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/iam/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changePassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1365,6 +1605,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/iam/users/{id}/actions/unbind-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unbindCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iam/users/{id}/actions/issue-qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 签发个人二维码卡片 */
+        post: operations["iam_user_issueQr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iam/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_2"];
+        put?: never;
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iam/devices/{id}/actions/wipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["wipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iam/devices/{id}/actions/enroll-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["issueEnrollmentCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iam/devices/{id}/actions/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/iam/auth/set-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["setPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/iam/auth/logout": {
         parameters: {
             query?: never;
@@ -1374,7 +1727,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["logout"];
+        post: operations["logout_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1390,7 +1743,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["login"];
+        post: operations["login_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1406,7 +1759,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["changePassword"];
+        post: operations["changePassword_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1486,7 +1839,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["disable"];
+        post: operations["disable_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1500,7 +1853,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         post: operations["create_4"];
         delete?: never;
@@ -2001,6 +2354,38 @@ export interface paths {
         };
         /** 读取共用发布模板和脱敏打印模型；多个模板须明确选择 */
         get: operations["mobile_print_model"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/iam/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/devices/{id}/ops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2615,6 +3000,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/iam/devices/{id}/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["certificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/iam/auth/me": {
         parameters: {
             query?: never;
@@ -2622,7 +3023,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["me"];
+        get: operations["me_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2734,7 +3135,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2782,7 +3183,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_1"];
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2798,7 +3199,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3099,7 +3500,7 @@ export interface paths {
             cookie?: never;
         };
         /** 查询审批流及其当前草稿或发布版本 */
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3200,25 +3601,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            valueNode?: boolean;
+            missingNode?: boolean;
+            boolean?: boolean;
+            binary?: boolean;
+            int?: boolean;
+            double?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            pojo?: boolean;
+            long?: boolean;
+            number?: boolean;
+            string?: boolean;
+            short?: boolean;
             integralNumber?: boolean;
             floatingPointNumber?: boolean;
             bigDecimal?: boolean;
             bigInteger?: boolean;
-            double?: boolean;
-            long?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            boolean?: boolean;
-            number?: boolean;
-            string?: boolean;
-            pojo?: boolean;
-            short?: boolean;
-            int?: boolean;
-            binary?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            missingNode?: boolean;
-            valueNode?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -3652,6 +4053,56 @@ export interface components {
             /** Format: int32 */
             version?: number;
         };
+        IamUpdateDeviceRequest: {
+            /** Format: int32 */
+            version?: number;
+            name: string;
+            model?: string;
+            androidVersion?: string;
+            nfcSupported?: boolean;
+            remark?: string;
+        };
+        DeviceView: {
+            /** Format: uuid */
+            id?: string;
+            deviceNo?: string;
+            name?: string;
+            deviceKind?: string;
+            mode?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            /** Format: uuid */
+            ownerUserId?: string;
+            model?: string;
+            androidVersion?: string;
+            appVersion?: string;
+            nfcSupported?: boolean;
+            status?: string;
+            /** Format: date-time */
+            enrolledAt?: string;
+            /** Format: date-time */
+            lastSeenAt?: string;
+            /** Format: date-time */
+            lastSyncAt?: string;
+            /** Format: int32 */
+            version?: number;
+            remark?: string;
+        };
+        IamImportActiveCaRequest: {
+            name: string;
+            certificatePem: string;
+            chainPem: string;
+            pkcs8PrivateKeyPem: string;
+            currentPassword: string;
+        };
+        CaView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            fingerprint?: string;
+            /** Format: date-time */
+            notAfter?: string;
+        };
         FileVolumeCommand: {
             code?: string;
             name?: string;
@@ -3993,6 +4444,83 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        SyncDeviceStatusRequest: {
+            /** Format: int32 */
+            pendingOps?: number;
+            /** Format: int32 */
+            pendingFiles?: number;
+            /** Format: int32 */
+            conflicts?: number;
+            appVersion: string;
+        };
+        SyncPushRequest: {
+            ops: components["schemas"]["JsonNode"][];
+        };
+        OperationResult: {
+            opId?: string;
+            status?: string;
+            code?: string;
+            message?: string;
+        };
+        PushResult: {
+            results?: components["schemas"]["OperationResult"][];
+        };
+        SyncPullRequest: {
+            appVersion: string;
+            incremental?: {
+                [key: string]: number;
+            };
+            windowed?: {
+                [key: string]: components["schemas"]["SyncWindowedLocalItem"][];
+            };
+            datasets?: string[];
+        };
+        SyncWindowedLocalItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        DatasetResult: {
+            code?: string;
+            rows?: components["schemas"]["DatasetRow"][];
+            deletes?: string[];
+            /** Format: int64 */
+            cursor?: number;
+            hasMore?: boolean;
+        };
+        DatasetRow: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            syncSeq?: number;
+            fields?: {
+                [key: string]: unknown;
+            };
+        };
+        OfflineCredential: {
+            /** Format: uuid */
+            userId?: string;
+            name?: string;
+            employeeNo?: string;
+            qrHash?: string;
+            cardHash?: string;
+            cardSalt?: string;
+            pinHash?: string;
+        };
+        PullResult: {
+            /** Format: date-time */
+            serverTime?: string;
+            minAppVersion?: string;
+            modules?: {
+                [key: string]: boolean;
+            };
+            permissions?: string[];
+            credentials?: components["schemas"]["OfflineCredential"][];
+            datasets?: components["schemas"]["DatasetResult"][];
+        };
         FeedbackCommand: {
             channel?: string;
             /** Format: uuid */
@@ -4033,6 +4561,58 @@ export interface components {
             /** Format: int32 */
             version?: number;
             availableActions?: components["schemas"]["FeedbackActionInfo"][];
+        };
+        IamDeviceRenewRequest: {
+            csrPem: string;
+        };
+        EnrollmentResponse: {
+            deviceNo?: string;
+            certificatePem?: string;
+            certificateChainPem?: string;
+            fingerprint?: string;
+            /** Format: date-time */
+            notAfter?: string;
+        };
+        IamDeviceEnrollRequest: {
+            enrollCode: string;
+            csrPem: string;
+            model?: string;
+            androidVersion?: string;
+            nfcSupported?: boolean;
+        };
+        IamMobileCardBindRequest: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: int32 */
+            version?: number;
+            uid: string;
+        };
+        IamMobileRefreshRequest: {
+            refreshToken: string;
+        };
+        IamMobileTokenResponse: {
+            accessToken?: string;
+            refreshToken?: string;
+            /** Format: uuid */
+            userId?: string;
+            loginType?: string;
+            /** Format: date-time */
+            accessExpiresAt?: string;
+            /** Format: date-time */
+            refreshExpiresAt?: string;
+        };
+        IamMobileQuickLoginRequest: {
+            credentialType: string;
+            credential: string;
+            pin: string;
+        };
+        IamMobilePasswordLoginRequest: {
+            username: string;
+            password: string;
+        };
+        IamMobileChangePasswordRequest: {
+            currentPassword: string;
+            newPassword: string;
         };
         FileInfo: {
             /** Format: uuid */
@@ -4395,6 +4975,43 @@ export interface components {
             /** Format: int32 */
             version?: number;
         };
+        UnbindCardRequest: {
+            /** Format: int32 */
+            version?: number;
+        };
+        IssueQrRequest: {
+            /** Format: int32 */
+            version?: number;
+        };
+        IamRegisterDeviceRequest: {
+            deviceNo: string;
+            name: string;
+            deviceKind: string;
+            mode: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            /** Format: uuid */
+            ownerUserId?: string;
+            model?: string;
+            androidVersion?: string;
+            nfcSupported?: boolean;
+            remark?: string;
+        };
+        IamDeviceVersionRequest: {
+            /** Format: int32 */
+            version?: number;
+        };
+        EnrollmentCode: {
+            payload?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        SetPinRequest: {
+            currentPassword: string;
+            pin: string;
+        };
         LoginRequest: {
             username: string;
             password: string;
@@ -4410,6 +5027,11 @@ export interface components {
             mustChangePassword?: boolean;
             permissions?: string[];
             menus?: components["schemas"]["NavigationItem"][];
+            /** Format: uuid */
+            deviceId?: string;
+            loginType?: string;
+            deviceKind?: string;
+            deviceMode?: string;
         };
         NavigationItem: {
             code?: string;
@@ -4846,6 +5468,26 @@ export interface components {
                 [key: string]: unknown;
             };
             html?: string;
+        };
+        OperationLogView: {
+            /** Format: uuid */
+            opId?: string;
+            /** Format: uuid */
+            userId?: string;
+            opType?: string;
+            /** Format: uuid */
+            entityId?: string;
+            /** Format: int64 */
+            deviceSequence?: number;
+            authMethod?: string;
+            /** Format: date-time */
+            deviceTime?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            status?: string;
+            code?: string;
+            message?: string;
+            timeSuspect?: boolean;
         };
         Hit: {
             docType?: string;
@@ -5323,6 +5965,19 @@ export interface components {
             required?: boolean;
             dictionaryCode?: string;
             description?: string;
+        };
+        CertificateView: {
+            serialNo?: string;
+            fingerprint?: string;
+            subject?: string;
+            /** Format: date-time */
+            notBefore?: string;
+            /** Format: date-time */
+            notAfter?: string;
+            status?: string;
+            /** Format: date-time */
+            revokedAt?: string;
+            revokeReason?: string;
         };
         CsrfTokenResponse: {
             headerName?: string;
@@ -6252,6 +6907,78 @@ export interface operations {
             };
         };
     };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeviceView"];
+                };
+            };
+        };
+    };
+    update_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamUpdateDeviceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeviceView"];
+                };
+            };
+        };
+    };
+    installActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamImportActiveCaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CaView"];
+                };
+            };
+        };
+    };
     updateVolume: {
         parameters: {
             query?: never;
@@ -6810,7 +7537,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    update_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -6833,6 +7560,94 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ApprovalDelegationView"];
                 };
+            };
+        };
+    };
+    status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncDeviceStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    push: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncPushRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PushResult"];
+                };
+            };
+        };
+    };
+    pull: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncPullRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PullResult"];
+                };
+            };
+        };
+    };
+    fullReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6903,6 +7718,206 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["FeedbackView"];
                 };
+            };
+        };
+    };
+    confirmWiped: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    renew: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamDeviceRenewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EnrollmentResponse"];
+                };
+            };
+        };
+    };
+    enroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamDeviceEnrollRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EnrollmentResponse"];
+                };
+            };
+        };
+    };
+    bind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamMobileCardBindRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamMobileRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IamMobileTokenResponse"];
+                };
+            };
+        };
+    };
+    quickLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamMobileQuickLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IamMobileTokenResponse"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamMobilePasswordLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IamMobileTokenResponse"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamMobileChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8312,7 +9327,197 @@ export interface operations {
             };
         };
     };
-    logout: {
+    unbindCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnbindCardRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    iam_user_issueQr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueQrRequest"];
+            };
+        };
+        responses: {
+            /** @description 一次性 CR80 PDF；不缓存，不持久化 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeviceView"][];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamRegisterDeviceRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeviceView"];
+                };
+            };
+        };
+    };
+    wipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamDeviceVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    issueEnrollmentCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamDeviceVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EnrollmentCode"];
+                };
+            };
+        };
+    };
+    disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamDeviceVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPinRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    logout_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -8330,7 +9535,7 @@ export interface operations {
             };
         };
     };
-    login: {
+    login_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -8354,7 +9559,7 @@ export interface operations {
             };
         };
     };
-    changePassword: {
+    changePassword_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -8499,7 +9704,7 @@ export interface operations {
             };
         };
     };
-    disable: {
+    disable_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -8525,7 +9730,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_3: {
         parameters: {
             query?: {
                 page?: number;
@@ -9458,6 +10663,50 @@ export interface operations {
             };
         };
     };
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CurrentUser"];
+                };
+            };
+        };
+    };
+    operations: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OperationLogView"][];
+                };
+            };
+        };
+    };
     search_query: {
         parameters: {
             query: {
@@ -10252,7 +11501,29 @@ export interface operations {
             };
         };
     };
-    me: {
+    certificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CertificateView"][];
+                };
+            };
+        };
+    };
+    me_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -10400,7 +11671,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -10464,7 +11735,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -10486,7 +11757,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -10881,7 +12152,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query?: never;
             header?: never;

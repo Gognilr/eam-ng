@@ -20,6 +20,10 @@ public final class UserPrincipal implements UserDetails, Serializable {
     private final boolean mustChangePassword;
     private final long authorizationVersion;
     private final List<GrantedAuthority> authorities;
+    private final UUID deviceId;
+    private final String loginType;
+    private final String deviceKind;
+    private final String deviceMode;
 
     public UserPrincipal(
             UUID userId,
@@ -39,12 +43,42 @@ public final class UserPrincipal implements UserDetails, Serializable {
             boolean mustChangePassword,
             long authorizationVersion,
             Collection<String> permissions) {
+        this(
+                userId,
+                personId,
+                orgUnitId,
+                username,
+                mustChangePassword,
+                authorizationVersion,
+                permissions,
+                null,
+                "WEB",
+                null,
+                null);
+    }
+
+    public UserPrincipal(
+            UUID userId,
+            UUID personId,
+            UUID orgUnitId,
+            String username,
+            boolean mustChangePassword,
+            long authorizationVersion,
+            Collection<String> permissions,
+            UUID deviceId,
+            String loginType,
+            String deviceKind,
+            String deviceMode) {
         this.userId = userId;
         this.personId = personId;
         this.orgUnitId = orgUnitId;
         this.username = username;
         this.mustChangePassword = mustChangePassword;
         this.authorizationVersion = authorizationVersion;
+        this.deviceId = deviceId;
+        this.loginType = loginType;
+        this.deviceKind = deviceKind;
+        this.deviceMode = deviceMode;
         this.authorities =
                 permissions.stream()
                         .distinct()
@@ -71,6 +105,22 @@ public final class UserPrincipal implements UserDetails, Serializable {
 
     public long authorizationVersion() {
         return authorizationVersion;
+    }
+
+    public UUID deviceId() {
+        return deviceId;
+    }
+
+    public String loginType() {
+        return loginType;
+    }
+
+    public String deviceKind() {
+        return deviceKind;
+    }
+
+    public String deviceMode() {
+        return deviceMode;
     }
 
     @Override

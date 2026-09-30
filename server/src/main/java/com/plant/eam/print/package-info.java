@@ -10,6 +10,7 @@
             "lifecycle::api",
             "config::api",
             "authz::api",
-            "audit::api"
+            "audit::api",
+            "iam::spi"
         })
 package com.plant.eam.print;

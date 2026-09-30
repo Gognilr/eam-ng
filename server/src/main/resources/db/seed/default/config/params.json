@@ -13,5 +13,17 @@
   {"code":"integration.sending-lease-minutes","name":"集成发件箱领取租约（分钟）","content":{"moduleCode":"integration","valueType":"INTEGER","value":"10","description":"P4 4.1；SENDING 超时后按原消息 ID 恢复重试"}},
   {"code":"pm.generate-ahead-days","name":"周期任务提前生成天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"7","description":"P4 5.1；周期到期实例提前生成天数"}},
   {"code":"notify.digest","name":"通知静默和汇总时间","content":{"moduleCode":"notify","valueType":"JSON","value":"{\"quietStart\":\"22:00\",\"quietEnd\":\"07:00\",\"dailyDigestTime\":\"08:00\",\"timeZone\":\"Asia/Shanghai\"}","description":"P4 1.3、09 第 11 节、Q-163；静默时段与每日汇总时点"}},
-  {"code":"notify.dingtalk","name":"钉钉结果查询和调用时限","content":{"moduleCode":"notify","valueType":"JSON","value":"{\"pollIntervalSeconds\":60,\"resultTimeoutMinutes\":60,\"httpTimeoutSeconds\":10}","description":"P4 1.5、09 第 11 节、Q-168；结果未知时不自动重发"}}
+  {"code":"notify.dingtalk","name":"钉钉结果查询和调用时限","content":{"moduleCode":"notify","valueType":"JSON","value":"{\"pollIntervalSeconds\":60,\"resultTimeoutMinutes\":60,\"httpTimeoutSeconds\":10}","description":"P4 1.5、09 第 11 节、Q-168；结果未知时不自动重发"}},
+  {"code":"iam.device.enroll-code-hours","name":"终端注册码有效小时数","content":{"moduleCode":"iam","valueType":"INTEGER","value":"24","description":"P1 3.4、09 第 15.11 节；一次性终端注册码有效期"}},
+  {"code":"iam.device.cert-valid-years","name":"终端证书最长有效年数","content":{"moduleCode":"iam","valueType":"INTEGER","value":"2","description":"P1 3.4、09 第 15.11 节；不得超过 CA 有效期"}},
+  {"code":"iam.device.cert-renew-before-days","name":"终端证书提前续期天数","content":{"moduleCode":"iam","valueType":"INTEGER","value":"30","description":"P1 3.4、09 第 15.11 节；到期前允许续期"}},
+  {"code":"iam.token.access-minutes","name":"App 访问令牌有效分钟数","content":{"moduleCode":"iam","valueType":"INTEGER","value":"120","description":"P1 3.3、09 第 15.11 节"}},
+  {"code":"iam.token.refresh-days","name":"App 刷新令牌有效天数","content":{"moduleCode":"iam","valueType":"INTEGER","value":"30","description":"P1 3.3、09 第 15.11 节"}},
+  {"code":"iam.shared-device.idle-minutes","name":"共用终端空闲退出分钟数","content":{"moduleCode":"iam","valueType":"INTEGER","value":"5","description":"P1 3.3、09 第 15.11 节"}},
+  {"code":"iam.shared-device.offline-hours","name":"离线快速登录有效小时数","content":{"moduleCode":"iam","valueType":"INTEGER","value":"12","description":"P1 3.3、09 第 15.11 节；不是服务端离线操作证明"}},
+  {"code":"iam.pin.length","name":"快速登录 PIN 位数","content":{"moduleCode":"iam","valueType":"INTEGER","value":"6","description":"P1 3.3、09 第 15.11 节"}},
+  {"code":"iam.pin.max-fails","name":"PIN 连续失败锁定阈值","content":{"moduleCode":"iam","valueType":"INTEGER","value":"5","description":"P1 3.3、09 第 15.11 节"}},
+  {"code":"iam.pin.lock-minutes","name":"PIN 连续失败锁定分钟数","content":{"moduleCode":"iam","valueType":"INTEGER","value":"15","description":"P1 3.3、09 第 15.11 节"}},
+  {"code":"sync.max-clock-skew-minutes","name":"终端时钟最大偏差分钟数","content":{"moduleCode":"sync","valueType":"INTEGER","value":"10","description":"P4 6.3、09 第 15.11 节"}},
+  {"code":"sync.min-app-version","name":"最低可用 App 版本","content":{"moduleCode":"sync","valueType":"STRING","value":"0.0.0","description":"P4 6.2、09 第 15.11 节；发布管理员按严格三段数字版本维护，默认不强制升级"}}
 ]

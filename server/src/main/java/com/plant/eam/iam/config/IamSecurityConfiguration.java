@@ -4,6 +4,7 @@ import com.plant.eam.common.CommonErrors;
 import com.plant.eam.common.security.AuthorityProvider;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.iam.app.IamAuthenticationProvider;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -60,18 +61,29 @@ public class IamSecurityConfiguration {
     }
 
     @Bean
+    FilterRegistrationBean<MobileRequestAuthenticationFilter> mobileFilterRegistration(
+            MobileRequestAuthenticationFilter filter) {
+        FilterRegistrationBean<MobileRequestAuthenticationFilter> registration =
+                new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
     SecurityFilterChain eamSecurityFilterChain(
             HttpSecurity http,
             SecurityContextRepository securityContextRepository,
             CookieCsrfTokenRepository csrfTokenRepository,
             AuthorityProvider authorityProvider,
             ObjectMapper objectMapper,
-            Environment environment)
+            Environment environment,
+            MobileRequestAuthenticationFilter mobileRequestAuthenticationFilter)
             throws Exception {
         http.csrf(
                         csrf ->
                                 csrf.csrfTokenRepository(csrfTokenRepository)
                                         .ignoringRequestMatchers("/api/v1/integration/inbound/**")
+                                        .ignoringRequestMatchers("/mapi/**")
                                         .csrfTokenRequestHandler(
                                                 new CookieSpaCsrfTokenRequestHandler()))
                 .securityContext(
@@ -85,6 +97,7 @@ public class IamSecurityConfiguration {
                             authorize.requestMatchers("/api/v1/iam/auth/login").permitAll();
                             authorize.requestMatchers("/api/v1/iam/auth/csrf").permitAll();
                             authorize.requestMatchers("/api/v1/integration/inbound/**").permitAll();
+                            authorize.requestMatchers("/mapi/v1/iam/devices/enroll").permitAll();
                             if (environment.acceptsProfiles(Profiles.of("dev", "test"))) {
                                 authorize
                                         .requestMatchers(
@@ -147,18 +160,22 @@ public class IamSecurityConfiguration {
                                                                 CommonErrors
                                                                         .AUTHENTICATION_REQUIRED))
                                         .accessDeniedHandler(accessDeniedHandler(objectMapper)));
-        http.addFilterBefore(
+        http.addFilterBefore(mobileRequestAuthenticationFilter, AuthorizationFilter.class);
+        http.addFilterAfter(
                 new AuthorizationRefreshFilter(authorityProvider, securityContextRepository),
-                AuthorizationFilter.class);
+                MobileRequestAuthenticationFilter.class);
         return http.build();
     }
 
-    private static boolean allowedDuringPasswordChange(
+    static boolean allowedDuringPasswordChange(
             String method, String requestUri, String contextPath) {
         String path = requestUri.substring(contextPath.length());
-        return ("GET".equals(method) && "/api/v1/iam/auth/me".equals(path))
+        return ("GET".equals(method)
+                        && ("/api/v1/iam/auth/me".equals(path)
+                                || "/mapi/v1/iam/auth/me".equals(path)))
                 || ("POST".equals(method)
                         && ("/api/v1/iam/auth/change-password".equals(path)
+                                || "/mapi/v1/iam/auth/change-password".equals(path)
                                 || "/api/v1/iam/auth/logout".equals(path)));
     }
 

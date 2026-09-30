@@ -59,6 +59,12 @@ public class DisableAccountOnPersonLeaveHandler {
             }
             jdbcTemplate.update(
                     "delete from sys.spring_session where principal_name = ?", account.username());
+            jdbcTemplate.update(
+                    "update sys.iam_app_token set revoked_at = ?, revoke_reason = 'USER_DISABLED', updated_at = ?, updated_by = ?, version = version + 1 where user_id = ? and revoked_at is null",
+                    now,
+                    now,
+                    event.changedBy(),
+                    account.id());
             auditApi.log(
                     new AuditCommand(
                             "SECURITY",

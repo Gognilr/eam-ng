@@ -44,7 +44,7 @@
 | Apache Tika（core） | `org.apache.tika:tika-core` | 3.3.2（02 第 1.1 节要求 3.x；4.0.0 已发布，不采用） | spike 1 后锁定 |
 | Thumbnailator | `net.coobird:thumbnailator` | 0.4.21 | spike 1 后锁定 |
 | HanLP 便携版 | `com.hankcs:hanlp` | portable-1.8.6 | spike 12 后锁定 |
-| Bouncy Castle | `org.bouncycastle:bcprov-jdk18on`、`bcpkix-jdk18on` | 1.86 | spike 4 后锁定 |
+| Bouncy Castle | `org.bouncycastle:bcprov-jdk18on`、`bcpkix-jdk18on`、`bcutil-jdk18on`（bcpkix 传递依赖） | 1.86 | spike 4 后锁定；Bouncy Castle Licence |
 | Microsoft JDBC Driver for SQL Server | `com.microsoft.sqlserver:mssql-jdbc` | 13.6.0.jre11 | spike 5 后锁定 |
 | JUnit、AssertJ、Mockito | 由 Boot 管理 | （JUnit 6.0.3、AssertJ 3.27.7、Mockito 5.23.0） | spike 1 后锁定 |
 | ArchUnit | `com.tngtech.archunit:archunit-junit5` | 1.5.1 | spike 1 后锁定 |

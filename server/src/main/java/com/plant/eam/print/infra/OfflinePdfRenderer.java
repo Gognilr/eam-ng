@@ -5,7 +5,9 @@ import com.plant.eam.config.api.ParamApi;
 import com.plant.eam.print.api.PrintModelView;
 import com.plant.eam.print.domain.PrintErrors;
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
@@ -26,11 +28,11 @@ public class OfflinePdfRenderer {
         PrintModelView first = models.getFirst();
         if (models.stream()
                 .anyMatch(
-                        m ->
-                                !m.templateCode().equals(first.templateCode())
-                                        || !m.versionId().equals(first.versionId())
-                                        || !m.paper().equals(first.paper())
-                                        || !m.orientation().equals(first.orientation())))
+                        model ->
+                                !model.templateCode().equals(first.templateCode())
+                                        || !model.versionId().equals(first.versionId())
+                                        || !model.paper().equals(first.paper())
+                                        || !model.orientation().equals(first.orientation())))
             throw new BizException(PrintErrors.INVALID_TEMPLATE);
         String size =
                 switch (first.paper()) {
@@ -48,6 +50,33 @@ public class OfflinePdfRenderer {
                     };
         } else if (!first.orientation().equals("PORTRAIT"))
             throw new BizException(PrintErrors.INVALID_TEMPLATE);
+        StringBuilder body = new StringBuilder();
+        for (PrintModelView model : models)
+            body.append("<section class=\"print-sheet\">")
+                    .append(model.html())
+                    .append("</section>");
+        String css =
+                "body{font-family:EamChinese,EamLatin,sans-serif;font-size:12px;} "
+                        + "table{border-collapse:collapse;} th,td{padding:4px;} "
+                        + ".print-page-break{break-after:page;} "
+                        + ".print-sheet:not(:last-child){break-after:page;}"
+                        + first.css();
+        return execute(document(size, "10mm", css, body.toString()), seconds);
+    }
+
+    /** 一次性个人二维码卡片渲染；不接受任意纸张、模板或批量任务。 */
+    public byte[] renderTransientQrCard(String cardHtml, String cardCss) {
+        int seconds = parameters.requiredInteger("print.pdf.timeout-seconds");
+        if (seconds <= 0 || cardHtml == null || cardCss == null)
+            throw new BizException(PrintErrors.INVALID_TEMPLATE);
+        String css =
+                "html,body{width:85.6mm;height:54mm;margin:0;padding:0;overflow:hidden;} "
+                        + "body{font-family:EamChinese,EamLatin,sans-serif;font-size:12px;} "
+                        + cardCss;
+        return execute(document("85.6mm 54mm", "0", css, cardHtml), seconds);
+    }
+
+    private String document(String size, String margin, String css, String body) {
         StringBuilder html =
                 new StringBuilder("<!doctype html><html><head><meta charset=\"utf-8\"><style>");
         try {
@@ -58,15 +87,17 @@ public class OfflinePdfRenderer {
         }
         html.append("@page {size: ")
                 .append(size)
-                .append(
-                        ";margin: 10mm;} body{font-family:EamChinese,EamLatin,sans-serif;font-size:12px;} table{border-collapse:collapse;} th,td{padding:4px;} .print-page-break{break-after:page;} .print-sheet:not(:last-child){break-after:page;}")
-                .append(first.css())
-                .append("</style></head><body>");
-        for (var model : models)
-            html.append("<section class=\"print-sheet\">")
-                    .append(model.html())
-                    .append("</section>");
-        html.append("</body></html>");
+                .append(";margin:")
+                .append(margin)
+                .append(";} ")
+                .append(css)
+                .append("</style></head><body>")
+                .append(body)
+                .append("</body></html>");
+        return html.toString();
+    }
+
+    private byte[] execute(String html, int seconds) {
         var command = new ArrayList<String>();
         command.add(
                 java.nio.file.Path.of(
@@ -89,10 +120,7 @@ public class OfflinePdfRenderer {
         }
         command.add(Integer.toString(seconds));
         return new PdfProcessRunner()
-                .execute(
-                        command,
-                        html.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                        seconds);
+                .execute(command, html.getBytes(java.nio.charset.StandardCharsets.UTF_8), seconds);
     }
 
     private String font(String family, String name) throws IOException {

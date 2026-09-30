@@ -30,7 +30,13 @@ public abstract class PostgresTestSupport {
 
     private static EmbeddedPostgres startPostgres() {
         try {
-            return EmbeddedPostgres.builder().setPort(0).start();
+            EmbeddedPostgres postgres = EmbeddedPostgres.builder().setPort(0).start();
+            try (var connection = postgres.getPostgresDatabase().getConnection();
+                    var statement = connection.createStatement()) {
+                statement.execute(
+                        "create role eam_app nologin nosuperuser nocreatedb nocreaterole noinherit");
+            }
+            return postgres;
         } catch (Exception exception) {
             throw new IllegalStateException("启动测试用 PostgreSQL 失败", exception);
         }

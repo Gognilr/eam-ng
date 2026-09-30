@@ -6,6 +6,7 @@ import com.plant.eam.iam.api.CurrentUser;
 import com.plant.eam.iam.api.CurrentUserApi;
 import com.plant.eam.iam.app.ChangePasswordService;
 import com.plant.eam.iam.app.LoginRequestDetails;
+import com.plant.eam.iam.app.MobileCredentialService;
 import com.plant.eam.iam.app.RecordWebLogoutService;
 import com.plant.eam.iam.config.IamSecurityConfiguration;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -41,6 +42,7 @@ public class AuthController {
     private final CookieCsrfTokenRepository csrfTokenRepository;
     private final CurrentUserApi currentUserApi;
     private final ChangePasswordService changePasswordService;
+    private final MobileCredentialService mobileCredentialService;
     private final RecordWebLogoutService recordWebLogoutService;
     private final ParamApi paramApi;
 
@@ -50,6 +52,7 @@ public class AuthController {
             CookieCsrfTokenRepository csrfTokenRepository,
             CurrentUserApi currentUserApi,
             ChangePasswordService changePasswordService,
+            MobileCredentialService mobileCredentialService,
             RecordWebLogoutService recordWebLogoutService,
             ParamApi paramApi) {
         this.authenticationManager = authenticationManager;
@@ -57,6 +60,7 @@ public class AuthController {
         this.csrfTokenRepository = csrfTokenRepository;
         this.currentUserApi = currentUserApi;
         this.changePasswordService = changePasswordService;
+        this.mobileCredentialService = mobileCredentialService;
         this.recordWebLogoutService = recordWebLogoutService;
         this.paramApi = paramApi;
     }
@@ -137,7 +141,11 @@ public class AuthController {
                         oldPrincipal.getUsername(),
                         false,
                         oldPrincipal.authorizationVersion(),
-                        current.permissions());
+                        current.permissions(),
+                        oldPrincipal.deviceId(),
+                        oldPrincipal.loginType(),
+                        oldPrincipal.deviceKind(),
+                        oldPrincipal.deviceMode());
         Authentication updatedAuthentication =
                 UsernamePasswordAuthenticationToken.authenticated(
                         updatedPrincipal, null, updatedPrincipal.getAuthorities());
@@ -148,6 +156,12 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/set-pin")
+    public ResponseEntity<Void> setPin(@Valid @RequestBody SetPinRequest request) {
+        mobileCredentialService.setCurrentPin(request.currentPassword(), request.pin());
+        return ResponseEntity.noContent().build();
+    }
+
     public record LoginRequest(
             @NotBlank @Size(max = 50) String username, @NotBlank String password) {}
 
@@ -155,4 +169,6 @@ public class AuthController {
 
     public record ChangePasswordRequest(
             @NotBlank String currentPassword, @NotBlank String newPassword) {}
+
+    public record SetPinRequest(@NotBlank String currentPassword, @NotBlank String pin) {}
 }

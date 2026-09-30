@@ -35,7 +35,8 @@ final class AuthorizationRefreshFilter extends OncePerRequestFilter {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null
                 && authentication.isAuthenticated()
-                && authentication.getPrincipal() instanceof UserPrincipal principal) {
+                && authentication.getPrincipal() instanceof UserPrincipal principal
+                && principal.deviceId() == null) {
             AuthorizationSnapshot snapshot = authorityProvider.snapshot(principal.userId());
             if (principal.authorizationVersion() != snapshot.version()) {
                 UserPrincipal refreshed =
@@ -46,7 +47,11 @@ final class AuthorizationRefreshFilter extends OncePerRequestFilter {
                                 principal.getUsername(),
                                 principal.mustChangePassword(),
                                 snapshot.version(),
-                                snapshot.permissions());
+                                snapshot.permissions(),
+                                principal.deviceId(),
+                                principal.loginType(),
+                                principal.deviceKind(),
+                                principal.deviceMode());
                 UsernamePasswordAuthenticationToken refreshedAuthentication =
                         UsernamePasswordAuthenticationToken.authenticated(
                                 refreshed, null, refreshed.getAuthorities());

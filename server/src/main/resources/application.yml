@@ -3,6 +3,12 @@ spring:
     name: eam
   profiles:
     default: dev
+  modulith:
+    events:
+      jdbc:
+        schema: sys
+        schema-initialization:
+          enabled: false
   flyway:
     locations: classpath:db/migration
   datasource:
@@ -23,6 +29,14 @@ spring:
       max-request-size: 22MB
   jackson:
     default-property-inclusion: non_null
+server:
+  forward-headers-strategy: none
+eam:
+  security:
+    trusted-proxies: ${EAM_TRUSTED_PROXIES:}
+    enrollment-proxies: ${EAM_ENROLLMENT_PROXIES:}
+    enrollment-base-url: ${EAM_ENROLLMENT_BASE_URL:}
+    iam-root-ca-sha256: ${EAM_IAM_ROOT_CA_SHA256:}
 springdoc:
   api-docs:
     path: /api/v1/openapi.json

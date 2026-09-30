@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.plant.eam.iam.support.TerminalCertificateFixtures;
+import com.plant.eam.iam.support.TerminalCertificateFixtures.Authority;
 import com.plant.eam.support.DemoIntegrationTest;
 import com.plant.eam.support.DemoScenarioSupport.DemoUsers;
 import com.plant.eam.support.file.FileScenarioSupport;
@@ -19,16 +21,34 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
 
 @DemoIntegrationTest
+@TestPropertySource(
+        properties = {
+            "eam.security.trusted-proxies=127.0.0.1",
+            "eam.security.enrollment-proxies=127.0.0.1",
+            "eam.security.enrollment-base-url=https://eam.test.invalid/mobile"
+        })
 class AC_FILE_003_ResumableUploadTest extends FileScenarioSupport {
+
+    private static final Authority TEST_CA = TerminalCertificateFixtures.newAuthority();
+
+    @DynamicPropertySource
+    static void certificateProperties(DynamicPropertyRegistry registry) {
+        registry.add("eam.security.iam-root-ca-sha256", TEST_CA::rootFingerprint);
+    }
 
     @Test
     @DisplayName("AC-FILE-003 分片上传中断后重连续传，重传幂等且原始 SHA-256 校验通过")
     void interruptedUploadResumesAndVerifiesRawSha256() throws Exception {
         DemoUsers users = createDemoUsers();
+        grantDeviceAdministrationPermission(users);
         MockHttpSession author = login(users.authorUsername(), users.authorPassword());
+        MobileSession mobile = registerAndLoginPersonalDevice(users, author);
         byte[] photo = largeJpeg();
         UUID fileId = UUID.randomUUID();
         String sha256 =
@@ -52,12 +72,11 @@ class AC_FILE_003_ResumableUploadTest extends FileScenarioSupport {
         MvcResult mobileResume =
                 mockMvc.perform(
                                 post("/mapi/v1/file/uploads")
-                                        .session(author)
-                                        .with(
-                                                org.springframework.security.test.web.servlet
-                                                        .request
-                                                        .SecurityMockMvcRequestPostProcessors
-                                                        .csrf())
+                                        .with(trustedProxyRequest())
+                                        .header(
+                                                "X-Client-Cert-Fingerprint",
+                                                mobile.certificateFingerprint())
+                                        .header("Authorization", "Bearer " + mobile.accessToken())
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(objectMapper.writeValueAsString(request)))
                         .andExpect(status().isOk())
@@ -145,6 +164,160 @@ class AC_FILE_003_ResumableUploadTest extends FileScenarioSupport {
                 .andExpect(status().isOk())
                 .andReturn();
     }
+
+    private void grantDeviceAdministrationPermission(DemoUsers users) {
+        UUID roleId =
+                jdbcTemplate.queryForObject(
+                        "select pr.role_id from sys.iam_user u join sys.org_person_post pp on pp.person_id = u.person_id and pp.primary_post = true join sys.auth_post_role pr on pr.post_id = pp.post_id where u.id = ?",
+                        UUID.class,
+                        users.authorUserId());
+        jdbcTemplate.update(
+                "insert into sys.auth_role_permission (role_id, permission_code) values (?, 'ops:device:manage') on conflict do nothing",
+                roleId);
+    }
+
+    private MobileSession registerAndLoginPersonalDevice(DemoUsers users, MockHttpSession author)
+            throws Exception {
+        mockMvc.perform(
+                        put("/api/v1/iam/ca/active")
+                                .session(author)
+                                .with(
+                                        org.springframework.security.test.web.servlet.request
+                                                .SecurityMockMvcRequestPostProcessors.csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "name",
+                                                        "file scenario CA",
+                                                        "certificatePem",
+                                                        TEST_CA.intermediateCertificatePem(),
+                                                        "chainPem",
+                                                        TEST_CA.rootCertificatePem(),
+                                                        "pkcs8PrivateKeyPem",
+                                                        TEST_CA.intermediatePrivateKeyPem(),
+                                                        "currentPassword",
+                                                        users.authorPassword()))))
+                .andExpect(status().is2xxSuccessful());
+
+        MvcResult registered =
+                mockMvc.perform(
+                                post("/api/v1/iam/devices")
+                                        .session(author)
+                                        .with(
+                                                org.springframework.security.test.web.servlet
+                                                        .request
+                                                        .SecurityMockMvcRequestPostProcessors
+                                                        .csrf())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        Map.of(
+                                                                "deviceNo",
+                                                                "FILE-"
+                                                                        + UUID.randomUUID()
+                                                                                .toString()
+                                                                                .substring(0, 8),
+                                                                "name",
+                                                                "file scenario phone",
+                                                                "deviceKind",
+                                                                "EX_PHONE",
+                                                                "mode",
+                                                                "PERSONAL",
+                                                                "ownerUserId",
+                                                                users.authorUserId(),
+                                                                "model",
+                                                                "scenario-model",
+                                                                "androidVersion",
+                                                                "15",
+                                                                "nfcSupported",
+                                                                false,
+                                                                "remark",
+                                                                "scenario terminal"))))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+        var device = objectMapper.readTree(registered.getResponse().getContentAsString());
+        UUID deviceId = UUID.fromString(device.get("id").asString());
+
+        MvcResult codeResult =
+                mockMvc.perform(
+                                post("/api/v1/iam/devices/{id}/actions/enroll-code", deviceId)
+                                        .session(author)
+                                        .with(
+                                                org.springframework.security.test.web.servlet
+                                                        .request
+                                                        .SecurityMockMvcRequestPostProcessors
+                                                        .csrf())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{\"version\":0}"))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        String payload =
+                objectMapper
+                        .readTree(codeResult.getResponse().getContentAsString())
+                        .get("payload")
+                        .asString();
+        String enrollCode = payload.substring(payload.lastIndexOf(':') + 1);
+        String csr = TerminalCertificateFixtures.csr(TerminalCertificateFixtures.keyPair());
+
+        MvcResult enrolled =
+                mockMvc.perform(
+                                post("/mapi/v1/iam/devices/enroll")
+                                        .with(trustedProxyRequest())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        Map.of(
+                                                                "enrollCode",
+                                                                enrollCode,
+                                                                "csrPem",
+                                                                csr,
+                                                                "model",
+                                                                "scenario-model",
+                                                                "androidVersion",
+                                                                "15",
+                                                                "nfcSupported",
+                                                                false))))
+                        .andExpect(status().is2xxSuccessful())
+                        .andReturn();
+        String fingerprint =
+                objectMapper
+                        .readTree(enrolled.getResponse().getContentAsString())
+                        .get("fingerprint")
+                        .asString();
+
+        MvcResult login =
+                mockMvc.perform(
+                                post("/mapi/v1/iam/auth/login")
+                                        .with(trustedProxyRequest())
+                                        .header("X-Client-Cert-Fingerprint", fingerprint)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        Map.of(
+                                                                "username",
+                                                                users.authorUsername(),
+                                                                "password",
+                                                                users.authorPassword()))))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        String accessToken =
+                objectMapper
+                        .readTree(login.getResponse().getContentAsString())
+                        .get("accessToken")
+                        .asString();
+        return new MobileSession(fingerprint, accessToken);
+    }
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor
+            trustedProxyRequest() {
+        return request -> {
+            request.setRemoteAddr("127.0.0.1");
+            return request;
+        };
+    }
+
+    private record MobileSession(String certificateFingerprint, String accessToken) {}
 
     private void uploadChunk(
             MockHttpSession session, UUID fileId, byte[] content, int chunkSize, int index)

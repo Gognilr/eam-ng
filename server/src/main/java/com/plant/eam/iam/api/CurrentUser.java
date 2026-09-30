@@ -11,7 +11,11 @@ public record CurrentUser(
         UUID orgUnitId,
         boolean mustChangePassword,
         List<String> permissions,
-        List<NavigationItem> menus) {
+        List<NavigationItem> menus,
+        UUID deviceId,
+        String loginType,
+        String deviceKind,
+        String deviceMode) {
     public CurrentUser {
         permissions = List.copyOf(permissions);
         menus = List.copyOf(menus);
@@ -25,5 +29,27 @@ public record CurrentUser(
             boolean mustChangePassword,
             List<String> permissions) {
         this(id, username, personId, orgUnitId, mustChangePassword, permissions, List.of());
+    }
+
+    public CurrentUser(
+            UUID id,
+            String username,
+            UUID personId,
+            UUID orgUnitId,
+            boolean mustChangePassword,
+            List<String> permissions,
+            List<NavigationItem> menus) {
+        this(
+                id,
+                username,
+                personId,
+                orgUnitId,
+                mustChangePassword,
+                permissions,
+                menus,
+                null,
+                "WEB",
+                null,
+                null);
     }
 }

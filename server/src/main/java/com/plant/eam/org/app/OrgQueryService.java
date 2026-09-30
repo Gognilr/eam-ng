@@ -4,6 +4,7 @@ import com.plant.eam.common.api.BizException;
 import com.plant.eam.org.api.OrgQueryApi;
 import com.plant.eam.org.api.OrgUnitRef;
 import com.plant.eam.org.api.PersonRef;
+import com.plant.eam.org.api.PersonSyncRef;
 import com.plant.eam.org.api.QualificationApi;
 import com.plant.eam.org.domain.OrgErrors;
 import com.plant.eam.org.spi.OrgQualificationAttachmentPort;
@@ -221,6 +222,41 @@ public class OrgQueryService implements OrgQueryApi, QualificationApi {
                 .stream()
                 .findFirst()
                 .orElseThrow(() -> new BizException(OrgErrors.PERSON_NOT_FOUND));
+    }
+
+    @Override
+    public Optional<PersonSyncRef> personForSync(UUID personId) {
+        return jdbcTemplate
+                .query(
+                        "select id, emp_no, name, org_unit_id, status from sys.org_person where id = ?",
+                        (rs, rowNum) ->
+                                new PersonSyncRef(
+                                        rs.getObject("id", UUID.class),
+                                        rs.getString("emp_no"),
+                                        rs.getString("name"),
+                                        rs.getObject("org_unit_id", UUID.class),
+                                        rs.getString("status")),
+                        personId)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
+    public List<PersonSyncRef> activePersonsInTree(UUID rootUnitId) {
+        return unitPath(rootUnitId)
+                .map(
+                        rootPath ->
+                                jdbcTemplate.query(
+                                        "select p.id, p.emp_no, p.name, p.org_unit_id, p.status from sys.org_person p join sys.org_unit u on u.id = p.org_unit_id where p.status = 'ACTIVE' and u.status = 'ACTIVE' and u.path like ? order by p.id",
+                                        (rs, rowNum) ->
+                                                new PersonSyncRef(
+                                                        rs.getObject("id", UUID.class),
+                                                        rs.getString("emp_no"),
+                                                        rs.getString("name"),
+                                                        rs.getObject("org_unit_id", UUID.class),
+                                                        rs.getString("status")),
+                                        rootPath + "%"))
+                .orElseGet(List::of);
     }
 
     @Override

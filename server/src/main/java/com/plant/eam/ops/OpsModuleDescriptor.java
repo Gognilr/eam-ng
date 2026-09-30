@@ -40,7 +40,8 @@ class OpsModuleDescriptor implements EamModule {
                 permission("ops:health:view", "查看系统健康"),
                 permission("ops:backup:view", "查看备份状态"),
                 permission("ops:usage:view", "查看使用情况"),
-                permission("ops:feedback:handle", "处理问题反馈"));
+                permission("ops:feedback:handle", "处理问题反馈"),
+                permission("ops:device:manage", "管理移动终端"));
     }
 
     private ModulePermissionDef permission(String code, String name) {

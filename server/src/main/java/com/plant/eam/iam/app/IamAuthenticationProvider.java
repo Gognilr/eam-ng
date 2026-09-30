@@ -168,6 +168,7 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
     }
 
     private void checkLoginRateLimit(String username, LoginRequestDetails requestDetails) {
+        if (!"WEB".equals(requestDetails.channel())) return;
         int maximumRequests = paramApi.requiredInteger("iam.login.rate-limit.max-requests");
         int windowSeconds = paramApi.requiredInteger("iam.login.rate-limit.window-seconds");
         if (maximumRequests < 1 || windowSeconds < 1) {
@@ -212,9 +213,11 @@ public class IamAuthenticationProvider implements AuthenticationProvider {
     private void logLogin(
             UUID userId, String username, String result, LoginRequestDetails requestDetails) {
         jdbcTemplate.update(
-                "insert into sys.iam_login_log (user_id, username, login_type, channel, ip, user_agent, result, logged_at) values (?, ?, 'PASSWORD', 'WEB', ?, ?, ?, ?)",
+                "insert into sys.iam_login_log (user_id, username, login_type, channel, device_id, ip, user_agent, result, logged_at) values (?, ?, 'PASSWORD', ?, ?, ?, ?, ?, ?)",
                 userId,
                 username,
+                requestDetails.channel(),
+                requestDetails.deviceId(),
                 requestDetails.remoteAddress(),
                 IamLoginLog.truncateUserAgent(requestDetails.userAgent()),
                 result,

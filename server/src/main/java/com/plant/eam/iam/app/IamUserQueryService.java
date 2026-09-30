@@ -140,7 +140,11 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
                 principal.orgUnitId(),
                 principal.mustChangePassword(),
                 menusPermissions,
-                navigationProvider.getObject().menus(principal.userId(), permissions));
+                navigationProvider.getObject().menus(principal.userId(), permissions),
+                principal.deviceId(),
+                principal.loginType(),
+                principal.deviceKind(),
+                principal.deviceMode());
     }
 
     private Optional<UserRef> toUserRef(AccountRef account) {

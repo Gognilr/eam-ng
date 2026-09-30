@@ -25,13 +25,13 @@ public class CredentialVerificationService implements CredentialVerificationApi 
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public boolean verifyCurrentPassword(String password) {
         if (password == null || password.isBlank()) return false;
         String hash =
                 jdbcTemplate
                         .query(
-                                "select password_hash from sys.iam_user where id = ? and status = 'ACTIVE'",
+                                "select password_hash from sys.iam_user where id = ? and status = 'ACTIVE' for update",
                                 (rs, rowNum) -> rs.getString("password_hash"),
                                 currentUserApi.current().id())
                         .stream()

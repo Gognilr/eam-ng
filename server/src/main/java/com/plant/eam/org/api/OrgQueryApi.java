@@ -34,6 +34,11 @@ public interface OrgQueryApi {
 
     PersonRef person(UUID personId);
 
+    java.util.Optional<PersonSyncRef> personForSync(UUID personId);
+
+    /** Active people within the active organization subtree, ordered by person id. */
+    List<PersonSyncRef> activePersonsInTree(UUID rootUnitId);
+
     List<UUID> currentPostIds(UUID personId);
 
     List<UUID> currentPostOrgUnitIds(UUID personId);
