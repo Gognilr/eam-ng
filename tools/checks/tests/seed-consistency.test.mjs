@@ -4,6 +4,21 @@ import { run, SCHEMA_DIR, SEED_DIR } from '../seed-consistency.mjs';
 import { validate } from '../lib/json-schema.mjs';
 import { JAVA_MAIN, makeRepo, messages } from './helpers.mjs';
 
+test('签名用途必须有策略，默认级别与初始化文档一致', () => {
+  const auditSchema = JSON.stringify({ type: 'array', items: { type: 'object' } });
+  for (const level of ['REAUTH', 'SESSION']) {
+    const repo = makeRepo({
+      [`${SEED_DIR}/manifest.json`]: JSON.stringify({ seedVersion: '0.1.0', counts: { audit: 1 } }),
+      [`${SEED_DIR}/audit/signature-policies.json`]: JSON.stringify([{ code: 'APPROVE_SIGNED', content: { level, allowSample: false } }]),
+      [`${SCHEMA_DIR}/audit.schema.json`]: auditSchema,
+      'docs/开发规划/09-初始化数据与默认配置.md': '## 10. 签名策略\n| `APPROVE_SIGNED` | 需要签名 | `REAUTH` | — |\n## 11. 通知',
+    });
+    const result = run(repo);
+    if (level === 'REAUTH') assert.equal(result.errors.length, 0, messages(result));
+    else assert.match(messages(result).join('\n'), /签名策略.*级别/);
+  }
+});
+
 const RULE_SCHEMA = JSON.stringify({
   type: 'array',
   items: {

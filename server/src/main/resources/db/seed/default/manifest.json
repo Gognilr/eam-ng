@@ -4,7 +4,8 @@
     "config": 47,
     "approval": 1,
     "rule": 1,
-    "file": 5,
+    "file": 6,
+    "audit": 13,
     "lifecycle": 1,
     "org": 60
   }

@@ -7,6 +7,7 @@
             "lifecycle::api",
             "authz::api",
             "audit::api",
+            "audit::spi",
             "config::api",
             "config::spi",
             "iam::api",

@@ -276,6 +276,18 @@ class AuthorizationServices
 
     @Override
     @Transactional(readOnly = true)
+    public boolean canRead(String docType, UUID docId) {
+        try {
+            requireScope(docType, docId, false);
+            return true;
+        } catch (BizException exception) {
+            if (exception.status() != CommonErrors.NOT_FOUND.status()) throw exception;
+            return false;
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public void requireWrite(String docType, UUID docId) {
         requireScope(docType, docId, true);
     }

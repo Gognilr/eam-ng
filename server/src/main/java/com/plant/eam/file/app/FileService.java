@@ -487,14 +487,9 @@ public class FileService
         boolean allowed = false;
         for (FileObject file : matches) {
             if (file.docType() != null) {
-                try {
-                    dataScopeChecker.requireRead(file.docType(), file.docId());
+                if (dataScopeChecker.canRead(file.docType(), file.docId())) {
                     allowed = true;
                     break;
-                } catch (BizException exception) {
-                    if (exception.status() != CommonErrors.NOT_FOUND.status()) {
-                        throw exception;
-                    }
                 }
             } else if (current.id().equals(file.uploaderId())) {
                 allowed = true;

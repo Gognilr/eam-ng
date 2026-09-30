@@ -81,9 +81,36 @@ export const RULES = [
   { id: 'flow-ref', title: '审批流引用了不存在的组织类型、标签、职务、资格类型；没有兜底审批人', run: checkApprovalFlowReferences },
   { id: 'notify-event', title: '通知规则的事件编码不在模块清单声明的事件中', run: checkNotifyEventReferences },
   { id: 'number-rule', title: '需要编号的单据类型没有编码规则', run: checkNumberRules },
-  { id: 'signature-policy', title: '代码中使用的签名用途没有策略', pending: 'WP-1.12' },
+  { id: 'signature-policy', title: '签名策略与用途及初始化文档不一致', run: checkSignaturePolicies },
   { id: 'role-permission', title: '角色模板的权限点不在任何模块清单中', pending: 'Q-084 后续 authz 接入工作包' },
 ];
+
+function checkSignaturePolicies(seed, ctx) {
+  const errors = [];
+  const policies = items(seed, 'audit');
+  const byKey = new Map();
+  for (const item of policies) {
+    const key = `${item.code}@${item.content?.docType ?? ''}`;
+    if (byKey.has(key)) errors.push(err(item.file, 0, `签名策略 ${key} 重复`));
+    byKey.set(key, item);
+  }
+  const spec = 'docs/开发规划/09-初始化数据与默认配置.md';
+  if (ctx.files().includes(spec)) {
+    const section = ctx.read(spec).split('## 10.')[1]?.split('## 11.')[0] ?? '';
+    for (const match of section.matchAll(/\|\s*`([A-Z][A-Z0-9_]*)`\s*\|[^\n]*?\|\s*`(SESSION|REAUTH|REAUTH_INK)`\s*\|\s*([^|]+)\|/g)) {
+      const item = byKey.get(`${match[1]}@`);
+      if (!item) errors.push(err(spec, 0, `签名策略 ${match[1]} 缺少默认配置`));
+      else if (item.content.level !== match[2] || item.content.allowSample !== (match[3].trim() === '是')) errors.push(err(item.file, 0, `签名策略 ${match[1]} 的级别或签名样设置与 09 第 10 节不一致`));
+    }
+  }
+  for (const file of ctx.files().filter(f => f.startsWith('server/src/main/java/') && f.endsWith('.java'))) {
+    for (const call of javaCalls(ctx.read(file), 'SignRequest')) {
+      const purpose = javaString(call.args[2]);
+      if (purpose && !policies.some(p => p.code === purpose)) errors.push(err(file, 0, `签名用途 ${purpose} 没有策略`));
+    }
+  }
+  return errors;
+}
 
 function checkNotifyEventReferences(seed, ctx) {
   const events = new Set();

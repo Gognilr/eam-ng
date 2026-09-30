@@ -7,6 +7,7 @@
             "common::imports",
             "common::module",
             "config::api",
-            "audit::api"
+            "audit::api",
+            "audit::spi"
         })
 package com.plant.eam.org;

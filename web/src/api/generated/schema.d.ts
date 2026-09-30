@@ -465,6 +465,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit/signature-samples/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询本人签名样引用 */
+        get: operations["audit_signature_sample_current"];
+        /** 口令再认证后重签本人签名样 */
+        put: operations["audit_signature_sample_replace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attr/versions/{id}": {
         parameters: {
             query?: never;
@@ -1485,6 +1503,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit/logs/actions/verify-chain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 校验审计哈希链及日摘要 */
+        post: operations["audit_chain_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attr/versions/{id}/actions/publish": {
         parameters: {
             query?: never;
@@ -2361,6 +2396,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit/signatures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询单据签名及实时有效性 */
+        get: operations["audit_signature_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页查询审计日志 */
+        get: operations["audit_log_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/digests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页查询审计日摘要 */
+        get: operations["audit_digest_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按对象权限查询字段变更历史 */
+        get: operations["audit_change_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attr/templates/{id}": {
         parameters: {
             query?: never;
@@ -2585,25 +2688,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
-            pojo?: boolean;
-            number?: boolean;
-            double?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            string?: boolean;
-            binary?: boolean;
-            int?: boolean;
-            boolean?: boolean;
-            short?: boolean;
-            long?: boolean;
             valueNode?: boolean;
             missingNode?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            integralNumber?: boolean;
+            bigInteger?: boolean;
             floatingPointNumber?: boolean;
             bigDecimal?: boolean;
-            bigInteger?: boolean;
-            integralNumber?: boolean;
+            string?: boolean;
+            short?: boolean;
+            long?: boolean;
+            binary?: boolean;
+            boolean?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            number?: boolean;
+            int?: boolean;
+            pojo?: boolean;
+            double?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -3221,6 +3324,11 @@ export interface components {
             version?: number;
             permissionCodes: string[];
         };
+        SampleRequest: {
+            /** Format: uuid */
+            imageFileId?: string;
+            password?: string;
+        };
         UpdateVersionRequest: {
             definition: {
                 [key: string]: unknown;
@@ -3830,6 +3938,24 @@ export interface components {
             name: string;
             description?: string;
         };
+        VerifyRequest: {
+            /** Format: date-time */
+            from?: string;
+            /** Format: date-time */
+            to?: string;
+        };
+        AuditRangeResult: {
+            valid?: boolean;
+            complete?: boolean;
+            /** Format: int64 */
+            checkedRecords?: number;
+            /** Format: int64 */
+            pendingRecords?: number;
+            /** Format: uuid */
+            firstInvalidRecordId?: string;
+            /** Format: date */
+            firstInvalidDigestDay?: string;
+        };
         PublishVersionRequest: {
             /** Format: int64 */
             version: number;
@@ -4435,6 +4561,115 @@ export interface components {
             /** Format: int32 */
             sort?: number;
             children?: components["schemas"]["PermissionNode"][];
+        };
+        SignatureStatus: {
+            /** Format: uuid */
+            id?: string;
+            signerKind?: string;
+            /** Format: uuid */
+            signerUserId?: string;
+            /** Format: uuid */
+            signerFieldPersonId?: string;
+            signerName?: string;
+            /** Format: uuid */
+            witnessUserId?: string;
+            authMethod?: string;
+            level?: string;
+            inkSource?: string;
+            /** Format: uuid */
+            imageFileId?: string;
+            /** Format: uuid */
+            inkDataFileId?: string;
+            purpose?: string;
+            statement?: string;
+            /** Format: date-time */
+            signedAt?: string;
+            valid?: boolean;
+        };
+        SampleView: {
+            /** Format: uuid */
+            imageFileId?: string;
+        };
+        AuditLogFilter: {
+            /** Format: date-time */
+            from?: string;
+            /** Format: date-time */
+            to?: string;
+            category?: string;
+            moduleCode?: string;
+            action?: string;
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            /** Format: uuid */
+            operatorId?: string;
+        };
+        AuditLogView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            loggedAt?: string;
+            category?: string;
+            action?: string;
+            moduleCode?: string;
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            /** Format: uuid */
+            operatorId?: string;
+            operatorName?: string;
+            /** Format: uuid */
+            deviceId?: string;
+            ip?: string;
+            summary?: string;
+            detail?: components["schemas"]["JsonNode"];
+            prevHash?: string;
+            hash?: string;
+            /** Format: date-time */
+            sealedAt?: string;
+            /** Format: int32 */
+            hashVersion?: number;
+        };
+        PageResultAuditLogView: {
+            items?: components["schemas"]["AuditLogView"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        AuditDigestView: {
+            /** Format: date */
+            day?: string;
+            /** Format: int32 */
+            recordCount?: number;
+            lastHash?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        PageResultAuditDigestView: {
+            items?: components["schemas"]["AuditDigestView"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        ChangeHistoryView: {
+            /** Format: uuid */
+            id?: string;
+            entityType?: string;
+            /** Format: uuid */
+            entityId?: string;
+            diff?: components["schemas"]["JsonNode"];
+            source?: string;
+            reason?: string;
+            /** Format: uuid */
+            changedBy?: string;
+            /** Format: date-time */
+            changedAt?: string;
         };
         AttrTemplateSummary: {
             /** Format: uuid */
@@ -5547,6 +5782,48 @@ export interface operations {
                 content: {
                     "*/*": string[];
                 };
+            };
+        };
+    };
+    audit_signature_sample_current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SampleView"];
+                };
+            };
+        };
+    };
+    audit_signature_sample_replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -7481,6 +7758,30 @@ export interface operations {
             };
         };
     };
+    audit_chain_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditRangeResult"];
+                };
+            };
+        };
+    };
     attr_template_version_publish: {
         parameters: {
             query?: never;
@@ -8708,6 +9009,101 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PermissionNode"][];
+                };
+            };
+        };
+    };
+    audit_signature_list: {
+        parameters: {
+            query: {
+                docType: string;
+                docId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SignatureStatus"][];
+                };
+            };
+        };
+    };
+    audit_log_list: {
+        parameters: {
+            query: {
+                filter: components["schemas"]["AuditLogFilter"];
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultAuditLogView"];
+                };
+            };
+        };
+    };
+    audit_digest_list: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultAuditDigestView"];
+                };
+            };
+        };
+    };
+    audit_change_list: {
+        parameters: {
+            query: {
+                entityType: string;
+                entityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ChangeHistoryView"][];
                 };
             };
         };

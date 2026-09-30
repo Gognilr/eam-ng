@@ -7,6 +7,7 @@
             "common::security",
             "org::api",
             "config::api",
-            "audit::api"
+            "audit::api",
+            "audit::spi"
         })
 package com.plant.eam.iam;

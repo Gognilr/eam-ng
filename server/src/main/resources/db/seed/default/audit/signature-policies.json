@@ -1,0 +1,15 @@
+[
+  {"code":"APPROVE","name":"普通审批","content":{"level":"SESSION","allowSample":false}},
+  {"code":"APPROVE_SIGNED","name":"需要签名的审批节点","content":{"level":"REAUTH","allowSample":false}},
+  {"code":"PERMIT_ISSUE","name":"作业许可签发","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人已确认安全措施落实，同意作业"}},
+  {"code":"PERMIT_START","name":"当日开工确认","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人已确认开工条件满足"}},
+  {"code":"PERMIT_HANDOVER","name":"界面交接与交回","content":{"level":"REAUTH_INK","allowSample":true}},
+  {"code":"PERMIT_GAS","name":"气体检测记录","content":{"level":"REAUTH_INK","allowSample":true}},
+  {"code":"PERMIT_ISOLATION","name":"隔离执行验证与解除","content":{"level":"REAUTH_INK","allowSample":true}},
+  {"code":"PERMIT_SUSPEND","name":"叫停","content":{"level":"SESSION","allowSample":false}},
+  {"code":"PERMIT_CLOSE","name":"作业许可关闭","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人已确认作业完成、现场清理完毕、隔离已解除"}},
+  {"code":"BRIEFING","name":"交底","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人确认已理解作业内容和风险"}},
+  {"code":"WO_ACCEPT","name":"工单验收","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人已验收，维修质量符合要求"}},
+  {"code":"PSSR_SIGN","name":"开车前安全审查签字","content":{"level":"REAUTH_INK","allowSample":true}},
+  {"code":"PRJ_HANDOVER","name":"设备移交确认","content":{"level":"REAUTH_INK","allowSample":true}}
+]

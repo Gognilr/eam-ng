@@ -39,7 +39,8 @@ class AuditModuleDescriptor implements EamModule {
 
     @Override
     public List<ModulePermissionDef> permissions() {
-        return List.of();
+        return List.of(
+                new ModulePermissionDef("sys:audit:view", "audit", "查看审计日志", "ACTION", null, 0));
     }
 
     @Override

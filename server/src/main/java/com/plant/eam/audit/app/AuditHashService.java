@@ -3,6 +3,7 @@ package com.plant.eam.audit.app;
 import com.plant.eam.audit.api.AuditApi;
 import com.plant.eam.audit.api.AuditChainResult;
 import com.plant.eam.audit.api.AuditCommand;
+import com.plant.eam.audit.api.AuditRangeResult;
 import com.plant.eam.audit.api.AuditVerificationApi;
 import com.plant.eam.common.Ids;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +12,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -19,6 +21,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -42,10 +45,18 @@ public class AuditHashService implements AuditApi, AuditVerificationApi {
     @Override
     @Transactional
     public UUID log(AuditCommand command) {
+        jdbcTemplate.execute("select pg_advisory_xact_lock(62492011, 17)");
         UUID id = ids.newId();
-        OffsetDateTime now = OffsetDateTime.now(clock);
+        OffsetDateTime now = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        List<OffsetDateTime> latest =
+                jdbcTemplate.query(
+                        "select logged_at from sys.aud_log order by logged_at desc, id desc limit 1",
+                        (rs, n) -> rs.getObject(1, OffsetDateTime.class));
+        if (!latest.isEmpty() && !now.isAfter(latest.getFirst())) {
+            now = latest.getFirst().plus(1, ChronoUnit.MICROS);
+        }
         jdbcTemplate.update(
-                "insert into sys.aud_log (id, logged_at, category, action, module_code, doc_type, doc_id, operator_id, operator_name, summary, detail) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)",
+                "insert into sys.aud_log (id, logged_at, category, action, module_code, doc_type, doc_id, operator_id, operator_name, summary, detail, hash_version) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, 2)",
                 id,
                 now,
                 command.category(),
@@ -70,7 +81,7 @@ public class AuditHashService implements AuditApi, AuditVerificationApi {
         }
         List<AuditRow> rows =
                 jdbcTemplate.query(
-                        "select id, logged_at, category, action, module_code, doc_type, doc_id, operator_id, operator_name, summary, detail::text from sys.aud_log where sealed_at is null order by logged_at, id for update",
+                        "select id, logged_at, category, action, module_code, doc_type, doc_id, operator_id, operator_name, summary, detail::text, device_id, ip, hash_version from sys.aud_log where sealed_at is null order by logged_at, id for update",
                         (rs, rowNum) ->
                                 new AuditRow(
                                         rs.getObject("id", UUID.class),
@@ -83,7 +94,12 @@ public class AuditHashService implements AuditApi, AuditVerificationApi {
                                         rs.getObject("operator_id", UUID.class),
                                         rs.getString("operator_name"),
                                         rs.getString("summary"),
-                                        rs.getString("detail")));
+                                        rs.getString("detail"),
+                                        null,
+                                        null,
+                                        rs.getObject("device_id", UUID.class),
+                                        rs.getString("ip"),
+                                        rs.getInt("hash_version")));
         String previousHash =
                 jdbcTemplate
                         .query(
@@ -109,11 +125,23 @@ public class AuditHashService implements AuditApi, AuditVerificationApi {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public AuditChainResult verifyAll() {
+        AuditRangeResult result = verifyRange(null, null);
+        return new AuditChainResult(
+                result.valid() && result.complete(),
+                result.checkedRecords(),
+                result.firstInvalidRecordId());
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public AuditRangeResult verifyRange(OffsetDateTime from, OffsetDateTime to) {
+        if (from != null && to != null && !from.isBefore(to)) {
+            throw new IllegalArgumentException("校验开始时间必须早于结束时间");
+        }
         List<AuditRow> rows =
                 jdbcTemplate.query(
-                        "select id, logged_at, category, action, module_code, doc_type, doc_id, operator_id, operator_name, summary, detail::text, prev_hash, hash from sys.aud_log order by logged_at, id",
+                        "select id, logged_at, category, action, module_code, doc_type, doc_id, operator_id, operator_name, summary, detail::text, prev_hash, hash, device_id, ip, hash_version from sys.aud_log where (?::timestamptz is null or logged_at < ?) order by logged_at, id",
                         (rs, rowNum) ->
                                 new AuditRow(
                                         rs.getObject("id", UUID.class),
@@ -128,29 +156,77 @@ public class AuditHashService implements AuditApi, AuditVerificationApi {
                                         rs.getString("summary"),
                                         rs.getString("detail"),
                                         rs.getString("prev_hash"),
-                                        rs.getString("hash")));
+                                        rs.getString("hash"),
+                                        rs.getObject("device_id", UUID.class),
+                                        rs.getString("ip"),
+                                        rs.getInt("hash_version")),
+                        to,
+                        to);
         String previousHash = null;
         long checked = 0;
+        long pending = 0;
+        UUID invalid = null;
         for (AuditRow row : rows) {
-            if (row.hashValue() == null
-                    || !java.util.Objects.equals(previousHash, trim(row.previousHash()))) {
-                return new AuditChainResult(false, checked, row.id());
+            boolean inRange = from == null || !row.loggedAt().isBefore(from);
+            if (row.hashValue() == null) {
+                if (inRange) pending++;
+                continue;
+            }
+            if (!java.util.Objects.equals(previousHash, trim(row.previousHash()))) {
+                invalid = row.id();
+                break;
             }
             String expectedHash = hash(previousHash, row);
             if (!expectedHash.equals(trim(row.hashValue()))) {
-                return new AuditChainResult(false, checked, row.id());
+                invalid = row.id();
+                break;
             }
             previousHash = expectedHash;
-            checked++;
+            if (inRange) checked++;
         }
-        return new AuditChainResult(true, checked, null);
+        LocalDate invalidDay = null;
+        List<DailyDigest> digests =
+                jdbcTemplate.query(
+                        "select day, record_count, last_hash from sys.aud_digest where (?::timestamptz is null or (day + 1)::timestamp at time zone 'Asia/Shanghai' <= ?) order by day",
+                        (rs, n) ->
+                                new DailyDigest(
+                                        rs.getObject(1, LocalDate.class),
+                                        rs.getInt(2),
+                                        rs.getString(3)),
+                        to,
+                        to);
+        for (DailyDigest digest : digests) {
+            List<AuditRow> daily =
+                    rows.stream()
+                            .filter(
+                                    row ->
+                                            row.loggedAt()
+                                                    .atZoneSameInstant(ZoneId.of("Asia/Shanghai"))
+                                                    .toLocalDate()
+                                                    .equals(digest.day()))
+                            .toList();
+            if (daily.size() != digest.recordCount()
+                    || daily.isEmpty()
+                    || !java.util.Objects.equals(
+                            trim(daily.getLast().hashValue()), trim(digest.lastHash()))) {
+                invalidDay = digest.day();
+                break;
+            }
+        }
+        return new AuditRangeResult(
+                invalid == null && invalidDay == null,
+                pending == 0,
+                checked,
+                pending,
+                invalid,
+                invalidDay);
     }
 
     private void writeClosedDayDigests() {
         LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.of("Asia/Shanghai"));
         List<DailyDigest> digests =
                 jdbcTemplate.query(
-                        "select (logged_at at time zone 'Asia/Shanghai')::date as day, count(*) as record_count, (array_agg(hash order by logged_at desc, id desc))[1] as last_hash from sys.aud_log where sealed_at is not null and (logged_at at time zone 'Asia/Shanghai')::date < ? group by day",
+                        "select (logged_at at time zone 'Asia/Shanghai')::date as day, count(*) as record_count, (array_agg(hash order by logged_at desc, id desc))[1] as last_hash from sys.aud_log where (logged_at at time zone 'Asia/Shanghai')::date < ? group by day having bool_and(sealed_at is not null)",
                         (rs, rowNum) ->
                                 new DailyDigest(
                                         rs.getObject("day", LocalDate.class),
@@ -159,7 +235,7 @@ public class AuditHashService implements AuditApi, AuditVerificationApi {
                         today);
         for (DailyDigest digest : digests) {
             jdbcTemplate.update(
-                    "insert into sys.aud_digest (day, record_count, last_hash, created_at) values (?, ?, ?, ?) on conflict (day) do update set record_count = excluded.record_count, last_hash = excluded.last_hash, created_at = excluded.created_at",
+                    "insert into sys.aud_digest (day, record_count, last_hash, created_at) values (?, ?, ?, ?) on conflict (day) do nothing",
                     digest.day(),
                     digest.recordCount(),
                     digest.lastHash(),
@@ -180,6 +256,14 @@ public class AuditHashService implements AuditApi, AuditVerificationApi {
         canonical.put("operatorName", row.operatorName());
         canonical.put("summary", row.summary());
         canonical.put("detail", readJson(row.detail()));
+        // hardcode-ok: Q-175 固定哈希格式版本，不是业务策略阈值。
+        if (row.hashVersion() == 2) {
+            canonical.put("hashVersion", row.hashVersion());
+            canonical.put("deviceId", row.deviceId());
+            canonical.put("ip", row.ip());
+        } else if (row.hashVersion() != 1) {
+            throw new IllegalStateException("未知审计哈希版本");
+        }
         byte[] body =
                 ((previousHash == null ? "" : previousHash) + writeJson(canonical))
                         .getBytes(StandardCharsets.UTF_8);
@@ -242,7 +326,10 @@ public class AuditHashService implements AuditApi, AuditVerificationApi {
             String summary,
             String detail,
             String previousHash,
-            String hashValue) {
+            String hashValue,
+            UUID deviceId,
+            String ip,
+            int hashVersion) {
         AuditRow(
                 UUID id,
                 OffsetDateTime loggedAt,
@@ -268,7 +355,10 @@ public class AuditHashService implements AuditApi, AuditVerificationApi {
                     summary,
                     detail,
                     null,
-                    null);
+                    null,
+                    null,
+                    null,
+                    1);
         }
     }
 
