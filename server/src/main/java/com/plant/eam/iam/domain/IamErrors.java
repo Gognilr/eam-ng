@@ -16,7 +16,7 @@ public enum IamErrors implements ErrorCode {
     DEVICE_WIPE_PENDING("IAM-010", "移动终端待清除本地数据", HttpStatus.FORBIDDEN),
     ENROLLMENT_CODE_INVALID("IAM-011", "终端注册码无效、过期或已使用", HttpStatus.UNPROCESSABLE_ENTITY),
     CA_UNAVAILABLE("IAM-012", "未配置唯一有效的设备证书签发 CA", HttpStatus.SERVICE_UNAVAILABLE),
-    QUICK_LOGIN_REJECTED("IAM-013", "二维码、卡号、PIN 或终端范围校验失败", HttpStatus.UNAUTHORIZED),
+    QUICK_LOGIN_REJECTED("IAM-013", "身份复核失败", HttpStatus.UNAUTHORIZED),
     APP_TOKEN_INVALID("IAM-014", "App 令牌无效或已失效", HttpStatus.UNAUTHORIZED),
     DEVICE_STATE_CONFLICT("IAM-015", "当前终端状态不允许此操作", HttpStatus.CONFLICT),
     DEVICE_CSR_INVALID("IAM-016", "终端证书请求无效", HttpStatus.UNPROCESSABLE_ENTITY),

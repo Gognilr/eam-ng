@@ -3601,23 +3601,23 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            valueNode?: boolean;
-            missingNode?: boolean;
+            number?: boolean;
+            pojo?: boolean;
             boolean?: boolean;
-            binary?: boolean;
-            int?: boolean;
             double?: boolean;
             /** @deprecated */
             textual?: boolean;
-            pojo?: boolean;
-            long?: boolean;
-            number?: boolean;
-            string?: boolean;
             short?: boolean;
-            integralNumber?: boolean;
+            int?: boolean;
+            string?: boolean;
+            long?: boolean;
+            binary?: boolean;
+            valueNode?: boolean;
+            missingNode?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             floatingPointNumber?: boolean;
+            integralNumber?: boolean;
             bigDecimal?: boolean;
             bigInteger?: boolean;
             embeddedValue?: boolean;

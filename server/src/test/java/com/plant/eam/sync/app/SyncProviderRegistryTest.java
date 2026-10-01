@@ -10,6 +10,7 @@ import com.plant.eam.common.module.EamModule;
 import com.plant.eam.common.module.ModuleSyncDatasetDef;
 import com.plant.eam.common.module.SyncDatasetKind;
 import com.plant.eam.common.module.SyncDatasetProvider;
+import com.plant.eam.common.module.SyncOperationHandler;
 import com.plant.eam.sync.domain.SyncErrors;
 import java.util.List;
 import java.util.Set;
@@ -58,6 +59,24 @@ class SyncProviderRegistryTest {
                         List.of(inspection), List.of(), List.of(), enabledModules());
 
         assertThatThrownBy(() -> registry.operation("insp.record.submit", "EX_PAD"))
+                .isInstanceOf(BizException.class)
+                .extracting(exception -> ((BizException) exception).code())
+                .isEqualTo(SyncErrors.OPERATION_HANDLER_UNAVAILABLE.code());
+    }
+
+    @Test
+    @DisplayName("SPI 契约：操作处理器未允许 PHONE 终端时拒绝注册")
+    void operationRejectsDeviceKindOutsideProviderAllowlist() {
+        EamModule inspection = inspectionModule();
+        SyncOperationHandler provider = mock(SyncOperationHandler.class);
+        when(provider.moduleCode()).thenReturn("insp");
+        when(provider.operationCode()).thenReturn("insp.record.submit");
+        when(provider.allowedDeviceKinds()).thenReturn(Set.of("EX_PAD", "EX_PHONE"));
+        SyncProviderRegistry registry =
+                new SyncProviderRegistry(
+                        List.of(inspection), List.of(), List.of(provider), enabledModules());
+
+        assertThatThrownBy(() -> registry.operation("insp.record.submit", "PHONE"))
                 .isInstanceOf(BizException.class)
                 .extracting(exception -> ((BizException) exception).code())
                 .isEqualTo(SyncErrors.OPERATION_HANDLER_UNAVAILABLE.code());
