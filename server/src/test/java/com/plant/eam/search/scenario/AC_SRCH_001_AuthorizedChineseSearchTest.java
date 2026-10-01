@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.plant.eam.authz.api.DataScopeChecker;
 import com.plant.eam.search.api.SearchDocument;
+import com.plant.eam.search.api.SearchGroup;
 import com.plant.eam.search.app.SearchService;
 import com.plant.eam.search.spi.SearchSourceProvider;
 import com.plant.eam.support.*;
@@ -54,7 +55,20 @@ class AC_SRCH_001_AuthorizedChineseSearchTest extends DemoScenarioSupport {
             assertThat(hits.items())
                     .extracting(h -> h.docId())
                     .containsExactlyInAnyOrder(regulation, caseId);
+            assertThat(hits.items())
+                    .allSatisfy(hit -> assertThat(hit.group()).isEqualTo(SearchGroup.RECORD));
+            assertThat(hits.items())
+                    .extracting(h -> h.detailRoute())
+                    .containsExactlyInAnyOrder(
+                            "/demo/requests/" + regulation, "/demo/requests/" + caseId);
             assertThat(hits.total()).isEqualTo(2);
+            source.routeTemplate = null;
+            var missingRoute = search.query("机械密封", List.of(), 0, 20);
+            assertThat(missingRoute.items()).isEmpty();
+            assertThat(missingRoute.total()).isZero();
+            source.routeTemplate = "https://outside.invalid/docs/{id}";
+            assertThat(search.query("机械密封", List.of(), 0, 20).items()).isEmpty();
+            source.routeTemplate = "/demo/requests/{id}";
             assertThat(hits.items())
                     .allSatisfy(
                             hit -> assertThat(hit.highlightedSnippet()).doesNotContain("<script>"));
@@ -62,6 +76,9 @@ class AC_SRCH_001_AuthorizedChineseSearchTest extends DemoScenarioSupport {
             assertThat(search.query("机械密封", List.of(), 0, 20).items())
                     .extracting(h -> h.docId())
                     .containsExactly(regulation);
+            source.group = null;
+            assertThat(search.query("机械密封", List.of(), 0, 20).items()).isEmpty();
+            source.group = SearchGroup.RECORD;
             grantUserPermission(users.authorUserId(), "sys:search:admin");
             source.rows.remove(regulation);
             search.rebuildNow();
@@ -91,6 +108,8 @@ class AC_SRCH_001_AuthorizedChineseSearchTest extends DemoScenarioSupport {
         final Map<UUID, SearchDocument> rows = new ConcurrentHashMap<>();
         final Set<UUID> published = ConcurrentHashMap.newKeySet();
         final DataScopeChecker scope;
+        SearchGroup group = SearchGroup.RECORD;
+        String routeTemplate = "/demo/requests/{id}";
 
         ControlledSource(DataScopeChecker scope) {
             this.scope = scope;
@@ -100,12 +119,23 @@ class AC_SRCH_001_AuthorizedChineseSearchTest extends DemoScenarioSupport {
             return "DEMO_REQ";
         }
 
+        public SearchGroup group() {
+            return group;
+        }
+
         public Collection<SearchDocument> documents() {
             return List.copyOf(rows.values());
         }
 
         public boolean canRead(UUID actor, UUID id) {
             return published.contains(id) && scope.canRead(docType(), id);
+        }
+
+        @Override
+        public Optional<String> detailRoute(UUID id) {
+            return routeTemplate == null
+                    ? Optional.empty()
+                    : Optional.of(routeTemplate.replace("{id}", id.toString()));
         }
 
         void add(UUID id, String title, UUID org, boolean isPublished, Clock clock) {

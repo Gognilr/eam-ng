@@ -176,7 +176,7 @@ public class SearchService implements SearchIndexApi {
                         providers.stream()
                                 .filter(p -> candidate.type().equals(p.docType()))
                                 .toList();
-                if (matches.size() != 1) continue;
+                if (matches.size() != 1 || matches.getFirst().group() == null) continue;
                 if (!candidate.visibility().equals("PUBLIC")) {
                     ScopeFilter filter =
                             filters.computeIfAbsent(
@@ -193,14 +193,19 @@ public class SearchService implements SearchIndexApi {
                             false)) continue;
                 }
                 if (!matches.getFirst().canRead(actor, candidate.id())) continue;
+                Optional<String> detailRoute =
+                        detailRoute(providers, candidate.type(), candidate.id());
+                if (detailRoute.isEmpty()) continue;
                 if (total >= skip && hits.size() < size)
                     hits.add(
                             new SearchPage.Hit(
+                                    matches.getFirst().group(),
                                     candidate.type(),
                                     candidate.id(),
                                     candidate.title(),
                                     candidate.snippet(),
                                     highlight(candidate.snippet(), words),
+                                    detailRoute.get(),
                                     candidate.updated()));
                 total++;
             }
@@ -223,8 +228,25 @@ public class SearchService implements SearchIndexApi {
 
     private SearchSourceProvider provider(String type) {
         var matches = providers.stream().filter(p -> type.equals(p.docType())).toList();
-        if (matches.size() != 1) throw new BizException(SearchErrors.SOURCE_UNAVAILABLE);
+        if (matches.size() != 1 || matches.getFirst().group() == null)
+            throw new BizException(SearchErrors.SOURCE_UNAVAILABLE);
         return matches.getFirst();
+    }
+
+    static Optional<String> detailRoute(
+            List<SearchSourceProvider> providers, String docType, UUID docId) {
+        List<SearchSourceProvider> matches =
+                providers.stream().filter(provider -> docType.equals(provider.docType())).toList();
+        if (matches.size() != 1) return Optional.empty();
+        Optional<String> providedRoute = matches.getFirst().detailRoute(docId);
+        if (providedRoute == null || providedRoute.isEmpty()) return Optional.empty();
+        String route = providedRoute.get();
+        if (route.isBlank()
+                || !route.startsWith("/")
+                || route.startsWith("//")
+                || route.contains("\\")
+                || route.chars().anyMatch(Character::isISOControl)) return Optional.empty();
+        return Optional.of(route);
     }
 
     private List<String> terms(String value) {

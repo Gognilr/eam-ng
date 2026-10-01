@@ -4,10 +4,12 @@ import { useQuery } from "@tanstack/vue-query";
 import { useAuthStore } from "@/app/stores/auth";
 import { searchDocuments, rebuildSearch, searchRebuild } from "@/api/search";
 import { errorMessage } from "@/api/problem";
+import PageList from "@/components/PageList/PageList.vue";
+import SearchForm from "@/components/SearchForm/SearchForm.vue";
+import DataTable from "@/components/DataTable/DataTable.vue";
 import { highlightParts } from "../highlight";
 const auth = useAuthStore();
-const text = ref("");
-const typeText = ref("");
+const filters = ref({ query: "", types: "" });
 const request = ref({ q: "", types: [] as string[], page: 0 });
 const result = useQuery({
   queryKey: computed(() => ["search", request.value]),
@@ -23,16 +25,32 @@ const rebuild = useQuery({
   enabled: computed(() => Boolean(rebuildId.value)),
   refetchInterval: (query) => (query.state.data?.status === "RUNNING" ? 2000 : false),
 });
-function search(page = 0): void {
+function search(value: Record<string, string> = filters.value, page = 0): void {
+  filters.value = { query: value.query ?? "", types: value.types ?? "" };
   request.value = {
-    q: text.value.trim(),
-    types: typeText.value
+    q: filters.value.query.trim(),
+    types: filters.value.types
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean),
     page,
   };
 }
+const rows = computed(() =>
+  (result.data.value?.items ?? []).map((hit) => ({
+    id: `${hit.docType}:${hit.docId}`,
+    title: hit.title ?? "",
+    docType: hit.docType ?? "",
+    docId: hit.docId ?? "",
+    snippet: hit.highlightedSnippet ?? hit.snippet ?? "",
+  })),
+);
+const columns = [
+  { key: "title", label: "标题", sortable: true },
+  { key: "docType", label: "类型" },
+  { key: "docId", label: "编号" },
+  { key: "snippet", label: "摘要" },
+];
 async function startRebuild(): Promise<void> {
   busy.value = true;
   actionError.value = "";
@@ -62,88 +80,60 @@ async function startRebuild(): Promise<void> {
         重建索引
       </el-button>
     </header>
-    <form
-      class="tool-toolbar"
-      @submit.prevent="search()"
-    >
-      <el-input
-        v-model="text"
-        aria-label="检索词"
-        placeholder="检索词"
-        clearable
-      /><el-input
-        v-model="typeText"
-        aria-label="单据类型"
-        placeholder="单据类型（编码，逗号分隔）"
-      /><el-button
-        native-type="submit"
-        type="primary"
-        :loading="result.isFetching.value"
-      >
-        检索
-      </el-button>
-    </form>
-    <el-alert
-      v-if="result.error.value || actionError || rebuild.error.value"
-      type="error"
-      :closable="false"
-      :title="actionError || errorMessage(result.error.value || rebuild.error.value)"
-    />
-    <p
-      v-if="rebuild.data.value"
-      class="font-mono"
-    >
-      重建 {{ rebuild.data.value.status }} · {{ rebuild.data.value.indexedCount ?? "—" }}
-    </p>
-    <p v-if="result.data.value">
-      可访问结果 {{ result.data.value.total }}
-    </p>
-    <el-empty
-      v-if="result.data.value?.items?.length === 0"
-      description="没有可访问的匹配结果"
-    />
-    <div
-      v-for="hit in result.data.value?.items"
-      :key="`${hit.docType}:${hit.docId}`"
-      class="search-row"
-    >
-      <h2>{{ hit.title }}</h2>
-      <div class="font-mono">
-        {{ hit.docType }} · {{ hit.docId }}
-      </div>
-      <p>
-        <template
-          v-for="(part, index) in highlightParts(hit.highlightedSnippet ?? hit.snippet ?? '')"
-          :key="index"
-        >
-          <mark v-if="part.marked">{{ part.text }}</mark><span v-else>{{ part.text }}</span>
-        </template>
-      </p>
-    </div>
-    <el-pagination
-      v-if="result.data.value"
-      :current-page="request.page + 1"
+    <PageList
+      title="检索结果"
+      heading-level="h2"
+      :page="request.page + 1"
       :page-size="20"
-      :total="result.data.value.total ?? 0"
-      layout="prev, pager, next"
-      @current-change="(page: number) => search(page - 1)"
-    />
+      :total="result.data.value?.total ?? 0"
+      @page-change="(page) => search(filters, page - 1)"
+    >
+      <template #filters>
+        <SearchForm
+          v-model="filters"
+          submit-label="检索"
+          :fields="[
+            { key: 'query', label: '检索词', placeholder: '输入检索词' },
+            { key: 'types', label: '单据类型', placeholder: '编码，逗号分隔' },
+          ]"
+          @submit="(value) => search(value)"
+        />
+      </template>
+      <el-alert
+        v-if="result.error.value || actionError || rebuild.error.value"
+        type="error"
+        :closable="false"
+        :title="actionError || errorMessage(result.error.value || rebuild.error.value)"
+      />
+      <p
+        v-if="rebuild.data.value"
+        class="font-mono"
+      >
+        重建 {{ rebuild.data.value.status }} · {{ rebuild.data.value.indexedCount ?? "—" }}
+      </p>
+      <p v-if="result.data.value">
+        可访问结果 {{ result.data.value.total }}
+      </p>
+      <DataTable
+        :columns="columns"
+        :rows="rows"
+      >
+        <template #cell-snippet="{ row }">
+          <template
+            v-for="(part, index) in highlightParts(String(row.snippet ?? ''))"
+            :key="index"
+          >
+            <mark v-if="part.marked">{{ part.text }}</mark><span v-else>{{ part.text }}</span>
+          </template>
+        </template>
+      </DataTable>
+    </PageList>
   </section>
 </template>
 <style scoped>
-.search-row {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--c-line);
-}
-h2 {
-  font-size: 16px;
-  margin: 0 0 8px;
-}
 mark {
   background: var(--c-warn-bg);
   color: var(--c-text);
 }
-p {
-  overflow-wrap: anywhere;
-}
+p { overflow-wrap: anywhere; }
 </style>

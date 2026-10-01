@@ -4,6 +4,8 @@ import { useQueryClient } from "@tanstack/vue-query";
 import { useRoute, useRouter } from "vue-router";
 import type { components } from "@/api/generated/schema";
 import { useAuthStore } from "@/app/stores/auth";
+import { flattenMenuTree, localRegisteredRoute } from "@/app/router";
+import CommandPalette from "@/components/CommandPalette/CommandPalette.vue";
 import { beginFeedback, clearFeedbackContext } from "@/modules/ops/feedback-context";
 import { ref } from "vue";
 
@@ -13,12 +15,14 @@ const route = useRoute();
 const router = useRouter();
 const queryClient = useQueryClient();
 const menus = computed(() =>
-  (auth.user?.menus ?? []).filter((menu): menu is AuthMenuItem & { routePath: string } =>
-    Boolean(menu.routePath),
-  ),
+  flattenMenuTree(auth.user?.menus).map((menu) => ({
+    ...menu,
+    safeRoute: localRegisteredRoute(menu.routePath),
+  })),
 );
 let stream: EventSource | undefined;
 const preparingFeedback = ref(false);
+const paletteOpen = ref(false);
 async function openFeedback(): Promise<void> {
   preparingFeedback.value = true;
   try {
@@ -29,8 +33,8 @@ async function openFeedback(): Promise<void> {
   }
 }
 
-function isActive(menu: AuthMenuItem): boolean {
-  return Boolean(menu.routePath && route.path.startsWith(menu.routePath));
+function isActive(menu: AuthMenuItem & { safeRoute?: string }): boolean {
+  return Boolean(menu.safeRoute && route.path.startsWith(menu.safeRoute));
 }
 
 async function signOut(): Promise<void> {
@@ -47,6 +51,7 @@ onMounted(() => {
   const refresh = (): void => {
     void queryClient.invalidateQueries({ queryKey: ["notify", "messages"] });
     void queryClient.invalidateQueries({ queryKey: ["approval", "todo"] });
+    void queryClient.invalidateQueries({ queryKey: ["lifecycle", "todos"] });
   };
   stream.addEventListener("notify.message", refresh);
   stream.addEventListener("notify.browser", (event) => {
@@ -92,19 +97,31 @@ onBeforeUnmount(() => stream?.close());
         class="menu"
         aria-label="主菜单"
       >
-        <router-link
+        <template
           v-for="menu in menus"
           :key="menu.code"
-          :to="menu.routePath"
-          class="menu-link"
-          :class="{ active: isActive(menu) }"
         >
-          <span
-            class="menu-indicator"
-            aria-hidden="true"
-          />
-          <span>{{ menu.name }}</span>
-        </router-link>
+          <router-link
+            v-if="menu.safeRoute"
+            :to="menu.safeRoute"
+            class="menu-link"
+            :class="{ active: isActive(menu) }"
+            :style="{ paddingLeft: `${10 + menu.depth * 14}px` }"
+          >
+            <span
+              class="menu-indicator"
+              aria-hidden="true"
+            />
+            <span>{{ menu.name }}</span>
+          </router-link>
+          <div
+            v-else
+            class="menu-heading"
+            :style="{ paddingLeft: `${10 + menu.depth * 14}px` }"
+          >
+            {{ menu.name }}
+          </div>
+        </template>
         <p
           v-if="menus.length === 0"
           class="menu-empty"
@@ -125,6 +142,12 @@ onBeforeUnmount(() => stream?.close());
         <div class="account-area">
           <el-button
             text
+            @click="paletteOpen = true"
+          >
+            全局搜索 <kbd>Ctrl K</kbd>
+          </el-button>
+          <el-button
+            text
             :loading="preparingFeedback"
             @click="openFeedback"
           >
@@ -143,6 +166,10 @@ onBeforeUnmount(() => stream?.close());
         <router-view />
       </main>
     </section>
+    <CommandPalette
+      v-model="paletteOpen"
+      :menus="auth.user?.menus ?? []"
+    />
   </div>
 </template>
 
@@ -208,6 +235,14 @@ onBeforeUnmount(() => stream?.close());
   border: 1px solid transparent;
   color: #e8e6e0;
   text-decoration: none;
+}
+
+.menu-heading {
+  padding-top: 12px;
+  padding-right: 10px;
+  padding-bottom: 5px;
+  color: #c1bfb7;
+  font-size: 11px;
 }
 
 .menu-link:hover {
@@ -277,16 +312,25 @@ onBeforeUnmount(() => stream?.close());
   font-size: 12px;
 }
 
+kbd {
+  margin-left: 5px;
+  border: 1px solid var(--c-line);
+  padding: 1px 4px;
+  color: var(--c-text-2);
+  font: 10px var(--font-mono);
+}
+
 .page-area {
   padding: 26px 30px 40px;
 }
 
 @media (max-width: 760px) {
   .app-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .sidebar {
+    min-width: 0;
     min-height: auto;
   }
 
@@ -296,12 +340,27 @@ onBeforeUnmount(() => stream?.close());
 
   .menu {
     display: flex;
+    min-width: 0;
+    max-width: 100%;
     overflow-x: auto;
     padding: 8px;
   }
 
   .menu-link {
     flex: 0 0 auto;
+  }
+
+  .topbar {
+    padding: 0 10px;
+  }
+
+  .topbar-context,
+  .account-name {
+    display: none;
+  }
+
+  .account-area {
+    gap: 4px;
   }
 
   .sidebar-footer {

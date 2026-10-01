@@ -3601,24 +3601,24 @@ export interface components {
             object?: boolean;
             float?: boolean;
             container?: boolean;
-            number?: boolean;
             pojo?: boolean;
             boolean?: boolean;
+            number?: boolean;
+            long?: boolean;
             double?: boolean;
+            short?: boolean;
             /** @deprecated */
             textual?: boolean;
-            short?: boolean;
+            binary?: boolean;
             int?: boolean;
             string?: boolean;
-            long?: boolean;
-            binary?: boolean;
-            valueNode?: boolean;
+            integralNumber?: boolean;
             missingNode?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            floatingPointNumber?: boolean;
-            integralNumber?: boolean;
+            valueNode?: boolean;
             bigDecimal?: boolean;
+            floatingPointNumber?: boolean;
             bigInteger?: boolean;
             embeddedValue?: boolean;
         };
@@ -5490,12 +5490,15 @@ export interface components {
             timeSuspect?: boolean;
         };
         Hit: {
+            /** @enum {string} */
+            group?: "EQUIPMENT" | "RECORD" | "DOCUMENT";
             docType?: string;
             /** Format: uuid */
             docId?: string;
             title?: string;
             snippet?: string;
             highlightedSnippet?: string;
+            detailRoute?: string;
             /** Format: date-time */
             sourceUpdatedAt?: string;
         };

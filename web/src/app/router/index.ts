@@ -5,6 +5,7 @@ import AppShell from "@/app/layouts/AppShell.vue";
 import LoginView from "@/modules/iam/views/LoginView.vue";
 import ChangePasswordView from "@/modules/iam/views/ChangePasswordView.vue";
 import NotAvailableView from "@/app/views/NotAvailableView.vue";
+import WorkbenchView from "@/modules/workbench/WorkbenchView.vue";
 import { demoRequestRoutes } from "@/modules/demo/routes";
 import { approvalFlowRoutes, approvalRoutes } from "@/modules/approval/routes";
 import { notifyRoutes } from "@/modules/notify/routes";
@@ -33,7 +34,13 @@ const shellRoutes: RouteRecordRaw[] = [
     path: "/",
     name: "app-shell",
     component: AppShell,
-    children: [],
+    children: [
+      {
+        path: "",
+        name: "workbench",
+        component: WorkbenchView,
+      },
+    ],
   },
   {
     path: "/:pathMatch(.*)*",
@@ -66,23 +73,47 @@ export function routesForMenuPath(routePath: string | null | undefined): RouteRe
   return routePath ? (routeSets[routePath] ?? []) : [];
 }
 
+export function flattenMenuTree(
+  menus: AuthMenuItem[] | undefined,
+): Array<AuthMenuItem & { depth: number }> {
+  const flattened: Array<AuthMenuItem & { depth: number }> = [];
+  const visit = (items: AuthMenuItem[], depth: number): void => {
+    for (const item of items) {
+      flattened.push({ ...item, depth });
+      visit(item.children ?? [], depth + 1);
+    }
+  };
+  visit(menus ?? [], 0);
+  return flattened;
+}
+
+export function localRegisteredRoute(routePath: string | null | undefined): string | undefined {
+  if (
+    !routePath ||
+    !routePath.startsWith("/") ||
+    routePath.startsWith("//") ||
+    routePath.includes("\\") ||
+    /[\u0000-\u001f]/.test(routePath)
+  ) return undefined;
+  const resolved = router.resolve(routePath);
+  return resolved.name && resolved.name !== "not-available" ? routePath : undefined;
+}
+
 export function registerMenuRoutes(menus: AuthMenuItem[] | undefined): void {
-  const menuKey = JSON.stringify((menus ?? []).map((menu) => [menu.code, menu.routePath]));
+  const flattened = flattenMenuTree(menus);
+  const menuKey = JSON.stringify(flattened.map((menu) => [menu.code, menu.routePath]));
   if (menuKey === registeredMenuKey) return;
   for (const remove of removeMenuRoutes.splice(0)) remove();
-  for (const menu of menus ?? []) {
+  const added = new Set<string>();
+  for (const menu of flattened) {
     for (const route of routesForMenuPath(menu.routePath)) {
+      const routeKey = String(route.name ?? route.path);
+      if (added.has(routeKey)) continue;
+      added.add(routeKey);
       removeMenuRoutes.push(router.addRoute("app-shell", route));
     }
   }
   registeredMenuKey = menuKey;
-}
-
-function firstMenuPath(menus: AuthMenuItem[] | undefined): string | undefined {
-  return (
-    (menus ?? []).find((menu) => routesForMenuPath(menu.routePath).length > 0)?.routePath ??
-    undefined
-  );
 }
 
 router.beforeEach(async (to) => {
@@ -111,10 +142,7 @@ router.beforeEach(async (to) => {
     return { name: "change-password" };
   }
   if (!user.mustChangePassword && to.name === "change-password") {
-    return firstMenuPath(user.menus) ?? { name: "not-available" };
-  }
-  if (to.path === "/") {
-    return firstMenuPath(user.menus) ?? { name: "not-available" };
+    return { name: "workbench" };
   }
   return true;
 });
