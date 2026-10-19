@@ -1,0 +1,5 @@
+[
+  {"code":"PRODUCTION","name":"生产设备域","content":{"description":null,"enabled":true}},
+  {"code":"IT","name":"IT 资产域","content":{"description":null,"enabled":true}},
+  {"code":"QC","name":"质检仪器域","content":{"description":null,"enabled":true}}
+]

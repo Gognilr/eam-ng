@@ -2,15 +2,19 @@ package com.plant.eam.integration.scenario;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.plant.eam.common.security.MaintenanceGate;
 import com.plant.eam.integration.api.IntegrationEnqueueCommand;
 import com.plant.eam.integration.app.IntegrationConfigurationService;
 import com.plant.eam.integration.app.IntegrationOutboxService;
 import com.plant.eam.integration.support.IntegrationTestConfiguration;
 import com.plant.eam.integration.support.IntegrationTestConfiguration.Attempt;
 import com.plant.eam.integration.support.IntegrationTestConfiguration.IntegrationDeliveryFixtures;
+import com.plant.eam.schedule.api.ScheduleOperationsApi;
 import com.plant.eam.support.DemoIntegrationTest;
 import com.plant.eam.support.DemoScenarioSupport;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +28,21 @@ class AC_INTEGRATION_001_OutboxDeliveryTest extends DemoScenarioSupport {
     @Autowired private IntegrationOutboxService outboxService;
     @Autowired private IntegrationConfigurationService configurationService;
     @Autowired private IntegrationDeliveryFixtures fixtures;
+    @Autowired private MaintenanceGate maintenanceGate;
+    @Autowired private ScheduleOperationsApi schedule;
+
+    @BeforeEach
+    void isolateDirectDelivery() throws InterruptedException {
+        schedule.pauseForMaintenance();
+        assertThat(maintenanceGate.beginDraining()).isTrue();
+        maintenanceGate.awaitQuiescent();
+    }
+
+    @AfterEach
+    void restoreBackgroundAdmission() {
+        maintenanceGate.open();
+        schedule.resumeAfterMaintenance();
+    }
 
     @Test
     @DisplayName("AC-INTEGRATION-001 同一业务键严格顺序投递，重试、熔断和死信按配置执行")
@@ -51,7 +70,21 @@ class AC_INTEGRATION_001_OutboxDeliveryTest extends DemoScenarioSupport {
         fixtures.clear();
         UUID failing = enqueue("FAIL_ALWAYS_SCENARIO", "dead-letter-key", 1);
         for (int attempt = 1; attempt <= 5; attempt++) {
-            assertThat(outboxService.deliverPending()).isEqualTo(1);
+            int retryAttempt = attempt;
+            assertThat(outboxService.deliverPending())
+                    .as(
+                            () ->
+                                    String.format(
+                                            "重试轮次%s，状态%s，次数%s，下次资格%s，应用时钟%s",
+                                            retryAttempt,
+                                            integrationStatus(),
+                                            outboxAttempts(failing),
+                                            jdbcTemplate.queryForObject(
+                                                    "select next_attempt_at from sys.itg_outbox where id = ?",
+                                                    java.time.OffsetDateTime.class,
+                                                    failing),
+                                            clock.instant()))
+                    .isEqualTo(1);
             assertThat(outboxAttempts(failing)).isEqualTo(attempt);
             if (attempt < 5) {
                 makeEligible(failing);
@@ -84,7 +117,9 @@ class AC_INTEGRATION_001_OutboxDeliveryTest extends DemoScenarioSupport {
 
     private void makeEligible(UUID id) {
         jdbcTemplate.update(
-                "update sys.itg_outbox set next_attempt_at = current_timestamp where id = ?", id);
+                "update sys.itg_outbox set next_attempt_at = ? where id = ?",
+                java.time.OffsetDateTime.now(clock),
+                id);
     }
 
     private String outboxStatus(UUID id) {

@@ -1,5 +1,6 @@
 package com.plant.eam.schedule.app;
 
+import com.github.kagkarlsson.scheduler.Scheduler;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
 import com.github.kagkarlsson.scheduler.task.TaskInstanceId;
 import com.plant.eam.audit.api.*;
@@ -21,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ScheduleOperationsService implements ScheduleOperationsApi {
     private final ObjectProvider<ScheduleTaskCatalog> catalog;
+    private final Scheduler scheduler;
+    private final MaintenanceGate maintenanceGate;
     private final ScheduleJobLogService logs;
     private final JdbcTemplate jdbc;
     private final DataSource dataSource;
@@ -32,6 +35,8 @@ public class ScheduleOperationsService implements ScheduleOperationsApi {
 
     public ScheduleOperationsService(
             ObjectProvider<ScheduleTaskCatalog> catalog,
+            Scheduler scheduler,
+            MaintenanceGate maintenanceGate,
             ScheduleJobLogService logs,
             JdbcTemplate jdbc,
             DataSource dataSource,
@@ -41,6 +46,8 @@ public class ScheduleOperationsService implements ScheduleOperationsApi {
             Clock clock,
             Ids ids) {
         this.catalog = catalog;
+        this.scheduler = scheduler;
+        this.maintenanceGate = maintenanceGate;
         this.logs = logs;
         this.jdbc = jdbc;
         this.dataSource = dataSource;
@@ -51,41 +58,71 @@ public class ScheduleOperationsService implements ScheduleOperationsApi {
         this.ids = ids;
     }
 
+    @Override
+    public void pauseForMaintenance() {
+        scheduler.pause();
+    }
+
+    @Override
+    public void resumeAfterMaintenance() {
+        scheduler.resume();
+    }
+
     @Transactional(readOnly = true)
     public List<Job> jobs() {
         UUID actor = require("ops:job:view");
         var tasks = catalog.getObject();
         boolean canRun = authority.snapshot(actor).permissions().contains("ops:job:run");
         var client = client();
-        return tasks.codes().stream()
+        var result =
+                tasks.codes().stream()
+                        .map(
+                                code -> {
+                                    boolean enabled = modules.isEnabled(tasks.ownerOf(code));
+                                    boolean oneTime = tasks.isOneTime(code);
+                                    var execution =
+                                            client.getScheduledExecution(
+                                                    TaskInstanceId.of(code, "recurring"));
+                                    boolean pending =
+                                            jdbc.queryForObject(
+                                                            "select count(*) from sys.sch_manual_request where job_code=? and status='PENDING'",
+                                                            Integer.class,
+                                                            code)
+                                                    > 0;
+                                    boolean runnable =
+                                            canRun
+                                                    && maintenanceGate.isOpen()
+                                                    && enabled
+                                                    && !oneTime
+                                                    && !pending
+                                                    && execution.isPresent()
+                                                    && !execution.get().isPicked();
+                                    return new Job(
+                                            code,
+                                            tasks.ownerOf(code),
+                                            enabled,
+                                            oneTime,
+                                            logs.list(code, 10),
+                                            runnable ? List.of("run") : List.of());
+                                })
+                        .toList();
+        // Q-410：长查询后复核身份/当前权限，只移除失效动作，不凭旧实例增加动作。
+        if (!actor.equals(require("ops:job:view")))
+            throw new BizException(CommonErrors.ACCESS_DENIED);
+        boolean canStillRun =
+                authority.snapshot(actor).permissions().contains("ops:job:run")
+                        && maintenanceGate.isOpen();
+        if (canStillRun) return result;
+        return result.stream()
                 .map(
-                        code -> {
-                            boolean enabled = modules.isEnabled(tasks.ownerOf(code));
-                            boolean oneTime = tasks.isOneTime(code);
-                            var execution =
-                                    client.getScheduledExecution(
-                                            TaskInstanceId.of(code, "recurring"));
-                            boolean pending =
-                                    jdbc.queryForObject(
-                                                    "select count(*) from sys.sch_manual_request where job_code=? and status='PENDING'",
-                                                    Integer.class,
-                                                    code)
-                                            > 0;
-                            boolean runnable =
-                                    canRun
-                                            && enabled
-                                            && !oneTime
-                                            && !pending
-                                            && execution.isPresent()
-                                            && !execution.get().isPicked();
-                            return new Job(
-                                    code,
-                                    tasks.ownerOf(code),
-                                    enabled,
-                                    oneTime,
-                                    logs.list(code, 10),
-                                    runnable ? List.of("run") : List.of());
-                        })
+                        job ->
+                                new Job(
+                                        job.code(),
+                                        job.ownerModule(),
+                                        job.enabled(),
+                                        job.oneTime(),
+                                        job.recentExecutions(),
+                                        List.of()))
                 .toList();
     }
 

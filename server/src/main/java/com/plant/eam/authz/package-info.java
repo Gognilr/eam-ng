@@ -8,6 +8,9 @@
             "audit::api",
             "audit::spi",
             "iam::api",
-            "org::api"
+            "iam::spi",
+            "org::api",
+            "org::spi",
+            "attr::spi"
         })
 package com.plant.eam.authz;

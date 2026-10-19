@@ -10,6 +10,7 @@ import com.plant.eam.file.api.FileApi;
 import com.plant.eam.file.api.FileInfo;
 import com.plant.eam.file.api.FilePayload;
 import com.plant.eam.file.domain.FileErrors;
+import com.plant.eam.file.spi.BusinessFileOwnerProvider;
 import com.plant.eam.file.spi.PrivateFileOwnerProvider;
 import com.plant.eam.file.spi.VirusScanner;
 import com.plant.eam.iam.api.CurrentUser;
@@ -60,6 +61,7 @@ public class FileService
     private final FileContentApi fileContentCipher;
     private final Clock clock;
     private final List<PrivateFileOwnerProvider> privateOwners;
+    private final List<BusinessFileOwnerProvider> businessOwners;
     private final Tika tika = new Tika();
 
     public FileService(
@@ -72,7 +74,8 @@ public class FileService
             Ids ids,
             FileContentApi fileContentCipher,
             Clock clock,
-            List<PrivateFileOwnerProvider> privateOwners) {
+            List<PrivateFileOwnerProvider> privateOwners,
+            List<BusinessFileOwnerProvider> businessOwners) {
         this.jdbcTemplate = jdbcTemplate;
         this.namedJdbcTemplate = new NamedParameterJdbcTemplate(jdbcTemplate);
         this.dataScopeChecker = dataScopeChecker;
@@ -84,6 +87,7 @@ public class FileService
         this.fileContentCipher = fileContentCipher;
         this.clock = clock;
         this.privateOwners = privateOwners;
+        this.businessOwners = List.copyOf(businessOwners);
     }
 
     @Override
@@ -461,7 +465,13 @@ public class FileService
     @Override
     @Transactional(readOnly = true)
     public List<FileInfo> forDocument(String docType, UUID docId) {
-        dataScopeChecker.requireRead(docType, docId);
+        var current = currentUserApi.current();
+        var business = businessOwners.stream().filter(p -> docType.equals(p.docType())).toList();
+        if (business.isEmpty()) dataScopeChecker.requireRead(docType, docId);
+        else if (business.size() != 1
+                || privateOwners.stream().anyMatch(p -> docType.equals(p.docType()))
+                || !business.getFirst().canRead(current.id(), docId)
+                || !current.id().equals(currentUserApi.current().id())) throw notFound();
         return jdbcTemplate.query(
                 "select o.id, o.original_name, o.category, b.mime_type from sys.file_ref r join sys.file_object o on o.id = r.file_id join sys.file_blob b on b.id = o.blob_id where r.doc_type = ? and r.doc_id = ? and r.removed = false order by r.sort, r.created_at",
                 (rs, rowNum) ->
@@ -509,11 +519,7 @@ public class FileService
                         privateOwners.stream()
                                 .filter(p -> file.docType().equals(p.docType()))
                                 .toList();
-                boolean readable =
-                        owners.isEmpty()
-                                ? dataScopeChecker.canRead(file.docType(), file.docId())
-                                : owners.size() == 1
-                                        && owners.getFirst().canAccess(current.id(), file.docId());
+                boolean readable = referenceReadable(file, current, owners);
                 if (readable) {
                     allowed = true;
                     break;
@@ -527,6 +533,27 @@ public class FileService
             throw notFound();
         }
         return readContent(matches.getFirst(), thumbnail);
+    }
+
+    private boolean referenceReadable(
+            FileObject file, CurrentUser current, List<PrivateFileOwnerProvider> privateMatches) {
+        var business =
+                businessOwners.stream().filter(p -> file.docType().equals(p.docType())).toList();
+        boolean allowed;
+        if (business.isEmpty())
+            allowed =
+                    privateMatches.isEmpty()
+                            ? dataScopeChecker.canRead(file.docType(), file.docId())
+                            : privateMatches.size() == 1
+                                    && privateMatches
+                                            .getFirst()
+                                            .canAccess(current.id(), file.docId());
+        else
+            allowed =
+                    privateMatches.isEmpty()
+                            && business.size() == 1
+                            && business.getFirst().canRead(current.id(), file.docId());
+        return allowed && current.id().equals(currentUserApi.current().id());
     }
 
     @Override

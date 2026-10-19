@@ -39,7 +39,8 @@ public enum OrgErrors implements ErrorCode {
     QUAL_LOCATION_CHECK_UNAVAILABLE("ORG-033", "资格授权装置校验暂不可用", HttpStatus.SERVICE_UNAVAILABLE),
     QUAL_TYPE_IN_USE("ORG-034", "资格类型仍有授权记录，不能改编码", HttpStatus.CONFLICT),
     QUALIFICATION_ALREADY_REVOKED("ORG-035", "人员资格授权已撤销", HttpStatus.CONFLICT),
-    PERSON_ATTACHMENT_UNAVAILABLE("ORG-036", "人员附件服务暂不可用", HttpStatus.SERVICE_UNAVAILABLE);
+    PERSON_ATTACHMENT_UNAVAILABLE("ORG-036", "人员附件服务暂不可用", HttpStatus.SERVICE_UNAVAILABLE),
+    UNIT_REFERENCE_DISABLED("ORG-037", "组织已停用，不能新增引用", HttpStatus.CONFLICT);
 
     private final String code;
     private final String message;

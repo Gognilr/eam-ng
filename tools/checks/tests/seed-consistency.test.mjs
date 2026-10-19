@@ -345,3 +345,38 @@ test('Config Schema 的 anyOf 可校验多个配置格式', () => {
   assert.deepEqual(validate(schema, { code: 'A' }), []);
   assert.match(validate(schema, 1).join(), /anyOf 声明的任何格式/);
 });
+
+test('Q-415 引导种子专用格式、声明与计数，拒绝越界或重复权限', () => {
+  const schema = { type: 'object', required: ['roleCode', 'permissions'], additionalProperties: false,
+    properties: { roleCode: { const: 'SYS_ADMIN' }, permissions: { type: 'array', minItems: 1,
+      items: { type: 'string', pattern: '^[a-z]+:[a-z-]+:[a-z-]+$' } } } };
+  const bootstrap = { roleCode: 'SYS_ADMIN', permissions: ['sys:user:edit'] };
+  const fixture = {
+    ...good,
+    [`${SEED_DIR}/manifest.json`]: JSON.stringify({ seedVersion: '0.1.0', counts: { rule: 1, approval: 1, authz: 1 } }),
+    [`${SCHEMA_DIR}/initial-administrator.schema.json`]: JSON.stringify(schema),
+    [`${SEED_DIR}/authz/initial-administrator.json`]: JSON.stringify(bootstrap),
+    [`${JAVA_MAIN}/iam/IamModuleDescriptor.java`]: 'new ModulePermissionDef("sys:user:edit", "iam", "账号", "ACTION", null, 0)',
+    [`${JAVA_MAIN}/maint/MaintModuleDescriptor.java`]: 'new ModulePermissionDef("maint:order:edit", "maint", "工单", "ACTION", null, 0)',
+  };
+  assert.deepEqual(messages(run(makeRepo(fixture))), []);
+  assert.deepEqual(messages(run(makeRepo({ ...fixture,
+    [`${SEED_DIR}/authz/initial-administrator.json`]: JSON.stringify({ ...bootstrap, permissions: ['ops:health:view'] }),
+    [`${JAVA_MAIN}/ops/OpsModuleDescriptor.java`]: 'permission("ops:health:view", "健康"); new ModulePermissionDef(code, "ops", name, "ACTION", null, 0)',
+  }))), []);
+  for (const invalid of [
+    { roleCode: 'OTHER', permissions: ['sys:user:edit'] },
+    { ...bootstrap, permissions: [] },
+    { ...bootstrap, permissions: ['sys:user:edit', 'sys:user:edit'] },
+    { ...bootstrap, permissions: ['*'] },
+    { ...bootstrap, permissions: ['sys:user:missing'] },
+    { ...bootstrap, permissions: ['maint:order:edit'] },
+    { ...bootstrap, extra: true },
+  ]) {
+    assert.ok(run(makeRepo({ ...fixture, [`${SEED_DIR}/authz/initial-administrator.json`]: JSON.stringify(invalid) })).errors.length > 0, JSON.stringify(invalid));
+  }
+  assert.match(messages(run(makeRepo({ ...fixture, [`${SEED_DIR}/authz/other.json`]: JSON.stringify(bootstrap) }))).join('\n'), /ConfigItem 数组/);
+  const noSchema = { ...fixture };
+  delete noSchema[`${SCHEMA_DIR}/initial-administrator.schema.json`];
+  assert.match(messages(run(makeRepo(noSchema))).join('\n'), /Schema/);
+});

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "job": "CLEANUP",
+  "account": "<信息中心预建的独立清理账号，不与 NAS 同步账号共用>",
+  "expectedIdentitySid": "<该账号经 Windows 登录验证的实际 SID>",
+  "parameters": {
+    "BackupDirectory": "E:\\Backup\\base",
+    "StatusDirectory": "C:\\EAM\\ops-status",
+    "TargetId": "local-backup-retention"
+  }
+}

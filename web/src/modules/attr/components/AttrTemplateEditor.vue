@@ -221,12 +221,15 @@ function updateOptions(field: AttributeField, value: string): void {
         </select>
       </label>
       <label>
-        <span>绑定对象编码</span>
+        <span>{{ isNew && metadata.targetKind === "EQUIP_CLASS" ? "绑定子类 UUID（可选）" : "绑定对象编号/编码" }}</span>
         <input
           v-model="metadata.targetRef"
           :disabled="!isNew || !canEdit"
           maxlength="64"
         >
+        <small v-if="isNew && metadata.targetKind === 'EQUIP_CLASS'">
+          精确绑定填写真实设备子类的 UUID；留空创建通用模板。
+        </small>
       </label>
       <label class="description-field">
         <span>说明</span>

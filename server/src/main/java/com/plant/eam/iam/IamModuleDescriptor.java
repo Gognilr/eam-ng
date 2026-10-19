@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 /** IAM 模块声明当前已实现的权限目录。 */
 @Component
-class IamModuleDescriptor implements EamModule {
+public class IamModuleDescriptor implements EamModule {
 
     @Override
     public String code() {

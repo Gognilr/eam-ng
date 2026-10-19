@@ -8,7 +8,8 @@ public enum OpsErrors implements ErrorCode {
     INVALID_CONFIGURATION("OPS-002", "运维配置无效", HttpStatus.UNPROCESSABLE_ENTITY),
     NOT_FOUND("OPS-003", "运维记录不存在", HttpStatus.NOT_FOUND),
     STATE_CONFLICT("OPS-004", "运维记录状态不允许此动作", HttpStatus.CONFLICT),
-    INVALID_FEEDBACK("OPS-005", "问题反馈格式无效", HttpStatus.UNPROCESSABLE_ENTITY);
+    INVALID_FEEDBACK("OPS-005", "问题反馈格式无效", HttpStatus.UNPROCESSABLE_ENTITY),
+    MAINTENANCE_LOCKED("OPS-006", "系统维护中，暂不接受写入操作", HttpStatus.SERVICE_UNAVAILABLE);
     private final String code;
     private final String message;
     private final HttpStatus status;

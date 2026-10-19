@@ -117,7 +117,18 @@ class OrgModuleDescriptor implements EamModule {
 
     @Override
     public List<ModuleDocTypeDef> docTypes() {
-        return List.of();
+        return List.of(
+                new ModuleDocTypeDef(
+                        "ORG_UNIT",
+                        "组织引用",
+                        "org",
+                        "sys.org_unit",
+                        List.of("id"),
+                        null,
+                        null,
+                        null,
+                        List.of(),
+                        null));
     }
 
     @Override

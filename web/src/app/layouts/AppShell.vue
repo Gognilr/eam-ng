@@ -6,6 +6,7 @@ import type { components } from "@/api/generated/schema";
 import { useAuthStore } from "@/app/stores/auth";
 import { flattenMenuTree, localRegisteredRoute } from "@/app/router";
 import CommandPalette from "@/components/CommandPalette/CommandPalette.vue";
+import MaintenanceNoticeBanner from "@/modules/ops/components/MaintenanceNoticeBanner.vue";
 import { beginFeedback, clearFeedbackContext } from "@/modules/ops/feedback-context";
 import { ref } from "vue";
 
@@ -162,6 +163,7 @@ onBeforeUnmount(() => stream?.close());
           </el-button>
         </div>
       </header>
+      <MaintenanceNoticeBanner />
       <main class="page-area">
         <router-view />
       </main>

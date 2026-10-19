@@ -42,13 +42,15 @@ class AC_ATTR_005_AttributeValidationTest extends DemoScenarioSupport {
                                                                 "属性校验示例",
                                                                 "targetKind",
                                                                 "EQUIP_CLASS",
-                                                                "targetRef",
-                                                                "AC_ATTR_VALIDATION",
                                                                 "definition",
                                                                 definition()))))
                         .andExpect(status().isCreated())
                         .andReturn();
         JsonNode createdBody = objectMapper.readTree(created.getResponse().getContentAsString());
+        // Q-476：此处为旧编码绑定夹具；新精确入口由真实IAM/分类测试覆盖。
+        jdbcTemplate.update(
+                "update sys.attr_template set target_ref='AC_ATTR_VALIDATION' where id=?",
+                UUID.fromString(createdBody.path("id").asString()));
         UUID versionId = UUID.fromString(createdBody.path("versions").get(0).path("id").asString());
         mockMvc.perform(
                         post("/api/v1/attr/versions/{id}/actions/publish", versionId)

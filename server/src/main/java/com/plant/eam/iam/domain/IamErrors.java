@@ -20,7 +20,9 @@ public enum IamErrors implements ErrorCode {
     APP_TOKEN_INVALID("IAM-014", "App 令牌无效或已失效", HttpStatus.UNAUTHORIZED),
     DEVICE_STATE_CONFLICT("IAM-015", "当前终端状态不允许此操作", HttpStatus.CONFLICT),
     DEVICE_CSR_INVALID("IAM-016", "终端证书请求无效", HttpStatus.UNPROCESSABLE_ENTITY),
-    QR_CARD_RENDERER_UNAVAILABLE("IAM-017", "个人二维码卡片渲染不可用", HttpStatus.SERVICE_UNAVAILABLE);
+    QR_CARD_RENDERER_UNAVAILABLE("IAM-017", "个人二维码卡片渲染不可用", HttpStatus.SERVICE_UNAVAILABLE),
+    BOOTSTRAP_UNAVAILABLE("IAM-018", "可信本机管理员初始化条件未满足", HttpStatus.SERVICE_UNAVAILABLE),
+    BOOTSTRAP_ALREADY_CLOSED("IAM-019", "首次管理员初始化入口已关闭", HttpStatus.CONFLICT);
 
     private final String code;
     private final String message;

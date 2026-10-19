@@ -350,6 +350,9 @@ class AuthorizationServices
     }
 
     private ScopeFilter computeScope(UserRef user, String docType, boolean writeAccess) {
+        // Q-280：无人员档案的 SYSTEM 初始管理员不拥有业务范围或单据参与范围。
+        if (user.personId() == null)
+            return new ScopeFilter(user.id(), docType, List.of(), Set.of());
         List<UUID> roles = roleIds(user.id());
         List<ScopeGrant> grants = new ArrayList<>();
         if (!roles.isEmpty()) {
@@ -434,6 +437,13 @@ class AuthorizationServices
 
     private void requireScope(String docType, UUID docId, boolean writeAccess) {
         UUID userId = currentUserApi.current().id();
+        if (userQueryApi
+                .user(userId)
+                .filter(UserRef::active)
+                .filter(user -> user.personId() != null)
+                .isEmpty()) {
+            throw notFound();
+        }
         if (!writeAccess && isParticipant(docType, docId, userId)) {
             return;
         }
@@ -468,11 +478,13 @@ class AuthorizationServices
         UserRef user = optionalUser.get();
         LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.of("Asia/Shanghai"));
         List<UUID> roles = new ArrayList<>();
-        roles.addAll(
-                jdbcTemplate.query(
-                        "select id from sys.auth_role where code = 'BASE' and builtin = true and enabled = true",
-                        (rs, rowNum) -> rs.getObject(1, UUID.class)));
-        List<UUID> postIds = orgQueryApi.currentPostIds(user.personId());
+        if (user.personId() != null)
+            roles.addAll(
+                    jdbcTemplate.query(
+                            "select id from sys.auth_role where code = 'BASE' and builtin = true and enabled = true",
+                            (rs, rowNum) -> rs.getObject(1, UUID.class)));
+        List<UUID> postIds =
+                user.personId() == null ? List.of() : orgQueryApi.currentPostIds(user.personId());
         if (!postIds.isEmpty()) {
             roles.addAll(
                     namedJdbc.queryForList(

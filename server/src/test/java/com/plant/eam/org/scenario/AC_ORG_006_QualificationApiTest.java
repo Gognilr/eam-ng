@@ -17,8 +17,25 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
 @DemoIntegrationTest
+@org.springframework.context.annotation.Import(
+        AC_ORG_006_QualificationApiTest.MissingLocationProvider.class)
 @DisplayName("AC-ORG-006 资格类型、授权和撤销")
 class AC_ORG_006_QualificationApiTest extends OrgApiScenarioSupport {
+
+    /** Q-436：仅此负向上下文缺提供方，保留503及原断言，生产组件不变。 */
+    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
+    static class MissingLocationProvider {
+        @org.springframework.context.annotation.Bean
+        static org.springframework.beans.factory.config.BeanFactoryPostProcessor
+                removeLocationProvider() {
+            return factory -> {
+                var registry =
+                        (org.springframework.beans.factory.support.DefaultListableBeanFactory)
+                                factory;
+                registry.removeBeanDefinition("locationOrganizationAdapter");
+            };
+        }
+    }
 
     @Test
     void qualificationLifecycleEnforcesRequiredFileAndFailsClosedWithoutLocationGuard()

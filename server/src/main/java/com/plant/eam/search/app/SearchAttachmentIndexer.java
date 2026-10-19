@@ -2,6 +2,7 @@ package com.plant.eam.search.app;
 
 import com.plant.eam.common.*;
 import com.plant.eam.common.api.BizException;
+import com.plant.eam.common.security.MaintenanceGate;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.search.api.*;
 import com.plant.eam.search.domain.SearchErrors;
@@ -21,16 +22,19 @@ class SearchAttachmentIndexer implements SearchAttachmentApi {
     private final AttachmentTextExtractor extractor;
     private final SearchIndexApi index;
     private final AsyncTaskExecutor executor;
+    private final MaintenanceGate maintenanceGate;
 
     SearchAttachmentIndexer(
             List<SearchSourceProvider> sources,
             AttachmentTextExtractor extractor,
             SearchIndexApi index,
-            @Qualifier("applicationTaskExecutor") AsyncTaskExecutor executor) {
+            @Qualifier("applicationTaskExecutor") AsyncTaskExecutor executor,
+            MaintenanceGate maintenanceGate) {
         this.sources = sources;
         this.extractor = extractor;
         this.index = index;
         this.executor = executor;
+        this.maintenanceGate = maintenanceGate;
     }
 
     public CompletionStage<Void> indexAttachment(SearchDocument metadata, UUID fileId) {
@@ -38,10 +42,14 @@ class SearchAttachmentIndexer implements SearchAttachmentApi {
         var future = new CompletableFuture<Void>();
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(SecurityContextHolder.getContext().getAuthentication());
+        var admission = maintenanceGate.tryAcquireWrite();
+        if (admission == null) throw new BizException(SearchErrors.MAINTENANCE_LOCKED);
+        boolean submitted = false;
         try {
             executor.execute(
                     new DelegatingSecurityContextRunnable(
                             () -> {
+                                RuntimeException failure = null;
                                 try {
                                     require(metadata);
                                     String text = extractor.extract(fileId);
@@ -57,18 +65,26 @@ class SearchAttachmentIndexer implements SearchAttachmentApi {
                                                     metadata.domainCode(),
                                                     metadata.visibility(),
                                                     metadata.sourceUpdatedAt()));
-                                    future.complete(null);
                                 } catch (RuntimeException ex) {
-                                    future.completeExceptionally(
+                                    failure =
                                             ex instanceof BizException
                                                     ? ex
                                                     : new BizException(
-                                                            SearchErrors.EXTRACTION_FAILED));
+                                                            SearchErrors.EXTRACTION_FAILED);
+                                } finally {
+                                    admission.close();
                                 }
+                                // Q-403：真实写入结束并释放后，才触发可能同步执行的完成订阅者。
+                                if (failure == null) future.complete(null);
+                                else future.completeExceptionally(failure);
                             },
                             context));
+            submitted = true;
         } catch (RuntimeException ex) {
+            admission.close();
             future.completeExceptionally(new BizException(SearchErrors.EXTRACTION_FAILED));
+        } finally {
+            if (!submitted) admission.close();
         }
         return future;
     }

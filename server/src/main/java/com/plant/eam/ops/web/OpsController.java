@@ -18,16 +18,19 @@ class OpsController {
     private final BackupStatusService backups;
     private final ReleaseService releases;
     private final ScheduleOperationsApi jobs;
+    private final MigrationSnapshotQueryService migrations;
 
     OpsController(
             OpsHealthService health,
             BackupStatusService backups,
             ReleaseService releases,
-            ScheduleOperationsApi jobs) {
+            ScheduleOperationsApi jobs,
+            MigrationSnapshotQueryService migrations) {
         this.health = health;
         this.backups = backups;
         this.releases = releases;
         this.jobs = jobs;
+        this.migrations = migrations;
     }
 
     @GetMapping("/health")
@@ -52,6 +55,13 @@ class OpsController {
     @Operation(operationId = "ops_releases", summary = "读取启动发布版本的只追加历史")
     List<ReleaseView> releases(@RequestParam(defaultValue = "100") int limit) {
         return releases.list(limit);
+    }
+
+    @GetMapping("/migrations")
+    @PreAuthorize("hasAuthority('ops:migration:view')")
+    @Operation(operationId = "ops_migrations", summary = "读取运行制品与已应用迁移的启动验收快照")
+    MigrationSnapshotView migrations() {
+        return migrations.snapshot();
     }
 
     @GetMapping("/jobs")

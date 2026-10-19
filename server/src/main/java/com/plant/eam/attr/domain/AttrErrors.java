@@ -12,7 +12,8 @@ public enum AttrErrors implements ErrorCode {
     MIGRATION_PROVIDER_UNAVAILABLE("ATTR-006", "目标数据模块未提供迁移能力", HttpStatus.CONFLICT),
     MIGRATION_MAPPING_INVALID("ATTR-007", "属性迁移映射无效：{0}", HttpStatus.UNPROCESSABLE_ENTITY),
     MIGRATION_STATE_CONFLICT("ATTR-008", "属性迁移任务当前状态不允许此操作", HttpStatus.CONFLICT),
-    TEMPLATE_CONFLICT("ATTR-009", "属性模板编码或目标绑定已存在", HttpStatus.CONFLICT);
+    TEMPLATE_CONFLICT("ATTR-009", "属性模板编码或目标绑定已存在", HttpStatus.CONFLICT),
+    MAINTENANCE_LOCKED("ATTR-010", "系统维护期间不能开始属性迁移", HttpStatus.SERVICE_UNAVAILABLE);
 
     private final String code;
     private final String message;

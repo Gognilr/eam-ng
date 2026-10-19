@@ -54,23 +54,32 @@ public class ReleaseService {
 
     @Transactional(readOnly = true)
     public List<ReleaseView> list(int limit) {
+        UUID actor = requireReader();
+        if (limit < 1 || limit > PAGE_LIMIT)
+            throw new BizException(OpsErrors.INVALID_CONFIGURATION); // hardcode-ok: 版本列表资源上限
+        var result =
+                jdbc.query(
+                        "select * from sys.ops_release order by release_order desc limit ?",
+                        (rs, row) ->
+                                new ReleaseView(
+                                        rs.getObject("id", UUID.class),
+                                        rs.getString("release_version"),
+                                        rs.getObject("build_time", OffsetDateTime.class),
+                                        rs.getString("git_commit"),
+                                        rs.getObject("first_started_at", OffsetDateTime.class),
+                                        rs.getString("previous_version")),
+                        limit);
+        if (!actor.equals(requireReader())) throw new BizException(OpsErrors.PERMISSION_DENIED);
+        return result;
+    }
+
+    private UUID requireReader() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null
+                || !auth.isAuthenticated()
                 || !(auth.getPrincipal() instanceof UserPrincipal actor)
                 || !permissions.has(actor.userId(), "ops:health:view"))
             throw new BizException(OpsErrors.PERMISSION_DENIED);
-        if (limit < 1 || limit > PAGE_LIMIT)
-            throw new BizException(OpsErrors.INVALID_CONFIGURATION); // hardcode-ok: 版本列表资源上限
-        return jdbc.query(
-                "select * from sys.ops_release order by release_order desc limit ?",
-                (rs, row) ->
-                        new ReleaseView(
-                                rs.getObject("id", UUID.class),
-                                rs.getString("release_version"),
-                                rs.getObject("build_time", OffsetDateTime.class),
-                                rs.getString("git_commit"),
-                                rs.getObject("first_started_at", OffsetDateTime.class),
-                                rs.getString("previous_version")),
-                limit);
+        return actor.userId();
     }
 }

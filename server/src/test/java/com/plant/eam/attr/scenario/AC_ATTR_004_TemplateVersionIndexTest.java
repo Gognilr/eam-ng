@@ -41,6 +41,10 @@ class AC_ATTR_004_TemplateVersionIndexTest extends DemoScenarioSupport {
                         .andReturn();
         JsonNode createdBody = objectMapper.readTree(created.getResponse().getContentAsString());
         UUID templateId = UUID.fromString(createdBody.path("id").asString());
+        // Q-476：以受控SQL建立存量编码绑定，保留原历史精确/通用回退断言。
+        jdbcTemplate.update(
+                "update sys.attr_template set target_ref='PUMP_CENTRIFUGAL' where id=?",
+                templateId);
         JsonNode initialVersion = createdBody.path("versions").get(0);
         UUID firstVersionId = UUID.fromString(initialVersion.path("id").asString());
         assertThat(initialVersion.path("versionNo").asInt()).isEqualTo(1);
@@ -126,8 +130,6 @@ class AC_ATTR_004_TemplateVersionIndexTest extends DemoScenarioSupport {
                 "离心泵示例",
                 "targetKind",
                 "EQUIP_CLASS",
-                "targetRef",
-                "PUMP_CENTRIFUGAL",
                 "definition",
                 definition());
     }

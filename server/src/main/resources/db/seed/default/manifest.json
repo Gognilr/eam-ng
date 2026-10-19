@@ -1,12 +1,14 @@
 {
   "seedVersion": "0.1.0",
   "counts": {
-    "config": 64,
+    "config": 84,
     "approval": 1,
     "rule": 1,
     "file": 8,
     "audit": 13,
     "lifecycle": 1,
-    "org": 60
+    "org": 60,
+    "authz": 1,
+    "asset": 3
   }
 }

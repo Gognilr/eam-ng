@@ -32,6 +32,7 @@ for (const viewport of [
   test(`platform tools controlled UI ${viewport.width}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const errors: string[] = [];
+    const unregisteredApis: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
@@ -60,6 +61,7 @@ for (const viewport of [
           ],
           menus,
         };
+      else if (path === "/api/v1/ops/maintenance-notices/current") data = { current: null };
       else if (path === "/api/v1/approval/todo")
         data = {
           items: [
@@ -137,6 +139,7 @@ for (const viewport of [
         });
         return;
       } else {
+        unregisteredApis.push(path);
         await route.fulfill({ status: 404, json: { detail: "受控测试未登记接口" } });
         return;
       }
@@ -187,6 +190,7 @@ for (const viewport of [
         await expect(page.getByRole("heading", { name: "导入任务", exact: true })).toBeVisible();
       }
     }
+    expect(unregisteredApis).toEqual([]);
     expect(errors).toEqual([]);
   });
 }

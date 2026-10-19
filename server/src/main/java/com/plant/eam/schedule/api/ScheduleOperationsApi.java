@@ -7,6 +7,12 @@ public interface ScheduleOperationsApi {
 
     UUID requestRun(String code);
 
+    /** Stops acquiring scheduled jobs while preserving all persisted task instances. */
+    void pauseForMaintenance();
+
+    /** Resumes persisted jobs after the maintenance gate has been verified and reopened. */
+    void resumeAfterMaintenance();
+
     @io.swagger.v3.oas.annotations.media.Schema(name = "ScheduledJobSummary")
     record Job(
             String code,

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "job": "ARCHIVED_FILES",
+  "account": "<信息中心预建的 NAS 同步账号，必须与清理账号分离>",
+  "expectedIdentitySid": "<该账号经 Windows 登录验证的实际 SID>",
+  "parameters": {
+    "ArchiveDirectory": "<已归档 ARCHIVE_年份 卷的绝对路径>",
+    "BackupRoot": "\\\\<厂内 NAS 主机>\\<获准备份共享>\\archives",
+    "StatusDirectory": "C:\\EAM\\ops-status",
+    "RobocopyPath": "C:\\Windows\\System32\\robocopy.exe",
+    "Year": "<四位历史年份>"
+  }
+}

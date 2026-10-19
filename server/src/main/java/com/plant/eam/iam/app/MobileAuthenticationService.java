@@ -81,7 +81,7 @@ public class MobileAuthenticationService {
                 || isSystemAccount(principal.userId())) {
             throw new BizException(IamErrors.QUICK_LOGIN_REJECTED);
         }
-        return issue(terminal, principal.userId(), "PASSWORD");
+        return issue(terminal, principal.userId(), "PASSWORD", false);
     }
 
     @Transactional(noRollbackFor = BizException.class)
@@ -202,7 +202,7 @@ public class MobileAuthenticationService {
                 terminal,
                 remoteAddress,
                 userAgent);
-        return issue(terminal, account.id(), loginType);
+        return issue(terminal, account.id(), loginType, true);
     }
 
     @Transactional(noRollbackFor = BizException.class)
@@ -247,7 +247,8 @@ public class MobileAuthenticationService {
                 existing.userId(),
                 existing.loginType(),
                 accessExpiresAt,
-                existing.expiresAt());
+                existing.expiresAt(),
+                null);
     }
 
     @Transactional
@@ -264,7 +265,11 @@ public class MobileAuthenticationService {
         logLogin(user.userId(), user.getUsername(), "LOGOUT", "SUCCESS", terminal, null, null);
     }
 
-    private TokenPair issue(TerminalContext terminal, UUID userId, String loginType) {
+    private TokenPair issue(
+            TerminalContext terminal,
+            UUID userId,
+            String loginType,
+            boolean includeSharedSessionIdle) {
         OffsetDateTime now = OffsetDateTime.now(clock);
         String access = newToken();
         String refresh = newToken();
@@ -272,9 +277,22 @@ public class MobileAuthenticationService {
                 now.plusMinutes(parameters.requiredInteger("iam.token.access-minutes"));
         OffsetDateTime refreshExpiry =
                 now.plusDays(parameters.requiredInteger("iam.token.refresh-days"));
+        Long sharedSessionIdleSeconds = null;
+        if (includeSharedSessionIdle && "SHARED".equals(terminal.mode())) {
+            int idleMinutes = parameters.requiredInteger("iam.shared-device.idle-minutes");
+            if (idleMinutes < 1) throw new IllegalStateException("共用终端空闲退出分钟数必须为正整数");
+            sharedSessionIdleSeconds = Math.multiplyExact((long) idleMinutes, 60L);
+        }
         saveToken("ACCESS", access, userId, terminal.deviceId(), loginType, accessExpiry, now);
         saveToken("REFRESH", refresh, userId, terminal.deviceId(), loginType, refreshExpiry, now);
-        return new TokenPair(access, refresh, userId, loginType, accessExpiry, refreshExpiry);
+        return new TokenPair(
+                access,
+                refresh,
+                userId,
+                loginType,
+                accessExpiry,
+                refreshExpiry,
+                sharedSessionIdleSeconds);
     }
 
     private void saveToken(
@@ -409,5 +427,6 @@ public class MobileAuthenticationService {
             UUID userId,
             String loginType,
             OffsetDateTime accessExpiresAt,
-            OffsetDateTime refreshExpiresAt) {}
+            OffsetDateTime refreshExpiresAt,
+            Long sharedSessionIdleSeconds) {}
 }

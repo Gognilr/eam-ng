@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.api.SensitiveFieldApi;
+import com.plant.eam.config.api.ParamApi;
 import com.plant.eam.iam.app.MobileAuthenticationService;
 import com.plant.eam.iam.app.MobileAuthenticationService.TokenPair;
 import com.plant.eam.iam.domain.IamErrors;
@@ -34,6 +35,8 @@ class AC_IAM_002_QuickLoginScopeTest extends PostgresTestSupport {
 
     @Autowired private Clock clock;
 
+    @Autowired private ParamApi parameters;
+
     @Test
     @DisplayName("范围内已绑定 IC 卡加 PIN 后由服务器签发与终端绑定的令牌")
     void cardPinLoginSucceedsForPersonWithinSharedTerminalOrg() {
@@ -47,6 +50,8 @@ class AC_IAM_002_QuickLoginScopeTest extends PostgresTestSupport {
 
         assertThat(tokens.loginType()).isEqualTo("CARD_PIN");
         assertThat(tokens.userId()).isEqualTo(userId);
+        assertThat(tokens.sharedSessionIdleSeconds())
+                .isEqualTo(parameters.requiredInteger("iam.shared-device.idle-minutes") * 60L);
         assertThat(
                         jdbc.queryForObject(
                                 "select count(*) from sys.iam_app_token where user_id = ? and device_id = ? and revoked_at is null",
@@ -54,6 +59,42 @@ class AC_IAM_002_QuickLoginScopeTest extends PostgresTestSupport {
                                 userId,
                                 terminal.deviceId()))
                 .isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("共用终端快速登录返回参数配置的空闲退出时长而非客户端默认值")
+    void returnsConfiguredSharedSessionIdleSeconds() {
+        UUID orgId = unit();
+        account(orgId, "IDLE-PARAM-CARD");
+        TerminalContext terminal = sharedTerminal(orgId);
+        String previousValue =
+                jdbc.queryForObject(
+                        "select value from sys.cfg_param where code = ?",
+                        String.class,
+                        "iam.shared-device.idle-minutes");
+        jdbc.update(
+                "update sys.cfg_param set value = ? where code = ?",
+                "7",
+                "iam.shared-device.idle-minutes");
+
+        TokenPair tokens;
+        try {
+            tokens =
+                    mobileAuthentication.quickLogin(
+                            terminal,
+                            "CARD",
+                            "IDLE-PARAM-CARD",
+                            "123456",
+                            "192.0.2.6",
+                            "test-agent");
+        } finally {
+            jdbc.update(
+                    "update sys.cfg_param set value = ? where code = ?",
+                    previousValue,
+                    "iam.shared-device.idle-minutes");
+        }
+
+        assertThat(tokens.sharedSessionIdleSeconds()).isEqualTo(420L);
     }
 
     @Test
@@ -153,6 +194,136 @@ class AC_IAM_002_QuickLoginScopeTest extends PostgresTestSupport {
                                 Integer.class,
                                 nonCanonicalTerminal.deviceId()))
                 .isZero();
+    }
+
+    @Test
+    @DisplayName("刷新共用快速登录令牌不重新下发空闲策略")
+    void refreshDoesNotReturnSharedIdlePolicy() {
+        UUID orgId = unit();
+        UUID userId = account(orgId, "REFRESH-IDLE-CARD");
+        TerminalContext terminal = sharedTerminal(orgId);
+        TokenPair original =
+                mobileAuthentication.quickLogin(
+                        terminal, "CARD", "REFRESH-IDLE-CARD", "123456", "192.0.2.7", "test-agent");
+        String prior =
+                jdbc.queryForObject(
+                        "select value from sys.cfg_param where code = ?",
+                        String.class,
+                        "iam.shared-device.idle-minutes");
+        try {
+            jdbc.update(
+                    "update sys.cfg_param set value = ? where code = ?",
+                    "invalid",
+                    "iam.shared-device.idle-minutes");
+            TokenPair refreshed = mobileAuthentication.refresh(terminal, original.refreshToken());
+            assertThat(refreshed.userId()).isEqualTo(userId);
+            assertThat(refreshed.refreshToken()).isEqualTo(original.refreshToken());
+            assertThat(refreshed.sharedSessionIdleSeconds()).isNull();
+        } finally {
+            jdbc.update(
+                    "update sys.cfg_param set value = ? where code = ?",
+                    prior,
+                    "iam.shared-device.idle-minutes");
+        }
+    }
+
+    @Test
+    @DisplayName("共用快速登录非正空闲参数拒绝且不签发令牌")
+    void invalidSharedIdlePolicyDoesNotIssueTokens() {
+        UUID orgId = unit();
+        account(orgId, "INVALID-IDLE-CARD");
+        TerminalContext terminal = sharedTerminal(orgId);
+        String prior =
+                jdbc.queryForObject(
+                        "select value from sys.cfg_param where code = ?",
+                        String.class,
+                        "iam.shared-device.idle-minutes");
+        try {
+            for (String value : java.util.List.of("0", "-1")) {
+                jdbc.update(
+                        "update sys.cfg_param set value = ? where code = ?",
+                        value,
+                        "iam.shared-device.idle-minutes");
+                assertThatThrownBy(
+                                () ->
+                                        mobileAuthentication.quickLogin(
+                                                terminal,
+                                                "CARD",
+                                                "INVALID-IDLE-CARD",
+                                                "123456",
+                                                "192.0.2.8",
+                                                "test-agent"))
+                        .isInstanceOf(IllegalStateException.class);
+                assertThat(
+                                jdbc.queryForObject(
+                                        "select count(*) from sys.iam_app_token where device_id = ?",
+                                        Integer.class,
+                                        terminal.deviceId()))
+                        .isZero();
+            }
+        } finally {
+            jdbc.update(
+                    "update sys.cfg_param set value = ? where code = ?",
+                    prior,
+                    "iam.shared-device.idle-minutes");
+        }
+    }
+
+    @Test
+    @DisplayName("个人终端密码登录不读取共用空闲参数且不返回共用会话策略")
+    void personalPasswordLoginDoesNotReadSharedIdlePolicy() {
+        UUID orgId = unit();
+        UUID userId = account(orgId, "PERSONAL-PASSWORD-CARD");
+        String username =
+                jdbc.queryForObject(
+                        "select username from sys.iam_user where id = ?", String.class, userId);
+        UUID deviceId = UUID.randomUUID();
+        String deviceNo = "TERM-PERSONAL-" + deviceId.toString().substring(0, 8);
+        jdbc.update(
+                "insert into sys.iam_device (id, device_no, name, device_kind, mode, owner_user_id, status) values (?, ?, ?, 'PHONE', 'PERSONAL', ?, 'ACTIVE')",
+                deviceId,
+                deviceNo,
+                deviceNo,
+                userId);
+        TerminalContext terminal =
+                new TerminalContext(
+                        deviceId,
+                        deviceNo,
+                        "PHONE",
+                        "PERSONAL",
+                        null,
+                        userId,
+                        "ACTIVE",
+                        "f".repeat(64));
+        String prior =
+                jdbc.queryForObject(
+                        "select value from sys.cfg_param where code = ?",
+                        String.class,
+                        "iam.shared-device.idle-minutes");
+        try {
+            jdbc.update(
+                    "update sys.cfg_param set value = ? where code = ?",
+                    "invalid",
+                    "iam.shared-device.idle-minutes");
+            TokenPair tokens =
+                    mobileAuthentication.passwordLogin(
+                            terminal, username, "password-placeholder", "192.0.2.9", "test-agent");
+            assertThat(tokens.userId()).isEqualTo(userId);
+            assertThat(tokens.loginType()).isEqualTo("PASSWORD");
+            assertThat(tokens.sharedSessionIdleSeconds()).isNull();
+            assertThat(
+                            jdbc.queryForObject(
+                                    "select count(*) from sys.iam_app_token where user_id = ? and device_id = ? and revoked_at is null",
+                                    Integer.class,
+                                    userId,
+                                    deviceId))
+                    .isEqualTo(2);
+        } finally {
+            jdbc.update(
+                    "update sys.cfg_param set value = ? where code = ?",
+                    prior,
+                    "iam.shared-device.idle-minutes");
+        }
     }
 
     private UUID unit() {

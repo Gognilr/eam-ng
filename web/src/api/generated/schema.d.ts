@@ -549,6 +549,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/position-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取主备位号组 */
+        get: operations["get_2"];
+        /** 维护主备位号组，校验已有成员的范围和装置 */
+        put: operations["update_4"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/models/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取范围内型号及存量参数版本 */
+        get: operations["asset_model_get"];
+        /** 维护型号参数与备注，保留制造商编号分类及历史 */
+        put: operations["asset_model_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/manufacturers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取共享制造商及当前维护动作 */
+        get: operations["asset_manufacturer_get"];
+        /** 维护共享制造商公开资料 */
+        put: operations["asset_manufacturer_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取位置与当前可用动作 */
+        get: operations["get_3"];
+        /** 维护位置，父级和属地仅通过动作修改 */
+        put: operations["update_5"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取当前范围内设备通用档案与原技术参数 */
+        get: operations["asset_equipment_get"];
+        /** 维护设备通用档案与完整参数，保留字段前后值及全部历史 */
+        put: operations["asset_equipment_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipments/{id}/sub-rows/{subtableCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取设备子表原始行及历史模板版本 */
+        get: operations["asset_equipment_sub_rows"];
+        /** 保存设备子表完整新修订，保留全部历史行 */
+        put: operations["asset_equipment_save_sub_rows"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/classes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取范围内分类 */
+        get: operations["asset_class_get"];
+        /** 维护分类名称排序及子类本地策略，保留结构与历史 */
+        put: operations["asset_class_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/classes/{id}/parts/{partId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取部位及当前可用维护动作 */
+        get: operations["asset_class_part_get"];
+        /** 修改部位名称与排序，保留编码及所属分类 */
+        put: operations["asset_class_part_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval/flows/{flowCode}": {
         parameters: {
             query?: never;
@@ -576,7 +720,7 @@ export interface paths {
         };
         get?: never;
         /** 更新或取消审批委托 */
-        put: operations["update_4"];
+        put: operations["update_6"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1296,6 +1440,91 @@ export interface paths {
         get: operations["duties"];
         put?: never;
         post: operations["createDuty"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/maintenance-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 发布系统维护公告 */
+        post: operations["ops_maintenance_notice_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/maintenance-notices/{id}/actions/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 封闭写入并进入维护 */
+        post: operations["ops_maintenance_notice_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/maintenance-notices/{id}/actions/min-app-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 维护期间仅提高最低 App 版本并保留审计 */
+        post: operations["ops_maintenance_min_app_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/maintenance-notices/{id}/actions/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 完成验收并解除维护闸门 */
+        post: operations["ops_maintenance_notice_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/maintenance-notices/{id}/actions/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 取消尚未开始的维护公告 */
+        post: operations["ops_maintenance_notice_cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2165,6 +2394,419 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/position-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取范围内主备位号组 */
+        get: operations["list_4"];
+        put?: never;
+        /** 新建主备位号组，省略并行数使用数据库默认 */
+        post: operations["create_5"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按所属分类范围分页读取型号历史目录 */
+        get: operations["asset_model_list"];
+        put?: never;
+        /** 新建范围内型号并校验当前适用模板的部分默认参数 */
+        post: operations["asset_model_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/models/{id}/actions/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 核实时引用状态并启用型号，保留旧参数版本 */
+        post: operations["asset_model_enable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/models/{id}/actions/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 停用型号并保留参数、版本和全部历史引用 */
+        post: operations["asset_model_disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/manufacturers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页读取共享制造商目录，保留停用记录 */
+        get: operations["asset_manufacturer_list"];
+        put?: never;
+        /** 新增共享制造商 */
+        post: operations["asset_manufacturer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/manufacturers/{id}/actions/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 启用共享制造商 */
+        post: operations["asset_manufacturer_enable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/manufacturers/{id}/actions/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 停用共享制造商并保留型号状态和全部历史引用 */
+        post: operations["asset_manufacturer_disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 新建位置并计算生效属地与装置 */
+        post: operations["create_6"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/locations/{id}/actions/set-owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 设置位置属地并重算继承后代 */
+        post: operations["setOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/locations/{id}/actions/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 移动位置并原子重算完整子树 */
+        post: operations["move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/locations/{id}/actions/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 启用位置，父级与位号约束仍生效 */
+        post: operations["enable_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/locations/{id}/actions/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 通过可信占用检查后停用位置，不级联删除 */
+        post: operations["disable_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按当前三维范围分页读取设备基础台账 */
+        get: operations["asset_equipment_list"];
+        put?: never;
+        /** 首次建立设备台账及可选初始安装，完整参数与文件同事务保存 */
+        post: operations["asset_equipment_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipments/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按当前模板手工新增CUSTOM专属履历 */
+        post: operations["asset_equipment_event_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipments/{id}/events/{eventId}/actions/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按当前设备写范围作废履历，保留原记录和来源 */
+        post: operations["asset_equipment_event_void"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipments/{id}/actions/set-use-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 在允许的五种状态间手工调整使用状态 */
+        post: operations["asset_equipment_set_use_status"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipments/{id}/actions/set-tech-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 独立评定设备技术状况 */
+        post: operations["asset_equipment_set_tech_status"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 创建范围内专业根或下级分类，自动生成内部编码 */
+        post: operations["asset_class_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/classes/{id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取所属分类范围内的部位字典 */
+        get: operations["asset_class_parts"];
+        put?: never;
+        /** 新增分类部位 */
+        post: operations["asset_class_part_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/classes/{id}/parts/{partId}/actions/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 启用分类部位 */
+        post: operations["asset_class_part_enable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/classes/{id}/parts/{partId}/actions/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 停用分类部位并保留记录与编码 */
+        post: operations["asset_class_part_disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/classes/{id}/actions/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 启用分类，要求祖先全部启用 */
+        post: operations["asset_class_enable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/classes/{id}/actions/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 停用目标分类，保留子树及历史引用 */
+        post: operations["asset_class_disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/classes/{id}/actions/bind-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 复制已发布定义为子类独立模板，保留源绑定 */
+        post: operations["asset_class_bind_template"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval/tasks/{id}/actions/transfer": {
         parameters: {
             query?: never;
@@ -2322,7 +2964,7 @@ export interface paths {
         get: operations["listMine"];
         put?: never;
         /** 设置审批委托 */
-        post: operations["create_5"];
+        post: operations["create_7"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2354,6 +2996,23 @@ export interface paths {
         };
         /** 读取共用发布模板和脱敏打印模型；多个模板须明确选择 */
         get: operations["mobile_print_model"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/ops/maintenance-notices/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 移动终端读取维护公告 */
+        get: operations["mobile_ops_maintenance_notice_current"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2664,6 +3323,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ops/migrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取运行制品与已应用迁移的启动验收快照 */
+        get: operations["ops_migrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/maintenance-notices/min-app-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 停服前读取当前最低 App 版本 */
+        get: operations["ops_maintenance_min_app_version_current"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/maintenance-notices/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取当前系统维护公告 */
+        get: operations["ops_maintenance_notice_current"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ops/jobs": {
         parameters: {
             query?: never;
@@ -2690,6 +3400,23 @@ export interface paths {
         };
         /** 实时读取安全健康与模块摘要 */
         get: operations["ops_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/health-monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取可信本机健康任务摘要及站内告警标记，不代表实机验收 */
+        get: operations["ops_health_monitor"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3135,7 +3862,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3183,7 +3910,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_2"];
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3199,7 +3926,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3428,6 +4155,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/models/{id}/bom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按型号所属分类READ范围读取本型号有效BOM */
+        get: operations["asset_model_bom"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/locations/{id}/owner-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页读取位置属地历史 */
+        get: operations["history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/locations/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按父位置懒加载当前范围内位置 */
+        get: operations["tree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipments/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取当前范围内设备履历原始摘要及作废历史 */
+        get: operations["asset_equipment_timeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipments/{id}/special-reg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按当前设备READ范围读取原特种设备登记 */
+        get: operations["asset_equipment_special_reg"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipments/{id}/criticality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按当前设备READ范围分页读取原关键性评估历史 */
+        get: operations["asset_criticality_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipments/{id}/bom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按设备READ范围读取本设备有效BOM，不隐式继承型号 */
+        get: operations["asset_equipment_bom"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/classes/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 懒加载当前资产域和专业范围内分类 */
+        get: operations["asset_class_tree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/changes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按申请原三维范围读取设备变动申请详情 */
+        get: operations["asset_change_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval/todo": {
         parameters: {
             query?: never;
@@ -3483,7 +4363,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["history"];
+        get: operations["history_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3500,7 +4380,7 @@ export interface paths {
             cookie?: never;
         };
         /** 查询审批流及其当前草稿或发布版本 */
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3600,26 +4480,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
+            string?: boolean;
+            missingNode?: boolean;
+            int?: boolean;
             container?: boolean;
-            pojo?: boolean;
-            boolean?: boolean;
+            valueNode?: boolean;
+            bigInteger?: boolean;
+            bigDecimal?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            integralNumber?: boolean;
+            floatingPointNumber?: boolean;
             number?: boolean;
             long?: boolean;
-            double?: boolean;
-            short?: boolean;
+            boolean?: boolean;
+            pojo?: boolean;
             /** @deprecated */
             textual?: boolean;
             binary?: boolean;
-            int?: boolean;
-            string?: boolean;
-            integralNumber?: boolean;
-            missingNode?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            valueNode?: boolean;
-            bigDecimal?: boolean;
-            floatingPointNumber?: boolean;
-            bigInteger?: boolean;
+            double?: boolean;
+            short?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -4353,6 +5233,276 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        PositionGroupRequest: {
+            code: string;
+            name: string;
+            /** Format: uuid */
+            unitId?: string;
+            /** Format: int32 */
+            maxParallelMaint?: number;
+            remark?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        PositionGroupRef: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            /** Format: uuid */
+            unitId?: string;
+            /** Format: int32 */
+            maxParallelMaint?: number;
+            remark?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        ModelUpdateRequest: {
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            attrVersionId?: string | null;
+            remark?: string | null;
+            commonAttrs?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        ActionInfo: {
+            code?: string;
+            name?: string;
+            label?: string;
+            requiresComment?: boolean;
+        };
+        ModelView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            modelNo?: string;
+            /** Format: uuid */
+            classId?: string;
+            /** Format: uuid */
+            attrVersionId?: string;
+            remark?: string;
+            enabled?: boolean;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            createdBy?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: uuid */
+            updatedBy?: string;
+            availableActions?: components["schemas"]["ActionInfo"][];
+            commonAttrs?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        ManufacturerUpdateRequest: {
+            /** Format: int32 */
+            version: number;
+            name: string;
+            shortName?: string;
+            country?: string;
+            contact?: string;
+            remark?: string;
+        };
+        ManufacturerView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            shortName?: string;
+            country?: string;
+            contact?: string;
+            remark?: string;
+            enabled?: boolean;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            createdBy?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: uuid */
+            updatedBy?: string;
+            availableActions?: components["schemas"]["ActionInfo"][];
+        };
+        LocationUpdateRequest: {
+            /** Format: int32 */
+            version: number;
+            name: string;
+            tagNo?: string;
+            mainItemNo?: string;
+            relationType?: string;
+            /** Format: uuid */
+            positionGroupId?: string;
+            inspectionPoint: boolean;
+            tagSource: string;
+            supplementBasis?: string;
+            description?: string;
+            /** Format: int32 */
+            sort: number;
+        };
+        LocationRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            parentId?: string;
+            nodeType?: string;
+            code?: string;
+            tagNo?: string;
+            name?: string;
+            path?: string;
+            /** Format: int32 */
+            depth?: number;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            /** Format: uuid */
+            effectiveOwnerOrgId?: string;
+            /** Format: uuid */
+            unitId?: string;
+            status?: string;
+            statusName?: string;
+            /** Format: int32 */
+            version?: number;
+            mainItemNo?: string;
+            relationType?: string;
+            /** Format: uuid */
+            positionGroupId?: string;
+            inspectionPoint?: boolean;
+            tagSource?: string;
+            supplementBasis?: string;
+            description?: string;
+            /** Format: int32 */
+            sort?: number;
+            availableActions?: components["schemas"]["ActionInfo"][];
+        };
+        EquipmentUpdateRequest: {
+            /** Format: int32 */
+            version: number;
+            name?: string;
+            /** Format: uuid */
+            classId?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            /** Format: uuid */
+            modelId?: string;
+            serialNo?: string | null;
+            /** Format: date */
+            manufactureDate?: string | null;
+            /** Format: date */
+            commissionDate?: string | null;
+            specialEquipment?: boolean;
+            seKindCode?: string | null;
+            seCatalogCode?: string | null;
+            assetCategoryCode?: string | null;
+            finAssetNo?: string | null;
+            designTagNo?: string | null;
+            /** Format: int32 */
+            dynamicSealCount?: number | null;
+            /** Format: int32 */
+            staticSealCount?: number | null;
+            remark?: string | null;
+            /** Format: uuid */
+            attrVersionId?: string | null;
+            attrs?: {
+                [key: string]: unknown;
+            };
+        };
+        EquipmentUpdatedRef: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            version: number;
+        };
+        EquipmentSubRowSaveItem: {
+            /**
+             * Format: uuid
+             * @description 当前修订的原行id；省略表示新行，不接受客户端旧值证明
+             */
+            sourceRowId?: string | null;
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        EquipmentSubRowsSaveRequest: {
+            /** Format: uuid */
+            attrVersionId: string;
+            /** @description 完整有序行数组；空数组保存有效空修订 */
+            rows: components["schemas"]["EquipmentSubRowSaveItem"][];
+            /** Format: int32 */
+            version: number;
+        };
+        EquipmentSubRowsSavedRef: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            revisionId: string;
+            /** Format: int32 */
+            revisionNo: number;
+            rowIds: string[];
+        };
+        ClassificationUpdateRequest: {
+            /** Format: int32 */
+            version: number;
+            /** Format: int32 */
+            sort: number;
+            name: string;
+            tagPrefix?: string | null;
+            forceCriticality?: string | null;
+            defaultSeKind?: string | null;
+        };
+        ClassificationRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            parentId?: string;
+            path?: string;
+            /** Format: int32 */
+            level?: number;
+            code?: string;
+            name?: string;
+            domainCode?: string;
+            specialtyCode?: string;
+            tagPrefix?: string;
+            forceCriticality?: string;
+            defaultSeKind?: string;
+            /** Format: int32 */
+            sort?: number;
+            enabled?: boolean;
+            /** Format: int32 */
+            version?: number;
+            availableActions?: components["schemas"]["ActionInfo"][];
+        };
+        ClassPartUpdateRequest: {
+            /** Format: int32 */
+            version: number;
+            name: string;
+            /** Format: int32 */
+            sort: number;
+        };
+        ClassPartRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            classId?: string;
+            code?: string;
+            name?: string;
+            /** Format: int32 */
+            sort?: number;
+            enabled?: boolean;
+            /** Format: int32 */
+            version?: number;
+        };
+        ClassPartView: {
+            part?: components["schemas"]["ClassPartRef"];
+            availableActions?: components["schemas"]["ActionInfo"][];
+        };
         ApprovalFlowDefinition: {
             flowCode?: string;
             name?: string;
@@ -4519,6 +5669,10 @@ export interface components {
             };
             permissions?: string[];
             credentials?: components["schemas"]["OfflineCredential"][];
+            /** Format: date-time */
+            credentialsValidUntil?: string;
+            /** Format: int64 */
+            sharedSessionIdleSeconds?: number;
             datasets?: components["schemas"]["DatasetResult"][];
         };
         FeedbackCommand: {
@@ -4567,11 +5721,15 @@ export interface components {
         };
         EnrollmentResponse: {
             deviceNo?: string;
+            deviceKind?: string;
+            mode?: string;
             certificatePem?: string;
             certificateChainPem?: string;
             fingerprint?: string;
             /** Format: date-time */
             notAfter?: string;
+            /** Format: date-time */
+            renewAt?: string;
         };
         IamDeviceEnrollRequest: {
             enrollCode: string;
@@ -4600,6 +5758,8 @@ export interface components {
             accessExpiresAt?: string;
             /** Format: date-time */
             refreshExpiresAt?: string;
+            /** Format: int64 */
+            sharedSessionIdleSeconds?: number;
         };
         IamMobileQuickLoginRequest: {
             credentialType: string;
@@ -4879,6 +6039,53 @@ export interface components {
             description?: string;
             enabled?: boolean;
         };
+        MaintenanceNoticeCreateRequest: {
+            title: string;
+            /** Format: date-time */
+            plannedStartAt: string;
+            /** Format: date-time */
+            expectedEndAt?: string;
+            expectedImpact: string;
+            securityNote: string;
+        };
+        MaintenanceNoticeCreateResponse: {
+            notice?: components["schemas"]["MaintenanceNoticeView"];
+            /** Format: date-time */
+            serverTime?: string;
+            /** Format: int32 */
+            waitMinutes?: number;
+        };
+        MaintenanceNoticeView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            title?: string;
+            /** Format: date-time */
+            plannedStartAt?: string;
+            /** Format: date-time */
+            expectedEndAt?: string;
+            expectedImpact?: string;
+            securityNote?: string;
+            /** Format: int32 */
+            noticeWaitMinutes?: number;
+            status?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        MaintenanceNoticeActionRequest: {
+            /** Format: int32 */
+            version: number;
+        };
+        MinimumAppVersionRequest: {
+            /** Format: int32 */
+            version: number;
+            minimumAppVersion: string;
+        };
         OpsRunAccepted: {
             /** Format: uuid */
             id?: string;
@@ -5101,12 +6308,6 @@ export interface components {
             /** Format: uuid */
             approverUserId: string;
         };
-        ActionInfo: {
-            code?: string;
-            name?: string;
-            label?: string;
-            requiresComment?: boolean;
-        };
         DemoRequestView: {
             /** Format: uuid */
             id?: string;
@@ -5294,6 +6495,7 @@ export interface components {
             code: string;
             name: string;
             targetKind: string;
+            /** @description EQUIP_CLASS新精确绑定填写真实叶分类UUID；不填为通用模板，其他目标种类沿各自约定 */
             targetRef?: string;
             description?: string;
             definition: {
@@ -5358,6 +6560,275 @@ export interface components {
             /** Format: uuid */
             id?: string;
             status?: string;
+        };
+        ModelCreateRequest: {
+            /** Format: uuid */
+            manufacturerId: string;
+            modelNo: string;
+            /** Format: uuid */
+            classId: string;
+            /** Format: uuid */
+            attrVersionId?: string;
+            remark?: string;
+            commonAttrs?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        ModelStateRequest: {
+            /** Format: int32 */
+            version: number;
+            reason: string;
+        };
+        ManufacturerCreateRequest: {
+            name: string;
+            shortName?: string;
+            country?: string;
+            contact?: string;
+            remark?: string;
+        };
+        ManufacturerStateRequest: {
+            /** Format: int32 */
+            version: number;
+            reason: string;
+        };
+        LocationCreateRequest: {
+            code: string;
+            nodeType: string;
+            /** Format: uuid */
+            parentId?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            name: string;
+            tagNo?: string;
+            mainItemNo?: string;
+            relationType?: string;
+            /** Format: uuid */
+            positionGroupId?: string;
+            inspectionPoint: boolean;
+            tagSource: string;
+            supplementBasis?: string;
+            description?: string;
+            /** Format: int32 */
+            sort: number;
+        };
+        SetOwnerRequest: {
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            reason: string;
+        };
+        LocationOwnerResult: {
+            location?: components["schemas"]["LocationRef"];
+            /** Format: int32 */
+            affectedCount?: number;
+        };
+        MoveRequest: {
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            parentId?: string;
+            reason: string;
+        };
+        StateRequest: {
+            /** Format: int32 */
+            version: number;
+            reason: string;
+        };
+        EquipmentCreateRequest: {
+            name: string;
+            /** Format: uuid */
+            classId: string;
+            /** Format: uuid */
+            manufacturerId: string;
+            /** Format: uuid */
+            modelId: string;
+            /** Format: uuid */
+            locationId?: string | null;
+            /** Format: uuid */
+            custodianOrgId?: string | null;
+            useStatus: string;
+            techStatus: string;
+            serialNo?: string | null;
+            /** Format: date */
+            manufactureDate?: string | null;
+            /** Format: date */
+            commissionDate?: string | null;
+            specialEquipment: boolean;
+            seKindCode?: string | null;
+            seCatalogCode?: string | null;
+            assetCategoryCode?: string | null;
+            finAssetNo?: string | null;
+            designTagNo?: string | null;
+            /** Format: int32 */
+            dynamicSealCount?: number | null;
+            /** Format: int32 */
+            staticSealCount?: number | null;
+            remark?: string | null;
+            /** Format: uuid */
+            attrVersionId: string;
+            attrs: {
+                [key: string]: unknown;
+            };
+        };
+        EquipmentCreatedRef: {
+            /** Format: uuid */
+            equipmentId: string;
+            equipCode: string;
+            /** Format: int32 */
+            version: number;
+        };
+        EquipmentCustomEventCreateRequest: {
+            recordTypeCode: string;
+            title: string;
+            description?: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: uuid */
+            attrVersionId: string;
+            /**
+             * Format: int32
+             * @description 父设备当前版本，不是履历事件版本
+             */
+            version: number;
+            attrs: {
+                [key: string]: unknown;
+            };
+        };
+        EquipmentEventCreatedRef: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            version: number;
+            event: components["schemas"]["EquipmentEventRef"];
+        };
+        EquipmentEventRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            locationId?: string;
+            eventType?: string;
+            recordTypeCode?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            title?: string;
+            description?: string;
+            /** Format: uuid */
+            attrVersionId?: string;
+            sourceDocType?: string;
+            /** Format: uuid */
+            sourceDocId?: string;
+            sourceDocNo?: string;
+            /** Format: uuid */
+            operatorId?: string;
+            operatorName?: string;
+            voided?: boolean;
+            voidReason?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            createdBy?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: uuid */
+            updatedBy?: string;
+            availableActions?: components["schemas"]["ActionInfo"][];
+            attrs?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        EquipmentEventVoidRequest: {
+            /** Format: int32 */
+            version: number;
+            reason: string;
+        };
+        EquipmentStatusChangeRequest: {
+            /** Format: int32 */
+            version: number;
+            /**
+             * @description 使用动作接受使用状态，技术动作接受技术状况；审批保留使用状态返回409
+             * @enum {string}
+             */
+            status: "RUNNING" | "STANDBY" | "UNDER_REPAIR" | "OUTSOURCED" | "IDLE" | "SEALED" | "PENDING_SCRAP" | "SCRAPPED" | "GOOD" | "DEFECTIVE" | "BAD";
+            reason: string;
+        };
+        EquipmentRef: {
+            /** Format: uuid */
+            id?: string;
+            equipCode?: string;
+            name?: string;
+            tagNo?: string;
+            /** Format: uuid */
+            locationId?: string;
+            /** Format: uuid */
+            classId?: string;
+            specialtyCode?: string;
+            domainCode?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            /** Format: uuid */
+            unitId?: string;
+            useStatus?: string;
+            techStatus?: string;
+            criticality?: string;
+            specialEquipment?: boolean;
+            usageBlocked?: boolean;
+            /** Format: int32 */
+            version?: number;
+            availableActions?: components["schemas"]["ActionInfo"][];
+        };
+        ClassificationCreateRequest: {
+            name: string;
+            /** Format: int32 */
+            sort: number;
+            /** Format: uuid */
+            parentId?: string;
+            domainCode?: string;
+            specialtyCode?: string;
+        };
+        ClassPartCreateRequest: {
+            code: string;
+            name: string;
+            /** Format: int32 */
+            sort: number;
+        };
+        ClassPartStateRequest: {
+            /** Format: int32 */
+            version: number;
+            reason: string;
+        };
+        ClassificationStateRequest: {
+            /** Format: int32 */
+            version: number;
+            reason: string;
+        };
+        BindTemplateRequest: {
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            sourceTemplateId: string;
+            /** Format: int64 */
+            sourceVersion: number;
+            reason: string;
+        };
+        ClassificationTemplateBindingResult: {
+            classification?: components["schemas"]["ClassificationRef"];
+            template?: components["schemas"]["TemplateVersionRef"];
+        };
+        TemplateVersionRef: {
+            /** Format: uuid */
+            templateId?: string;
+            /** Format: uuid */
+            versionId?: string;
+            /** Format: int32 */
+            versionNo?: number;
+            targetKind?: string;
+            targetRef?: string;
+            definition?: components["schemas"]["JsonNode"];
         };
         TransferRequest: {
             /** Format: int64 */
@@ -5468,6 +6939,30 @@ export interface components {
                 [key: string]: unknown;
             };
             html?: string;
+        };
+        CurrentMaintenanceNoticeResponse: {
+            current: {
+                /** Format: uuid */
+                id?: string;
+                /** Format: date-time */
+                createdAt?: string;
+                title?: string;
+                /** Format: date-time */
+                plannedStartAt?: string;
+                /** Format: date-time */
+                expectedEndAt?: string;
+                expectedImpact?: string;
+                securityNote?: string;
+                /** Format: int32 */
+                noticeWaitMinutes?: number;
+                status?: string;
+                /** Format: date-time */
+                startedAt?: string;
+                /** Format: date-time */
+                endedAt?: string;
+                /** Format: int32 */
+                version?: number;
+            } | null;
         };
         OperationLogView: {
             /** Format: uuid */
@@ -5661,6 +7156,22 @@ export interface components {
             firstStartedAt?: string;
             previousVersion?: string;
         };
+        Migration: {
+            version?: string;
+            script?: string;
+            /** Format: int32 */
+            checksum?: number;
+            success?: boolean;
+        };
+        MigrationSnapshotView: {
+            artifactVersion?: string;
+            buildId?: string;
+            validationSuccessful?: boolean;
+            migrations?: components["schemas"]["Migration"][];
+        };
+        MinimumVersionValue: {
+            value?: string;
+        };
         ScheduleJobView: {
             /** Format: uuid */
             id?: string;
@@ -5713,12 +7224,17 @@ export interface components {
             status?: string;
             /** Format: date-time */
             observedAt?: string;
+            /** @description 安全数值指标；certificate.<固定来源>.available/warning/notification.recorded为0或1，observed/not-after.epoch.seconds为Unix秒，remaining.days允许负值。公有证书采样不代表TLS验证，通知记录不代表实际送达。time.status为0不可用/1未触发/2偏差告警/3不确定/4过期，time.available/warning/notification.recorded为0或1；threshold/offset/round-trip/error-estimate.seconds为秒，observed.epoch.seconds为Unix秒，仅当前应用主机估计，不代表系统同步或安全时间锚。nas.status为0不可用/1未触发/2容量告警/3过期，available/warning/notification.recorded为0或1；threshold.percent来自保护任务配置，observed.epoch.seconds为采样Unix秒可缺失；capacity/free/used.mib与used.percent仅新鲜可用时显示，MiB为近似当前调用者配额视图，非物理卷汇总。不接受远程复制状态，通知记录非送达。host.backup.*及host.dmz.*只可信mTLS严格解析；source.available为本次样本存在（含过期分类，非健康），warning/notification.recorded为0或1，checked/published.epoch.seconds为Unix秒。time.status/available/warning与time.*秒指标沿本机协议码，disk.status为0不可用/1未触发/2容量告警/3过期，disk.available/warning为0或1、threshold.percent与maximum-used.percent为比例；仅新鲜可用分类附测量值，缺来源不补阈值或时刻。平台通知记录非主机提醒或实际送达，监测非系统同步验收。 */
             metrics?: {
                 [key: string]: number;
             };
             storage?: components["schemas"]["FileStorageStatsView"];
             integrations?: components["schemas"]["IntegrationOperationalState"][];
             modules?: components["schemas"]["FeatureOperationalState"][];
+            /**
+             * @deprecated
+             * @description 历史兼容字段，不作为终端页面开关；终端列表使用IAM既有管理接口并校验ops:device:manage
+             */
             terminalsAvailable?: boolean;
         };
         VolumeStats: {
@@ -5736,6 +7252,21 @@ export interface components {
             /** Format: date-time */
             estimatedFullAt?: string;
             monthlyGrowth?: components["schemas"]["MonthGrowth"][];
+        };
+        /** @description 本机健康任务最新可信记录，过期或不可用不能代表当前运行正常 */
+        HealthMonitorView: {
+            /** @enum {string} */
+            status: "UP" | "DOWN" | "MONITOR_FAILED" | "SKIPPED_MAINTENANCE" | "UNRESOLVED_MAINTENANCE" | "STALE" | "UNAVAILABLE";
+            /** Format: date-time */
+            observedAt: string | null;
+            /** Format: int32 */
+            consecutiveFailures: number;
+            restartAttempted: boolean;
+            restartSucceeded: boolean;
+            restartBlocked: boolean;
+            alarmRequired: boolean;
+            /** @description 当前告警周期的站内记录已提交，不代表推送送达 */
+            notificationRecorded: boolean;
         };
         BackupRunView: {
             /** Format: uuid */
@@ -6257,6 +7788,306 @@ export interface components {
             searchable?: boolean;
             listable?: boolean;
             importable?: boolean;
+        };
+        PageResultModelView: {
+            items?: components["schemas"]["ModelView"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        BomRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            modelId?: string;
+            partCode?: string;
+            partName?: string;
+            u8InvCode?: string;
+            qty?: number;
+            unit?: string;
+            keySpare?: boolean;
+            minStockQty?: number;
+            /** Format: int32 */
+            sort?: number;
+            remark?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        PageResultBomRef: {
+            items?: components["schemas"]["BomRef"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        PageResultManufacturerView: {
+            items?: components["schemas"]["ManufacturerView"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        LocationOwnerHistory: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            locationId?: string;
+            /** Format: uuid */
+            oldOwnerOrgId?: string;
+            /** Format: uuid */
+            newOwnerOrgId?: string;
+            /** Format: int32 */
+            affectedCount?: number;
+            reason?: string;
+            /** Format: uuid */
+            changedBy?: string;
+            /** Format: date-time */
+            changedAt?: string;
+        };
+        PageResultLocationOwnerHistory: {
+            items?: components["schemas"]["LocationOwnerHistory"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        PageResultEquipmentRef: {
+            items?: components["schemas"]["EquipmentRef"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        EquipmentArchiveRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            createdBy?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: uuid */
+            updatedBy?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: int64 */
+            syncSeq?: number;
+            equipCode?: string;
+            name?: string;
+            /** Format: uuid */
+            classId?: string;
+            specialtyCode?: string;
+            domainCode?: string;
+            /** Format: uuid */
+            locationId?: string;
+            tagNo?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            /** Format: uuid */
+            unitId?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            /** Format: uuid */
+            modelId?: string;
+            serialNo?: string;
+            /** Format: date */
+            manufactureDate?: string;
+            /** Format: date */
+            commissionDate?: string;
+            useStatus?: string;
+            techStatus?: string;
+            criticality?: string;
+            /** Format: date-time */
+            criticalityAt?: string;
+            specialEquipment?: boolean;
+            seKindCode?: string;
+            seCatalogCode?: string;
+            assetCategoryCode?: string;
+            finAssetNo?: string;
+            designTagNo?: string;
+            /** Format: int32 */
+            dynamicSealCount?: number;
+            /** Format: int32 */
+            staticSealCount?: number;
+            usageBlocked?: boolean;
+            usageBlockReason?: string;
+            running?: boolean;
+            cumulativeRuntimeHours?: number;
+            /** Format: date-time */
+            lastRunEventAt?: string;
+            /** Format: uuid */
+            attrVersionId?: string;
+            /** Format: date-time */
+            qrPrintedAt?: string;
+            remark?: string;
+            availableActions?: components["schemas"]["ActionInfo"][];
+            attrs?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        PageResultEquipmentEventRef: {
+            items?: components["schemas"]["EquipmentEventRef"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        EquipmentSubRowRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            subtableCode?: string;
+            /** Format: int32 */
+            rowNo?: number;
+            /** Format: uuid */
+            attrVersionId?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            createdBy?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: uuid */
+            updatedBy?: string;
+            data?: {
+                [key: string]: unknown;
+            };
+        };
+        SpecialRegistrationRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            regCertNo?: string;
+            registerCode?: string;
+            deviceCode?: string;
+            internalNo?: string;
+            inspectionOrg?: string;
+            /** Format: date */
+            lastInspectionDate?: string;
+            inspectionConclusion?: string;
+            /** Format: int32 */
+            inspectionCycleMonths?: number;
+            /** Format: date */
+            nextInspectionDate?: string;
+            nextDateManual?: boolean;
+            safetyGrade?: string;
+            /** Format: uuid */
+            attrVersionId?: string;
+            /** Format: int32 */
+            version?: number;
+            attrs?: {
+                [key: string]: unknown;
+            };
+        };
+        CriticalityAssessmentRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: int32 */
+            sScore?: number;
+            /** Format: int32 */
+            eScore?: number;
+            /** Format: int32 */
+            pScore?: number;
+            /** Format: int32 */
+            mScore?: number;
+            /** Format: int32 */
+            fScore?: number;
+            weightedScore?: number;
+            resultLevel?: string;
+            basis?: string;
+            /** Format: uuid */
+            assessorId?: string;
+            /** Format: date-time */
+            assessedAt?: string;
+            remark?: string;
+            /** Format: int32 */
+            version?: number;
+            modelSnapshot?: {
+                [key: string]: unknown;
+            };
+        };
+        PageResultCriticalityAssessmentRef: {
+            items?: components["schemas"]["CriticalityAssessmentRef"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        EquipmentChangeRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            createdBy?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: uuid */
+            updatedBy?: string;
+            /** Format: int32 */
+            version?: number;
+            docNo?: string;
+            status?: string;
+            changeType?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            equipmentCode?: string;
+            equipmentName?: string;
+            /** Format: uuid */
+            fromLocationId?: string;
+            /** Format: uuid */
+            toLocationId?: string;
+            /** Format: uuid */
+            fromOwnerOrgId?: string;
+            /** Format: uuid */
+            toOwnerOrgId?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            specialtyCode?: string;
+            domainCode?: string;
+            statusBefore?: string;
+            statusAfter?: string;
+            reason?: string;
+            /** Format: date */
+            plannedAt?: string;
+            /** Format: date-time */
+            executedAt?: string;
+            /** Format: uuid */
+            applicantId?: string;
+            applicantName?: string;
+            /** Format: uuid */
+            applicantOrgId?: string;
+            sourceDocType?: string;
+            /** Format: uuid */
+            sourceDocId?: string;
+            availableActions?: components["schemas"]["ActionInfo"][];
+            ruleVersions?: {
+                [key: string]: unknown;
+            } | null;
         };
         ApprovalTaskView: {
             /** Format: uuid */
@@ -7492,6 +9323,394 @@ export interface operations {
             };
         };
     };
+    get_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PositionGroupRef"];
+                };
+            };
+        };
+    };
+    update_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PositionGroupRef"];
+                };
+            };
+        };
+    };
+    asset_model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModelView"];
+                };
+            };
+        };
+    };
+    asset_model_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModelView"];
+                };
+            };
+        };
+    };
+    asset_manufacturer_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManufacturerView"];
+                };
+            };
+        };
+    };
+    asset_manufacturer_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManufacturerUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManufacturerView"];
+                };
+            };
+        };
+    };
+    get_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationRef"];
+                };
+            };
+        };
+    };
+    update_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentArchiveRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentUpdatedRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_sub_rows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                subtableCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentSubRowRef"][];
+                };
+            };
+        };
+    };
+    asset_equipment_save_sub_rows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                subtableCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentSubRowsSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentSubRowsSavedRef"];
+                };
+            };
+        };
+    };
+    asset_class_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassificationRef"];
+                };
+            };
+        };
+    };
+    asset_class_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassificationUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassificationRef"];
+                };
+            };
+        };
+    };
+    asset_class_part_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                partId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassPartView"];
+                };
+            };
+        };
+    };
+    asset_class_part_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                partId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassPartUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassPartView"];
+                };
+            };
+        };
+    };
     draft: {
         parameters: {
             query?: never;
@@ -7540,7 +9759,7 @@ export interface operations {
             };
         };
     };
-    update_4: {
+    update_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -8843,6 +11062,134 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OrgDutyView"];
+                };
+            };
+        };
+    };
+    ops_maintenance_notice_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceNoticeCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MaintenanceNoticeCreateResponse"];
+                };
+            };
+        };
+    };
+    ops_maintenance_notice_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceNoticeActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MaintenanceNoticeView"];
+                };
+            };
+        };
+    };
+    ops_maintenance_min_app_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MinimumAppVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConfigParameterView"];
+                };
+            };
+        };
+    };
+    ops_maintenance_notice_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceNoticeActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MaintenanceNoticeView"];
+                };
+            };
+        };
+    };
+    ops_maintenance_notice_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceNoticeActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MaintenanceNoticeView"];
                 };
             };
         };
@@ -10265,8 +12612,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10344,6 +12691,733 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AttrMigrationAccepted"];
+                };
+            };
+        };
+    };
+    list_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PositionGroupRef"][];
+                };
+            };
+        };
+    };
+    create_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PositionGroupRef"];
+                };
+            };
+        };
+    };
+    asset_model_list: {
+        parameters: {
+            query: {
+                classId: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultModelView"];
+                };
+            };
+        };
+    };
+    asset_model_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModelView"];
+                };
+            };
+        };
+    };
+    asset_model_enable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelStateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModelView"];
+                };
+            };
+        };
+    };
+    asset_model_disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelStateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModelView"];
+                };
+            };
+        };
+    };
+    asset_manufacturer_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultManufacturerView"];
+                };
+            };
+        };
+    };
+    asset_manufacturer_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManufacturerCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManufacturerView"];
+                };
+            };
+        };
+    };
+    asset_manufacturer_enable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManufacturerStateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManufacturerView"];
+                };
+            };
+        };
+    };
+    asset_manufacturer_disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManufacturerStateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManufacturerView"];
+                };
+            };
+        };
+    };
+    create_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationRef"];
+                };
+            };
+        };
+    };
+    setOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetOwnerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationOwnerResult"];
+                };
+            };
+        };
+    };
+    move: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationRef"];
+                };
+            };
+        };
+    };
+    enable_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationRef"];
+                };
+            };
+        };
+    };
+    disable_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultEquipmentRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentCreatedRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_event_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentCustomEventCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentEventCreatedRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_event_void: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentEventVoidRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentEventRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_set_use_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentStatusChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_set_tech_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentStatusChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentRef"];
+                };
+            };
+        };
+    };
+    asset_class_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassificationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassificationRef"];
+                };
+            };
+        };
+    };
+    asset_class_parts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassPartRef"][];
+                };
+            };
+        };
+    };
+    asset_class_part_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassPartCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassPartView"];
+                };
+            };
+        };
+    };
+    asset_class_part_enable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                partId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassPartStateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassPartView"];
+                };
+            };
+        };
+    };
+    asset_class_part_disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                partId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassPartStateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassPartView"];
+                };
+            };
+        };
+    };
+    asset_class_enable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassificationStateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassificationRef"];
+                };
+            };
+        };
+    };
+    asset_class_disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassificationStateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassificationRef"];
+                };
+            };
+        };
+    };
+    asset_class_bind_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BindTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassificationTemplateBindingResult"];
                 };
             };
         };
@@ -10594,7 +13668,7 @@ export interface operations {
             };
         };
     };
-    create_5: {
+    create_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -10662,6 +13736,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PrintModelView"];
+                };
+            };
+        };
+    };
+    mobile_ops_maintenance_notice_current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CurrentMaintenanceNoticeResponse"];
                 };
             };
         };
@@ -11074,6 +14168,66 @@ export interface operations {
             };
         };
     };
+    ops_migrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MigrationSnapshotView"];
+                };
+            };
+        };
+    };
+    ops_maintenance_min_app_version_current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MinimumVersionValue"];
+                };
+            };
+        };
+    };
+    ops_maintenance_notice_current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CurrentMaintenanceNoticeResponse"];
+                };
+            };
+        };
+    };
     ops_jobs: {
         parameters: {
             query?: never;
@@ -11110,6 +14264,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OpsHealthView"];
+                };
+            };
+        };
+    };
+    ops_health_monitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthMonitorView"];
                 };
             };
         };
@@ -11674,7 +14848,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -11738,7 +14912,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -11760,7 +14934,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -12066,6 +15240,220 @@ export interface operations {
             };
         };
     };
+    asset_model_bom: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultBomRef"];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultLocationOwnerHistory"];
+                };
+            };
+        };
+    };
+    tree: {
+        parameters: {
+            query?: {
+                parentId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationRef"][];
+                };
+            };
+        };
+    };
+    asset_equipment_timeline: {
+        parameters: {
+            query?: {
+                eventType?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultEquipmentEventRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_special_reg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecialRegistrationRef"];
+                };
+            };
+        };
+    };
+    asset_criticality_history: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultCriticalityAssessmentRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_bom: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultBomRef"];
+                };
+            };
+        };
+    };
+    asset_class_tree: {
+        parameters: {
+            query?: {
+                parentId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClassificationRef"][];
+                };
+            };
+        };
+    };
+    asset_change_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentChangeRef"];
+                };
+            };
+        };
+    };
     todo: {
         parameters: {
             query?: never;
@@ -12132,7 +15520,7 @@ export interface operations {
             };
         };
     };
-    history: {
+    history_1: {
         parameters: {
             query: {
                 docType: string;
@@ -12155,7 +15543,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query?: never;
             header?: never;

@@ -337,6 +337,30 @@ public class AttrTemplateService implements AttrTemplateApi {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean hasExactBinding(String targetKind, String targetRef) {
+        if (targetRef == null || targetRef.isBlank()) return false;
+        return Boolean.TRUE.equals(
+                jdbcTemplate.queryForObject(
+                        "select exists(select 1 from sys.attr_template where target_kind=? and target_ref=?)",
+                        Boolean.class,
+                        targetKind,
+                        targetRef));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasApplicableBinding(String targetKind, String targetRef) {
+        String ref = targetRef == null || targetRef.isBlank() ? null : targetRef;
+        return Boolean.TRUE.equals(
+                jdbcTemplate.queryForObject(
+                        "select exists(select 1 from sys.attr_template where target_kind=? and (target_ref is null or target_ref=?))",
+                        Boolean.class,
+                        targetKind,
+                        ref));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public ValidationResult validate(UUID templateVersionId, JsonNode attrs, boolean forUpdate) {
         return validateScope(templateVersionId, "FIELD", null, attrs, forUpdate);
     }

@@ -29,19 +29,27 @@ public final class ConfigSecretCipher {
 
         byte[] iv = new byte[IV_BYTES];
         SECURE_RANDOM.nextBytes(iv);
+        byte[] keyCopy = null;
+        byte[] plaintextBytes = null;
+        byte[] ciphertextAndTag = null;
+        byte[] payload = null;
         try {
+            keyCopy = masterKey.clone();
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(
                     Cipher.ENCRYPT_MODE,
-                    new SecretKeySpec(masterKey.clone(), "AES"),
+                    new SecretKeySpec(keyCopy, "AES"),
                     new GCMParameterSpec(TAG_BITS, iv));
-            byte[] ciphertextAndTag = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
-            byte[] payload = new byte[iv.length + ciphertextAndTag.length];
+            plaintextBytes = plaintext.getBytes(StandardCharsets.UTF_8);
+            ciphertextAndTag = cipher.doFinal(plaintextBytes);
+            payload = new byte[iv.length + ciphertextAndTag.length];
             System.arraycopy(iv, 0, payload, 0, iv.length);
             System.arraycopy(ciphertextAndTag, 0, payload, iv.length, ciphertextAndTag.length);
             return PREFIX + VERSION + Base64.getEncoder().encodeToString(payload) + ")";
         } catch (GeneralSecurityException exception) {
             throw new IllegalStateException("配置加密失败", exception);
+        } finally {
+            clear(keyCopy, plaintextBytes, iv, ciphertextAndTag, payload);
         }
     }
 
@@ -64,20 +72,36 @@ public final class ConfigSecretCipher {
             throw new IllegalArgumentException("配置密文编码无效", exception);
         }
         if (payload.length < IV_BYTES + TAG_BYTES) {
+            Arrays.fill(payload, (byte) 0);
             throw new IllegalArgumentException("配置密文长度无效");
         }
 
-        byte[] iv = Arrays.copyOfRange(payload, 0, IV_BYTES);
-        byte[] ciphertextAndTag = Arrays.copyOfRange(payload, IV_BYTES, payload.length);
+        byte[] iv = null;
+        byte[] ciphertextAndTag = null;
+        byte[] keyCopy = null;
+        byte[] plaintextBytes = null;
         try {
+            iv = Arrays.copyOfRange(payload, 0, IV_BYTES);
+            ciphertextAndTag = Arrays.copyOfRange(payload, IV_BYTES, payload.length);
+            keyCopy = masterKey.clone();
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(
                     Cipher.DECRYPT_MODE,
-                    new SecretKeySpec(masterKey.clone(), "AES"),
+                    new SecretKeySpec(keyCopy, "AES"),
                     new GCMParameterSpec(TAG_BITS, iv));
-            return new String(cipher.doFinal(ciphertextAndTag), StandardCharsets.UTF_8);
+            plaintextBytes = cipher.doFinal(ciphertextAndTag);
+            return new String(plaintextBytes, StandardCharsets.UTF_8);
         } catch (GeneralSecurityException exception) {
             throw new IllegalStateException("配置密文认证失败", exception);
+        } finally {
+            clear(keyCopy, plaintextBytes, iv, ciphertextAndTag, payload);
+        }
+    }
+
+    // 规格：08 / Q-394；只清本次局部数组，不改变调用者借用的密钥。
+    private static void clear(byte[]... buffers) {
+        for (byte[] buffer : buffers) {
+            if (buffer != null) Arrays.fill(buffer, (byte) 0);
         }
     }
 

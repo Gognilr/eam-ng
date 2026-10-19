@@ -30,6 +30,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 
@@ -41,6 +42,10 @@ class AC_ATTR_006_TemplateMigrationTest extends DemoScenarioSupport {
     private static final String TARGET_REF = "AC_ATTR_MIGRATION";
 
     @Autowired private ScenarioMigrationProvider migrationProvider;
+
+    // Q-523：本类仍只验受控SPI，用不匹配targetKind的mock替换真实生产提供方，原业务断言保持。
+    @MockitoBean(name = "equipmentAttributeMigrationProvider")
+    private AttrMigrationProvider isolatedProductionProvider;
 
     @Test
     @WithMockUser(authorities = {"sys:attr:view", "sys:attr:edit", "sys:attr:publish"})
@@ -136,17 +141,19 @@ class AC_ATTR_006_TemplateMigrationTest extends DemoScenarioSupport {
                                                                 "迁移示例",
                                                                 "targetKind",
                                                                 "EQUIP_CLASS",
-                                                                "targetRef",
-                                                                TARGET_REF,
                                                                 "definition",
                                                                 initialDefinition()))))
                         .andExpect(status().isCreated())
                         .andReturn();
-        return UUID.fromString(
-                objectMapper
-                        .readTree(created.getResponse().getContentAsString())
-                        .path("id")
-                        .asString());
+        UUID id =
+                UUID.fromString(
+                        objectMapper
+                                .readTree(created.getResponse().getContentAsString())
+                                .path("id")
+                                .asString());
+        // Q-476：迁移测试保留存量编码绑定及原迁移断言，不冒充新精确HTTP输入。
+        jdbcTemplate.update("update sys.attr_template set target_ref=? where id=?", TARGET_REF, id);
+        return id;
     }
 
     private UUID publishedVersion(UUID templateId) throws Exception {

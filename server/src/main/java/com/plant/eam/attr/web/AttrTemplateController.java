@@ -4,6 +4,7 @@ import com.plant.eam.attr.api.AttrTemplateDetail;
 import com.plant.eam.attr.api.AttrTemplateSummary;
 import com.plant.eam.attr.api.AttrVersionView;
 import com.plant.eam.attr.api.FieldIndexEntry;
+import com.plant.eam.attr.app.AttrTemplateCreationService;
 import com.plant.eam.attr.app.AttrTemplateService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -31,11 +32,16 @@ import tools.jackson.databind.ObjectMapper;
 public class AttrTemplateController {
 
     private final AttrTemplateService templateService;
+    private final AttrTemplateCreationService creation;
     private final ObjectMapper objectMapper;
 
-    public AttrTemplateController(AttrTemplateService templateService, ObjectMapper objectMapper) {
+    public AttrTemplateController(
+            AttrTemplateService templateService,
+            ObjectMapper objectMapper,
+            AttrTemplateCreationService creation) {
         this.templateService = templateService;
         this.objectMapper = objectMapper;
+        this.creation = creation;
     }
 
     @GetMapping("/templates")
@@ -53,13 +59,14 @@ public class AttrTemplateController {
     }
 
     @PostMapping("/templates")
+    @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('sys:attr:edit')")
     @Operation(operationId = "attr_template_create", summary = "创建属性模板及首个草稿版本")
     public ResponseEntity<AttrTemplateDetail> create(
             @Valid @RequestBody TemplateCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(
-                        templateService.createTemplate(
+                        creation.create(
                                 request.code(),
                                 request.name(),
                                 request.targetKind(),
@@ -108,7 +115,10 @@ public class AttrTemplateController {
             @NotBlank @Size(max = 64) String code,
             @NotBlank @Size(max = 100) String name,
             @NotBlank @Size(max = 20) String targetKind,
-            @Size(max = 64) String targetRef,
+            @io.swagger.v3.oas.annotations.media.Schema(
+                            description = "EQUIP_CLASS新精确绑定填写真实叶分类UUID；不填为通用模板，其他目标种类沿各自约定")
+                    @Size(max = 64)
+                    String targetRef,
             @Size(max = 300) String description,
             @NotNull Map<String, Object> definition) {}
 

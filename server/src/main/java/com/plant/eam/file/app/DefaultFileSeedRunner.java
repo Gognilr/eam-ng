@@ -22,6 +22,8 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 @Profile({"dev", "test"})
 class DefaultFileSeedRunner implements ApplicationRunner {
+    // Q-416：协议形状/输入预算或已批准配置范围；不是参数默认值。
+    private static final int PROTOCOL_PERCENT_MAX = 100;
 
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
@@ -49,8 +51,16 @@ class DefaultFileSeedRunner implements ApplicationRunner {
         OffsetDateTime now = OffsetDateTime.now(clock);
         for (JsonNode item : read("db/seed/default/file/volumes.json")) {
             JsonNode content = item.path("content");
+            var warn = content.path("warnPercent");
+            // hardcode-ok: Q-326/Q-416：100为百分比数学上界，告警比例来自种子。
+            if (!warn.isIntegralNumber()
+                    || !warn.canConvertToInt()
+                    || warn.asInt() < 1
+                    || warn.asInt() > PROTOCOL_PERCENT_MAX) {
+                throw new IllegalStateException("文件卷默认配置缺少有效容量告警比例");
+            }
             jdbcTemplate.update(
-                    "insert into sys.file_volume (id, created_at, updated_at, version, code, name, root_path, kind, status, warn_percent, description) values (?, ?, ?, 0, ?, ?, ?, ?, ?, 80, ?) on conflict (code) do nothing",
+                    "insert into sys.file_volume (id, created_at, updated_at, version, code, name, root_path, kind, status, warn_percent, description) values (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?) on conflict (code) do nothing",
                     ids.newId(),
                     now,
                     now,
@@ -59,6 +69,7 @@ class DefaultFileSeedRunner implements ApplicationRunner {
                     storageRoot.toString(),
                     content.path("kind").asString(),
                     content.path("status").asString(),
+                    warn.asInt(),
                     content.path("description").asString());
         }
         for (JsonNode item : read("db/seed/default/file/categories.json")) {

@@ -1,0 +1,25 @@
+# PostgreSQL 18 production sample; apply only after review against the target server resources.
+# Database connections are loopback-only; the EAM service and DMZ connect through local proxy interfaces.
+listen_addresses = '127.0.0.1'
+port = 5432
+
+# Baseline for a 32 GB server; tune only after measured performance tests.
+max_connections = 100
+shared_buffers = 8GB
+effective_cache_size = 20GB
+work_mem = 32MB
+maintenance_work_mem = 1GB
+random_page_cost = 1.1
+
+# WAL and incremental-backup support.
+wal_level = replica
+archive_mode = on
+archive_command = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:/EAM/scripts/archive-wal.ps1" -SourcePath "%p" -FileName "%f" -ArchiveDirectory "E:/Backup/wal" -StatusDirectory "C:/EAM/ops-status" -TargetId "postgres-primary"'
+archive_timeout = 300
+summarize_wal = on
+max_wal_size = 4GB
+checkpoint_timeout = 15min
+
+# Locale and slow-query diagnostics.
+timezone = 'Asia/Shanghai'
+log_min_duration_statement = 1000

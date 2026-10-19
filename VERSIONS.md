@@ -13,6 +13,8 @@
 | Maven（Wrapper） | 3.9.15 | Maven Central `org/apache/maven/apache-maven` | spike 1 后锁定 |
 | Maven Wrapper | 3.3.4 | Maven Central `org/apache/maven/wrapper/maven-wrapper` | spike 1 后锁定 |
 | PostgreSQL | 18（生产用 Windows 安装包；测试用 Zonky 二进制 18.6.0；开发可用 `postgres:18` 容器） | Maven Central `io/zonky/test/postgres/embedded-postgres-binaries-*`；Docker Hub `library/postgres:18` | spike 1 后锁定 |
+| Caddy | 2.11.6 | [官方 Windows 发布页](https://github.com/caddyserver/caddy/releases/tag/v2.11.6) | Apache-2.0；Windows amd64 ZIP 18,451,523 字节；官方 Release API SHA-256 07429393375227eb669e449764c5245eaac8fc69fc68b2f867717af794cc1153；高于 GHSA-6365-7ppr-5r92 修复版本 2.11.5；仍按 Q-245 禁止未经批准的 forward_auth 路由方案 |
+| WinSW | 2.12.0 | [官方发布页](https://github.com/winsw/winsw/releases/tag/v2.12.0) | 最新稳定 2.x；3.x 仍为预发布；MIT |
 | Node.js | 24 LTS（本机 24.14.1） | nodejs.org | spike 1 后锁定 |
 | pnpm | 10.34.5 | npm `pnpm` | spike 1 后锁定 |
 
@@ -105,3 +107,5 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-09-27 | 草稿（WP-0.1），版本逐项查证 |
+| 2026-10-01 | WP-1.18 开始前补齐 08 要求的 Caddy 与 WinSW 稳定版及许可证锁定；当日二进制缓存与 Windows Server 冒烟仍待核验 |
+| 2026-10-02 | 按官方最新稳定发布将 Caddy 更新至 2.11.6；Windows amd64 ZIP 的官方摘要已核验并保存在忽略缓存，WinSW 继续锁定稳定 2.12.0 |

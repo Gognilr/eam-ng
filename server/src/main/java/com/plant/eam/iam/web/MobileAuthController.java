@@ -104,7 +104,8 @@ public class MobileAuthController {
                 pair.userId(),
                 pair.loginType(),
                 pair.accessExpiresAt(),
-                pair.refreshExpiresAt());
+                pair.refreshExpiresAt(),
+                pair.sharedSessionIdleSeconds());
     }
 
     @Schema(name = "IamMobilePasswordLoginRequest")
@@ -129,5 +130,6 @@ public class MobileAuthController {
             UUID userId,
             String loginType,
             OffsetDateTime accessExpiresAt,
-            OffsetDateTime refreshExpiresAt) {}
+            OffsetDateTime refreshExpiresAt,
+            Long sharedSessionIdleSeconds) {}
 }

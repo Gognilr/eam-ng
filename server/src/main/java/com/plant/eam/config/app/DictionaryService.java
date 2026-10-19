@@ -131,6 +131,23 @@ public class DictionaryService implements DictionaryApi {
                 typeCode);
     }
 
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public DictionaryItemView requireEnabledForReference(String typeCode, String itemCode) {
+        if (!org.springframework.transaction.support.TransactionSynchronizationManager
+                .isActualTransactionActive())
+            throw new BizException(com.plant.eam.common.CommonErrors.ACCESS_DENIED);
+        var rows =
+                jdbcTemplate.query(
+                        "select * from sys.cfg_dict_item where type_code=? and code=? for share",
+                        dictionaryItemViewMapper,
+                        typeCode,
+                        itemCode);
+        if (rows.isEmpty() || !rows.getFirst().enabled())
+            throw new BizException(ConfigErrors.CONFIGURATION_INVALID, "字典引用缺失或停用");
+        return rows.getFirst();
+    }
+
     @Transactional
     public DictionaryItemRecord create(String typeCode, CreateDictionaryItemCommand request) {
         TypeInfo type = requireType(typeCode);

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 /** 权限模块声明角色管理权限目录。 */
 @Component
-class AuthzModuleDescriptor implements EamModule {
+public class AuthzModuleDescriptor implements EamModule {
 
     @Override
     public String code() {

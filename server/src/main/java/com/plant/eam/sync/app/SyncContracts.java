@@ -46,6 +46,8 @@ public final class SyncContracts {
             Map<String, Boolean> modules,
             List<String> permissions,
             List<com.plant.eam.iam.api.MobileIdentityApi.OfflineCredential> credentials,
+            OffsetDateTime credentialsValidUntil,
+            Long sharedSessionIdleSeconds,
             List<DatasetResult> datasets) {
         public PullResult {
             modules = Map.copyOf(modules);

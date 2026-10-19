@@ -42,13 +42,14 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
     public Optional<UserRef> user(UUID userId) {
         return jdbcTemplate
                 .query(
-                        "select id, person_id, restricted_org_id, status from sys.iam_user where id = ?",
+                        "select id, person_id, restricted_org_id, status, user_type from sys.iam_user where id = ?",
                         (rs, rowNum) ->
                                 new AccountRef(
                                         rs.getObject("id", UUID.class),
                                         rs.getObject("person_id", UUID.class),
                                         rs.getObject("restricted_org_id", UUID.class),
-                                        rs.getString("status")),
+                                        rs.getString("status"),
+                                        rs.getString("user_type")),
                         userId)
                 .stream()
                 .findFirst()
@@ -73,13 +74,14 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
     public Optional<UserRef> userOfPerson(UUID personId) {
         return jdbcTemplate
                 .query(
-                        "select id, person_id, restricted_org_id, status from sys.iam_user where person_id = ?",
+                        "select id, person_id, restricted_org_id, status, user_type from sys.iam_user where person_id = ?",
                         (rs, rowNum) ->
                                 new AccountRef(
                                         rs.getObject("id", UUID.class),
                                         rs.getObject("person_id", UUID.class),
                                         rs.getObject("restricted_org_id", UUID.class),
-                                        rs.getString("status")),
+                                        rs.getString("status"),
+                                        rs.getString("user_type")),
                         personId)
                 .stream()
                 .findFirst()
@@ -90,13 +92,14 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
     public List<UserRef> activeUsers() {
         List<AccountRef> accounts =
                 jdbcTemplate.query(
-                        "select id, person_id, restricted_org_id, status from sys.iam_user where status = 'ACTIVE' order by id",
+                        "select id, person_id, restricted_org_id, status, user_type from sys.iam_user where status = 'ACTIVE' order by id",
                         (rs, rowNum) ->
                                 new AccountRef(
                                         rs.getObject("id", UUID.class),
                                         rs.getObject("person_id", UUID.class),
                                         rs.getObject("restricted_org_id", UUID.class),
-                                        rs.getString("status")));
+                                        rs.getString("status"),
+                                        rs.getString("user_type")));
         return accounts.stream()
                 .map(this::toUserRef)
                 .flatMap(Optional::stream)
@@ -108,7 +111,7 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
     public List<UserOptionRef> activeUserOptions() {
         return jdbcTemplate
                 .query(
-                        "select id, person_id, username from sys.iam_user where status = 'ACTIVE' order by username, id",
+                        "select id, person_id, username from sys.iam_user where status = 'ACTIVE' and user_type <> 'SYSTEM' order by username, id",
                         (rs, rowNum) ->
                                 new UserOptionAccount(
                                         rs.getObject("id", UUID.class),
@@ -148,6 +151,16 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
     }
 
     private Optional<UserRef> toUserRef(AccountRef account) {
+        if (account.personId() == null) {
+            if (!"SYSTEM".equals(account.userType())) return Optional.empty();
+            return Optional.of(
+                    new UserRef(
+                            account.id(),
+                            null,
+                            null,
+                            null,
+                            "ACTIVE".equals(account.accountStatus())));
+        }
         var person = orgQueryApi.person(account.personId());
         return Optional.of(
                 new UserRef(
@@ -165,7 +178,8 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
                 .map(person -> new UserOptionRef(account.id(), account.username(), person.name()));
     }
 
-    private record AccountRef(UUID id, UUID personId, UUID restrictedOrgId, String accountStatus) {}
+    private record AccountRef(
+            UUID id, UUID personId, UUID restrictedOrgId, String accountStatus, String userType) {}
 
     private record UserOptionAccount(UUID id, UUID personId, String username) {}
 }

@@ -3,6 +3,7 @@ package com.plant.eam.print.app;
 import com.plant.eam.audit.api.*;
 import com.plant.eam.common.*;
 import com.plant.eam.common.api.BizException;
+import com.plant.eam.common.security.MaintenanceGate;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.config.api.ParamApi;
 import com.plant.eam.file.api.FileApi;
@@ -34,6 +35,7 @@ public class PrintJobs {
     private final ObjectMapper mapper;
     private final AuditApi audit;
     private final AsyncTaskExecutor executor;
+    private final MaintenanceGate maintenanceGate;
     private final TransactionTemplate transactions;
 
     public PrintJobs(
@@ -48,7 +50,8 @@ public class PrintJobs {
             ObjectMapper mapper,
             AuditApi audit,
             @Qualifier("applicationTaskExecutor") AsyncTaskExecutor executor,
-            PlatformTransactionManager manager) {
+            PlatformTransactionManager manager,
+            MaintenanceGate maintenanceGate) {
         this.jdbc = jdbc;
         this.print = print;
         this.renderer = renderer;
@@ -60,6 +63,7 @@ public class PrintJobs {
         this.mapper = mapper;
         this.audit = audit;
         this.executor = executor;
+        this.maintenanceGate = maintenanceGate;
         this.transactions = new TransactionTemplate(manager);
     }
 
@@ -78,28 +82,43 @@ public class PrintJobs {
         UUID frozenVersion = initialModels.getFirst().versionId();
         if (initialModels.stream().anyMatch(model -> !frozenVersion.equals(model.versionId())))
             throw new BizException(PrintErrors.STATE_CONFLICT);
-        UUID id = ids.newId();
-        transactions.executeWithoutResult(
-                status ->
-                        jdbc.update(
-                                "insert into sys.prt_job(id,created_at,created_by,template_code,template_version_id,doc_ids,status) values(?,?,?,?,?,?::jsonb,'RUNNING')",
-                                id,
-                                OffsetDateTime.now(clock),
-                                actor,
-                                templateCode,
-                                frozenVersion,
-                                mapper.writeValueAsString(documents)));
-        var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(SecurityContextHolder.getContext().getAuthentication());
+        // Q-405：记录创建、排队和真实PDF写入均纳入维护排空。
+        var admission = maintenanceGate.tryAcquireWrite();
+        if (admission == null) throw new BizException(PrintErrors.MAINTENANCE_LOCKED);
+        boolean submitted = false;
         try {
-            executor.execute(
-                    new DelegatingSecurityContextRunnable(
-                            () -> perform(id, templateCode, frozenVersion, documents, actor),
-                            context));
-        } catch (RuntimeException ex) {
-            fail(id, actor);
+            UUID id = ids.newId();
+            transactions.executeWithoutResult(
+                    status ->
+                            jdbc.update(
+                                    "insert into sys.prt_job(id,created_at,created_by,template_code,template_version_id,doc_ids,status) values(?,?,?,?,?,?::jsonb,'RUNNING')",
+                                    id,
+                                    OffsetDateTime.now(clock),
+                                    actor,
+                                    templateCode,
+                                    frozenVersion,
+                                    mapper.writeValueAsString(documents)));
+            var context = SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(SecurityContextHolder.getContext().getAuthentication());
+            try {
+                executor.execute(
+                        new DelegatingSecurityContextRunnable(
+                                () -> {
+                                    try {
+                                        perform(id, templateCode, frozenVersion, documents, actor);
+                                    } finally {
+                                        admission.close();
+                                    }
+                                },
+                                context));
+                submitted = true;
+            } catch (RuntimeException ex) {
+                fail(id, actor);
+            }
+            return job(id);
+        } finally {
+            if (!submitted) admission.close();
         }
-        return job(id);
     }
 
     public PrintJobView job(UUID id) {

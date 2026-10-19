@@ -11,6 +11,7 @@ spring:
           enabled: false
   flyway:
     locations: classpath:db/migration
+    default-schema: public
   datasource:
     hikari:
       schema: sys
@@ -30,6 +31,8 @@ spring:
   jackson:
     default-property-inclusion: non_null
 server:
+  address: 127.0.0.1
+  port: 8080
   forward-headers-strategy: none
 eam:
   security:

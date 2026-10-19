@@ -129,6 +129,8 @@ public class SyncService {
                         .toList();
         List<MobileIdentityApi.OfflineCredential> credentials =
                 mobileIdentity.offlineCredentialsForCurrentTerminal();
+        OffsetDateTime credentialsValidUntil = credentialValidityDeadline(terminal, serverTime);
+        Long sharedSessionIdleSeconds = sharedSessionIdleSeconds(terminal);
         Map<String, Long> cursors = new LinkedHashMap<>();
         for (DatasetResult result : results) {
             if (result.cursor() != null) cursors.put(result.code(), result.cursor());
@@ -145,7 +147,21 @@ public class SyncService {
         }
         mobileIdentity.recordSyncForCurrentTerminal(command.appVersion(), serverTime);
         return new PullResult(
-                serverTime, minimumVersion, moduleStates, permissions, credentials, results);
+                serverTime,
+                minimumVersion,
+                moduleStates,
+                permissions,
+                credentials,
+                credentialsValidUntil,
+                sharedSessionIdleSeconds,
+                results);
+    }
+
+    private Long sharedSessionIdleSeconds(MobileTerminal terminal) {
+        if (!"SHARED".equals(terminal.mode())) return null;
+        int idleMinutes = parameters.requiredInteger("iam.shared-device.idle-minutes");
+        if (idleMinutes < 1) throw new IllegalStateException("共用终端空闲退出分钟数必须为正整数");
+        return Math.multiplyExact((long) idleMinutes, 60L);
     }
 
     public PushResult push(PushCommand command) {
@@ -352,6 +368,17 @@ public class SyncService {
             }
         }
         return result;
+    }
+
+    private OffsetDateTime credentialValidityDeadline(
+            MobileTerminal terminal, OffsetDateTime serverTime) {
+        if ("PERSONAL".equals(terminal.mode())) return null;
+        if (!"SHARED".equals(terminal.mode())) {
+            throw new IllegalStateException("同步终端模式无效，拒绝计算离线凭据有效期");
+        }
+        int offlineHours = parameters.requiredInteger("iam.shared-device.offline-hours");
+        if (offlineHours < 1) throw new IllegalStateException("共用终端离线凭据有效小时数必须为正整数");
+        return serverTime.plusHours(offlineHours);
     }
 
     private void requireUserScope() {

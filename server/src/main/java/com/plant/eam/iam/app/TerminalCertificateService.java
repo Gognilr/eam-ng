@@ -167,11 +167,13 @@ public class TerminalCertificateService {
         String codeHash = secretsHash(command.enrollCode());
         List<PendingDevice> candidates =
                 jdbc.query(
-                        "select id, device_no, version from sys.iam_device where enroll_code_hmac = ? and enroll_expires_at > ? and status = 'PENDING_ENROLL' for update",
+                        "select id, device_no, device_kind, mode, version from sys.iam_device where enroll_code_hmac = ? and enroll_expires_at > ? and status = 'PENDING_ENROLL' for update",
                         (rs, rowNum) ->
                                 new PendingDevice(
                                         rs.getObject("id", UUID.class),
                                         rs.getString("device_no"),
+                                        rs.getString("device_kind"),
+                                        rs.getString("mode"),
                                         rs.getInt("version")),
                         codeHash,
                         now);
@@ -216,12 +218,17 @@ public class TerminalCertificateService {
                 "iam.device.enroll",
                 "移动终端完成证书注册",
                 Map.of("fingerprint", issued.fingerprint()));
+        int renewBeforeDays = positiveParameter("iam.device.cert-renew-before-days");
         return new EnrollmentResponse(
                 device.deviceNo(),
+                device.deviceKind(),
+                device.mode(),
                 issued.certificatePem(),
                 issued.chainPem(),
                 issued.fingerprint(),
-                OffsetDateTime.ofInstant(issued.notAfter(), ZoneOffset.UTC));
+                OffsetDateTime.ofInstant(issued.notAfter(), ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(
+                        issued.notAfter().minusSeconds(renewBeforeDays * 86_400L), ZoneOffset.UTC));
     }
 
     @Transactional
@@ -230,11 +237,13 @@ public class TerminalCertificateService {
         OffsetDateTime now = OffsetDateTime.now(clock);
         List<CurrentCertificate> certificates =
                 jdbc.query(
-                        "select d.id, d.device_no, d.status, d.version as device_version, c.id as cert_id, c.not_after, c.version as cert_version from sys.iam_device d join sys.iam_device_cert c on c.device_id = d.id where d.id = ? and d.status = 'ACTIVE' and c.fingerprint = ? and c.status = 'VALID' and c.not_before <= ? and c.not_after > ? for update of d, c",
+                        "select d.id, d.device_no, d.device_kind, d.mode, d.status, d.version as device_version, c.id as cert_id, c.not_after, c.version as cert_version from sys.iam_device d join sys.iam_device_cert c on c.device_id = d.id where d.id = ? and d.status = 'ACTIVE' and c.fingerprint = ? and c.status = 'VALID' and c.not_before <= ? and c.not_after > ? for update of d, c",
                         (rs, rowNum) ->
                                 new CurrentCertificate(
                                         rs.getObject("id", UUID.class),
                                         rs.getString("device_no"),
+                                        rs.getString("device_kind"),
+                                        rs.getString("mode"),
                                         rs.getInt("device_version"),
                                         rs.getObject("cert_id", UUID.class),
                                         rs.getObject("not_after", OffsetDateTime.class),
@@ -293,10 +302,14 @@ public class TerminalCertificateService {
                 Map.of("fingerprint", issued.fingerprint()));
         return new EnrollmentResponse(
                 current.deviceNo(),
+                current.deviceKind(),
+                current.mode(),
                 issued.certificatePem(),
                 issued.chainPem(),
                 issued.fingerprint(),
-                OffsetDateTime.ofInstant(issued.notAfter(), ZoneOffset.UTC));
+                OffsetDateTime.ofInstant(issued.notAfter(), ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(
+                        issued.notAfter().minusSeconds(renewBeforeDays * 86_400L), ZoneOffset.UTC));
     }
 
     private DeviceCertificateAuthority.ValidatedCa loadActiveCa() {
@@ -382,10 +395,13 @@ public class TerminalCertificateService {
 
     public record EnrollmentResponse(
             String deviceNo,
+            String deviceKind,
+            String mode,
             String certificatePem,
             String certificateChainPem,
             String fingerprint,
-            OffsetDateTime notAfter) {}
+            OffsetDateTime notAfter,
+            OffsetDateTime renewAt) {}
 
     public record CaView(UUID id, String name, String fingerprint, OffsetDateTime notAfter) {}
 
@@ -393,11 +409,14 @@ public class TerminalCertificateService {
 
     private record CaMaterial(String certificatePem, String chainPem, String keyEnvelope) {}
 
-    private record PendingDevice(UUID id, String deviceNo, int version) {}
+    private record PendingDevice(
+            UUID id, String deviceNo, String deviceKind, String mode, int version) {}
 
     private record CurrentCertificate(
             UUID deviceId,
             String deviceNo,
+            String deviceKind,
+            String mode,
             int deviceVersion,
             UUID certificateId,
             OffsetDateTime notAfter,

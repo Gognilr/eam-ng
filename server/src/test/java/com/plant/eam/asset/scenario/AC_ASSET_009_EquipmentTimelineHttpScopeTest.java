@@ -1,0 +1,149 @@
+package com.plant.eam.asset.scenario;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.plant.eam.authz.support.AuthzScenarioSupport;
+import com.plant.eam.support.DemoIntegrationTest;
+import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.transaction.annotation.Transactional;
+
+@DemoIntegrationTest
+@Transactional
+@DisplayName("AC-ASSET-009 设备履历读取范围与原始摘要；工单关闭联调另验")
+class AC_ASSET_009_EquipmentTimelineHttpScopeTest extends AuthzScenarioSupport {
+    void authorize(DemoUsers user, boolean permission) {
+        if (permission)
+            authzJdbc.update(
+                    "insert into sys.auth_role_permission(role_id,permission_code) values(?,'asset:equipment:view')",
+                    authorRoleId(user));
+        authzJdbc.update(
+                "insert into sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,specialty_scope,specialty_codes,domain_scope,domain_codes,version) values(?,?,'READ',ARRAY['EQUIPMENT']::varchar(40)[],'ALL','SPECIFIED',ARRAY['S-A']::varchar(32)[],'SPECIFIED',ARRAY['D-A']::varchar(32)[],0)",
+                UUID.randomUUID(),
+                authorRoleId(user));
+    }
+
+    UUID equipment(String code, String domain) {
+        UUID classification = UUID.randomUUID(), id = UUID.randomUUID();
+        authzJdbc.update(
+                "insert into asset.equip_class(id,path,level,code,name,domain_code,specialty_code) values(?,?,1,?,'履历测试分类',?,'S-A')",
+                classification,
+                "/" + classification + "/",
+                classification.toString(),
+                domain);
+        authzJdbc.update(
+                "insert into asset.equipment(id,equip_code,name,class_id,specialty_code,domain_code,use_status,tech_status) values(?,?,'历史设备',?,'S-A',?,'SCRAPPED','BAD')",
+                id,
+                code,
+                classification,
+                domain);
+        return id;
+    }
+
+    void event(UUID id, UUID equipment, String type, boolean voided) {
+        authzJdbc.update(
+                "insert into asset.equipment_event(id,equipment_id,event_type,record_type_code,occurred_at,title,description,attrs,source_doc_type,source_doc_id,source_doc_no,operator_name,voided,void_reason,version) values(?,?,?,?,'2026-10-01T00:00:00Z'::timestamptz,'历史摘要','原始描述',cast(? as jsonb),'TEST_HISTORY',?,'历史来源编号','测试操作员',?,?,2)",
+                id,
+                equipment,
+                type,
+                "CUSTOM".equals(type) ? "BATTERY" : null,
+                "{\"downtimeHours\":3,\"cause\":\"测试原因\"}",
+                UUID.randomUUID(),
+                voided,
+                voided ? "误录保留" : null);
+    }
+
+    @Test
+    void readsTimelineInStableOrderAndRetainsVoidedOriginalSummary() throws Exception {
+        var user = createDemoUsers();
+        authorize(user, true);
+        UUID own = equipment("EQ0000001", "D-A");
+        UUID foreign = equipment("EQ0000002", "D-B");
+        UUID first = UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                second = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        event(first, own, "CUSTOM", true);
+        event(second, own, "REPAIR", false);
+        event(UUID.randomUUID(), foreign, "REPAIR", false);
+        var session = login(user.authorUsername(), user.authorPassword());
+        mockMvc.perform(
+                        get("/api/v1/asset/equipments/{id}/timeline", own)
+                                .param("size", "1")
+                                .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(second.toString()))
+                .andExpect(jsonPath("$.items[0].equipmentId").value(own.toString()))
+                .andExpect(jsonPath("$.items[0].attrs.downtimeHours").value(3))
+                .andExpect(jsonPath("$.items[0].sourceDocNo").value("历史来源编号"));
+        mockMvc.perform(
+                        get("/api/v1/asset/equipments/{id}/timeline", own)
+                                .param("size", "1")
+                                .param("page", "2")
+                                .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(first.toString()))
+                .andExpect(jsonPath("$.items[0].voided").value(true))
+                .andExpect(jsonPath("$.items[0].voidReason").value("误录保留"))
+                .andExpect(jsonPath("$.items[0].version").value(2));
+        mockMvc.perform(
+                        get("/api/v1/asset/equipments/{id}/timeline", own)
+                                .param("eventType", "CUSTOM")
+                                .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].recordTypeCode").value("BATTERY"));
+        mockMvc.perform(
+                        get("/api/v1/asset/equipments/{id}/timeline", own)
+                                .param("page", "2")
+                                .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void emptyHistoryStillRequiresVisibleParentAndValidQuery() throws Exception {
+        var user = createDemoUsers();
+        authorize(user, true);
+        UUID own = equipment("EQ0000001", "D-A"), foreign = equipment("EQ0000002", "D-B");
+        var session = login(user.authorUsername(), user.authorPassword());
+        mockMvc.perform(get("/api/v1/asset/equipments/{id}/timeline", own).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.items").isEmpty());
+        mockMvc.perform(get("/api/v1/asset/equipments/{id}/timeline", foreign).session(session))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(
+                        get("/api/v1/asset/equipments/{id}/timeline", UUID.randomUUID())
+                                .session(session))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(
+                        get("/api/v1/asset/equipments/{id}/timeline", own)
+                                .param("eventType", "REPAIR' OR 1=1--")
+                                .session(session))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(
+                        get("/api/v1/asset/equipments/{id}/timeline", own)
+                                .param("size", "501")
+                                .session(session))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(
+                        get("/api/v1/asset/equipments/{id}/timeline", own)
+                                .param("page", "0")
+                                .session(session))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void timelineRequiresEquipmentPermission() throws Exception {
+        var user = createDemoUsers();
+        authorize(user, false);
+        UUID own = equipment("EQ0000001", "D-A");
+        var session = login(user.authorUsername(), user.authorPassword());
+        mockMvc.perform(get("/api/v1/asset/equipments/{id}/timeline", own).session(session))
+                .andExpect(status().isForbidden());
+    }
+}

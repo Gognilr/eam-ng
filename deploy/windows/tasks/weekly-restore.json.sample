@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "job": "RESTORE_TEST",
+  "account": "<备用服务器预建的独立恢复任务账号>",
+  "expectedIdentitySid": "<该账号经 Windows 登录验证的实际 SID>",
+  "releaseCatalogRoot": "E:\\EAM-Releases",
+  "parameters": {
+    "BackupArchiveRoot": "E:\\Backup",
+    "RestoreRoot": "E:\\EAM-IsolatedRestore",
+    "Port": 55433,
+    "StagingDirectory": "E:\\EAM-Restore-Staging",
+    "PgCombineBackupPath": "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_combinebackup.exe",
+    "PgVerifyBackupPath": "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_verifybackup.exe",
+    "PgCtlPath": "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_ctl.exe",
+    "PsqlPath": "C:\\Program Files\\PostgreSQL\\18\\bin\\psql.exe",
+    "RestorePgpassPath": "C:\\EAM-Secrets\\restore.pgpass",
+    "StatusDirectory": "C:\\EAM\\ops-status",
+    "TargetId": "weekly-restore"
+  }
+}

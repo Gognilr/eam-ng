@@ -9,7 +9,7 @@ import "element-plus/dist/index.css";
 import "@/styles/tokens.css";
 import { VueQueryPlugin, QueryClient } from "@tanstack/vue-query";
 import ElementPlus from "element-plus";
-import { createApp } from "vue";
+import { createApp, watch } from "vue";
 import { createPinia } from "pinia";
 import App from "@/app/App.vue";
 import { registerAuthDirective } from "@/app/directives/auth";
@@ -25,12 +25,22 @@ const queryClient = new QueryClient({
 
 const app = createApp(App);
 app.use(pinia);
+const auth = useAuthStore(pinia);
+// 规格：05 第3节 / Q-289；快照变化同步取消旧查询，避免账号切换后沿用旧缓存。
+watch(
+  () => auth.user,
+  () => {
+    // clear仅移除缓存；先reset通知已挂载的observer清除页面旧结果，且不自动重取。
+    for (const query of queryClient.getQueryCache().getAll()) query.reset();
+    queryClient.clear();
+  },
+  { deep: true, flush: "sync" },
+);
 app.use(router);
 app.use(ElementPlus);
 app.use(VueQueryPlugin, { queryClient });
 registerAuthDirective(app);
 window.addEventListener("eam:unauthorized", () => {
-  const auth = useAuthStore(pinia);
   const currentRoute = router.currentRoute.value;
   auth.clear();
   if (currentRoute.name !== "login") {

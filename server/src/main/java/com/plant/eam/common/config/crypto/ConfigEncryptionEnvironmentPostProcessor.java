@@ -1,6 +1,8 @@
 package com.plant.eam.common.config.crypto;
 
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -48,11 +50,27 @@ public final class ConfigEncryptionEnvironmentPostProcessor
 
         String keyPathValue =
                 environment.getProperty(MASTER_KEY_PATH_PROPERTY, DEFAULT_MASTER_KEY_PATH);
-        byte[] masterKey = MasterKeyLoader.load(Path.of(keyPathValue));
-        encryptedProperties.replaceAll(
-                (name, value) -> ConfigSecretCipher.decrypt((String) value, masterKey));
-        environment
-                .getPropertySources()
-                .addFirst(new MapPropertySource("eamDecryptedConfiguration", encryptedProperties));
+        final Path keyPath;
+        try {
+            keyPath = Path.of(keyPathValue);
+        } catch (InvalidPathException exception) {
+            throw new IllegalStateException("配置主密钥路径无效");
+        }
+        byte[] masterKey = MasterKeyLoader.load(keyPath);
+        boolean published = false;
+        try {
+            encryptedProperties.replaceAll(
+                    (name, value) -> ConfigSecretCipher.decrypt((String) value, masterKey));
+            environment
+                    .getPropertySources()
+                    .addFirst(
+                            new MapPropertySource(
+                                    "eamDecryptedConfiguration", encryptedProperties));
+            published = true;
+        } finally {
+            // 规格：08 / Q-392；只清本次持有密钥，框架成功配置仍须保留使用。
+            Arrays.fill(masterKey, (byte) 0);
+            if (!published) encryptedProperties.clear();
+        }
     }
 }

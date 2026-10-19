@@ -1,25 +1,102 @@
-# 发布包（02 第 7 节 package 作业）：打标签时在 Windows 上生成发布包，并完成“安装 → 启动 → 健康检查”冒烟测试
-# WP-0.2 只搭框架；发布包与冒烟测试在 WP-1.18（部署与运维脚本）中实现。
+# WP-1.18/Q-287：消费明确的真实构建输入；组包与实际Windows安装验收分别记账。
 name: package
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: 同仓库、同Git提交且成功的真实构建run id
+        required: true
+        type: string
+      artifact_name:
+        description: 已获准release-inputs制品名（eam.jar、web、eam.apk、release-notes.md）
+        required: true
+        type: string
+      jar_sha256:
+        description: 制品外可信渠道提供的JAR SHA256
+        required: true
+        type: string
+      apk_sha256:
+        description: 制品外可信渠道提供的真实APK SHA256
+        required: true
+        type: string
+      expected_version:
+        description: 必须与同JAR匹配的发布版本
+        required: true
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   package:
     runs-on: windows-latest
+    env:
+      SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+      SOURCE_ARTIFACT: ${{ inputs.artifact_name }}
+      JAR_SHA256: ${{ inputs.jar_sha256 }}
+      APK_SHA256: ${{ inputs.apk_sha256 }}
+      EXPECTED_VERSION: ${{ inputs.expected_version }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: 生成 Windows 发布包 eam-<版本>.zip（WP-1.18）
-        shell: pwsh
-        run: Write-Host "待实现：构建后端 jar 与前端静态文件，打包 deploy/windows 脚本，生成 checksums.sha256"
+      - name: 缺真实App或可信构建输入时拒绝（不跳过、不生成APK）
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'app\gradlew'))) {
+            throw 'WP-1.17真实App工程未建立；完整发布包与安装验收阻塞，不能以占位制品通过。'
+          }
+          if ($env:SOURCE_RUN_ID -notmatch '^[0-9]+$' -or [string]::IsNullOrWhiteSpace($env:SOURCE_ARTIFACT) -or
+              $env:JAR_SHA256 -notmatch '^[a-fA-F0-9]{64}$' -or $env:APK_SHA256 -notmatch '^[a-fA-F0-9]{64}$' -or
+              [string]::IsNullOrWhiteSpace($env:EXPECTED_VERSION)) {
+            throw '须手工提供同提交构建来源、真实制品名、独立摘要及版本；tag触发不推断latest。'
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne ('v'+$env:EXPECTED_VERSION)) {
+            throw '版本意图与tag不匹配。'
+          }
+          try {
+            $headers = @{ Authorization = 'Bearer '+$env:GH_TOKEN; Accept = 'application/vnd.github+json' }
+            $uri = $env:GITHUB_API_URL+'/repos/'+$env:GITHUB_REPOSITORY+'/actions/runs/'+$env:SOURCE_RUN_ID
+            $run = Invoke-RestMethod -Uri $uri -Headers $headers -Method Get -ErrorAction Stop
+            if ($run.head_sha -cne $env:GITHUB_SHA -or $run.status -ne 'completed' -or
+                $run.conclusion -ne 'success' -or $run.repository.full_name -cne $env:GITHUB_REPOSITORY) {
+              throw '来源run不属于同仓库成功同提交构建。'
+            }
+          } catch { throw '可信构建来源核对失败，不下载制品。' }
 
-      - name: 冒烟测试：安装 → 启动 → 健康检查（WP-1.18）
-        shell: pwsh
-        run: Write-Host "待实现：运行 deploy/windows/install.ps1，等待 /actuator/health 返回 UP"
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.source_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/eam-release-inputs
+
+      - name: 固定Windows PowerShell5.1离线组包
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $inputRoot = Join-Path $env:RUNNER_TEMP 'eam-release-inputs'
+          $outputRoot = Join-Path $env:RUNNER_TEMP 'eam-release-output'
+          $null = New-Item -ItemType Directory -Path $outputRoot -ErrorAction Stop
+          & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File (Join-Path $env:GITHUB_WORKSPACE 'deploy\windows\package-release.ps1') -RepositoryRoot $env:GITHUB_WORKSPACE -JarPath (Join-Path $inputRoot 'eam.jar') -JarSha256 $env:JAR_SHA256 -WebDirectory (Join-Path $inputRoot 'web') -ApkPath (Join-Path $inputRoot 'eam.apk') -ApkSha256 $env:APK_SHA256 -ReleaseNotesPath (Join-Path $inputRoot 'release-notes.md') -OutputDirectory $outputRoot -ExpectedVersion $env:EXPECTED_VERSION
+          if ($LASTEXITCODE -ne 0) { throw '离线发布组包失败，不能发布验收结论。' }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eam-package-not-accepted
+          path: |
+            ${{ runner.temp }}/eam-release-output/*.zip
+            ${{ runner.temp }}/eam-release-output/*.zip.sha256
+          if-no-files-found: error
+
+      - name: 真实Windows安装冒烟仍阻塞（不以托管runner或匿名actuator代替）
+        shell: powershell
+        run: |
+          throw '仅生成PACKAGE_GENERATED_NOT_ACCEPTED制品；获准测试服务器的安装/启动/强制改密/受认证HTTPS及主机/任务/恢复验收尚无实际证据，package工作包不能标绿。'

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 /** 系统配置模块声明的管理权限点。 */
 @Component
-class ConfigModuleDescriptor implements EamModule {
+public class ConfigModuleDescriptor implements EamModule {
 
     @Override
     public String code() {

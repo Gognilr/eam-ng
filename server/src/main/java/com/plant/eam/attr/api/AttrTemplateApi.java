@@ -8,6 +8,12 @@ import tools.jackson.databind.JsonNode;
 public interface AttrTemplateApi {
     Optional<TemplateVersionRef> templateFor(String targetKind, String targetRef);
 
+    /** 配置绑定元数据，包括尚未发布或停用的精确模板；调用方负责目标对象授权。 */
+    boolean hasExactBinding(String targetKind, String targetRef);
+
+    /** Q-567：包括停用/未发布的精确或通用配置；不证明可用版本或目标授权。 */
+    boolean hasApplicableBinding(String targetKind, String targetRef);
+
     ValidationResult validate(UUID templateVersionId, JsonNode attrs, boolean forUpdate);
 
     ValidationResult validateScope(

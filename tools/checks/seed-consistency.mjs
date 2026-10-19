@@ -13,7 +13,7 @@ export const SCHEMA_DIR = 'server/src/main/resources/db/seed/schema';
 export function loadSeed(ctx, errors) {
   const prefix = `${SEED_DIR}/`;
   const files = ctx.files().filter((f) => f.startsWith(prefix) && f.endsWith('.json'));
-  const seed = { manifest: null, parts: new Map(), files: [] };
+  const seed = { manifest: null, parts: new Map(), files: [], bootstrap: null };
   for (const file of files) {
     let data;
     try {
@@ -25,6 +25,11 @@ export function loadSeed(ctx, errors) {
     const rel = file.slice(prefix.length);
     if (rel === 'manifest.json') {
       seed.manifest = data;
+      continue;
+    }
+    if (rel === 'authz/initial-administrator.json') {
+      seed.bootstrap = { file, data };
+      seed.files.push(file);
       continue;
     }
     const part = rel.split('/')[0];
@@ -148,9 +153,9 @@ function checkManifest(seed, errors) {
     errors.push(err(file, 0, 'seedVersion 应为 主.次.补丁 格式的版本号'));
   }
   const counts = m.counts ?? {};
-  const parts = new Set([...seed.parts.keys(), ...Object.keys(counts)]);
+  const parts = new Set([...seed.parts.keys(), ...Object.keys(counts), ...(seed.bootstrap ? ['authz'] : [])]);
   for (const part of parts) {
-    const actual = items(seed, part).length;
+    const actual = items(seed, part).length + (part === 'authz' && seed.bootstrap ? 1 : 0);
     if (counts[part] !== actual) errors.push(err(file, 0, `counts.${part} 为 ${counts[part] ?? '缺失'}，实际 ${actual} 项`));
   }
 }
@@ -174,9 +179,10 @@ export function run(ctx) {
   }
   const seed = loadSeed(ctx, errors);
   checkManifest(seed, errors);
+  checkBootstrapSeed(ctx, seed, errors);
   checkSchemas(ctx, seed, errors);
   for (const rule of RULES.filter((r) => r.run)) errors.push(...rule.run(seed, ctx));
-  const notes = [`配置文件 ${seed.files.length} 个：${[...seed.parts.keys()].map((p) => `${p} ${items(seed, p).length}`).join('，')}`, ...pendingNotes()];
+  const notes = [...(seed.bootstrap ? ['一次性引导权限种子 authz 1 项（专用校验）'] : []), `配置文件 ${seed.files.length} 个：${[...seed.parts.keys()].map((p) => `${p} ${items(seed, p).length}`).join('，')}`, ...pendingNotes()];
   return result(errors, notes);
 }
 
@@ -573,10 +579,10 @@ function dictionaryItemCalls(source) {
   return calls;
 }
 
-function javaCalls(source, className) {
+function javaCalls(source, className, constructor = true) {
   const calls = [];
   const code = mask(source);
-  const pattern = new RegExp(`\\bnew\\s+(?:[\\w$.]+\\.)?${className}\\s*\\(`, 'g');
+  const pattern = new RegExp(`${constructor ? '\\bnew\\s+(?:[\\w$.]+\\.)?' : '\\b'}${className}\\s*\\(`, 'g');
   let match;
   while ((match = pattern.exec(code)) != null) {
     const open = match.index + match[0].lastIndexOf('(');
@@ -663,3 +669,36 @@ function javaBoolean(argument) {
 }
 
 if (isMain(import.meta.url)) await cli({ name, run });
+
+// Q-415：仅一次性引导对象使用专用结构；不开放其他配置对象或业务权限。
+function checkBootstrapSeed(ctx, seed, errors) {
+  if (!seed.bootstrap) return;
+  const { file, data } = seed.bootstrap;
+  const schemaFile = `${SCHEMA_DIR}/initial-administrator.schema.json`;
+  if (!ctx.exists(schemaFile)) {
+    errors.push(err(file, 0, `引导种子缺少专用 JSON Schema（${schemaFile}）`));
+    return;
+  }
+  for (const message of validate(JSON.parse(ctx.read(schemaFile)), data)) errors.push(err(file, 0, message));
+  const declared = new Set();
+  for (const module of ['iam', 'authz', 'config', 'ops']) {
+    const descriptor = `${'server/src/main/java/com/plant/eam'}/${module}/${module[0].toUpperCase()}${module.slice(1)}ModuleDescriptor.java`;
+    if (!ctx.exists(descriptor)) continue;
+    const source = ctx.read(descriptor);
+    for (const call of javaCalls(source, 'ModulePermissionDef')) {
+      if (javaString(call.args[1]) === module && javaString(call.args[0])) declared.add(javaString(call.args[0]));
+    }
+    // 当前 config/ops 描述符通过固定 permission(code,name) 工厂声明权限。
+    if (javaCalls(source, 'ModulePermissionDef').some(call => call.args[0]?.trim() === 'code' && javaString(call.args[1]) === module)) {
+      for (const call of javaCalls(source, 'permission', false)) {
+        if (javaString(call.args[0])) declared.add(javaString(call.args[0]));
+      }
+    }
+  }
+  const seen = new Set();
+  for (const code of Array.isArray(data?.permissions) ? data.permissions : []) {
+    if (seen.has(code)) errors.push(err(file, 0, `引导权限 ${code} 重复`));
+    seen.add(code);
+    if (!declared.has(code)) errors.push(err(file, 0, `引导权限 ${code} 未由允许的实际模块声明`));
+  }
+}

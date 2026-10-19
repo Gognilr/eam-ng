@@ -2,6 +2,7 @@ package com.plant.eam.iam.config;
 
 import com.plant.eam.common.CommonErrors;
 import com.plant.eam.common.security.AuthorityProvider;
+import com.plant.eam.common.security.LocalHealthProbeAccess;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.iam.app.IamAuthenticationProvider;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -96,6 +97,13 @@ public class IamSecurityConfiguration {
                         authorize -> {
                             authorize.requestMatchers("/api/v1/iam/auth/login").permitAll();
                             authorize.requestMatchers("/api/v1/iam/auth/csrf").permitAll();
+                            authorize
+                                    .requestMatchers(LocalHealthProbeAccess.PATH)
+                                    .access(
+                                            (authentication, context) ->
+                                                    new AuthorizationDecision(
+                                                            LocalHealthProbeAccess.allows(
+                                                                    context.getRequest())));
                             authorize.requestMatchers("/api/v1/integration/inbound/**").permitAll();
                             authorize.requestMatchers("/mapi/v1/iam/devices/enroll").permitAll();
                             if (environment.acceptsProfiles(Profiles.of("dev", "test"))) {

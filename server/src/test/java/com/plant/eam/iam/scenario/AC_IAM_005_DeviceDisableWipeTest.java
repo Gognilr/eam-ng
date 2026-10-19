@@ -14,12 +14,14 @@ import com.plant.eam.iam.app.TerminalAdministrationService.RegisterDevice;
 import com.plant.eam.iam.app.TerminalAdministrationService.VersionCommand;
 import com.plant.eam.iam.app.TerminalCertificateService;
 import com.plant.eam.iam.app.TerminalCertificateService.EnrollmentRequest;
+import com.plant.eam.iam.app.TerminalCertificateService.EnrollmentResponse;
 import com.plant.eam.iam.app.TerminalCertificateService.ImportActiveCa;
-import com.plant.eam.iam.app.TerminalCertificateService.RenewalRequest;
 import com.plant.eam.iam.domain.IamErrors;
 import com.plant.eam.iam.security.TerminalContext;
 import com.plant.eam.iam.support.TerminalCertificateFixtures;
 import com.plant.eam.iam.support.TerminalCertificateFixtures.Authority;
+import com.plant.eam.iam.web.MobileAuthController;
+import com.plant.eam.iam.web.MobileDeviceController;
 import com.plant.eam.support.DemoIntegrationTest;
 import com.plant.eam.support.PostgresTestSupport;
 import java.time.Clock;
@@ -39,9 +41,14 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
 
 @DemoIntegrationTest
-@TestPropertySource(properties = "eam.security.trusted-proxies=127.0.0.1")
+@TestPropertySource(
+        properties = {
+            "eam.security.trusted-proxies=127.0.0.1",
+            "eam.security.enrollment-proxies=127.0.0.1"
+        })
 @DisplayName("AC-IAM-005 终端停用、待清除和清除确认")
 class AC_IAM_005_DeviceDisableWipeTest extends PostgresTestSupport {
 
@@ -61,6 +68,8 @@ class AC_IAM_005_DeviceDisableWipeTest extends PostgresTestSupport {
     @Autowired private Clock clock;
 
     @Autowired private MockMvc mockMvc;
+
+    @Autowired private ObjectMapper objectMapper;
 
     @DynamicPropertySource
     static void certificateProperties(DynamicPropertyRegistry registry) {
@@ -115,17 +124,12 @@ class AC_IAM_005_DeviceDisableWipeTest extends PostgresTestSupport {
         String rawCode =
                 enrollmentCode.payload().substring(enrollmentCode.payload().lastIndexOf(':') + 1);
 
-        var enrollmentKey = TerminalCertificateFixtures.keyPair();
-        var issued =
-                certificates.enroll(
-                        new EnrollmentRequest(
-                                rawCode,
-                                TerminalCertificateFixtures.csr(enrollmentKey),
-                                "test-model",
-                                "15",
-                                true));
+        var issued = enrollThroughApi(rawCode);
 
         assertThat(issued.deviceNo()).isEqualTo(device.deviceNo());
+        assertThat(issued.deviceKind()).isEqualTo(device.deviceKind());
+        assertThat(issued.mode()).isEqualTo(device.mode());
+        assertThat(issued.renewAt()).isEqualTo(issued.notAfter().minusDays(30));
         assertThat(
                         TerminalCertificateFixtures.certificate(issued.certificatePem())
                                 .getSubjectX500Principal()
@@ -187,35 +191,19 @@ class AC_IAM_005_DeviceDisableWipeTest extends PostgresTestSupport {
                 .isEqualTo(409);
         assertThat(trustResult.getResponse().getContentAsString())
                 .contains(IamErrors.DEVICE_STATE_CONFLICT.code());
+        authenticate(admin);
 
         jdbc.update(
                 "update sys.iam_device_cert set not_after = ? where device_id = ? and fingerprint = ? and status = 'VALID'",
                 OffsetDateTime.now(clock).plusDays(1),
                 device.id(),
                 issued.fingerprint());
-        var terminal =
-                new TerminalContext(
-                        device.id(),
-                        device.deviceNo(),
-                        device.deviceKind(),
-                        device.mode(),
-                        device.ownerOrgId(),
-                        device.ownerUserId(),
-                        "ACTIVE",
-                        issued.fingerprint());
-        var authentication =
-                UsernamePasswordAuthenticationToken.authenticated(
-                        currentPrincipal(admin), null, currentPrincipal(admin).getAuthorities());
-        authentication.setDetails(terminal);
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-
-        var renewed =
-                certificates.renew(
-                        new RenewalRequest(
-                                TerminalCertificateFixtures.csr(
-                                        TerminalCertificateFixtures.keyPair())));
+        var renewed = renewThroughApi(issued.fingerprint());
 
         assertThat(renewed.deviceNo()).isEqualTo(device.deviceNo());
+        assertThat(renewed.deviceKind()).isEqualTo(device.deviceKind());
+        assertThat(renewed.mode()).isEqualTo(device.mode());
+        assertThat(renewed.renewAt()).isEqualTo(renewed.notAfter().minusDays(30));
         assertThat(
                         jdbc.queryForObject(
                                 "select count(*) from sys.iam_device_cert where device_id = ? and status = 'VALID'",
@@ -229,6 +217,22 @@ class AC_IAM_005_DeviceDisableWipeTest extends PostgresTestSupport {
                                 device.id(),
                                 issued.fingerprint()))
                 .isEqualTo("SUPERSEDED");
+
+        var terminal =
+                new TerminalContext(
+                        device.id(),
+                        device.deviceNo(),
+                        device.deviceKind(),
+                        device.mode(),
+                        device.ownerOrgId(),
+                        device.ownerUserId(),
+                        "ACTIVE",
+                        renewed.fingerprint());
+        var authentication =
+                UsernamePasswordAuthenticationToken.authenticated(
+                        currentPrincipal(admin), null, currentPrincipal(admin).getAuthorities());
+        authentication.setDetails(terminal);
+        SecurityContextHolder.getContext().setAuthentication(authentication);
 
         terminals.disable(device.id(), new VersionCommand(3));
         assertThat(
@@ -272,6 +276,195 @@ class AC_IAM_005_DeviceDisableWipeTest extends PostgresTestSupport {
                                 Integer.class,
                                 device.id()))
                 .isEqualTo(7);
+    }
+
+    @Test
+    @DisplayName("个人终端注册、密码登录与续期返回登记类型模式和服务器策略")
+    void personalEnrollmentAndRenewalReturnCurrentServerPolicy() throws Exception {
+        AdminAccount admin = createAdmin();
+        authenticate(admin);
+        certificates.installActiveCa(
+                new ImportActiveCa(
+                        "metadata ephemeral CA",
+                        TEST_CA.intermediateCertificatePem(),
+                        TEST_CA.rootCertificatePem(),
+                        TEST_CA.intermediatePrivateKeyPem(),
+                        ADMIN_PASSWORD));
+        DeviceView device =
+                terminals.register(
+                        new RegisterDevice(
+                                "TERM-METADATA-"
+                                        + UUID.randomUUID()
+                                                .toString()
+                                                .substring(0, 8)
+                                                .toUpperCase(java.util.Locale.ROOT),
+                                "metadata test phone",
+                                "PHONE",
+                                "PERSONAL",
+                                null,
+                                admin.userId(),
+                                "test-model",
+                                "15",
+                                true,
+                                "ephemeral integration fixture"));
+        var enrollmentCode =
+                terminals.issueEnrollmentCode(
+                        device.id(), new IssueEnrollmentCode(device.version()));
+        String rawCode =
+                enrollmentCode.payload().substring(enrollmentCode.payload().lastIndexOf(':') + 1);
+        String prior =
+                jdbc.queryForObject(
+                        "select value from sys.cfg_param where code = ?",
+                        String.class,
+                        "iam.device.cert-renew-before-days");
+        try {
+            jdbc.update(
+                    "update sys.cfg_param set value = ? where code = ?",
+                    "7",
+                    "iam.device.cert-renew-before-days");
+            var issued = enrollThroughApi(rawCode);
+            assertThat(issued.deviceKind()).isEqualTo("PHONE");
+            assertThat(issued.mode()).isEqualTo("PERSONAL");
+            assertThat(issued.renewAt()).isEqualTo(issued.notAfter().minusDays(7));
+            var loggedIn = passwordLoginThroughApi(issued.fingerprint(), admin.username());
+            assertThat(loggedIn.userId()).isEqualTo(admin.userId());
+            assertThat(loggedIn.loginType()).isEqualTo("PASSWORD");
+            assertThat(loggedIn.sharedSessionIdleSeconds()).isNull();
+            var refreshed = refreshThroughApi(issued.fingerprint(), loggedIn.refreshToken());
+            assertThat(refreshed.userId()).isEqualTo(admin.userId());
+            assertThat(refreshed.loginType()).isEqualTo("PASSWORD");
+            assertThat(refreshed.sharedSessionIdleSeconds()).isNull();
+            jdbc.update(
+                    "update sys.iam_device_cert set not_after = ? where device_id = ? and fingerprint = ? and status = 'VALID'",
+                    OffsetDateTime.now(clock).plusDays(1),
+                    device.id(),
+                    issued.fingerprint());
+            jdbc.update(
+                    "update sys.cfg_param set value = ? where code = ?",
+                    "15",
+                    "iam.device.cert-renew-before-days");
+            var renewed = renewThroughApi(issued.fingerprint());
+            assertThat(renewed.deviceKind()).isEqualTo("PHONE");
+            assertThat(renewed.mode()).isEqualTo("PERSONAL");
+            assertThat(renewed.renewAt()).isEqualTo(renewed.notAfter().minusDays(15));
+            assertThat(
+                            jdbc.queryForObject(
+                                    "select status from sys.iam_device_cert where device_id = ? and fingerprint = ?",
+                                    String.class,
+                                    device.id(),
+                                    issued.fingerprint()))
+                    .isEqualTo("SUPERSEDED");
+            assertThat(
+                            jdbc.queryForObject(
+                                    "select count(*) from sys.iam_device_cert where device_id = ? and status = 'VALID'",
+                                    Integer.class,
+                                    device.id()))
+                    .isEqualTo(1);
+        } finally {
+            jdbc.update(
+                    "update sys.cfg_param set value = ? where code = ?",
+                    prior,
+                    "iam.device.cert-renew-before-days");
+        }
+    }
+
+    private EnrollmentResponse enrollThroughApi(String rawCode) throws Exception {
+        String requestBody =
+                objectMapper.writeValueAsString(
+                        new MobileDeviceController.EnrollRequest(
+                                rawCode,
+                                TerminalCertificateFixtures.csr(
+                                        TerminalCertificateFixtures.keyPair()),
+                                "test-model",
+                                "15",
+                                true));
+        var previousContext = SecurityContextHolder.getContext();
+        try {
+            var result =
+                    mockMvc.perform(
+                                    post("/mapi/v1/iam/devices/enroll")
+                                            .with(
+                                                    request -> {
+                                                        request.setRemoteAddr("127.0.0.1");
+                                                        return request;
+                                                    })
+                                            .contentType(MediaType.APPLICATION_JSON)
+                                            .content(requestBody))
+                            .andReturn();
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            return objectMapper.readValue(
+                    result.getResponse().getContentAsByteArray(), EnrollmentResponse.class);
+        } finally {
+            SecurityContextHolder.setContext(previousContext);
+        }
+    }
+
+    private EnrollmentResponse renewThroughApi(String fingerprint) throws Exception {
+        String requestBody =
+                objectMapper.writeValueAsString(
+                        new MobileDeviceController.RenewRequest(
+                                TerminalCertificateFixtures.csr(
+                                        TerminalCertificateFixtures.keyPair())));
+        var previousContext = SecurityContextHolder.getContext();
+        try {
+            var result =
+                    mockMvc.perform(
+                                    post("/mapi/v1/iam/devices/renew")
+                                            .with(
+                                                    request -> {
+                                                        request.setRemoteAddr("127.0.0.1");
+                                                        return request;
+                                                    })
+                                            .header("X-Client-Cert-Fingerprint", fingerprint)
+                                            .contentType(MediaType.APPLICATION_JSON)
+                                            .content(requestBody))
+                            .andReturn();
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            return objectMapper.readValue(
+                    result.getResponse().getContentAsByteArray(), EnrollmentResponse.class);
+        } finally {
+            SecurityContextHolder.setContext(previousContext);
+        }
+    }
+
+    private MobileAuthController.TokenResponse passwordLoginThroughApi(
+            String fingerprint, String username) throws Exception {
+        String requestBody =
+                objectMapper.writeValueAsString(
+                        new MobileAuthController.PasswordLoginRequest(username, ADMIN_PASSWORD));
+        return mobileTokenThroughApi("/mapi/v1/iam/auth/login", fingerprint, requestBody);
+    }
+
+    private MobileAuthController.TokenResponse refreshThroughApi(
+            String fingerprint, String refreshToken) throws Exception {
+        String requestBody =
+                objectMapper.writeValueAsString(
+                        new MobileAuthController.RefreshRequest(refreshToken));
+        return mobileTokenThroughApi("/mapi/v1/iam/auth/refresh", fingerprint, requestBody);
+    }
+
+    private MobileAuthController.TokenResponse mobileTokenThroughApi(
+            String path, String fingerprint, String requestBody) throws Exception {
+        var previousContext = SecurityContextHolder.getContext();
+        try {
+            var result =
+                    mockMvc.perform(
+                                    post(path)
+                                            .with(
+                                                    request -> {
+                                                        request.setRemoteAddr("127.0.0.1");
+                                                        return request;
+                                                    })
+                                            .header("X-Client-Cert-Fingerprint", fingerprint)
+                                            .contentType(MediaType.APPLICATION_JSON)
+                                            .content(requestBody))
+                            .andReturn();
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            byte[] responseBody = result.getResponse().getContentAsByteArray();
+            return objectMapper.readValue(responseBody, MobileAuthController.TokenResponse.class);
+        } finally {
+            SecurityContextHolder.setContext(previousContext);
+        }
     }
 
     private AdminAccount createAdmin() {

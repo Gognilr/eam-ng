@@ -1,0 +1,75 @@
+# Q-384：仅独立主机监测；固定tokens须经受信生成器完整替换，禁止直接启动样例。
+{
+    admin off
+    auto_https off
+    ocsp_stapling off
+    persist_config off
+    log default {
+        output discard
+    }
+    log eam_host_monitor_errors {
+        include http.log.error
+        output file @@ERROR_LOG@@ {
+            roll_size 10MiB
+            roll_interval 24h
+            roll_keep -1
+            roll_keep_for 4320h
+        }
+        format filter {
+            wrap json {
+                message_key ""
+                stacktrace_key ""
+            }
+            request delete
+            resp_headers delete
+            user_id delete
+            error delete
+            write_error delete
+            err_trace delete
+            err_id delete
+        }
+    }
+}
+
+https://@@LISTEN_AUTHORITY@@ {
+    bind @@BIND_ADDRESS@@
+    tls @@CERTIFICATE@@ @@PRIVATE_KEY@@ {
+        protocols tls1.2 tls1.3
+        client_auth {
+            mode require_and_verify
+            trust_pool file @@CLIENT_CA@@
+        }
+    }
+    route {
+        @current {
+            method GET
+            path /_eam/host-monitor/current.json
+            expression `{http.request.orig_uri} == "/_eam/host-monitor/current.json" && {http.request.tls.client.fingerprint} == "@@CLIENT_PIN@@"`
+        }
+        handle @current {
+            request_header -Range
+            request_header -If-Range
+            request_header -If-None-Match
+            request_header -If-Modified-Since
+            request_header -If-Match
+            request_header -If-Unmodified-Since
+            header {
+                Cache-Control "no-store, no-cache, max-age=0"
+                Pragma "no-cache"
+                X-Content-Type-Options "nosniff"
+                Content-Type "application/json"
+            }
+            rewrite * /current.json
+            file_server {
+                root @@STATUS_DIRECTORY@@
+                disable_canonical_uris
+            }
+        }
+        handle {
+            respond "Not Found" 404
+        }
+    }
+    handle_errors {
+        respond "Not Found" 404
+    }
+}

@@ -8,13 +8,35 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class ProblemDetailsAdvice {
+
+    // Q-441：保留严格JSON解析，不回显请求正文或底层异常。
+    // Q-447：字段校验同样返回400，不回显拒绝值或异常内容。
+    @ExceptionHandler({
+        HttpMessageNotReadableException.class,
+        MethodArgumentNotValidException.class,
+        MissingServletRequestParameterException.class,
+        MethodArgumentTypeMismatchException.class
+    })
+    ProblemDetail handleUnreadableRequest(Exception exception) {
+        ProblemDetail detail =
+                ProblemDetail.forStatusAndDetail(
+                        CommonErrors.BAD_REQUEST.status(), CommonErrors.BAD_REQUEST.message());
+        detail.setTitle(CommonErrors.BAD_REQUEST.message());
+        detail.setProperty("code", CommonErrors.BAD_REQUEST.code());
+        detail.setProperty("traceId", UUID.randomUUID().toString());
+        return detail;
+    }
 
     @ExceptionHandler(BizException.class)
     ProblemDetail handle(BizException exception) {

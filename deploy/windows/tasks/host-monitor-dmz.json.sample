@@ -1,0 +1,15 @@
+﻿{
+  "schemaVersion": 1,
+  "job": "HOST_MONITOR",
+  "account": "<信息中心预建的该主机独立监测账号>",
+  "expectedIdentitySid": "<该监测账号经Windows登录验证的实际SID>",
+  "parameters": {
+    "InstallRoot": "C:\\EAM",
+    "HostRole": "DMZ",
+    "ExpectedReaderIdentitySid": "<信息中心预建的独立只读分发账号实际SID>",
+    "PeerAddress": "",
+    "TimeWarnSeconds": "1",
+    "TimeMaxAgeSeconds": 10,
+    "DiskWarnPercent": 80
+  }
+}
