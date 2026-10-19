@@ -6,6 +6,6 @@
     "whitelist": []
   },
   "acCoverage": {
-    "enforcedPrefixes": []
+    "enforcedPrefixes": ["DEMO"]
   }
 }

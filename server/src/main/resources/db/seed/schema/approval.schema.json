@@ -1,0 +1,89 @@
+{
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["code", "name", "content"],
+    "properties": {
+      "code": { "type": "string", "minLength": 1 },
+      "name": { "type": "string", "minLength": 1 },
+      "content": { "$ref": "#/$defs/approvalFlow" }
+    }
+  },
+  "$defs": {
+    "approvalFlow": {
+      "type": "object",
+      "required": ["flowCode", "name", "docType", "gateCode", "entryNodeCode", "nodes"],
+      "properties": {
+        "flowCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,63}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "docType": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,39}$" },
+        "gateCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,31}$" },
+        "entryNodeCode": { "type": "string", "minLength": 1 },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/node" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "node": {
+      "type": "object",
+      "required": [
+        "nodeCode", "nodeName", "approvers", "fallback", "multiMode", "excludeApplicant",
+        "allowAddSign", "allowTransfer", "returnTargets", "signatureRequired", "cc", "transitions"
+      ],
+      "properties": {
+        "nodeCode": { "type": "string", "minLength": 1 },
+        "nodeName": { "type": "string", "minLength": 1 },
+        "approvers": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/approverStrategy" } },
+        "fallback": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/approverStrategy" } },
+        "multiMode": { "type": "string", "enum": ["SEQUENTIAL", "ALL", "ANY"] },
+        "excludeApplicant": { "type": "boolean" },
+        "allowAddSign": { "type": "boolean" },
+        "allowTransfer": { "type": "boolean" },
+        "returnTargets": { "type": "string", "const": "ANY_PREVIOUS" },
+        "timeoutMinutes": { "type": "integer", "minimum": 1 },
+        "signatureRequired": { "type": "boolean" },
+        "cc": { "type": "array", "items": { "$ref": "#/$defs/approverStrategy" } },
+        "transitions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/transition" } }
+      },
+      "additionalProperties": false
+    },
+    "approverStrategy": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["TERRITORY_DUTY", "SPECIALTY_ENGINEER", "QUALIFICATION", "ORG_LEVEL", "ORG_DUTY", "SUPERVISOR", "FIELD", "USERS"]
+        },
+        "orgField": { "type": "string", "minLength": 1 },
+        "orgType": { "type": "string", "minLength": 1 },
+        "dutyCode": { "type": "string", "minLength": 1 },
+        "specialtyField": { "type": "string", "minLength": 1 },
+        "orgTag": { "type": "string", "minLength": 1 },
+        "qualType": { "type": "string", "minLength": 1 },
+        "locationField": { "type": "string", "minLength": 1 },
+        "levelsUp": { "type": "integer", "minimum": 0 },
+        "minDutyRank": { "type": "integer", "minimum": 0 },
+        "orgId": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" },
+        "field": { "type": "string", "minLength": 1 },
+        "userIds": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "transition": {
+      "type": "object",
+      "required": ["nextNodeCode", "condition"],
+      "properties": {
+        "nextNodeCode": { "type": "string", "minLength": 1 },
+        "condition": { "type": "object" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

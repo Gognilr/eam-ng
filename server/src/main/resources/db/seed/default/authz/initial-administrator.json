@@ -1,0 +1,11 @@
+{
+  "roleCode": "SYS_ADMIN",
+  "permissions": [
+    "sys:user:edit", "sys:role:edit", "sys:dict:edit",
+    "sys:config:view", "sys:config:edit", "sys:form:edit",
+    "sys:package:export", "sys:package:import",
+    "ops:health:view", "ops:backup:view", "ops:usage:view",
+    "ops:feedback:handle", "ops:device:manage",
+    "ops:maintenance:manage", "ops:maintenance:min-app-version", "ops:migration:view"
+  ]
+}

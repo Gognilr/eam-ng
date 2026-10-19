@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "required": ["roleCode", "permissions"],
+  "additionalProperties": false,
+  "properties": {
+    "roleCode": {"const": "SYS_ADMIN"},
+    "permissions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "pattern": "^[a-z]+:[a-z-]+:[a-z-]+$"}
+    }
+  }
+}

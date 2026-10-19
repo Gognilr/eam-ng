@@ -13,6 +13,8 @@
 | Maven（Wrapper） | 3.9.15 | Maven Central `org/apache/maven/apache-maven` | spike 1 后锁定 |
 | Maven Wrapper | 3.3.4 | Maven Central `org/apache/maven/wrapper/maven-wrapper` | spike 1 后锁定 |
 | PostgreSQL | 18（生产用 Windows 安装包；测试用 Zonky 二进制 18.6.0；开发可用 `postgres:18` 容器） | Maven Central `io/zonky/test/postgres/embedded-postgres-binaries-*`；Docker Hub `library/postgres:18` | spike 1 后锁定 |
+| Caddy | 2.11.6 | [官方 Windows 发布页](https://github.com/caddyserver/caddy/releases/tag/v2.11.6) | Apache-2.0；Windows amd64 ZIP 18,451,523 字节；官方 Release API SHA-256 07429393375227eb669e449764c5245eaac8fc69fc68b2f867717af794cc1153；高于 GHSA-6365-7ppr-5r92 修复版本 2.11.5；仍按 Q-245 禁止未经批准的 forward_auth 路由方案 |
+| WinSW | 2.12.0 | [官方发布页](https://github.com/winsw/winsw/releases/tag/v2.12.0) | 最新稳定 2.x；3.x 仍为预发布；MIT |
 | Node.js | 24 LTS（本机 24.14.1） | nodejs.org | spike 1 后锁定 |
 | pnpm | 10.34.5 | npm `pnpm` | spike 1 后锁定 |
 
@@ -23,12 +25,13 @@
 | Spring Boot | `org.springframework.boot:spring-boot-dependencies` | 4.1.1 | spike 1 后锁定 |
 | Spring Modulith | `org.springframework.modulith:spring-modulith-bom` | 2.1.1 | spike 1 后锁定 |
 | Spring Security、Spring Session JDBC | 由 Boot 管理 | （Spring Session 4.1.1） | spike 1 后锁定 |
+| Spring WebSocket、Messaging | 由 Boot 管理 | Spring Boot 4.1.1 管理 | WP-1.11 App 通知 WebSocket |
 | MyBatis-Plus | `com.baomidou:mybatis-plus-spring-boot4-starter` | 3.5.17 | spike 1 后锁定 |
 | Flyway | 由 Boot 管理 | （12.4.0） | spike 1 后锁定 |
 | PostgreSQL JDBC | 由 Boot 管理 | （42.7.13） | spike 1 后锁定 |
 | Warm-Flow | `org.dromara.warm:warm-flow-mybatis-plus-sb4-starter` | 1.8.9（该版本按 Boot 4.0.2、MyBatis-Plus 3.5.12 构建，与 Boot 4.1 的兼容性由 spike 2 验证） | spike 2 后锁定 |
 | Warm-Flow JSON 插件 | `org.dromara.warm:warm-flow-plugin-json-jackson3` | 1.8.9 | spike 2 后锁定 |
-| db-scheduler | `com.github.kagkarlsson:db-scheduler-spring-boot-starter` | 16.12.0 | spike 1 后锁定 |
+| db-scheduler | `com.github.kagkarlsson:db-scheduler-spring-boot-4-starter` | 16.12.0 | 项目负责人 2026-09-27 决定采用官方 Boot 4 starter；spike 1 已通过 |
 | Caffeine | 由 Boot 管理 | （3.2.4） | spike 1 后锁定 |
 | Resilience4j | `io.github.resilience4j:resilience4j-spring-boot4` | 2.4.0 | spike 1 后锁定 |
 | springdoc-openapi | `org.springdoc:springdoc-openapi-starter-webmvc-ui` | 3.1.1 | spike 1 后锁定 |
@@ -36,13 +39,14 @@
 | uuid-creator | `com.github.f4b6a3:uuid-creator` | 6.1.1 | spike 1 后锁定 |
 | Apache POI | `org.apache.poi:poi-ooxml` | 5.5.1 | spike 1 后锁定 |
 | poi-tl | `com.deepoove:poi-tl` | 1.12.2 | spike 1 后锁定 |
-| Handlebars.java | `com.github.jknack:handlebars` | 4.5.5 | spike 1 后锁定 |
+| Handlebars.java | `com.github.jknack:handlebars` | 4.5.5 | spike 1 后锁定；受限变量及 Java 白名单函数；Q-205 排除 Nashorn 脚本引擎 |
+| jsoup | `org.jsoup:jsoup` | 1.22.2 | MIT；本机已缓存；WP-1.14 打印 HTML 结构白名单 |
 | Playwright for Java | `com.microsoft.playwright:playwright` | 1.63.0 | spike 8 后锁定 |
 | ZXing | `com.google.zxing:core` | 3.5.4 | spike 1 后锁定 |
 | Apache Tika（core） | `org.apache.tika:tika-core` | 3.3.2（02 第 1.1 节要求 3.x；4.0.0 已发布，不采用） | spike 1 后锁定 |
 | Thumbnailator | `net.coobird:thumbnailator` | 0.4.21 | spike 1 后锁定 |
 | HanLP 便携版 | `com.hankcs:hanlp` | portable-1.8.6 | spike 12 后锁定 |
-| Bouncy Castle | `org.bouncycastle:bcprov-jdk18on`、`bcpkix-jdk18on` | 1.86 | spike 4 后锁定 |
+| Bouncy Castle | `org.bouncycastle:bcprov-jdk18on`、`bcpkix-jdk18on`、`bcutil-jdk18on`（bcpkix 传递依赖） | 1.86 | spike 4 后锁定；Bouncy Castle Licence |
 | Microsoft JDBC Driver for SQL Server | `com.microsoft.sqlserver:mssql-jdbc` | 13.6.0.jre11 | spike 5 后锁定 |
 | JUnit、AssertJ、Mockito | 由 Boot 管理 | （JUnit 6.0.3、AssertJ 3.27.7、Mockito 5.23.0） | spike 1 后锁定 |
 | ArchUnit | `com.tngtech.archunit:archunit-junit5` | 1.5.1 | spike 1 后锁定 |
@@ -103,3 +107,5 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-09-27 | 草稿（WP-0.1），版本逐项查证 |
+| 2026-10-01 | WP-1.18 开始前补齐 08 要求的 Caddy 与 WinSW 稳定版及许可证锁定；当日二进制缓存与 Windows Server 冒烟仍待核验 |
+| 2026-10-02 | 按官方最新稳定发布将 Caddy 更新至 2.11.6；Windows amd64 ZIP 的官方摘要已核验并保存在忽略缓存，WinSW 继续锁定稳定 2.12.0 |

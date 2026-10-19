@@ -1,0 +1,79 @@
+# Q-297：HTTP错误不经默认stderr重复落盘；仅保存脱敏运维元数据。
+{
+	log default {
+		exclude http.log.error
+	}
+	log eam_http_errors {
+		include http.log.error
+		output file C:/EAM/logs/caddy/http-error.log {
+			roll_size 10MiB
+			roll_interval 24h
+			roll_keep -1
+			roll_keep_for 4320h
+		}
+		format filter {
+			wrap json {
+				message_key ""
+				stacktrace_key ""
+			}
+			request delete
+			resp_headers delete
+			user_id delete
+			error delete
+			write_error delete
+			err_trace delete
+			err_id delete
+		}
+	}
+}
+
+# DMZ 入口：所有连接均须通过设备证书认证，只代理移动接口。
+:443 {
+	# 08 第8节 / Q-296：DMZ日志只写本机受控目录，不输出请求/身份/证书材料。
+	log {
+		output file C:/EAM/logs/caddy/access.log {
+			roll_size 10MiB
+			roll_interval 24h
+			roll_keep -1
+			roll_keep_for 4320h
+		}
+		format filter {
+			wrap json
+			request delete
+			resp_headers delete
+			user_id delete
+			error delete
+			err_trace delete
+			err_id delete
+			write_error delete
+		}
+	}
+	tls C:/EAM/certs/server.crt C:/EAM/certs/server.key {
+		client_auth {
+			mode require_and_verify
+			trust_pool file C:/EAM/certs/device-client-ca.pem
+		}
+	}
+
+	route {
+		@local_probe path /internal/*
+		respond @local_probe "Not Found" 404
+		@mapi path /mapi/*
+		handle @mapi {
+			@enroll path /mapi/v1/iam/devices/enroll
+			respond @enroll "Not Found" 404
+
+			request_header -X-Client-Cert-Fingerprint
+			request_header X-Client-Cert-Fingerprint {tls_client_fingerprint}
+			reverse_proxy https://{$EAM_PRODUCTION_SERVER} {
+				transport http {
+					tls_trust_pool file C:/EAM/certs/server-ca.pem
+				}
+			}
+		}
+
+		handle {
+			respond "Not Found" 404
+		}
+	}
+}

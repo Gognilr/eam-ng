@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "job": "PREPARE_ROLLBACK",
+  "account": "<信息中心预建的独立恢复任务账号>",
+  "expectedIdentitySid": "<该账号经 Windows 登录验证的实际 SID>",
+  "releaseCatalogRoot": "E:\\EAM-Releases",
+  "requestPath": "E:\\EAM-Restore-Control\\request.json",
+  "resultPath": "E:\\EAM-Restore-Control\\result.json",
+  "parameters": {
+    "BackupArchiveRoot": "E:\\Backup",
+    "RestoreRoot": "E:\\EAM-IsolatedRestore",
+    "Port": 55433,
+    "StagingDirectory": "E:\\EAM-Restore-Staging",
+    "PgCombineBackupPath": "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_combinebackup.exe",
+    "PgVerifyBackupPath": "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_verifybackup.exe",
+    "PgCtlPath": "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_ctl.exe",
+    "PsqlPath": "C:\\Program Files\\PostgreSQL\\18\\bin\\psql.exe",
+    "RestorePgpassPath": "C:\\EAM-Secrets\\restore.pgpass",
+    "StatusDirectory": "C:\\EAM\\ops-status",
+    "TargetId": "prepare-rollback"
+  }
+}

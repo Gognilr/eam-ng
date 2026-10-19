@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "job": "DB_NAS",
+  "account": "<信息中心预建的 NAS 同步账号，必须与清理账号分离>",
+  "expectedIdentitySid": "<该账号经 Windows 登录验证的实际 SID>",
+  "parameters": {
+    "BackupArchiveRoot": "E:\\Backup",
+    "NasRoot": "\\\\<厂内 NAS 主机>\\<获准备份共享>\\database",
+    "RobocopyPath": "C:\\Windows\\System32\\robocopy.exe",
+    "StatusDirectory": "C:\\EAM\\ops-status",
+    "TargetId": "database-nas-sync"
+  }
+}

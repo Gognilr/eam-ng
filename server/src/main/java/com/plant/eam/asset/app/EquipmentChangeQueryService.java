@@ -1,0 +1,153 @@
+package com.plant.eam.asset.app;
+
+import com.plant.eam.asset.api.*;
+import com.plant.eam.authz.api.*;
+import com.plant.eam.common.*;
+import com.plant.eam.common.api.BizException;
+import com.plant.eam.common.security.*;
+import java.time.*;
+import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@Service
+@NoDataScope(reason = "Q-566：固定绑定申请id，可信主体/change查看权限/唯一申请拥有方/实时READ及原三维快照完整申请首尾复核")
+public class EquipmentChangeQueryService implements EquipmentChangeQueryApi {
+    private final JdbcTemplate jdbc;
+    private final PermissionApi permissions;
+    private final UserScopeApi scopes;
+    private final List<DocScopeApi> owners;
+    private final ObjectMapper mapper;
+
+    public EquipmentChangeQueryService(
+            JdbcTemplate jdbc,
+            PermissionApi permissions,
+            UserScopeApi scopes,
+            List<DocScopeApi> owners,
+            ObjectMapper mapper) {
+        this.jdbc = jdbc;
+        this.permissions = permissions;
+        this.scopes = scopes;
+        this.owners = List.copyOf(owners);
+        this.mapper = mapper;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public EquipmentChangeRef get(UUID changeId) {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        identity(auth);
+        var parent = require(auth, changeId);
+        var before = application(changeId);
+        if (!parent.equals(require(auth, changeId)) || !before.equals(application(changeId)))
+            throw missing();
+        if (!parent.equals(require(auth, changeId))) throw missing();
+        return before;
+    }
+
+    private JsonNode require(Authentication expected, UUID id) {
+        UUID actor = identity(expected);
+        permission(actor);
+        if (id == null) throw missing();
+        var ownership =
+                owners.stream().filter(owner -> "EQUIP_CHANGE".equals(owner.docType())).toList();
+        if (ownership.size() != 1) throw denied();
+        var before = scopes.scopeOf(actor, "EQUIP_CHANGE", false);
+        var document = ownership.getFirst().scopeOf(id).orElseThrow(this::missing);
+        var after = scopes.scopeOf(actor, "EQUIP_CHANGE", false);
+        for (var scope : Arrays.asList(before, after)) {
+            if (scope == null
+                    || !actor.equals(scope.userId())
+                    || !"EQUIP_CHANGE".equals(scope.docType())) throw denied();
+            if (!scope.includesDocument(id, document, false)) throw missing();
+        }
+        var parent =
+                jdbc.query(
+                        "select to_jsonb(e) from asset.equipment_change e where id=?",
+                        (rs, n) -> mapper.readTree(rs.getString(1)),
+                        id);
+        if (parent.size() != 1) throw missing();
+        var row = parent.getFirst();
+        var actual =
+                new DocumentScope(
+                        Set.of(UUID.fromString(row.path("owner_org_id").asString())),
+                        row.path("specialty_code").asString(),
+                        row.path("domain_code").asString(),
+                        true,
+                        true,
+                        true);
+        if (!actual.equals(document)) throw missing();
+        permission(actor);
+        identity(expected);
+        return parent.getFirst();
+    }
+
+    private EquipmentChangeRef application(UUID id) {
+        var result =
+                jdbc.query(
+                        "select * from asset.equipment_change where id=?",
+                        (rs, n) ->
+                                new EquipmentChangeRef(
+                                        rs.getObject("id", UUID.class),
+                                        rs.getObject("created_at", OffsetDateTime.class),
+                                        rs.getObject("created_by", UUID.class),
+                                        rs.getObject("updated_at", OffsetDateTime.class),
+                                        rs.getObject("updated_by", UUID.class),
+                                        rs.getInt("version"),
+                                        rs.getString("doc_no"),
+                                        rs.getString("status"),
+                                        rs.getString("change_type"),
+                                        rs.getObject("equipment_id", UUID.class),
+                                        rs.getString("equipment_code"),
+                                        rs.getString("equipment_name"),
+                                        rs.getObject("from_location_id", UUID.class),
+                                        rs.getObject("to_location_id", UUID.class),
+                                        rs.getObject("from_owner_org_id", UUID.class),
+                                        rs.getObject("to_owner_org_id", UUID.class),
+                                        rs.getObject("owner_org_id", UUID.class),
+                                        rs.getString("specialty_code"),
+                                        rs.getString("domain_code"),
+                                        rs.getString("status_before"),
+                                        rs.getString("status_after"),
+                                        rs.getString("reason"),
+                                        rs.getObject("planned_at", LocalDate.class),
+                                        rs.getObject("executed_at", OffsetDateTime.class),
+                                        rs.getObject("applicant_id", UUID.class),
+                                        rs.getString("applicant_name"),
+                                        rs.getObject("applicant_org_id", UUID.class),
+                                        rs.getString("rule_versions") == null
+                                                ? null
+                                                : mapper.readTree(rs.getString("rule_versions")),
+                                        rs.getString("source_doc_type"),
+                                        rs.getObject("source_doc_id", UUID.class),
+                                        List.of()),
+                        id);
+        if (result.size() != 1) throw missing();
+        return result.getFirst();
+    }
+
+    private UUID identity(Authentication expected) {
+        if (expected == null
+                || SecurityContextHolder.getContext().getAuthentication() != expected
+                || !expected.isAuthenticated()
+                || !(expected.getPrincipal() instanceof UserPrincipal user)) throw denied();
+        return user.userId();
+    }
+
+    private void permission(UUID actor) {
+        if (!permissions.has(actor, "asset:change:view")) throw denied();
+    }
+
+    private BizException denied() {
+        return new BizException(CommonErrors.ACCESS_DENIED);
+    }
+
+    private BizException missing() {
+        return new BizException(CommonErrors.NOT_FOUND);
+    }
+}

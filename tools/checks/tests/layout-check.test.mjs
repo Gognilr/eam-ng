@@ -93,3 +93,10 @@ test('AGENTS.md 与 CLAUDE.md 不同', () => {
   const r = run(makeRepo({ ...OK, 'CLAUDE.md': 'y' }));
   assert.match(messages(r).join('\n'), /AGENTS\.md 与 CLAUDE\.md 内容不同/);
 });
+
+test('Q-398运维手册仅允许既定README索引及编号章', () => {
+  assert.deepEqual(messages(run(makeRepo({ ...OK, 'docs/运维手册/README.md': '索引' }))), []);
+  const report = run(makeRepo({ ...OK, 'docs/运维手册/notes.md': '未知文档' }));
+  assert.ok(report.errors.length > 0);
+  assert.ok(messages(report).some((message) => message.includes('文件名不符合规范')));
+});

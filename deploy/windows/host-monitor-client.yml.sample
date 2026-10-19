@@ -1,0 +1,45 @@
+# Q-390：仅交付样例，不自动加载。所有__APPROVED_*__须在仓库外按独立批准材料替换。
+# 未替换的ENC占位不是合法密文；不得用本样例证明配置、材料或mTLS联通成功。
+# 复用已安装外部生产配置的eam.security.master-key-file，不复制密钥或明文口令。
+# location必须为受保护本机普通文件file:URI，不使用http/https、系统默认CA或发现。
+spring:
+  ssl:
+    bundle:
+      jks:
+        eam-host-backup:
+          key:
+            alias: '__APPROVED_BACKUP_CLIENT_KEY_ALIAS__'
+            password: 'ENC(v1:__APPROVED_BACKUP_CLIENT_KEY_PASSWORD_CIPHERTEXT__)'
+          keystore:
+            type: PKCS12
+            location: 'file:__APPROVED_BACKUP_CLIENT_KEYSTORE_ABSOLUTE_PATH__'
+            password: 'ENC(v1:__APPROVED_BACKUP_CLIENT_KEYSTORE_PASSWORD_CIPHERTEXT__)'
+          truststore:
+            type: PKCS12
+            location: 'file:__APPROVED_BACKUP_SERVER_CA_TRUSTSTORE_ABSOLUTE_PATH__'
+            password: 'ENC(v1:__APPROVED_BACKUP_SERVER_CA_TRUSTSTORE_PASSWORD_CIPHERTEXT__)'
+        eam-host-dmz:
+          key:
+            alias: '__APPROVED_DMZ_CLIENT_KEY_ALIAS__'
+            password: 'ENC(v1:__APPROVED_DMZ_CLIENT_KEY_PASSWORD_CIPHERTEXT__)'
+          keystore:
+            type: PKCS12
+            location: 'file:__APPROVED_DMZ_CLIENT_KEYSTORE_ABSOLUTE_PATH__'
+            password: 'ENC(v1:__APPROVED_DMZ_CLIENT_KEYSTORE_PASSWORD_CIPHERTEXT__)'
+          truststore:
+            type: PKCS12
+            location: 'file:__APPROVED_DMZ_SERVER_CA_TRUSTSTORE_ABSOLUTE_PATH__'
+            password: 'ENC(v1:__APPROVED_DMZ_SERVER_CA_TRUSTSTORE_PASSWORD_CIPHERTEXT__)'
+eam:
+  deployment:
+    host-monitor:
+      backup:
+        # 仅厂内IPv4私网或IPv6 ULA字面量；固定路径/_eam/host-monitor/current.json，无query。
+        uri: '__APPROVED_BACKUP_PRIVATE_LITERAL_HTTPS_CURRENT_URI__'
+        ssl-bundle: eam-host-backup
+        # 服务器叶DER SHA-256；不是服务器PEM文件SHA或客户端叶SHA。
+        peer-certificate-sha256: '__APPROVED_BACKUP_SERVER_LEAF_DER_SHA256__'
+      dmz:
+        uri: '__APPROVED_DMZ_PRIVATE_LITERAL_HTTPS_CURRENT_URI__'
+        ssl-bundle: eam-host-dmz
+        peer-certificate-sha256: '__APPROVED_DMZ_SERVER_LEAF_DER_SHA256__'

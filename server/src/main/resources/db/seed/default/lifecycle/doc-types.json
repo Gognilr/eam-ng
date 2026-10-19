@@ -1,0 +1,3 @@
+[
+  {"code":"DEMO_REQ","name":"行走骨架示例单据","content":{"moduleCode":"demo","tableName":"demo.demo_request","scopeOrgFields":["owner_org_id"],"attachmentCategoryCodes":["PHOTO"],"specialtyField":null,"domainField":null,"routeTemplate":"/demo/requests/{id}"}}
+]

@@ -1,5 +1,5 @@
 // ac-coverage：验收场景覆盖检查（07 第 3 节）。
-// 扫描模块设计文件中的 AC 编号和测试代码中的 @DisplayName("AC-…")：
+// 扫描模块设计文件中的 AC 编号，以及后端 @DisplayName 和 Web 测试标题：
 // - 已进入开发的模块（config.json 的 acCoverage.enforcedPrefixes）中，没有测试的场景 → 失败；
 // - 测试引用了文档中不存在的场景编号 → 失败；
 // - 其余模块只报告覆盖情况。加 --report 输出每个场景对应的测试。
@@ -11,6 +11,7 @@ const DOC_SCOPE = /^docs\/开发规划\/模块设计\/[^/]+\.md$/;
 const TEST_SCOPE = /^(server\/src\/test\/.+\.java|app\/.+\/src\/test\/.+\.kt|web\/(tests|e2e)\/.+\.ts)$/;
 const AC_ID = /AC-([A-Z]+)-(\d{3})/g;
 const DISPLAY = /@DisplayName\(\s*"(AC-[A-Z]+-\d{3})/g;
+const WEB_SCENARIO = /\b(?:describe|it|test)\s*\(\s*["'](AC-[A-Z]+-\d{3})/g;
 
 export function scan(ctx) {
   const defined = new Map(); // 编号 → 文档位置
@@ -21,7 +22,8 @@ export function scan(ctx) {
   const tested = new Map(); // 编号 → [测试文件位置]
   for (const f of ctx.files().filter((f) => TEST_SCOPE.test(f))) {
     const src = ctx.read(f);
-    for (const m of src.matchAll(DISPLAY)) {
+    const matches = f.startsWith('web/') ? src.matchAll(WEB_SCENARIO) : src.matchAll(DISPLAY);
+    for (const m of matches) {
       const list = tested.get(m[1]) ?? [];
       list.push(`${f}:${lineOf(src, m.index)}`);
       tested.set(m[1], list);

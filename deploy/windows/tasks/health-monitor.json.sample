@@ -1,0 +1,14 @@
+﻿{
+  "schemaVersion": 1,
+  "job": "HEALTH_MONITOR",
+  "account": "<信息中心预建的独立健康任务账号>",
+  "expectedIdentitySid": "<该账号经 Windows 登录验证的实际 SID>",
+  "parameters": {
+    "InstallRoot": "C:\\EAM",
+    "FailureThreshold": 2,
+    "DiskWarnPercent": 80,
+    "MaxObservationGapMinutes": 10,
+    "CheckTimeoutSeconds": 10,
+    "ServiceWaitSeconds": 120
+  }
+}

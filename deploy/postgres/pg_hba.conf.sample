@@ -1,0 +1,8 @@
+# Allow database clients on the local server only.
+# PostgreSQL listens on 127.0.0.1; do not add remote network ranges.
+host all eam_restore_verify_ro 0.0.0.0/0 reject
+host all eam_restore_verify_ro ::/0 reject
+host replication eam_restore_verify_ro 0.0.0.0/0 reject
+host replication eam_restore_verify_ro ::/0 reject
+host all all 127.0.0.1/32 scram-sha-256
+host replication eam_backup 127.0.0.1/32 scram-sha-256

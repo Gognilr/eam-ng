@@ -1,0 +1,32 @@
+# Q-391：实际独立配置需在仓库外批准交付；.sample不导入，缺文件时两来源保持不可用。
+spring:
+  config:
+    import: 'optional:file:///C:/EAM/config/host-monitor-client.yml'
+# 生产配置样例；安装时由管理员在服务器外提供真实口令并加密后生成 application-prod.yml。
+server:
+  address: 127.0.0.1
+  port: 8080
+eam:
+  deployment:
+    dmz-https:
+      enabled: true
+      address: 0.0.0.0
+      port: 8443
+      certificate-file: C:/EAM/certs/server.crt
+      private-key-file: C:/EAM/certs/server.key
+    internal-proxy:
+      certificate-file: C:/EAM/certs/internal-server.crt
+    dmz-proxy:
+      certificate-file: '' # 获准本机公有副本缺失则不可用，不联网读取DMZ主机。
+    ntp-monitor:
+      peer-address: '' # 信息中心批准厂内IPv4后配置；只读监测，不配置系统时钟。
+    host-monitor:
+      # Q-382：默认没有可信来源；专用mTLS bundle/显式key.alias及真实材料由管理员独立配置。
+      backup:
+        uri: ''
+        ssl-bundle: ''
+        peer-certificate-sha256: ''
+      dmz:
+        uri: ''
+        ssl-bundle: ''
+        peer-certificate-sha256: ''

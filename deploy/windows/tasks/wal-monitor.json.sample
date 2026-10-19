@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "job": "WAL_MONITOR",
+  "account": "<信息中心预建的独立低权任务账号>",
+  "expectedIdentitySid": "<该账号经 Windows 登录验证的实际 SID>",
+  "parameters": {
+    "PsqlPath": "C:\\Program Files\\PostgreSQL\\18\\bin\\psql.exe",
+    "PgpassPath": "C:\\EAM-Secrets\\wal-monitor.pgpass",
+    "MaxArchiveAgeMinutes": 15,
+    "StatusDirectory": "C:\\EAM\\ops-status",
+    "TargetId": "local-wal-monitor"
+  }
+}

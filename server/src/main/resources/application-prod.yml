@@ -1,0 +1,16 @@
+# 规格：08 第8节 / Q-295；仅prod使用本机结构化日志，外部生产配置可覆盖。
+# WinSW实际workingdirectory为安装根；不得把日志转发到厂外。
+logging:
+  file:
+    name: logs/eam.log
+  structured:
+    format:
+      file: ecs
+      console: ecs
+  logback:
+    rollingpolicy:
+      file-name-pattern: logs/eam.%d{yyyy-MM-dd}.%i.log.gz
+      max-file-size: 10MB
+      max-history: 180
+      total-size-cap: 0B
+      clean-history-on-start: false

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "job": "FILES",
+  "account": "<信息中心预建的 NAS 同步账号，必须与清理账号分离>",
+  "expectedIdentitySid": "<该账号经 Windows 登录验证的实际 SID>",
+  "parameters": {
+    "OnlineDirectory": "E:\\EAM-Files",
+    "BackupDirectory": "\\\\<厂内 NAS 主机>\\<获准备份共享>\\files",
+    "StatusDirectory": "C:\\EAM\\ops-status",
+    "RobocopyPath": "C:\\Windows\\System32\\robocopy.exe"
+  }
+}

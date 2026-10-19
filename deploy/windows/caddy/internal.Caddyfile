@@ -1,0 +1,96 @@
+# Q-297：HTTP错误不经默认stderr重复落盘；仅保存脱敏运维元数据。
+{
+	log default {
+		exclude http.log.error
+	}
+	log eam_http_errors {
+		include http.log.error
+		output file C:/EAM/logs/caddy/http-error.log {
+			roll_size 10MiB
+			roll_interval 24h
+			roll_keep -1
+			roll_keep_for 4320h
+		}
+		format filter {
+			wrap json {
+				message_key ""
+				stacktrace_key ""
+			}
+			request delete
+			resp_headers delete
+			user_id delete
+			error delete
+			write_error delete
+			err_trace delete
+			err_id delete
+		}
+	}
+}
+
+# 内网入口：设备登记只在本入口免客户端证书。
+:443 {
+	# 08 第8节 / Q-296：本机最小访问记录，不保留请求/身份/证书和响应头。
+	log {
+		output file C:/EAM/logs/caddy/access.log {
+			roll_size 10MiB
+			roll_interval 24h
+			roll_keep -1
+			roll_keep_for 4320h
+		}
+		format filter {
+			wrap json
+			request delete
+			resp_headers delete
+			user_id delete
+			error delete
+			err_trace delete
+			err_id delete
+			write_error delete
+		}
+	}
+	tls C:/EAM/certs/server.crt C:/EAM/certs/server.key {
+		client_auth {
+			mode verify_if_given
+			trust_pool file C:/EAM/certs/device-client-ca.pem
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Content-Security-Policy "default-src 'self'"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	route {
+		@local_probe path /internal/*
+		respond @local_probe "Not Found" 404
+		@enroll path /mapi/v1/iam/devices/enroll
+		handle @enroll {
+			request_header -X-Client-Cert-Fingerprint
+			reverse_proxy 127.0.0.1:8080
+		}
+
+		@mapi path /mapi/*
+		handle @mapi {
+			@verified_certificate expression `{tls_client_certificate_der_base64} != null && {tls_client_certificate_der_base64} != ""`
+			handle @verified_certificate {
+				request_header -X-Client-Cert-Fingerprint
+				request_header X-Client-Cert-Fingerprint {tls_client_fingerprint}
+				reverse_proxy 127.0.0.1:8080
+			}
+			respond "需要经过验证的终端证书" 403
+		}
+
+		@api path /api/* /actuator/health
+		handle @api {
+			reverse_proxy 127.0.0.1:8080
+		}
+
+		handle {
+			root * C:/EAM/app/web
+			file_server
+		}
+	}
+}

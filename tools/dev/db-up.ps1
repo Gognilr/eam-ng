@@ -66,13 +66,35 @@ if ($secret.port -ne $Port) { Write-Host "口令文件中的端口为 $($secret.
 # ---- 容器
 $state = Invoke-Docker @('inspect', '-f', '{{.State.Status}}', $Container) -AllowFail
 if ($LASTEXITCODE -ne 0) {
+    $volumeInspection = Invoke-Docker @('volume', 'inspect', $volume) -AllowFail
+    if ($LASTEXITCODE -eq 0) {
+        $existingVolume = ($volumeInspection | ConvertFrom-Json)[0]
+        if ($existingVolume.Labels.'com.plant.eam.development-database' -ne 'true' -or
+            $existingVolume.Labels.'com.plant.eam.workspace' -ne $repoRoot) {
+            throw '同名数据卷没有本工作树归属标签，拒绝创建容器使用未知数据。'
+        }
+    } else {
+        Invoke-Docker @('volume', 'create', '--label', 'com.plant.eam.development-database=true',
+            '--label', "com.plant.eam.workspace=$repoRoot", $volume) | Out-Null
+    }
     Write-Host "创建容器 $Container（$Image，127.0.0.1:$Port）……"
     Invoke-Docker @('run', '-d', '--name', $Container, '-p', "127.0.0.1:${Port}:5432",
+        '--label', 'com.plant.eam.development-database=true', '--label', "com.plant.eam.workspace=$repoRoot",
         '-e', "POSTGRES_PASSWORD=$($secret.superuser)", '-e', 'POSTGRES_INITDB_ARGS=--encoding=UTF8',
         '-e', 'TZ=Asia/Shanghai', '-v', "${volume}:/var/lib/postgresql", $Image) | Out-Null
-} elseif ($state -ne 'running') {
+} else {
+    $inspection = Invoke-Docker @('inspect', $Container) | ConvertFrom-Json
+    $target = $inspection[0]
+    if ($target.Config.Labels.'com.plant.eam.development-database' -ne 'true' -or
+        $target.Config.Labels.'com.plant.eam.workspace' -ne $repoRoot -or
+        @($target.Mounts | Where-Object { $_.Name -eq $volume -and $_.Destination -eq '/var/lib/postgresql' }).Count -ne 1 -or
+        @($target.HostConfig.PortBindings.'5432/tcp' | Where-Object { $_.HostIp -eq '127.0.0.1' -and $_.HostPort -eq "$Port" }).Count -ne 1) {
+        throw '目标容器的项目标签、工作树、数据卷或监听地址不匹配，拒绝接管。'
+    }
+    if ($state -ne 'running') {
     Write-Host "启动已有容器 $Container……"
     Invoke-Docker @('start', $Container) | Out-Null
+    }
 }
 
 # ---- 等待就绪

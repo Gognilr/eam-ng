@@ -1,0 +1,373 @@
+package com.plant.eam.ops.app;
+
+import com.plant.eam.audit.api.*;
+import com.plant.eam.authz.api.PermissionApi;
+import com.plant.eam.common.*;
+import com.plant.eam.common.api.BizException;
+import com.plant.eam.common.security.UserPrincipal;
+import com.plant.eam.config.api.ParamApi;
+import com.plant.eam.notify.api.*;
+import com.plant.eam.ops.api.*;
+import com.plant.eam.ops.domain.OpsErrors;
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.time.*;
+import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JsonToken;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.databind.*;
+
+@Service
+public class BackupStatusService {
+    // Q-416：协议形状/输入预算或已批准配置范围；不是参数默认值。
+    private static final int PROTOCOL_NOTICE_FIELD_COUNT = 2;
+
+    private static final int PAGE_LIMIT = 500; // hardcode-ok: 运维列表资源上限
+    private static final int STATUS_BYTES = 64 * 1024; // hardcode-ok: Q-197 状态文件技术资源上限
+    private static final int DIRECTORY_ENTRIES = 100000; // hardcode-ok: Q-339 一级目录盘点技术预算
+    private static final Set<String> STATUS_FIELDS =
+            Set.of("kind", "startedAt", "finishedAt", "status", "sizeBytes", "target", "message");
+    private static final JsonFactory STRICT_JSON =
+            JsonFactory.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
+    private final JdbcTemplate jdbc;
+    private final ParamApi parameters;
+    private final PermissionApi permissions;
+    private final NotifyApi notify;
+    private final AuditApi audit;
+    private final Clock clock;
+    private final Ids ids;
+    private final ObjectMapper mapper;
+
+    public BackupStatusService(
+            JdbcTemplate jdbc,
+            ParamApi parameters,
+            PermissionApi permissions,
+            NotifyApi notify,
+            AuditApi audit,
+            Clock clock,
+            Ids ids,
+            ObjectMapper mapper) {
+        this.jdbc = jdbc;
+        this.parameters = parameters;
+        this.permissions = permissions;
+        this.notify = notify;
+        this.audit = audit;
+        this.clock = clock;
+        this.ids = ids;
+        this.mapper = mapper;
+    }
+
+    @Transactional
+    public void scan() {
+        jdbc.queryForObject(
+                "select pg_advisory_xact_lock(hashtextextended('ops.backup-status-scan',0))",
+                Object.class);
+        String configured = parameters.requiredValue("ops.backup.status-dir");
+        if (configured == null || configured.isBlank())
+            throw new BizException(OpsErrors.INVALID_CONFIGURATION);
+        try {
+            Path directory = Path.of(configured).toAbsolutePath().normalize();
+            if (ordinaryDirectory(directory)) {
+                // 先完成有界盘点，超预算/中断不把半份目录作为本轮完整来源。
+                List<Path> candidates = new ArrayList<>();
+                try (var entries = Files.newDirectoryStream(directory)) {
+                    int count = 0;
+                    for (Path entry : entries) {
+                        if (++count > DIRECTORY_ENTRIES) throw new IOException("备份状态目录超过技术预算");
+                        if (entry.getFileName()
+                                .toString()
+                                .toLowerCase(Locale.ROOT)
+                                .endsWith(".json")) candidates.add(entry);
+                    }
+                }
+                if (ordinaryDirectory(directory)) {
+                    candidates.sort(Comparator.naturalOrder());
+                    for (Path entry : candidates) read(directory, entry);
+                }
+            }
+        } catch (IOException | InvalidPathException | DirectoryIteratorException ex) {
+            /* 状态源不可用不等于备份成功；仍计算告警。 */
+        }
+        updateAlarm();
+    }
+
+    @Transactional(readOnly = true)
+    public BackupState state() {
+        UUID actor = require("ops:backup:view");
+        var result = currentState();
+        requireSameActor(actor, "ops:backup:view");
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public List<BackupRunView> runs(int limit) {
+        UUID actor = require("ops:backup:view");
+        if (limit < 1 || limit > PAGE_LIMIT)
+            throw new BizException(OpsErrors.INVALID_CONFIGURATION); // hardcode-ok: 运维分页资源上限
+        var result =
+                jdbc.query(
+                        "select * from sys.ops_backup_run order by started_at desc,id desc limit ?",
+                        (rs, row) ->
+                                new BackupRunView(
+                                        rs.getObject("id", UUID.class),
+                                        rs.getString("kind"),
+                                        rs.getObject("started_at", OffsetDateTime.class),
+                                        rs.getObject("finished_at", OffsetDateTime.class),
+                                        rs.getString("status"),
+                                        rs.getObject("size_bytes", Long.class),
+                                        rs.getString("target"),
+                                        rs.getString("message"),
+                                        rs.getString("source_file")),
+                        limit);
+        requireSameActor(actor, "ops:backup:view");
+        return result;
+    }
+
+    private void read(Path directory, Path file) {
+        try {
+            if (!ordinaryDirectory(directory)) return;
+            var before =
+                    Files.readAttributes(
+                            file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            String filename = file.getFileName().toString();
+            if (filename.length() > 300 // hardcode-ok: source_file 数据库列长
+                    || !before.isRegularFile()
+                    || before.isOther()
+                    || Files.isSymbolicLink(file)
+                    || !file.toRealPath().getParent().equals(directory.toRealPath())
+                    || before.size() > STATUS_BYTES) return;
+            if (jdbc.queryForObject(
+                            "select count(*) from sys.ops_backup_run where source_file=?",
+                            Integer.class,
+                            filename)
+                    > 0) return;
+            byte[] bytes;
+            try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+                bytes = input.readNBytes(STATUS_BYTES + 1);
+            }
+            if (bytes.length > STATUS_BYTES) return;
+            var after =
+                    Files.readAttributes(
+                            file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!ordinaryDirectory(directory)
+                    || !after.isRegularFile()
+                    || after.isOther()
+                    || !Objects.equals(before.fileKey(), after.fileKey())
+                    || before.size() != after.size()
+                    || after.size() != bytes.length
+                    || !before.lastModifiedTime().equals(after.lastModifiedTime())
+                    || !file.toRealPath().getParent().equals(directory.toRealPath())) return;
+            JsonNode json = strictObject(bytes);
+            if (json == null) return;
+            for (String key : json.properties().stream().map(Map.Entry::getKey).toList())
+                if (!STATUS_FIELDS.contains(key)) return;
+            String kind = string(json, "kind"), status = string(json, "status");
+            if (!Set.of("DB_FULL", "DB_INCR", "WAL_ARCHIVE", "FILES", "RESTORE_TEST").contains(kind)
+                    || !Set.of("OK", "FAILED").contains(status)) return;
+            OffsetDateTime started = OffsetDateTime.parse(string(json, "startedAt"));
+            OffsetDateTime finished =
+                    json.path("finishedAt").isNull() || json.path("finishedAt").isMissingNode()
+                            ? null
+                            : OffsetDateTime.parse(string(json, "finishedAt"));
+            OffsetDateTime now = OffsetDateTime.now(clock);
+            if (started.isAfter(now)
+                    || finished != null && (finished.isBefore(started) || finished.isAfter(now))
+                    || status.equals("OK") && finished == null) return;
+            JsonNode size = json.path("sizeBytes");
+            Long sizeBytes = null;
+            if (!size.isNull() && !size.isMissingNode()) {
+                if (!size.isIntegralNumber() || !size.canConvertToLong() || size.asLong() < 0)
+                    return;
+                sizeBytes = size.asLong();
+            }
+            String target = json.path("target").isString() ? json.path("target").asString() : null;
+            if (target != null && !target.matches("[A-Za-z0-9_.-]{1,128}")) target = null;
+            jdbc.update(
+                    "insert into sys.ops_backup_run(id,created_at,kind,started_at,finished_at,status,size_bytes,target,message,source_file) values(?,?,?,?,?,?,?,?,?,?) on conflict(source_file) do nothing",
+                    ids.newId(),
+                    OffsetDateTime.now(clock),
+                    kind,
+                    started,
+                    finished,
+                    status,
+                    sizeBytes,
+                    target,
+                    status.equals("OK") ? "备份状态报告成功" : "备份状态报告失败",
+                    filename);
+        } catch (org.springframework.dao.DataAccessException ex) {
+            throw ex;
+        } catch (IOException | RuntimeException ex) {
+            /* 只忽略非法状态输入，不保存解析异常或原始内容。 */
+        }
+    }
+
+    private String string(JsonNode json, String key) {
+        JsonNode node = json.path(key);
+        if (!node.isString()) throw new IllegalArgumentException("备份状态字段类型无效");
+        return node.asString();
+    }
+
+    private BackupState currentState() {
+        int threshold = parameters.requiredInteger("ops.backup.max-age-min");
+        if (threshold <= 0) throw new BizException(OpsErrors.INVALID_CONFIGURATION);
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        OffsetDateTime last =
+                jdbc.queryForObject(
+                        "select max(finished_at) from sys.ops_backup_run where kind in ('DB_FULL','DB_INCR') and status='OK' and finished_at<=?",
+                        (rs, row) -> rs.getObject(1, OffsetDateTime.class),
+                        now);
+        boolean overdue =
+                last == null
+                        || Duration.between(last, now).compareTo(Duration.ofMinutes(threshold)) > 0;
+        return new BackupState(
+                overdue,
+                last,
+                threshold,
+                last == null
+                        ? "NO_DATABASE_SUCCESS"
+                        : overdue ? "DATABASE_BACKUP_OVERDUE" : "CURRENT");
+    }
+
+    private void updateAlarm() {
+        var state = currentState();
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        jdbc.update(
+                "insert into sys.ops_backup_alert(id,created_at,code) values(?,?,'DB_BACKUP') on conflict(code) do nothing",
+                ids.newId(),
+                now);
+        var alert =
+                jdbc.queryForObject(
+                        "select id,active,notified from sys.ops_backup_alert where code='DB_BACKUP' for update",
+                        (rs, row) ->
+                                new Alert(
+                                        rs.getObject("id", UUID.class),
+                                        rs.getBoolean("active"),
+                                        rs.getBoolean("notified")));
+        if (!state.overdue()) {
+            if (alert.active())
+                jdbc.update(
+                        "update sys.ops_backup_alert set active=false,notified=false,cycle_id=null,updated_at=?,version=version+1 where id=?",
+                        now,
+                        alert.id());
+            return;
+        }
+        if (!alert.active()) {
+            jdbc.update(
+                    "update sys.ops_backup_alert set active=true,notified=false,cycle_id=?,updated_at=?,version=version+1 where id=?",
+                    ids.newId(),
+                    now,
+                    alert.id());
+            audit.log(
+                    new AuditCommand(
+                            "OPERATION",
+                            "ops.backup.overdue",
+                            "ops",
+                            null,
+                            null,
+                            null,
+                            null,
+                            "数据库备份时限告警",
+                            Map.of("reason", state.reason())));
+        }
+        if (alert.active() && alert.notified()) return;
+        var recipients = permissions.usersWithPermission("ops:backup:view", null);
+        if (recipients.isEmpty()) return;
+        JsonNode notice;
+        try {
+            String configured = parameters.requiredValue("ops.backup.notice");
+            if (configured == null || configured.length() > STATUS_BYTES)
+                throw new IllegalArgumentException();
+            notice = strictObject(configured.getBytes(StandardCharsets.UTF_8));
+            // hardcode-ok: Q-416：公告协议恰好title/body两字段，文本来自ParamApi。
+            if (notice == null
+                    || notice.size() != PROTOCOL_NOTICE_FIELD_COUNT
+                    || !notice.path("title").isString()
+                    || !notice.path("body").isString()) throw new IllegalArgumentException();
+        } catch (IOException | RuntimeException exception) {
+            throw new BizException(OpsErrors.INVALID_CONFIGURATION);
+        }
+        String title = string(notice, "title"), body = string(notice, "body");
+        // hardcode-ok: Q-416：公告title200/body4000为输入长度预算，内容来自ParamApi。
+        if (title.isBlank() || title.length() > 200 || body.isBlank() || body.length() > 4000)
+            throw new BizException(OpsErrors.INVALID_CONFIGURATION);
+        int recorded = 0;
+        for (var recipient : recipients) {
+            if (!permissions.has(recipient.id(), "ops:backup:view")) continue;
+            notify.publish(
+                    new NotifyCommand(
+                            recipient.id(),
+                            "ops.backup.overdue",
+                            "WARNING",
+                            title,
+                            body,
+                            null,
+                            null));
+            recorded++;
+        }
+        if (recorded > 0)
+            jdbc.update(
+                    "update sys.ops_backup_alert set notified=true,updated_at=?,version=version+1 where id=?",
+                    now,
+                    alert.id());
+    }
+
+    /** Q-339：本机Java路径属性与实际路径复核，不宣称替代Windows真实ACL/句柄竞态验收。 */
+    private boolean ordinaryDirectory(Path directory) throws IOException {
+        for (Path current = directory; current != null; current = current.getParent()) {
+            var attributes =
+                    Files.readAttributes(
+                            current, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!attributes.isDirectory()
+                    || attributes.isSymbolicLink()
+                    || attributes.isOther()
+                    || !current.toRealPath().equals(current.toRealPath(LinkOption.NOFOLLOW_LINKS)))
+                return false;
+        }
+        return true;
+    }
+
+    private JsonNode strictObject(byte[] bytes) throws IOException {
+        if (bytes.length == 0 || bytes.length > STATUS_BYTES) return null;
+        String text =
+                StandardCharsets.UTF_8
+                        .newDecoder()
+                        .onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT)
+                        .decode(ByteBuffer.wrap(bytes))
+                        .toString();
+        if (text.startsWith("\uFEFF")) text = text.substring(1);
+        try (var parser = STRICT_JSON.createParser(text)) {
+            if (parser.nextToken() != JsonToken.START_OBJECT) return null;
+            parser.skipChildren();
+            if (parser.nextToken() != null) return null;
+        }
+        var json = mapper.readTree(text);
+        return json != null && json.isObject() ? json : null;
+    }
+
+    private void requireSameActor(UUID actor, String permission) {
+        if (!actor.equals(require(permission))) throw new BizException(OpsErrors.PERMISSION_DENIED);
+    }
+
+    private record Alert(UUID id, boolean active, boolean notified) {}
+
+    private UUID require(String permission) {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null
+                || !auth.isAuthenticated()
+                || !(auth.getPrincipal() instanceof UserPrincipal p))
+            throw new BizException(CommonErrors.AUTHENTICATION_REQUIRED);
+        if (!permissions.has(p.userId(), permission))
+            throw new BizException(OpsErrors.PERMISSION_DENIED);
+        return p.userId();
+    }
+}

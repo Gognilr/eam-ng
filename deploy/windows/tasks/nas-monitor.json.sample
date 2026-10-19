@@ -1,0 +1,13 @@
+﻿{
+  "schemaVersion": 1,
+  "job": "NAS_MONITOR",
+  "account": "<与获准NAS同步源相同的低权账号，不得与清理/健康控制账号共用>",
+  "expectedIdentitySid": "<源同步任务实际登录验证SID>",
+  "parameters": {
+    "InstallRoot": "C:\\EAM",
+    "ExpectedReaderIdentitySid": "<独立只读状态账号实际SID>",
+    "NasTaskConfigurationPath": "C:\\EAM\\task-config\\database-nas.json",
+    "NasTaskConfigurationSha256": "<该实际保护源JSON原字节SHA256，必须64hex>",
+    "DiskWarnPercent": 80
+  }
+}

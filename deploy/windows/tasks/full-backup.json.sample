@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "job": "DB_FULL",
+  "account": "<信息中心预建的独立备份任务账号>",
+  "expectedIdentitySid": "<该账号经 Windows 登录验证的实际 SID>",
+  "pgpassFile": "C:\\EAM-Secrets\\backup.pgpass",
+  "backupArchiveRoot": "E:\\Backup",
+  "parameters": {
+    "BackupRoot": "E:\\Backup\\base",
+    "StatusDirectory": "C:\\EAM\\ops-status",
+    "TargetId": "daily-database-backup",
+    "PgBaseBackupPath": "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_basebackup.exe",
+    "PgVerifyBackupPath": "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_verifybackup.exe",
+    "ReleasePackagePath": "<当前正式发布 ZIP 的绝对路径>",
+    "ExpectedReleaseSha256": "<来自受控离线交付记录的实际 SHA-256>",
+    "StagingDirectory": "E:\\EAM-Backup-Staging",
+    "InstalledJarPath": "C:\\EAM\\app\\eam.jar"
+  }
+}

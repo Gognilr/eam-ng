@@ -1,0 +1,71 @@
+{
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["code", "content"],
+    "properties": {
+      "code": { "type": "string", "minLength": 1 },
+      "name": { "type": "string" },
+      "content": { "type": "object" }
+    },
+    "anyOf": [
+      {
+        "properties": {
+          "content": {
+            "type": "object",
+            "required": ["moduleCode", "valueType", "value", "description"],
+            "properties": {
+              "moduleCode": { "type": "string" },
+              "valueType": { "type": "string" },
+              "value": { "type": "string" },
+              "description": { "type": "string" }
+            }
+          }
+        }
+      },
+      {
+        "properties": {
+          "content": {
+            "type": "object",
+            "required": ["typeCode", "code", "name", "sort", "builtin", "enabled"],
+            "properties": {
+              "typeCode": { "type": "string" },
+              "code": { "type": "string" },
+              "name": { "type": "string" },
+              "parentCode": { "type": ["string", "null"] },
+              "sort": { "type": "integer" },
+              "color": { "type": ["string", "null"] },
+              "extra": { "type": ["object", "null"] },
+              "builtin": { "type": "boolean" },
+              "enabled": { "type": "boolean" },
+              "remark": { "type": ["string", "null"] }
+            }
+          }
+        }
+      },
+      {
+        "properties": {
+          "content": {
+            "type": "object",
+            "required": ["segments"],
+            "properties": {
+              "segments": { "type": "array", "minItems": 1, "items": { "type": "object" } },
+              "enabled": { "type": "boolean" }
+            }
+          }
+        }
+      },
+      {
+        "properties": {
+          "content": {
+            "type": "object",
+            "required": ["fields"],
+            "properties": {
+              "fields": { "type": "array", "items": { "type": "object" } }
+            }
+          }
+        }
+      }
+    ]
+  }
+}
