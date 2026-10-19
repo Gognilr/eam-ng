@@ -8,12 +8,13 @@ import * as layout from './layout-check.mjs';
 import * as hardcode from './hardcode-check.mjs';
 import * as sqlConcat from './sql-concat-check.mjs';
 import * as datascope from './datascope-check.mjs';
+import * as datascopeJdbc from './datascope-jdbc.mjs';
 import * as acCoverage from './ac-coverage.mjs';
 import * as seed from './seed-consistency.mjs';
 import * as errorCatalog from './error-catalog.mjs';
 import * as agentsSync from './agents-sync.mjs';
 
-export const CHECKS = [layout, hardcode, sqlConcat, datascope, acCoverage, seed, errorCatalog, agentsSync];
+export const CHECKS = [layout, hardcode, sqlConcat, datascope, datascopeJdbc, acCoverage, seed, errorCatalog, agentsSync];
 
 const args = process.argv.slice(2);
 let failed = 0;

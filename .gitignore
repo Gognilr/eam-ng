@@ -33,3 +33,6 @@ master.key
 *.db
 *.db-journal
 /data/
+
+# AI 工具数据（不是项目内容；layout-check 只允许白名单内的顶层条目）
+.workbuddy-ai/
