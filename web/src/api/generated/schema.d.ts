@@ -657,6 +657,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/equipments/{id}/special-reg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按当前设备READ范围读取原特种设备登记 */
+        get: operations["asset_equipment_special_reg"];
+        /** 保存特种设备登记（固定字段与动态参数） */
+        put: operations["asset_equipment_save_special_reg"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset/classes/{id}": {
         parameters: {
             query?: never;
@@ -4223,23 +4241,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/asset/equipments/{id}/special-reg": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 按当前设备READ范围读取原特种设备登记 */
-        get: operations["asset_equipment_special_reg"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/asset/equipments/{id}/criticality": {
         parameters: {
             query?: never;
@@ -4481,25 +4482,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             string?: boolean;
-            missingNode?: boolean;
-            int?: boolean;
-            container?: boolean;
-            valueNode?: boolean;
-            bigInteger?: boolean;
-            bigDecimal?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            integralNumber?: boolean;
-            floatingPointNumber?: boolean;
-            number?: boolean;
             long?: boolean;
-            boolean?: boolean;
-            pojo?: boolean;
+            number?: boolean;
+            int?: boolean;
+            binary?: boolean;
             /** @deprecated */
             textual?: boolean;
-            binary?: boolean;
             double?: boolean;
             short?: boolean;
+            pojo?: boolean;
+            boolean?: boolean;
+            floatingPointNumber?: boolean;
+            integralNumber?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            container?: boolean;
+            missingNode?: boolean;
+            bigDecimal?: boolean;
+            valueNode?: boolean;
+            bigInteger?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -5446,6 +5447,56 @@ export interface components {
             /** Format: int32 */
             revisionNo: number;
             rowIds: string[];
+        };
+        SpecialRegistrationSaveRequest: {
+            /** Format: uuid */
+            attrVersionId?: string | null;
+            regCertNo?: string | null;
+            registerCode?: string | null;
+            deviceCode?: string | null;
+            internalNo?: string | null;
+            inspectionOrg?: string | null;
+            /** Format: date */
+            lastInspectionDate?: string | null;
+            inspectionConclusion?: string | null;
+            /** Format: int32 */
+            inspectionCycleMonths?: number | null;
+            /** Format: date */
+            nextInspectionDate?: string | null;
+            safetyGrade?: string | null;
+            /** Format: int32 */
+            version: number;
+            nextDateManual?: boolean | null;
+            attrs?: {
+                [key: string]: unknown;
+            };
+        };
+        SpecialRegistrationRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            regCertNo?: string;
+            registerCode?: string;
+            deviceCode?: string;
+            internalNo?: string;
+            inspectionOrg?: string;
+            /** Format: date */
+            lastInspectionDate?: string;
+            inspectionConclusion?: string;
+            /** Format: int32 */
+            inspectionCycleMonths?: number;
+            /** Format: date */
+            nextInspectionDate?: string;
+            nextDateManual?: boolean;
+            safetyGrade?: string;
+            /** Format: uuid */
+            attrVersionId?: string;
+            /** Format: int32 */
+            version?: number;
+            attrs?: {
+                [key: string]: unknown;
+            };
         };
         ClassificationUpdateRequest: {
             /** Format: int32 */
@@ -7972,33 +8023,6 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        SpecialRegistrationRef: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            equipmentId?: string;
-            regCertNo?: string;
-            registerCode?: string;
-            deviceCode?: string;
-            internalNo?: string;
-            inspectionOrg?: string;
-            /** Format: date */
-            lastInspectionDate?: string;
-            inspectionConclusion?: string;
-            /** Format: int32 */
-            inspectionCycleMonths?: number;
-            /** Format: date */
-            nextInspectionDate?: string;
-            nextDateManual?: boolean;
-            safetyGrade?: string;
-            /** Format: uuid */
-            attrVersionId?: string;
-            /** Format: int32 */
-            version?: number;
-            attrs?: {
-                [key: string]: unknown;
-            };
-        };
         CriticalityAssessmentRef: {
             /** Format: uuid */
             id?: string;
@@ -9609,6 +9633,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EquipmentSubRowsSavedRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_special_reg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecialRegistrationRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_save_special_reg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecialRegistrationSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecialRegistrationRef"];
                 };
             };
         };
@@ -15334,28 +15406,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResultEquipmentEventRef"];
-                };
-            };
-        };
-    };
-    asset_equipment_special_reg: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["SpecialRegistrationRef"];
                 };
             };
         };
