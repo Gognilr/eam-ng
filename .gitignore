@@ -29,6 +29,7 @@ local.properties
 master.key
 
 # 运行数据
+web/test-results/
 *.log
 *.db
 *.db-journal
