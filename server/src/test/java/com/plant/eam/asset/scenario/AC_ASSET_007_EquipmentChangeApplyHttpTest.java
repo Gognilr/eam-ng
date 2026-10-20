@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.*;
 
 @DemoIntegrationTest
 @Transactional
-@DisplayName("AC-ASSET-007 设备变动申请申请人端：创建/提交/撤销/availableActions；非审批接入")
+@DisplayName("AC-ASSET-007 设备变动申请：创建/提交/撤销/availableActions；提交按规则集选定审批流")
 class AC_ASSET_007_EquipmentChangeApplyHttpTest extends AuthzScenarioSupport {
     static final AtomicInteger codes = new AtomicInteger(7300000);
 
@@ -94,16 +94,17 @@ class AC_ASSET_007_EquipmentChangeApplyHttpTest extends AuthzScenarioSupport {
 
     UUID change(UUID equipmentId, String changeType, String status, String domain, UUID ownerOrg) {
         return authzJdbc.queryForObject(
-                "insert into asset.equipment_change(doc_no,status,change_type,equipment_id,equipment_code,equipment_name,owner_org_id,specialty_code,domain_code,reason,status_before,applicant_id,applicant_name,applicant_org_id,version) values(?,?,?,?,'EQ0000001','申请原设备名称',?,'S-A',?,'申请原原因','STANDBY',?,'申请原姓名',?,0) returning id",
+                "insert into asset.equipment_change(doc_no,status,change_type,equipment_id,equipment_code,equipment_name,owner_org_id,from_owner_org_id,specialty_code,domain_code,reason,status_before,applicant_id,applicant_name,applicant_org_id,version,rule_versions) values(?,?,?,?,'EQ0000001','申请原设备名称',?,?,'S-A',?,'申请原原因','STANDBY',?,'申请原姓名',?,0,jsonb_build_object('ASSET_CHANGE_FLOW',(select v.id from sys.rule_set s join sys.rule_set_version v on v.rule_set_id=s.id where s.type_code='ASSET_CHANGE_FLOW' and v.status='PUBLISHED' limit 1))) returning id",
                 UUID.class,
                 UUID.randomUUID().toString(),
                 status,
                 changeType,
                 equipmentId,
                 ownerOrg,
+                ownerOrg,
                 domain,
                 users.authorUserId(),
-                UUID.randomUUID());
+                users.authorOrgId());
     }
 
     String createJson(String changeType, UUID equipment, String extra) {
@@ -292,12 +293,13 @@ class AC_ASSET_007_EquipmentChangeApplyHttpTest extends AuthzScenarioSupport {
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    @DisplayName("AC-ASSET-007 提交非报废申请：DRAFT→PENDING_APPROVAL、版本递增、审计")
+    @DisplayName("AC-ASSET-007 提交非报废申请：DRAFT→PENDING_APPROVAL、启动审批、版本递增、审计")
     void submitsNonScrapChange() throws Exception {
         users();
         grant("asset:change:view");
         grant("asset:change:apply");
         scopeRule("WRITE", "EQUIP_CHANGE", "D-A");
+        grantUserPermission(users.approverUserId(), "sys:flow:admin");
         UUID id = change(equipment("D-A", users.authorOrgId()), "SEAL", "DRAFT", "D-A", users.authorOrgId());
         session = login(users.authorUsername(), users.authorPassword());
         action(id, "submit", "{\"version\":0}")
@@ -307,6 +309,7 @@ class AC_ASSET_007_EquipmentChangeApplyHttpTest extends AuthzScenarioSupport {
                 .andExpect(jsonPath("$.availableActions").isEmpty());
         assertThat(statusOf(id)).isEqualTo("PENDING_APPROVAL");
         assertThat(versionOf(id)).isEqualTo(1);
+        assertThat(pendingTaskId(users.approverUserId())).isNotNull();
         assertThat(
                         authzJdbc.queryForObject(
                                 "select count(*) from sys.aud_log where doc_id=? and action='asset.change.submit'",

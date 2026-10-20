@@ -2,6 +2,7 @@ package com.plant.eam.approval.app;
 
 import com.plant.eam.approval.api.ApprovalFlowDefinition;
 import java.io.InputStream;
+import java.util.List;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -25,11 +26,17 @@ class DemoApprovalFlowSeedRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        ClassPathResource resource =
-                new ClassPathResource("db/seed/default/approval/flows/DEMO_SINGLE_APPROVAL.json");
-        try (InputStream input = resource.getInputStream()) {
-            for (JsonNode item : objectMapper.readTree(input)) {
-                seed(item);
+        List<String> resources =
+                List.of(
+                        "db/seed/default/approval/flows/DEMO_SINGLE_APPROVAL.json",
+                        "db/seed/default/approval/flows/ASSET_CHANGE_STD.json",
+                        "db/seed/default/approval/flows/ASSET_SCRAP.json");
+        for (String path : resources) {
+            ClassPathResource resource = new ClassPathResource(path);
+            try (InputStream input = resource.getInputStream()) {
+                for (JsonNode item : objectMapper.readTree(input)) {
+                    seed(item);
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.plant.eam.asset.app;
 
+import com.plant.eam.approval.api.*;
 import com.plant.eam.asset.api.*;
 import com.plant.eam.asset.domain.AssetErrors;
 import com.plant.eam.audit.api.*;
@@ -9,6 +10,7 @@ import com.plant.eam.common.*;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.*;
 import com.plant.eam.config.api.NumberingApi;
+import com.plant.eam.rule.api.*;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -21,8 +23,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * B01第4/8节：设备变动申请申请人端。创建以设备READ与写后申请WRITE复核；提交/撤销核当前WRITE及版本行锁。
- * Q-575：审批实例启动、审批回调与 EXECUTE 未接入；SCRAP 提交缺少可信状态写回来源，失败关闭。
+ * B01第4/5/8节：设备变动申请申请人端。创建以设备READ与写后申请WRITE复核；提交核当前WRITE、版本行锁，
+ * 并按规则集选定审批流启动审批；撤销核当前WRITE及版本行锁。
+ * Q-575：SCRAP 提交缺少可信状态写回来源，失败关闭；EXECUTE 未接入。
  */
 @Service
 @NoDataScope(reason = "Q-575：固定绑定申请id；创建先核设备READ再核申请WRITE，动作核实时WRITE及版本行锁，审计后完整冻结")
@@ -30,6 +33,10 @@ public class EquipmentChangeApplyService {
     private static final Set<String> TYPES =
             Set.of("TRANSFER", "REMOVE", "INSTALL", "SEAL", "UNSEAL", "SCRAP");
     private static final Set<String> CANCELLABLE = Set.of("DRAFT", "APPROVED");
+    // 规格：B01第5节，变动申请按 ASSET_CHANGE_FLOW 规则集选定审批流。
+    private static final String DOC_TYPE = "EQUIP_CHANGE";
+    private static final String RULE_TYPE = "ASSET_CHANGE_FLOW";
+    private static final String GATE_CODE = "APPROVAL";
     // hardcode-ok: B01 equipment_change.applicant_name varchar(50)。
     private static final int NAME_LIMIT = 50;
     private final JdbcTemplate jdbc;
@@ -37,6 +44,8 @@ public class EquipmentChangeApplyService {
     private final DataScopeChecker access;
     private final NumberingApi numbers;
     private final AuditApi audit;
+    private final RuleEngine rules;
+    private final ApprovalService approvals;
     private final Ids ids;
     private final Clock clock;
     private final ObjectMapper mapper;
@@ -48,6 +57,8 @@ public class EquipmentChangeApplyService {
             DataScopeChecker access,
             NumberingApi numbers,
             AuditApi audit,
+            RuleEngine rules,
+            ApprovalService approvals,
             Ids ids,
             Clock clock,
             ObjectMapper mapper,
@@ -57,6 +68,8 @@ public class EquipmentChangeApplyService {
         this.access = access;
         this.numbers = numbers;
         this.audit = audit;
+        this.rules = rules;
+        this.approvals = approvals;
         this.ids = ids;
         this.clock = clock;
         this.mapper = mapper;
@@ -86,13 +99,15 @@ public class EquipmentChangeApplyService {
         UUID id = ids.newId();
         var at = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
         String applicantName = applicantName(principal);
+        Map<String, UUID> pinned = rules.pin(List.of(RULE_TYPE));
         jdbc.update(
                 """
                 insert into asset.equipment_change(id,created_at,created_by,updated_at,updated_by,version,
                     doc_no,status,change_type,equipment_id,equipment_code,equipment_name,from_location_id,
                     to_location_id,from_owner_org_id,to_owner_org_id,owner_org_id,specialty_code,domain_code,
-                    status_before,status_after,reason,planned_at,applicant_id,applicant_name,applicant_org_id)
-                values(?,?,?,?,?,0,?,'DRAFT',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    status_before,status_after,reason,planned_at,applicant_id,applicant_name,applicant_org_id,
+                    rule_versions)
+                values(?,?,?,?,?,0,?,'DRAFT',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb)
                 """,
                 id,
                 at,
@@ -117,7 +132,8 @@ public class EquipmentChangeApplyService {
                 request.getPlannedAt(),
                 actor,
                 applicantName,
-                principal.orgUnitId());
+                principal.orgUnitId(),
+                json(pinned));
         access.requireWrite("EQUIP_CHANGE", id);
         frozenAndVerify(id, "insert");
         if (audit.log(
@@ -177,6 +193,7 @@ public class EquipmentChangeApplyService {
             // 规格：B01第4节，SCRAP 提交须把使用状态改为待报废；无可信来源时失败关闭。
             if ("SCRAP".equals(changeType))
                 throw new BizException(AssetErrors.EQUIPMENT_CHANGE_SCRAP_STATUS_UNAVAILABLE);
+            startApproval(id, row, actor);
             target = "PENDING_APPROVAL";
         } else {
             if (!CANCELLABLE.contains(status))
@@ -246,6 +263,52 @@ public class EquipmentChangeApplyService {
                         id);
         if (rows.size() != 1) throw missing();
         return rows.getFirst();
+    }
+
+    /** 规格：B01第5节，按规则集选定审批流并启动审批。 */
+    private void startApproval(UUID id, JsonNode row, UUID actor) {
+        Facts facts = changeFacts(row);
+        Decision decision =
+                rules.evaluateAndLog(RULE_TYPE, readRuleVersion(row), facts, DOC_TYPE, id);
+        Object flowCode = decision.outputs().get("flowCode");
+        if (!(flowCode instanceof String flow) || flow.isBlank())
+            throw new BizException(AssetErrors.EQUIPMENT_CHANGE_FLOW_UNAVAILABLE);
+        approvals.start(
+                new StartApproval(
+                        DOC_TYPE,
+                        id,
+                        row.path("doc_no").asText(),
+                        text(row, "equipment_name"),
+                        GATE_CODE,
+                        flow,
+                        facts.values(),
+                        actor));
+    }
+
+    private Facts changeFacts(JsonNode row) {
+        var equipment = equipment(uuid(row, "equipment_id"));
+        var values = new LinkedHashMap<String, Object>();
+        values.put("change.type", text(row, "change_type"));
+        values.put("equipment.criticality", text(equipment, "criticality"));
+        values.put("equipment.specialEquipment", equipment.path("special_equipment").asBoolean(false));
+        values.put("equipment.specialtyCode", text(equipment, "specialty_code"));
+        values.put("change.fromOwnerOrgId", text(row, "from_owner_org_id"));
+        values.put("change.toOwnerOrgId", text(row, "to_owner_org_id"));
+        values.put("applicant.orgId", text(row, "applicant_org_id"));
+        return new Facts(values);
+    }
+
+    private static UUID readRuleVersion(JsonNode row) {
+        var node = row.path("rule_versions").path(RULE_TYPE);
+        return node.isTextual() ? UUID.fromString(node.asText()) : null;
+    }
+
+    private String json(Object value) {
+        try {
+            return mapper.writeValueAsString(value);
+        } catch (Exception exception) {
+            throw new BizException(CommonErrors.INTERNAL_ERROR);
+        }
     }
 
     private String applicantName(UserPrincipal principal) {

@@ -41,11 +41,16 @@ class DemoRuleSeedRunner implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) throws Exception {
-        ClassPathResource resource =
-                new ClassPathResource("db/seed/default/rule/DEMO_APPROVAL_FLOW.json");
-        try (InputStream input = resource.getInputStream()) {
-            for (JsonNode item : objectMapper.readTree(input)) {
-                seed(item);
+        List<String> resources =
+                List.of(
+                        "db/seed/default/rule/DEMO_APPROVAL_FLOW.json",
+                        "db/seed/default/rule/ASSET_CHANGE_FLOW.json");
+        for (String path : resources) {
+            ClassPathResource resource = new ClassPathResource(path);
+            try (InputStream input = resource.getInputStream()) {
+                for (JsonNode item : objectMapper.readTree(input)) {
+                    seed(item);
+                }
             }
         }
     }

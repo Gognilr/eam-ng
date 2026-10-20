@@ -17,7 +17,8 @@ class AssetModuleDescriptor implements EamModule {
     }
 
     public Set<String> dependsOn() {
-        return Set.of("org", "authz", "audit", "lifecycle", "attr", "config", "file");
+        return Set.of(
+                "org", "authz", "audit", "lifecycle", "attr", "config", "file", "rule", "approval");
     }
 
     public boolean toggleable() {
@@ -105,7 +106,81 @@ class AssetModuleDescriptor implements EamModule {
     }
 
     public List<ModuleRuleSetTypeDef> ruleSetTypes() {
-        return List.of();
+        // 规格：B01 §5 设备变动审批流。
+        return List.of(
+                new ModuleRuleSetTypeDef(
+                        "ASSET_CHANGE_FLOW",
+                        "设备变动审批流",
+                        "EQUIP_CHANGE",
+                        List.of(
+                                new ModuleRuleFactDef(
+                                        "change.type",
+                                        "变动类型",
+                                        RuleFactType.DICT,
+                                        null,
+                                        "变动",
+                                        null,
+                                        null),
+                                new ModuleRuleFactDef(
+                                        "equipment.criticality",
+                                        "设备关键性",
+                                        RuleFactType.STRING,
+                                        null,
+                                        "设备",
+                                        null,
+                                        null),
+                                new ModuleRuleFactDef(
+                                        "equipment.specialEquipment",
+                                        "是否特种设备",
+                                        RuleFactType.BOOLEAN,
+                                        null,
+                                        "设备",
+                                        null,
+                                        null),
+                                new ModuleRuleFactDef(
+                                        "equipment.specialtyCode",
+                                        "设备专业",
+                                        RuleFactType.DICT,
+                                        "SPECIALTY",
+                                        "设备",
+                                        null,
+                                        null),
+                                new ModuleRuleFactDef(
+                                        "change.fromOwnerOrgId",
+                                        "原属地",
+                                        RuleFactType.ORG,
+                                        null,
+                                        "组织",
+                                        null,
+                                        null),
+                                new ModuleRuleFactDef(
+                                        "change.toOwnerOrgId",
+                                        "目标属地",
+                                        RuleFactType.ORG,
+                                        null,
+                                        "组织",
+                                        null,
+                                        null),
+                                new ModuleRuleFactDef(
+                                        "applicant.orgId",
+                                        "申请人组织",
+                                        RuleFactType.ORG,
+                                        null,
+                                        "组织",
+                                        null,
+                                        null)),
+                        List.of(
+                                new ModuleRuleOutputDef(
+                                        "flowCode",
+                                        "审批流编码",
+                                        RuleOutputType.FLOW_CODE,
+                                        true,
+                                        null,
+                                        false,
+                                        null)),
+                        Set.of(RuleHitPolicy.FIRST),
+                        RuleHitPolicy.FIRST,
+                        "规格：B01 §5"));
     }
 
     public List<ModuleDictionaryTypeDef> dictionaryTypes() {

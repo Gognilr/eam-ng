@@ -1,0 +1,23 @@
+[
+  {
+    "code": "ASSET_CHANGE_FLOW",
+    "name": "设备变动审批流",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {
+          "seq": 1,
+          "name": "报废申请",
+          "condition": {"fact": "change.type", "op": "eq", "value": "SCRAP"},
+          "outputs": {"flowCode": "ASSET_SCRAP"}
+        },
+        {
+          "seq": 2,
+          "name": "其他变动",
+          "condition": {"always": true},
+          "outputs": {"flowCode": "ASSET_CHANGE_STD"}
+        }
+      ]
+    }
+  }
+]
