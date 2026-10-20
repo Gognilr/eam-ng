@@ -10,6 +10,7 @@ import com.plant.eam.common.*;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.*;
 import com.plant.eam.config.api.NumberingApi;
+import com.plant.eam.lifecycle.api.*;
 import com.plant.eam.rule.api.*;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
@@ -23,9 +24,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * B01第4/5/8节：设备变动申请申请人端。创建以设备READ与写后申请WRITE复核；提交核当前WRITE、版本行锁，
- * 并按规则集选定审批流启动审批；撤销核当前WRITE及版本行锁。
- * Q-575：SCRAP 提交缺少可信状态写回来源，失败关闭；EXECUTE 未接入。
+ * B01第4/5/8节：设备变动申请。创建以设备READ与写后申请WRITE复核；提交核当前WRITE、版本行锁，
+ * 并按规则集选定审批流启动审批；撤销核当前WRITE及版本行锁；执行核当前WRITE、版本行锁与执行权限，
+ * 写执行时间与状态履历。
+ * Q-575：SCRAP 提交缺少可信状态写回来源，失败关闭。
+ * Q-577：EXECUTE 各变动类型的物理效果（拆装、位号、使用状态写回）待外部可信来源授权后接入。
  */
 @Service
 @NoDataScope(reason = "Q-575：固定绑定申请id；创建先核设备READ再核申请WRITE，动作核实时WRITE及版本行锁，审计后完整冻结")
@@ -46,6 +49,7 @@ public class EquipmentChangeApplyService {
     private final AuditApi audit;
     private final RuleEngine rules;
     private final ApprovalService approvals;
+    private final StateLogApi stateLogs;
     private final Ids ids;
     private final Clock clock;
     private final ObjectMapper mapper;
@@ -59,6 +63,7 @@ public class EquipmentChangeApplyService {
             AuditApi audit,
             RuleEngine rules,
             ApprovalService approvals,
+            StateLogApi stateLogs,
             Ids ids,
             Clock clock,
             ObjectMapper mapper,
@@ -70,6 +75,7 @@ public class EquipmentChangeApplyService {
         this.audit = audit;
         this.rules = rules;
         this.approvals = approvals;
+        this.stateLogs = stateLogs;
         this.ids = ids;
         this.clock = clock;
         this.mapper = mapper;
@@ -165,14 +171,22 @@ public class EquipmentChangeApplyService {
         return transition(id, request, "cancel");
     }
 
+    @Transactional
+    public EquipmentChangeRef execute(UUID id, EquipmentChangeActionRequest request) {
+        return transition(id, request, "execute");
+    }
+
     private EquipmentChangeRef transition(
             UUID id, EquipmentChangeActionRequest request, String action) {
         var principal = principal();
         UUID actor = principal.userId();
-        requireApply(actor);
+        if ("execute".equals(action)) requireExecute(actor);
+        else requireApply(actor);
         if (request == null || request.getVersion() == null) throw bad();
         String reason = request.getReason();
         if ("cancel".equals(action) && (reason == null || reason.isBlank())) throw bad();
+        OffsetDateTime executedAt = request.getExecutedAt();
+        if ("execute".equals(action) && executedAt == null) throw bad();
         if (id == null) throw missing();
         access.requireWrite("EQUIP_CHANGE", id);
         var rows =
@@ -195,6 +209,11 @@ public class EquipmentChangeApplyService {
                 throw new BizException(AssetErrors.EQUIPMENT_CHANGE_SCRAP_STATUS_UNAVAILABLE);
             startApproval(id, row, actor);
             target = "PENDING_APPROVAL";
+        } else if ("execute".equals(action)) {
+            // 规格：B01第4节，EXECUTE 仅从已批准进入已执行。
+            if (!"APPROVED".equals(status))
+                throw new BizException(AssetErrors.EQUIPMENT_CHANGE_ACTION_INVALID);
+            target = "DONE";
         } else {
             if (!CANCELLABLE.contains(status))
                 throw new BizException(AssetErrors.EQUIPMENT_CHANGE_ACTION_INVALID);
@@ -203,18 +222,35 @@ public class EquipmentChangeApplyService {
         var at = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
         int updated =
                 jdbc.update(
-                        "update asset.equipment_change set status=?,updated_at=?,updated_by=?,version=version+1 where id=? and version=? and status=?",
+                        "update asset.equipment_change set status=?,updated_at=?,updated_by=?,executed_at=coalesce(?,executed_at),version=version+1 where id=? and version=? and status=?",
                         target,
                         at,
                         actor,
+                        "execute".equals(action) ? executedAt : null,
                         id,
                         version,
                         status);
         if (updated != 1) throw new BizException(CommonErrors.VERSION_CONFLICT);
+        if ("execute".equals(action))
+            stateLogs.append(
+                    new StateLogEntry(
+                            DOC_TYPE,
+                            id,
+                            status,
+                            target,
+                            "EXECUTE",
+                            false,
+                            false,
+                            reason,
+                            actor,
+                            principal.getUsername(),
+                            null,
+                            at));
         var detail = new HashMap<String, Object>();
         detail.put("from", status);
         detail.put("to", target);
         if (reason != null) detail.put("reason", reason);
+        if ("execute".equals(action)) detail.put("executedAt", executedAt.toString());
         frozenAndVerify(id, action);
         if (audit.log(
                         new AuditCommand(
@@ -225,7 +261,7 @@ public class EquipmentChangeApplyService {
                                 id,
                                 actor,
                                 principal.getUsername(),
-                                "submit".equals(action) ? "提交设备变动申请" : "撤销设备变动申请",
+                                label(action),
                                 Map.copyOf(detail)))
                 == null) throw new BizException(CommonErrors.INTERNAL_ERROR);
         verify(id);
@@ -328,6 +364,18 @@ public class EquipmentChangeApplyService {
 
     private void requireApply(UUID actor) {
         if (!permissions.has(actor, "asset:change:apply")) throw denied();
+    }
+
+    private void requireExecute(UUID actor) {
+        if (!permissions.has(actor, "asset:change:execute")) throw denied();
+    }
+
+    private static String label(String action) {
+        return switch (action) {
+            case "submit" -> "提交设备变动申请";
+            case "execute" -> "执行设备变动申请";
+            default -> "撤销设备变动申请";
+        };
     }
 
     private static String text(JsonNode node, String key) {

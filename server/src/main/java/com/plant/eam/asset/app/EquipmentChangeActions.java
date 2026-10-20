@@ -10,7 +10,7 @@ import java.util.*;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
-/** B01第4节：设备变动申请可用动作；申请人端只暴露已接入的提交与撤销。 */
+/** B01第4节：设备变动申请可用动作；按状态与已接入的提交、撤销、执行权限计算。 */
 @Component
 class EquipmentChangeActions {
     // hardcode-ok: B01第4节设备变动状态骨架；SCRAP 提交需可信状态写回，未接入前不预告。
@@ -28,9 +28,11 @@ class EquipmentChangeActions {
 
     List<ActionInfo> actions(UUID actor, EquipmentChangeRef change) {
         check(actor);
-        boolean allowed = permissions.has(actor, "asset:change:apply");
+        boolean canApply = permissions.has(actor, "asset:change:apply");
         check(actor);
-        if (!allowed) return List.of();
+        boolean canExecute = permissions.has(actor, "asset:change:execute");
+        check(actor);
+        if (!canApply && !canExecute) return List.of();
         int matches = 0;
         for (var provider : ownership) {
             if ("EQUIP_CHANGE".equals(provider.docType())) matches++;
@@ -49,14 +51,14 @@ class EquipmentChangeActions {
                         true,
                         true,
                         true);
-        allowed = permissions.has(actor, "asset:change:apply");
-        check(actor);
         if (!scope.includesDocument(change.id(), owned, true)) return List.of();
         var result = new ArrayList<ActionInfo>();
-        if ("DRAFT".equals(change.status()) && !"SCRAP".equals(change.changeType()))
+        if (canApply && "DRAFT".equals(change.status()) && !"SCRAP".equals(change.changeType()))
             result.add(new ActionInfo("submit", "提交", "提交设备变动申请", false));
-        if (CANCELLABLE.contains(change.status()))
+        if (canApply && CANCELLABLE.contains(change.status()))
             result.add(new ActionInfo("cancel", "撤销", "撤销设备变动申请", true));
+        if (canExecute && "APPROVED".equals(change.status()))
+            result.add(new ActionInfo("execute", "执行", "执行设备变动申请", false));
         return List.copyOf(result);
     }
 

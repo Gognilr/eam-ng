@@ -52,4 +52,12 @@ public class EquipmentChangeController {
             @PathVariable UUID id, @Valid @RequestBody EquipmentChangeActionRequest request) {
         return applies.cancel(id, request);
     }
+
+    @PostMapping("/{id}/actions/execute")
+    @PreAuthorize("hasAuthority('asset:change:execute')")
+    @Operation(operationId = "asset_change_execute", summary = "执行设备变动申请")
+    public EquipmentChangeRef execute(
+            @PathVariable UUID id, @Valid @RequestBody EquipmentChangeActionRequest request) {
+        return applies.execute(id, request);
+    }
 }

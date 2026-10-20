@@ -2859,6 +2859,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/changes/{id}/actions/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 执行设备变动申请 */
+        post: operations["asset_change_execute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset/changes/{id}/actions/cancel": {
         parameters: {
             query?: never;
@@ -4533,25 +4550,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             string?: boolean;
-            int?: boolean;
-            long?: boolean;
             number?: boolean;
-            valueNode?: boolean;
-            missingNode?: boolean;
-            container?: boolean;
-            integralNumber?: boolean;
-            bigInteger?: boolean;
-            floatingPointNumber?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            bigDecimal?: boolean;
-            short?: boolean;
+            int?: boolean;
+            binary?: boolean;
             /** @deprecated */
             textual?: boolean;
-            pojo?: boolean;
             boolean?: boolean;
+            short?: boolean;
+            pojo?: boolean;
             double?: boolean;
-            binary?: boolean;
+            long?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            integralNumber?: boolean;
+            container?: boolean;
+            bigInteger?: boolean;
+            valueNode?: boolean;
+            bigDecimal?: boolean;
+            floatingPointNumber?: boolean;
+            missingNode?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -6999,6 +7016,8 @@ export interface components {
         };
         EquipmentChangeActionRequest: {
             reason?: string | null;
+            /** Format: date-time */
+            executedAt?: string | null;
             /** Format: int32 */
             version: number;
         };
@@ -13588,6 +13607,32 @@ export interface operations {
         };
     };
     asset_change_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentChangeActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentChangeRef"];
+                };
+            };
+        };
+    };
+    asset_change_execute: {
         parameters: {
             query?: never;
             header?: never;

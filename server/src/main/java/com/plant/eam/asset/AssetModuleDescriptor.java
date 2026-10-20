@@ -50,7 +50,9 @@ class AssetModuleDescriptor implements EamModule {
                 new ModulePermissionDef(
                         "asset:change:view", "asset", "查看设备变动申请", "ACTION", null, 12),
                 new ModulePermissionDef(
-                        "asset:change:apply", "asset", "发起及撤销设备变动申请", "ACTION", null, 13));
+                        "asset:change:apply", "asset", "发起及撤销设备变动申请", "ACTION", null, 13),
+                new ModulePermissionDef(
+                        "asset:change:execute", "asset", "执行设备变动申请", "ACTION", null, 14));
     }
 
     public List<ModuleDocTypeDef> docTypes() {
