@@ -1,0 +1,490 @@
+package com.plant.eam.asset.scenario;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.plant.eam.authz.support.AuthzScenarioSupport;
+import com.plant.eam.support.DemoIntegrationTest;
+import com.plant.eam.support.DemoScenarioSupport.DemoUsers;
+import java.time.OffsetDateTime;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.*;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+@DemoIntegrationTest
+@DisplayName("AC-ASSET-007 Q580/581封存启封真实来源与状态效果")
+class AC_ASSET_007_EquipmentChangeSealTest extends AuthzScenarioSupport {
+    static final AtomicInteger codes = new AtomicInteger(7500000);
+
+    DemoUsers users;
+    UUID role;
+    MockHttpSession session;
+
+    @AfterEach
+    void clear() {
+        SecurityContextHolder.clearContext();
+    }
+
+    void users() throws Exception {
+        users = createDemoUsers();
+        role = authorRoleId(users);
+    }
+
+    void grant(String permissionCode) {
+        authzJdbc.update(
+                "insert into sys.auth_role_permission(role_id,permission_code) values(?,?)",
+                role,
+                permissionCode);
+    }
+
+    void scopeRule(String access, String docType, String domain) {
+        authzJdbc.update(
+                "insert into"
+                    + " sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,specialty_scope,specialty_codes,domain_scope,domain_codes,version)"
+                    + " values(?,?,?,ARRAY[?]::varchar(40)[],'ALL','SPECIFIED',ARRAY['S-A']::varchar(32)[],'SPECIFIED',ARRAY[?]::varchar(32)[],0)",
+                UUID.randomUUID(),
+                role,
+                access,
+                docType,
+                domain);
+    }
+
+    UUID equipment(UUID ownerOrg) {
+        UUID classification = UUID.randomUUID(), id = UUID.randomUUID();
+        authzJdbc.update(
+                "insert into asset.equip_class(id,path,level,code,name,specialty_code,domain_code)"
+                        + " values(?,?,1,?,'变动申请分类','S-A','D-A')",
+                classification,
+                "/" + classification + "/",
+                classification.toString());
+        authzJdbc.update(
+                "insert into"
+                    + " asset.equipment(id,equip_code,name,class_id,specialty_code,domain_code,use_status,owner_org_id)"
+                    + " values(?,?,'变动申请设备',?,'S-A','D-A','STANDBY',?)",
+                id,
+                String.format(Locale.ROOT, "EQ%07d", codes.incrementAndGet()),
+                classification,
+                ownerOrg);
+        return id;
+    }
+
+    UUID change(String status) {
+        return authzJdbc.queryForObject(
+                "insert into"
+                    + " asset.equipment_change(doc_no,status,change_type,equipment_id,equipment_code,equipment_name,owner_org_id,from_owner_org_id,specialty_code,domain_code,reason,status_before,applicant_id,applicant_name,applicant_org_id,version,rule_versions)"
+                    + " values(?,?,?,?,'EQ0000001','申请原设备名称',?,?,'S-A','D-A','申请原原因','STANDBY',?,'申请原姓名',?,0,jsonb_build_object('ASSET_CHANGE_FLOW',(select"
+                    + " v.id from sys.rule_set s join sys.rule_set_version v on v.rule_set_id=s.id"
+                    + " where s.type_code='ASSET_CHANGE_FLOW' and v.status='PUBLISHED' limit 1)))"
+                    + " returning id",
+                UUID.class,
+                UUID.randomUUID().toString(),
+                status,
+                "SEAL",
+                equipment(users.authorOrgId()),
+                users.authorOrgId(),
+                users.authorOrgId(),
+                users.authorUserId(),
+                users.authorOrgId());
+    }
+
+    org.springframework.test.web.servlet.ResultActions action(UUID id, String name, String json)
+            throws Exception {
+        return mockMvc.perform(
+                post("/api/v1/asset/changes/{id}/actions/{name}", id, name)
+                        .session(session)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(json));
+    }
+
+    String statusOf(UUID id) {
+        return authzJdbc.queryForObject(
+                "select status from asset.equipment_change where id=?", String.class, id);
+    }
+
+    long versionOf(UUID id) {
+        return authzJdbc.queryForObject(
+                "select version from asset.equipment_change where id=?", Long.class, id);
+    }
+
+    OffsetDateTime executedAtOf(UUID id) {
+        return authzJdbc.queryForObject(
+                "select executed_at from asset.equipment_change where id=?",
+                OffsetDateTime.class,
+                id);
+    }
+
+    List<String> transitionsOf(UUID id) {
+        return authzJdbc.queryForList(
+                "select from_state||'>'||to_state from sys.lc_state_log where"
+                        + " doc_type='EQUIP_CHANGE' and doc_id=? order by occurred_at",
+                String.class,
+                id);
+    }
+
+    void authorize(boolean deviceWrite) throws Exception {
+        users();
+        grant("asset:change:view");
+        grant("asset:change:execute");
+        scopeRule("WRITE", "EQUIP_CHANGE", "D-A");
+        if (deviceWrite) scopeRule("WRITE", "EQUIPMENT", "D-A");
+        session = login(users.authorUsername(), users.authorPassword());
+    }
+
+    UUID device(UUID id) {
+        return authzJdbc.queryForObject(
+                "select equipment_id from asset.equipment_change where id=?", UUID.class, id);
+    }
+
+    String deviceStatus(UUID id) {
+        return authzJdbc.queryForObject(
+                "select use_status from asset.equipment where id=?", String.class, device(id));
+    }
+
+    long count(String sql, UUID id) {
+        return authzJdbc.queryForObject(sql, Long.class, id);
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 真实在线封存不需手工status权限，设备与申请、来源动作、幂等、履历和审计一起提交")
+    void sealsEquipment() throws Exception {
+        authorize(true);
+        UUID id = change("APPROVED");
+        action(id, "execute", "{\"version\":0,\"executedAt\":\"2026-10-21T10:30:00+09:00\"}")
+                .andExpect(status().isOk());
+        assertThat(deviceStatus(id)).isEqualTo("SEALED");
+        assertThat(statusOf(id)).isEqualTo("DONE");
+        assertThat(count("select version from asset.equipment where id=?", device(id)))
+                .isEqualTo(1);
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_change_action where"
+                                        + " change_id=?",
+                                id))
+                .isEqualTo(1);
+        assertThat(
+                        count(
+                                "select count(*) from asset.business_write_receipt where"
+                                        + " source_doc_id=? and source_doc_type='EQUIP_CHANGE'",
+                                id))
+                .isEqualTo(1);
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_event where equipment_id=?"
+                                        + " and event_type='USE_STATUS'",
+                                device(id)))
+                .isEqualTo(1);
+        assertThat(
+                        count(
+                                "select count(*) from sys.aud_log where doc_id=? and"
+                                        + " action='asset.equipment.business-use-status'",
+                                device(id)))
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 启封按申请显式目标状态落库，其他系统字段保持")
+    void unsealsEquipment() throws Exception {
+        authorize(true);
+        UUID id = change("APPROVED");
+        authzJdbc.update(
+                "update asset.equipment_change set"
+                    + " change_type='UNSEAL',status_before='SEALED',status_after='IDLE' where id=?",
+                id);
+        authzJdbc.update("update asset.equipment set use_status='SEALED' where id=?", device(id));
+        action(id, "execute", "{\"version\":0,\"executedAt\":\"2026-10-21T10:30:00+09:00\"}")
+                .andExpect(status().isOk());
+        assertThat(deviceStatus(id)).isEqualTo("IDLE");
+        assertThat(statusOf(id)).isEqualTo("DONE");
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 新动作设备已同目标仅登记幂等，设备完整行不变")
+    void recordsNoChange() throws Exception {
+        authorize(true);
+        UUID id = change("APPROVED");
+        authzJdbc.update("update asset.equipment set use_status='SEALED' where id=?", device(id));
+        String before =
+                authzJdbc.queryForObject(
+                        "select to_jsonb(e)::text from asset.equipment e where id=?",
+                        String.class,
+                        device(id));
+        action(id, "execute", "{\"version\":0,\"executedAt\":\"2026-10-21T10:30:00+09:00\"}")
+                .andExpect(status().isOk());
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select to_jsonb(e)::text from asset.equipment e where id=?",
+                                String.class,
+                                device(id)))
+                .isEqualTo(before);
+        assertThat(
+                        count(
+                                "select count(*) from asset.business_write_receipt where"
+                                        + " source_doc_id=?",
+                                id))
+                .isEqualTo(1);
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_event where equipment_id=?",
+                                device(id)))
+                .isZero();
+        assertThat(count("select count(*) from sys.aud_log where doc_id=?", device(id))).isZero();
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 状态漂移、封存禁态及启封错误目标全部409，申请与设备不提交")
+    void rejectsDriftAndInvalidTargets() throws Exception {
+        authorize(true);
+        for (String[] data :
+                List.of(
+                        new String[] {"SEAL", "STANDBY", null, "RUNNING"},
+                        new String[] {"SEAL", "PENDING_SCRAP", null, "PENDING_SCRAP"},
+                        new String[] {"UNSEAL", "SEALED", "SCRAPPED", "SEALED"},
+                        new String[] {"UNSEAL", "STANDBY", "IDLE", "STANDBY"})) {
+            UUID id = change("APPROVED");
+            authzJdbc.update(
+                    "update asset.equipment_change set change_type=?,status_before=?,status_after=?"
+                            + " where id=?",
+                    data[0],
+                    data[1],
+                    data[2],
+                    id);
+            authzJdbc.update(
+                    "update asset.equipment set use_status=? where id=?", data[3], device(id));
+            action(id, "execute", "{\"version\":0,\"executedAt\":\"2026-10-21T10:30:00+09:00\"}")
+                    .andExpect(status().isConflict());
+            assertThat(statusOf(id)).isEqualTo("APPROVED");
+            assertThat(deviceStatus(id)).isEqualTo(data[3]);
+            assertThat(
+                            count(
+                                    "select count(*) from asset.equipment_change_action where"
+                                            + " change_id=?",
+                                    id))
+                    .isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 仅申请WRITE不足以改设备，设备范围外404且全部不写")
+    void requiresDeviceWrite() throws Exception {
+        authorize(false);
+        UUID id = change("APPROVED");
+        action(id, "execute", "{\"version\":0,\"executedAt\":\"2026-10-21T10:30:00+09:00\"}")
+                .andExpect(status().isNotFound());
+        assertThat(statusOf(id)).isEqualTo("APPROVED");
+        assertThat(deviceStatus(id)).isEqualTo("STANDBY");
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    com.plant.eam.asset.api.EquipmentBusinessWriteApi writes;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    com.plant.eam.asset.app.EquipmentChangeApplyService changes;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.transaction.PlatformTransactionManager transactions;
+
+    void directIdentity() {
+        var principal =
+                new com.plant.eam.common.security.UserPrincipal(
+                        users.authorUserId(),
+                        personId(users.authorUserId()),
+                        users.authorOrgId(),
+                        users.authorUsername(),
+                        false,
+                        List.of());
+        SecurityContextHolder.getContext()
+                .setAuthentication(
+                        new org.springframework.security.authentication
+                                .UsernamePasswordAuthenticationToken(
+                                principal, null, principal.getAuthorities()));
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 真实动作重放不重复写，异载荷409、伪造动作及无后台身份403")
+    void validatesPersistedSourceAndReplays() throws Exception {
+        authorize(true);
+        UUID id = change("APPROVED");
+        action(id, "execute", "{\"version\":0,\"executedAt\":\"2026-10-21T10:30:00+09:00\"}")
+                .andExpect(status().isOk());
+        UUID actionId =
+                authzJdbc.queryForObject(
+                        "select id from asset.equipment_change_action where change_id=?",
+                        UUID.class,
+                        id);
+        var payload =
+                objectMapper.readTree(
+                        authzJdbc.queryForObject(
+                                "select payload::text from asset.equipment_change_action where"
+                                        + " id=?",
+                                String.class,
+                                actionId));
+        var request =
+                new com.plant.eam.asset.spi.EquipmentBusinessSourceProvider.Request(
+                        "EQUIP_CHANGE",
+                        id,
+                        actionId,
+                        device(id),
+                        com.plant.eam.asset.spi.EquipmentBusinessSourceProvider.WriteKind
+                                .USE_STATUS,
+                        payload);
+        directIdentity();
+        assertThat(writes.setUseStatus(request).replayed()).isTrue();
+        var changed = payload.deepCopy();
+        ((tools.jackson.databind.node.ObjectNode) changed).put("status", "RUNNING");
+        assertThatThrownBy(
+                        () ->
+                                writes.setUseStatus(
+                                        new com.plant.eam.asset.spi.EquipmentBusinessSourceProvider
+                                                .Request(
+                                                "EQUIP_CHANGE",
+                                                id,
+                                                actionId,
+                                                device(id),
+                                                request.kind(),
+                                                changed)))
+                .isInstanceOf(com.plant.eam.common.api.BizException.class)
+                .satisfies(
+                        e ->
+                                assertThat(((com.plant.eam.common.api.BizException) e).code())
+                                        .isEqualTo("COMMON-409-VERSION"));
+        assertThatThrownBy(
+                        () ->
+                                writes.setUseStatus(
+                                        new com.plant.eam.asset.spi.EquipmentBusinessSourceProvider
+                                                .Request(
+                                                "EQUIP_CHANGE",
+                                                id,
+                                                UUID.randomUUID(),
+                                                device(id),
+                                                request.kind(),
+                                                payload)))
+                .isInstanceOf(com.plant.eam.common.api.BizException.class)
+                .satisfies(
+                        e ->
+                                assertThat(((com.plant.eam.common.api.BizException) e).code())
+                                        .isEqualTo("COMMON-403"));
+        SecurityContextHolder.clearContext();
+        assertThatThrownBy(() -> writes.setUseStatus(request))
+                .isInstanceOf(com.plant.eam.common.api.BizException.class)
+                .satisfies(
+                        e ->
+                                assertThat(((com.plant.eam.common.api.BizException) e).code())
+                                        .isEqualTo("COMMON-403"));
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_change_action where"
+                                        + " change_id=?",
+                                id))
+                .isEqualTo(1);
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_event where equipment_id=?",
+                                device(id)))
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 提交前动作证明晚变全部回滚，运行账号不能更新或删除证明")
+    void rollsBackProofTampering() throws Exception {
+        authorize(true);
+        UUID id = change("APPROVED");
+        directIdentity();
+        var request = new com.plant.eam.asset.api.EquipmentChangeActionRequest();
+        request.setVersion(objectMapper.readTree("0"));
+        request.setExecutedAt(OffsetDateTime.parse("2026-10-21T10:30:00+09:00"));
+        var returned = new java.util.concurrent.atomic.AtomicBoolean();
+        assertThatThrownBy(
+                        () ->
+                                new org.springframework.transaction.support.TransactionTemplate(
+                                                transactions)
+                                        .executeWithoutResult(
+                                                tx -> {
+                                                    assertThat(
+                                                                    changes.execute(id, request)
+                                                                            .status())
+                                                            .isEqualTo("DONE");
+                                                    returned.set(true);
+                                                    authzJdbc.update(
+                                                            "update asset.equipment_change_action"
+                                                                    + " set version=99 where"
+                                                                    + " change_id=?",
+                                                            id);
+                                                }))
+                .isInstanceOf(com.plant.eam.common.api.BizException.class);
+        assertThat(returned).isTrue();
+        assertThat(statusOf(id)).isEqualTo("APPROVED");
+        assertThat(deviceStatus(id)).isEqualTo("STANDBY");
+        assertThat(count("select count(*) from sys.aud_log where doc_id=?", id)).isZero();
+        assertThat(
+                        count(
+                                "select count(*) from sys.lc_state_log where"
+                                        + " doc_type='EQUIP_CHANGE' and doc_id=?",
+                                id))
+                .isZero();
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_change_action where"
+                                        + " change_id=?",
+                                id))
+                .isZero();
+        assertThat(
+                        count(
+                                "select count(*) from asset.business_write_receipt where"
+                                        + " source_doc_id=?",
+                                id))
+                .isZero();
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_event where equipment_id=?",
+                                device(id)))
+                .isZero();
+        assertThat(count("select count(*) from sys.aud_log where doc_id=?", device(id))).isZero();
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select"
+                                    + " has_table_privilege('eam_app','asset.equipment_change_action','UPDATE')"
+                                    + " or has_table_privilege('eam_app','asset.equipment_change_action','DELETE')",
+                                Boolean.class))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 缺设备WRITE不预告execute动作")
+    void hidesExecuteWithoutEquipmentWrite() throws Exception {
+        authorize(false);
+        UUID id = change("APPROVED");
+        mockMvc.perform(get("/api/v1/asset/changes/{id}", id).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableActions").isEmpty());
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 申请长原因完整保留，状态摘要容量不阻断有效审批执行")
+    void preservesLongApprovedReason() throws Exception {
+        authorize(true);
+        UUID id = change("APPROVED");
+        String reason = "完整审批原因".repeat(80);
+        authzJdbc.update("update asset.equipment_change set reason=? where id=?", reason, id);
+        action(id, "execute", "{\"version\":0,\"executedAt\":\"2026-10-21T10:30:00+09:00\"}")
+                .andExpect(status().isOk());
+        assertThat(deviceStatus(id)).isEqualTo("SEALED");
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select reason from asset.equipment_change where id=?",
+                                String.class,
+                                id))
+                .isEqualTo(reason);
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select source_snapshot->>'reason' from"
+                                        + " asset.equipment_change_action where change_id=?",
+                                String.class,
+                                id))
+                .isEqualTo(reason);
+    }
+}

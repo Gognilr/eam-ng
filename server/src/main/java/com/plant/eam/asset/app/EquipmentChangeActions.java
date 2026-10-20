@@ -41,7 +41,9 @@ class EquipmentChangeActions {
         if (matches != 1) return List.of();
         var scope = scopes.scopeOf(actor, "EQUIP_CHANGE", true);
         check(actor);
-        if (scope == null || !actor.equals(scope.userId()) || !"EQUIP_CHANGE".equals(scope.docType()))
+        if (scope == null
+                || !actor.equals(scope.userId())
+                || !"EQUIP_CHANGE".equals(scope.docType()))
             throw new BizException(CommonErrors.ACCESS_DENIED);
         var owned =
                 new DocumentScope(
@@ -57,9 +59,34 @@ class EquipmentChangeActions {
             result.add(new ActionInfo("submit", "提交", "提交设备变动申请", false));
         if (canApply && CANCELLABLE.contains(change.status()))
             result.add(new ActionInfo("cancel", "撤销", "撤销设备变动申请", true));
-        if (canExecute && "APPROVED".equals(change.status()))
+        if (canExecute
+                && "APPROVED".equals(change.status())
+                && (!Set.of("SEAL", "UNSEAL").contains(change.changeType())
+                        || canWriteEquipment(actor, change.equipmentId())))
             result.add(new ActionInfo("execute", "执行", "执行设备变动申请", false));
         return List.copyOf(result);
+    }
+
+    private boolean canWriteEquipment(UUID actor, UUID equipmentId) {
+        var providers =
+                ownership.stream().filter(owner -> "EQUIPMENT".equals(owner.docType())).toList();
+        check(actor);
+        if (providers.size() != 1) return false;
+        var before = scopes.scopeOf(actor, "EQUIPMENT", true);
+        var document = providers.getFirst().scopeOf(equipmentId);
+        var after = scopes.scopeOf(actor, "EQUIPMENT", true);
+        check(actor);
+        for (var scope : Arrays.asList(before, after)) {
+            if (scope == null
+                    || !actor.equals(scope.userId())
+                    || !"EQUIPMENT".equals(scope.docType()))
+                throw new BizException(CommonErrors.ACCESS_DENIED);
+            if (document.isEmpty() || !scope.includesDocument(equipmentId, document.get(), true))
+                return false;
+        }
+        boolean unchanged = document.equals(providers.getFirst().scopeOf(equipmentId));
+        check(actor);
+        return unchanged;
     }
 
     private void check(UUID actor) {
