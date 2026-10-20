@@ -16,7 +16,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
-@NoDataScope(reason = "Q-566：固定绑定申请id，可信主体/change查看权限/唯一申请拥有方/实时READ及原三维快照完整申请首尾复核")
+@NoDataScope(reason = "Q-566/579：详情固定id及READ复核；列表count/page均在SQL按当前同grant三维及平台参与人过滤，首尾复核")
 public class EquipmentChangeQueryService implements EquipmentChangeQueryApi {
     private final JdbcTemplate jdbc;
     private final PermissionApi permissions;
@@ -24,6 +24,8 @@ public class EquipmentChangeQueryService implements EquipmentChangeQueryApi {
     private final List<DocScopeApi> owners;
     private final ObjectMapper mapper;
     private final EquipmentChangeActions actions;
+    // hardcode-ok: 04分页协议固定最大页大小。
+    private static final int SIZE_LIMIT = 500;
 
     public EquipmentChangeQueryService(
             JdbcTemplate jdbc,
@@ -38,6 +40,83 @@ public class EquipmentChangeQueryService implements EquipmentChangeQueryApi {
         this.owners = List.copyOf(owners);
         this.mapper = mapper;
         this.actions = actions;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public com.plant.eam.common.PageResult<EquipmentChangeRef> list(int page, int size) {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        UUID actor = identity(auth);
+        permission(actor);
+        if (page < 1 || size < 1 || size > SIZE_LIMIT)
+            throw new BizException(CommonErrors.BAD_REQUEST);
+        var before = listScope(auth);
+        String grants = before.scopeGrantsJson();
+        String participants = mapper.writeValueAsString(before.participantDocIds());
+        long total = count(grants, participants);
+        var ids = pageIds(grants, participants, page, size);
+        var result = new ArrayList<EquipmentChangeRef>();
+        for (UUID id : ids) result.add(get(id));
+        if (!ids.equals(pageIds(grants, participants, page, size))
+                || total != count(grants, participants)) throw missing();
+        for (var item : result) {
+            if (!item.equals(application(item.id()).withActions(actions.actions(actor, item))))
+                throw missing();
+        }
+        var after = listScope(auth);
+        if (!grants.equals(after.scopeGrantsJson())
+                || !before.participantDocIds().equals(after.participantDocIds())) throw missing();
+        identity(auth);
+        permission(actor);
+        return new com.plant.eam.common.PageResult<>(result, total, page, size);
+    }
+
+    private ScopeFilter listScope(Authentication auth) {
+        UUID actor = identity(auth);
+        permission(actor);
+        if (owners.stream().filter(owner -> "EQUIP_CHANGE".equals(owner.docType())).count() != 1)
+            throw denied();
+        var scope = scopes.scopeOf(actor, "EQUIP_CHANGE", false);
+        identity(auth);
+        if (scope == null
+                || !actor.equals(scope.userId())
+                || !"EQUIP_CHANGE".equals(scope.docType())) throw denied();
+        return scope;
+    }
+
+    private long count(String grants, String participants) {
+        return jdbc.queryForObject(
+                """
+                select count(*) from asset.equipment_change c
+                where jsonb_exists(cast(? as jsonb),cast(c.id as text))
+                  or exists(select 1 from jsonb_to_recordset(cast(? as jsonb))
+                    as g(all_organizations boolean,org_ids jsonb,all_specialties boolean,specialty_codes jsonb,all_domains boolean,domain_codes jsonb)
+                    where (g.all_organizations or jsonb_exists(g.org_ids,cast(c.owner_org_id as text)))
+                      and (g.all_specialties or jsonb_exists(g.specialty_codes,c.specialty_code))
+                      and (g.all_domains or jsonb_exists(g.domain_codes,c.domain_code)))
+                """,
+                Long.class,
+                participants,
+                grants);
+    }
+
+    private List<UUID> pageIds(String grants, String participants, int page, int size) {
+        return jdbc.queryForList(
+                """
+                select c.id from asset.equipment_change c
+                where jsonb_exists(cast(? as jsonb),cast(c.id as text))
+                  or exists(select 1 from jsonb_to_recordset(cast(? as jsonb))
+                    as g(all_organizations boolean,org_ids jsonb,all_specialties boolean,specialty_codes jsonb,all_domains boolean,domain_codes jsonb)
+                    where (g.all_organizations or jsonb_exists(g.org_ids,cast(c.owner_org_id as text)))
+                      and (g.all_specialties or jsonb_exists(g.specialty_codes,c.specialty_code))
+                      and (g.all_domains or jsonb_exists(g.domain_codes,c.domain_code)))
+                order by c.doc_no,c.id limit ? offset ?
+                """,
+                UUID.class,
+                participants,
+                grants,
+                size,
+                ((long) page - 1) * size);
     }
 
     @Override

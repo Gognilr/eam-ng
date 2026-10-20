@@ -2832,7 +2832,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** 按申请原三维范围分页读取设备变动申请 */
+        get: operations["asset_change_list"];
         put?: never;
         /** 创建设备变动申请 */
         post: operations["asset_change_create"];
@@ -4550,25 +4551,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             string?: boolean;
-            number?: boolean;
-            int?: boolean;
+            short?: boolean;
             binary?: boolean;
+            pojo?: boolean;
             /** @deprecated */
             textual?: boolean;
-            boolean?: boolean;
-            short?: boolean;
-            pojo?: boolean;
             double?: boolean;
+            boolean?: boolean;
             long?: boolean;
+            int?: boolean;
+            number?: boolean;
+            missingNode?: boolean;
+            valueNode?: boolean;
+            container?: boolean;
+            integralNumber?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            integralNumber?: boolean;
-            container?: boolean;
-            bigInteger?: boolean;
-            valueNode?: boolean;
-            bigDecimal?: boolean;
             floatingPointNumber?: boolean;
-            missingNode?: boolean;
+            bigInteger?: boolean;
+            bigDecimal?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -8194,6 +8195,15 @@ export interface components {
         };
         PageResultCriticalityAssessmentRef: {
             items?: components["schemas"]["CriticalityAssessmentRef"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        PageResultEquipmentChangeRef: {
+            items?: components["schemas"]["EquipmentChangeRef"][];
             /** Format: int64 */
             total?: number;
             /** Format: int64 */
@@ -13578,6 +13588,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ClassificationTemplateBindingResult"];
+                };
+            };
+        };
+    };
+    asset_change_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultEquipmentChangeRef"];
                 };
             };
         };

@@ -2,6 +2,7 @@ package com.plant.eam.asset.web;
 
 import com.plant.eam.asset.api.*;
 import com.plant.eam.asset.app.EquipmentChangeApplyService;
+import com.plant.eam.common.PageResult;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -28,12 +29,19 @@ public class EquipmentChangeController {
         return queries.get(id);
     }
 
+    @GetMapping
+    @Operation(operationId = "asset_change_list", summary = "按申请原三维范围分页读取设备变动申请")
+    public PageResult<EquipmentChangeRef> list(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return queries.list(page, size);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('asset:change:apply')")
     @Operation(operationId = "asset_change_create", summary = "创建设备变动申请")
-    public EquipmentChangeRef create(
-            @Valid @RequestBody EquipmentChangeCreateRequest request) {
+    public EquipmentChangeRef create(@Valid @RequestBody EquipmentChangeCreateRequest request) {
         return applies.create(request);
     }
 
