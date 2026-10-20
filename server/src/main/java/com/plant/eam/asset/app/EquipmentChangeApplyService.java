@@ -11,6 +11,7 @@ import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.*;
 import com.plant.eam.config.api.NumberingApi;
 import com.plant.eam.lifecycle.api.*;
+import com.plant.eam.org.api.OrgQueryApi;
 import com.plant.eam.rule.api.*;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
@@ -25,9 +26,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * B01第4/5/8节：设备变动申请。创建以设备READ与写后申请WRITE复核；提交核当前WRITE、版本行锁，
- * 并按规则集选定审批流启动审批；撤销核当前WRITE及版本行锁；执行核当前WRITE、版本行锁与执行权限，
- * 写执行时间与状态履历。
- * Q-575：SCRAP 提交缺少可信状态写回来源，失败关闭。
+ * 并按规则集选定审批流启动审批；撤销核当前WRITE及版本行锁；执行核当前WRITE、版本行锁与执行权限， 写执行时间与状态履历。 Q-575：SCRAP 提交缺少可信状态写回来源，失败关闭。
  * Q-577：EXECUTE 各变动类型的物理效果（拆装、位号、使用状态写回）待外部可信来源授权后接入。
  */
 @Service
@@ -54,6 +53,7 @@ public class EquipmentChangeApplyService {
     private final Clock clock;
     private final ObjectMapper mapper;
     private final EquipmentChangeQueryApi queries;
+    private final OrgQueryApi organizations;
 
     public EquipmentChangeApplyService(
             JdbcTemplate jdbc,
@@ -67,7 +67,8 @@ public class EquipmentChangeApplyService {
             Ids ids,
             Clock clock,
             ObjectMapper mapper,
-            EquipmentChangeQueryApi queries) {
+            EquipmentChangeQueryApi queries,
+            OrgQueryApi organizations) {
         this.jdbc = jdbc;
         this.permissions = permissions;
         this.access = access;
@@ -80,6 +81,7 @@ public class EquipmentChangeApplyService {
         this.clock = clock;
         this.mapper = mapper;
         this.queries = queries;
+        this.organizations = organizations;
     }
 
     @Transactional
@@ -100,8 +102,7 @@ public class EquipmentChangeApplyService {
         UUID fromOwner = uuid(equipment, "owner_org_id");
         if (fromOwner == null) throw bad();
         String docNo = numbers.next("EQUIP_CHANGE", Map.of());
-        if (docNo == null || docNo.isBlank())
-            throw new BizException(CommonErrors.INTERNAL_ERROR);
+        if (docNo == null || docNo.isBlank()) throw new BizException(CommonErrors.INTERNAL_ERROR);
         UUID id = ids.newId();
         var at = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
         String applicantName = applicantName(principal);
@@ -153,9 +154,12 @@ public class EquipmentChangeApplyService {
                                 principal.getUsername(),
                                 "创建设备变动申请",
                                 Map.of(
-                                        "changeType", request.getChangeType(),
-                                        "docNo", docNo,
-                                        "status", "DRAFT")))
+                                        "changeType",
+                                        request.getChangeType(),
+                                        "docNo",
+                                        docNo,
+                                        "status",
+                                        "DRAFT")))
                 == null) throw new BizException(CommonErrors.INTERNAL_ERROR);
         verify(id);
         return queries.get(id);
@@ -222,7 +226,11 @@ public class EquipmentChangeApplyService {
         var at = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
         int updated =
                 jdbc.update(
-                        "update asset.equipment_change set status=?,updated_at=?,updated_by=?,executed_at=coalesce(?,executed_at),version=version+1 where id=? and version=? and status=?",
+                        """
+                        update asset.equipment_change set
+                            status=?,updated_at=?,updated_by=?,executed_at=coalesce(?,executed_at),version=version+1
+                        where id=? and version=? and status=?
+                        """,
                         target,
                         at,
                         actor,
@@ -270,10 +278,20 @@ public class EquipmentChangeApplyService {
 
     private void frozenAndVerify(UUID id, String tag) {
         var frozen = rows(id);
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        UUID actor = principal().userId();
         TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {
                     @Override
                     public void beforeCommit(boolean readOnly) {
+                        if (SecurityContextHolder.getContext().getAuthentication()
+                                != authentication) throw denied();
+                        if (!actor.equals(principal().userId())) throw denied();
+                        if ("execute".equals(tag)) requireExecute(actor);
+                        else requireApply(actor);
+                        access.requireWrite(DOC_TYPE, id);
+                        if (SecurityContextHolder.getContext().getAuthentication()
+                                != authentication) throw denied();
                         if (readOnly || !frozen.equals(rows(id))) throw conflict();
                     }
                 });
@@ -326,7 +344,8 @@ public class EquipmentChangeApplyService {
         var values = new LinkedHashMap<String, Object>();
         values.put("change.type", text(row, "change_type"));
         values.put("equipment.criticality", text(equipment, "criticality"));
-        values.put("equipment.specialEquipment", equipment.path("special_equipment").asBoolean(false));
+        values.put(
+                "equipment.specialEquipment", equipment.path("special_equipment").asBoolean(false));
         values.put("equipment.specialtyCode", text(equipment, "specialty_code"));
         values.put("change.fromOwnerOrgId", text(row, "from_owner_org_id"));
         values.put("change.toOwnerOrgId", text(row, "to_owner_org_id"));
@@ -348,14 +367,10 @@ public class EquipmentChangeApplyService {
     }
 
     private String applicantName(UserPrincipal principal) {
-        var names =
-                principal.personId() == null
-                        ? List.<String>of()
-                        : jdbc.query(
-                                "select name from sys.org_person where id=?",
-                                (rs, n) -> rs.getString(1),
-                                principal.personId());
-        String name = names.isEmpty() ? null : names.getFirst();
+        var person =
+                principal.personId() == null ? null : organizations.person(principal.personId());
+        if (person != null && !principal.personId().equals(person.id())) throw denied();
+        String name = person == null ? null : person.name();
         if (name == null) name = principal.getUsername();
         if (name == null || name.isBlank() || name.length() > NAME_LIMIT)
             throw new BizException(CommonErrors.ACCESS_DENIED);
