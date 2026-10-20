@@ -2825,6 +2825,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 创建设备变动申请 */
+        post: operations["asset_change_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/changes/{id}/actions/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 提交设备变动申请 */
+        post: operations["asset_change_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/changes/{id}/actions/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 撤销设备变动申请 */
+        post: operations["asset_change_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval/tasks/{id}/actions/transfer": {
         parameters: {
             query?: never;
@@ -4482,25 +4533,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             string?: boolean;
+            int?: boolean;
             long?: boolean;
             number?: boolean;
-            int?: boolean;
-            binary?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            double?: boolean;
-            short?: boolean;
-            pojo?: boolean;
-            boolean?: boolean;
-            floatingPointNumber?: boolean;
+            valueNode?: boolean;
+            missingNode?: boolean;
+            container?: boolean;
             integralNumber?: boolean;
+            bigInteger?: boolean;
+            floatingPointNumber?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            container?: boolean;
-            missingNode?: boolean;
             bigDecimal?: boolean;
-            valueNode?: boolean;
-            bigInteger?: boolean;
+            short?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            pojo?: boolean;
+            boolean?: boolean;
+            double?: boolean;
+            binary?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -6881,6 +6932,76 @@ export interface components {
             targetRef?: string;
             definition?: components["schemas"]["JsonNode"];
         };
+        EquipmentChangeCreateRequest: {
+            changeType: string;
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: uuid */
+            toLocationId?: string | null;
+            /** Format: uuid */
+            toOwnerOrgId?: string | null;
+            statusAfter?: string | null;
+            reason: string;
+            /** Format: date */
+            plannedAt?: string | null;
+        };
+        EquipmentChangeRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            createdBy?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: uuid */
+            updatedBy?: string;
+            /** Format: int32 */
+            version?: number;
+            docNo?: string;
+            status?: string;
+            changeType?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            equipmentCode?: string;
+            equipmentName?: string;
+            /** Format: uuid */
+            fromLocationId?: string;
+            /** Format: uuid */
+            toLocationId?: string;
+            /** Format: uuid */
+            fromOwnerOrgId?: string;
+            /** Format: uuid */
+            toOwnerOrgId?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            specialtyCode?: string;
+            domainCode?: string;
+            statusBefore?: string;
+            statusAfter?: string;
+            reason?: string;
+            /** Format: date */
+            plannedAt?: string;
+            /** Format: date-time */
+            executedAt?: string;
+            /** Format: uuid */
+            applicantId?: string;
+            applicantName?: string;
+            /** Format: uuid */
+            applicantOrgId?: string;
+            sourceDocType?: string;
+            /** Format: uuid */
+            sourceDocId?: string;
+            availableActions?: components["schemas"]["ActionInfo"][];
+            ruleVersions?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        EquipmentChangeActionRequest: {
+            reason?: string | null;
+            /** Format: int32 */
+            version: number;
+        };
         TransferRequest: {
             /** Format: int64 */
             version: number;
@@ -8060,58 +8181,6 @@ export interface components {
             page?: number;
             /** Format: int64 */
             size?: number;
-        };
-        EquipmentChangeRef: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: uuid */
-            createdBy?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: uuid */
-            updatedBy?: string;
-            /** Format: int32 */
-            version?: number;
-            docNo?: string;
-            status?: string;
-            changeType?: string;
-            /** Format: uuid */
-            equipmentId?: string;
-            equipmentCode?: string;
-            equipmentName?: string;
-            /** Format: uuid */
-            fromLocationId?: string;
-            /** Format: uuid */
-            toLocationId?: string;
-            /** Format: uuid */
-            fromOwnerOrgId?: string;
-            /** Format: uuid */
-            toOwnerOrgId?: string;
-            /** Format: uuid */
-            ownerOrgId?: string;
-            specialtyCode?: string;
-            domainCode?: string;
-            statusBefore?: string;
-            statusAfter?: string;
-            reason?: string;
-            /** Format: date */
-            plannedAt?: string;
-            /** Format: date-time */
-            executedAt?: string;
-            /** Format: uuid */
-            applicantId?: string;
-            applicantName?: string;
-            /** Format: uuid */
-            applicantOrgId?: string;
-            sourceDocType?: string;
-            /** Format: uuid */
-            sourceDocId?: string;
-            availableActions?: components["schemas"]["ActionInfo"][];
-            ruleVersions?: {
-                [key: string]: unknown;
-            } | null;
         };
         ApprovalTaskView: {
             /** Format: uuid */
@@ -13490,6 +13559,82 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ClassificationTemplateBindingResult"];
+                };
+            };
+        };
+    };
+    asset_change_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentChangeCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentChangeRef"];
+                };
+            };
+        };
+    };
+    asset_change_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentChangeActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentChangeRef"];
+                };
+            };
+        };
+    };
+    asset_change_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentChangeActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentChangeRef"];
                 };
             };
         };

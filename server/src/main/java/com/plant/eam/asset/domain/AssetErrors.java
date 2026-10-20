@@ -35,7 +35,10 @@ public enum AssetErrors implements ErrorCode {
     SPECIAL_REGISTRATION_DATE_INVALID(
             "ASSET-026", "特种设备检验周期或下次日期不符合约定", HttpStatus.UNPROCESSABLE_ENTITY),
     SPECIAL_REGISTRATION_FLAG_REQUIRED("ASSET-027", "当前设备未标记为特种设备，不能维护登记", HttpStatus.CONFLICT),
-    SPECIAL_REGISTRATION_TEMPLATE_UNAVAILABLE("ASSET-028", "登记模板已配置但无可用发布版本", HttpStatus.CONFLICT);
+    SPECIAL_REGISTRATION_TEMPLATE_UNAVAILABLE("ASSET-028", "登记模板已配置但无可用发布版本", HttpStatus.CONFLICT),
+    EQUIPMENT_CHANGE_ACTION_INVALID("ASSET-029", "变动申请当前状态不允许此动作", HttpStatus.CONFLICT),
+    EQUIPMENT_CHANGE_SCRAP_STATUS_UNAVAILABLE(
+            "ASSET-030", "报废申请缺少可信使用状态写回来源，暂不能提交", HttpStatus.CONFLICT);
 
     private final String code;
     private final String message;

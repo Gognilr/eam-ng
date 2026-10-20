@@ -1,0 +1,70 @@
+package com.plant.eam.asset.app;
+
+import com.plant.eam.asset.api.EquipmentChangeRef;
+import com.plant.eam.authz.api.*;
+import com.plant.eam.common.CommonErrors;
+import com.plant.eam.common.api.BizException;
+import com.plant.eam.common.security.*;
+import com.plant.eam.lifecycle.api.ActionInfo;
+import java.util.*;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+
+/** B01第4节：设备变动申请可用动作；申请人端只暴露已接入的提交与撤销。 */
+@Component
+class EquipmentChangeActions {
+    // hardcode-ok: B01第4节设备变动状态骨架；SCRAP 提交需可信状态写回，未接入前不预告。
+    private static final Set<String> CANCELLABLE = Set.of("DRAFT", "APPROVED");
+    private final PermissionApi permissions;
+    private final UserScopeApi scopes;
+    private final List<DocScopeApi> ownership;
+
+    EquipmentChangeActions(
+            PermissionApi permissions, UserScopeApi scopes, List<DocScopeApi> ownership) {
+        this.permissions = permissions;
+        this.scopes = scopes;
+        this.ownership = List.copyOf(ownership);
+    }
+
+    List<ActionInfo> actions(UUID actor, EquipmentChangeRef change) {
+        check(actor);
+        boolean allowed = permissions.has(actor, "asset:change:apply");
+        check(actor);
+        if (!allowed) return List.of();
+        int matches = 0;
+        for (var provider : ownership) {
+            if ("EQUIP_CHANGE".equals(provider.docType())) matches++;
+            check(actor);
+        }
+        if (matches != 1) return List.of();
+        var scope = scopes.scopeOf(actor, "EQUIP_CHANGE", true);
+        check(actor);
+        if (scope == null || !actor.equals(scope.userId()) || !"EQUIP_CHANGE".equals(scope.docType()))
+            throw new BizException(CommonErrors.ACCESS_DENIED);
+        var owned =
+                new DocumentScope(
+                        change.ownerOrgId() == null ? Set.of() : Set.of(change.ownerOrgId()),
+                        change.specialtyCode(),
+                        change.domainCode(),
+                        true,
+                        true,
+                        true);
+        allowed = permissions.has(actor, "asset:change:apply");
+        check(actor);
+        if (!scope.includesDocument(change.id(), owned, true)) return List.of();
+        var result = new ArrayList<ActionInfo>();
+        if ("DRAFT".equals(change.status()) && !"SCRAP".equals(change.changeType()))
+            result.add(new ActionInfo("submit", "提交", "提交设备变动申请", false));
+        if (CANCELLABLE.contains(change.status()))
+            result.add(new ActionInfo("cancel", "撤销", "撤销设备变动申请", true));
+        return List.copyOf(result);
+    }
+
+    private void check(UUID actor) {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null
+                || !auth.isAuthenticated()
+                || !(auth.getPrincipal() instanceof UserPrincipal user)
+                || !actor.equals(user.userId())) throw new BizException(CommonErrors.ACCESS_DENIED);
+    }
+}

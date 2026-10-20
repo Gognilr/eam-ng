@@ -56,4 +56,40 @@ public record EquipmentChangeRef(
     public JsonNode ruleVersions() {
         return ruleVersions == null ? null : ruleVersions.deepCopy();
     }
+
+    /** Q-575：补全服务器计算的可用动作；不改变字段集。 */
+    public EquipmentChangeRef withActions(List<ActionInfo> value) {
+        return new EquipmentChangeRef(
+                id,
+                createdAt,
+                createdBy,
+                updatedAt,
+                updatedBy,
+                version,
+                docNo,
+                status,
+                changeType,
+                equipmentId,
+                equipmentCode,
+                equipmentName,
+                fromLocationId,
+                toLocationId,
+                fromOwnerOrgId,
+                toOwnerOrgId,
+                ownerOrgId,
+                specialtyCode,
+                domainCode,
+                statusBefore,
+                statusAfter,
+                reason,
+                plannedAt,
+                executedAt,
+                applicantId,
+                applicantName,
+                applicantOrgId,
+                ruleVersions,
+                sourceDocType,
+                sourceDocId,
+                value);
+    }
 }

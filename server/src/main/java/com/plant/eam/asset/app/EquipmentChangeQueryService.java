@@ -23,31 +23,34 @@ public class EquipmentChangeQueryService implements EquipmentChangeQueryApi {
     private final UserScopeApi scopes;
     private final List<DocScopeApi> owners;
     private final ObjectMapper mapper;
+    private final EquipmentChangeActions actions;
 
     public EquipmentChangeQueryService(
             JdbcTemplate jdbc,
             PermissionApi permissions,
             UserScopeApi scopes,
             List<DocScopeApi> owners,
-            ObjectMapper mapper) {
+            ObjectMapper mapper,
+            EquipmentChangeActions actions) {
         this.jdbc = jdbc;
         this.permissions = permissions;
         this.scopes = scopes;
         this.owners = List.copyOf(owners);
         this.mapper = mapper;
+        this.actions = actions;
     }
 
     @Override
     @Transactional(readOnly = true)
     public EquipmentChangeRef get(UUID changeId) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
-        identity(auth);
+        var actor = identity(auth);
         var parent = require(auth, changeId);
         var before = application(changeId);
         if (!parent.equals(require(auth, changeId)) || !before.equals(application(changeId)))
             throw missing();
         if (!parent.equals(require(auth, changeId))) throw missing();
-        return before;
+        return before.withActions(actions.actions(actor, before));
     }
 
     private JsonNode require(Authentication expected, UUID id) {
