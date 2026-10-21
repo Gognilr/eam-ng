@@ -29,6 +29,7 @@ public class EquipmentChangeSourceService implements EquipmentBusinessSourceProv
     // hardcode-ok: Q-581负责人确认的既定普通使用状态骨架。
     private static final Set<String> ORDINARY =
             Set.of("RUNNING", "STANDBY", "UNDER_REPAIR", "OUTSOURCED", "IDLE");
+    private final EquipmentScrapSource scraps;
     private final JdbcTemplate jdbc;
     private final PermissionApi permissions;
     private final DataScopeChecker access;
@@ -37,12 +38,14 @@ public class EquipmentChangeSourceService implements EquipmentBusinessSourceProv
     private final ObjectMapper mapper;
 
     public EquipmentChangeSourceService(
+            EquipmentScrapSource scraps,
             JdbcTemplate jdbc,
             PermissionApi permissions,
             DataScopeChecker access,
             Ids ids,
             Clock clock,
             ObjectMapper mapper) {
+        this.scraps = scraps;
         this.jdbc = jdbc;
         this.permissions = permissions;
         this.access = access;
@@ -141,6 +144,10 @@ public class EquipmentChangeSourceService implements EquipmentBusinessSourceProv
 
     @Override
     public Authorization verify(Request request) {
+        if (request != null) {
+            var authorization = scraps.authorization(request);
+            if (authorization.isPresent()) return authorization.get();
+        }
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         var actor = principal();
         if (request == null

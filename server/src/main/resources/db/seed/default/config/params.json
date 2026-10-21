@@ -1,4 +1,5 @@
 [
+  {"code":"asset.change.restore-actor-id","name":"报废恢复后台责任账号","content":{"moduleCode":"asset","valueType":"STRING","value":"","description":"Q-585：显式配置人员关联责任账号UUID，缺失拒绝，不授予默认权限"}},
   {"code":"ops.host.notice","name":"独立主机监测提醒","content":{"moduleCode":"ops","valueType":"JSON","value":"{\"title\":\"独立主机监测告警\",\"body\":\"独立主机时间、磁盘或可信监测来源异常，请查看运维控制台。\"}","description":"Q-387；安全站内提醒，不含路径、身份、证书或响应正文"}},
   {"code":"ops.host.max-age-seconds","name":"跨机主机状态有效期秒","content":{"moduleCode":"ops","valueType":"INTEGER","value":"900","description":"Q-382；1..86400，整份发布及磁盘时刻；与本机采样年龄分别判断"}},
   {"code":"ops.host.disk.warn-percent","name":"跨机主机磁盘告警比例","content":{"moduleCode":"ops","valueType":"INTEGER","value":"80","description":"08第7节 / Q-382；1..100，整数容量严格超过，端点不由此配置"}},

@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 /** B01第4节：设备变动申请可用动作；按状态与已接入的提交、撤销、执行权限计算。 */
 @Component
 class EquipmentChangeActions {
-    // hardcode-ok: B01第4节设备变动状态骨架；SCRAP 提交需可信状态写回，未接入前不预告。
+    // hardcode-ok: B01第4节设备变动状态骨架；Q-584报废提交/执行及批准撤销同时核设备WRITE。
     private static final Set<String> CANCELLABLE = Set.of("DRAFT", "APPROVED");
     private final PermissionApi permissions;
     private final UserScopeApi scopes;
@@ -55,13 +55,20 @@ class EquipmentChangeActions {
                         true);
         if (!scope.includesDocument(change.id(), owned, true)) return List.of();
         var result = new ArrayList<ActionInfo>();
-        if (canApply && "DRAFT".equals(change.status()) && !"SCRAP".equals(change.changeType()))
+        if (canApply
+                && "DRAFT".equals(change.status())
+                && (!"SCRAP".equals(change.changeType())
+                        || canWriteEquipment(actor, change.equipmentId())))
             result.add(new ActionInfo("submit", "提交", "提交设备变动申请", false));
-        if (canApply && CANCELLABLE.contains(change.status()))
+        if (canApply
+                && CANCELLABLE.contains(change.status())
+                && (!"SCRAP".equals(change.changeType())
+                        || !"APPROVED".equals(change.status())
+                        || canWriteEquipment(actor, change.equipmentId())))
             result.add(new ActionInfo("cancel", "撤销", "撤销设备变动申请", true));
         if (canExecute
                 && "APPROVED".equals(change.status())
-                && (!Set.of("SEAL", "UNSEAL", "INSTALL", "REMOVE", "TRANSFER")
+                && (!Set.of("SEAL", "UNSEAL", "INSTALL", "REMOVE", "TRANSFER", "SCRAP")
                                 .contains(change.changeType())
                         || canWriteEquipment(actor, change.equipmentId())))
             result.add(new ActionInfo("execute", "执行", "执行设备变动申请", false));

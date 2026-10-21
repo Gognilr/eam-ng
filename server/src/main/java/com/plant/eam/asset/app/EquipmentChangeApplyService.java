@@ -26,8 +26,9 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * B01第4/5/8节：设备变动申请。创建以设备READ与写后申请WRITE复核；提交核当前WRITE、版本行锁，
- * 并按规则集选定审批流启动审批；撤销核当前WRITE及版本行锁；执行核当前WRITE、版本行锁与执行权限， 写执行时间与状态履历。 Q-575：SCRAP 提交缺少可信状态写回来源，失败关闭。
- * Q-580/581：SEAL/UNSEAL经真实来源改设备状态；Q-582：INSTALL/REMOVE/TRANSFER真实拆装及归属；报废效果仍待接续。
+ * 并按规则集选定审批流启动审批；撤销核当前WRITE及版本行锁；执行核当前WRITE、版本行锁与执行权限， 写执行时间与状态履历。
+ * Q-584/585：报废先核恢复前置条件，来源状态与拆装及申请同事务。
+ * Q-580/581：SEAL/UNSEAL经真实来源改设备状态；Q-582：INSTALL/REMOVE/TRANSFER真实拆装及归属；Q-584/585接报废完整恢复链。
  */
 @Service
 @NoDataScope(reason = "Q-575：固定绑定申请id；创建先核设备READ再核申请WRITE，动作核实时WRITE及版本行锁，审计后完整冻结")
@@ -41,6 +42,7 @@ public class EquipmentChangeApplyService {
     private static final String GATE_CODE = "APPROVAL";
     // hardcode-ok: B01 equipment_change.applicant_name varchar(50)。
     private static final int NAME_LIMIT = 50;
+    private final EquipmentScrapLifecycle scraps;
     private final JdbcTemplate jdbc;
     private final PermissionApi permissions;
     private final DataScopeChecker access;
@@ -59,6 +61,7 @@ public class EquipmentChangeApplyService {
     private final EquipmentInstallationWriteApi installations;
 
     public EquipmentChangeApplyService(
+            EquipmentScrapLifecycle scraps,
             JdbcTemplate jdbc,
             PermissionApi permissions,
             DataScopeChecker access,
@@ -75,6 +78,7 @@ public class EquipmentChangeApplyService {
             EquipmentChangeSourceService sources,
             EquipmentBusinessWriteApi equipmentWrites,
             EquipmentInstallationWriteApi installations) {
+        this.scraps = scraps;
         this.jdbc = jdbc;
         this.permissions = permissions;
         this.access = access;
@@ -218,9 +222,9 @@ public class EquipmentChangeApplyService {
             if (!"DRAFT".equals(status))
                 throw new BizException(AssetErrors.EQUIPMENT_CHANGE_ACTION_INVALID);
             // 规格：B01第4节，SCRAP 提交须把使用状态改为待报废；无可信来源时失败关闭。
-            if ("SCRAP".equals(changeType))
-                throw new BizException(AssetErrors.EQUIPMENT_CHANGE_SCRAP_STATUS_UNAVAILABLE);
+            if ("SCRAP".equals(changeType)) scraps.requireReady(row);
             startApproval(id, row, actor);
+            if ("SCRAP".equals(changeType)) scraps.submit(row);
             target = "PENDING_APPROVAL";
         } else if ("execute".equals(action)) {
             // 规格：B01第4节，EXECUTE 仅从已批准进入已执行。
@@ -234,10 +238,16 @@ public class EquipmentChangeApplyService {
                 executedAt = executedAt.truncatedTo(ChronoUnit.MICROS);
                 installations.execute(sources.prepare(id, executedAt));
             }
+            if ("SCRAP".equals(changeType)) {
+                scraps.execute(row, executedAt);
+                executedAt = executedAt.truncatedTo(ChronoUnit.MICROS);
+            }
             target = "DONE";
         } else {
             if (!CANCELLABLE.contains(status))
                 throw new BizException(AssetErrors.EQUIPMENT_CHANGE_ACTION_INVALID);
+            if ("SCRAP".equals(changeType) && "APPROVED".equals(status))
+                scraps.restore(row, "CANCELLED", null, null);
             target = "CANCELLED";
         }
         var at = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);

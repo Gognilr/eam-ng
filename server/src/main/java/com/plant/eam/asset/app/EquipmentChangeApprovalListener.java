@@ -18,9 +18,10 @@ import tools.jackson.databind.ObjectMapper;
 
 /** B01第4节/Q-583：仅当前提交绑定且经拥有方证明的真实审批结果可推进申请。 */
 @Component
-@NoDataScope(reason = "Q-583可信系统完成事件：锁真实申请/当前提交绑定，经approval最小API核完成事实，不附加用户或后台设备权限")
+@NoDataScope(reason = "Q-583可信完成及当前绑定；Q-585报废恢复另核真实后台身份、独立执行实例及当前申请/设备WRITE")
 public class EquipmentChangeApprovalListener {
     private static final String DOC_TYPE = "EQUIP_CHANGE", GATE = "APPROVAL";
+    private final EquipmentScrapLifecycle scraps;
     private final JdbcTemplate jdbc;
     private final StateLogApi stateLogApi;
     private final AuditApi auditApi;
@@ -29,12 +30,14 @@ public class EquipmentChangeApprovalListener {
     private final ApprovalCompletionProofApi proofs;
 
     public EquipmentChangeApprovalListener(
+            EquipmentScrapLifecycle scraps,
             JdbcTemplate jdbc,
             StateLogApi stateLogApi,
             AuditApi auditApi,
             Clock clock,
             ObjectMapper mapper,
             ApprovalCompletionProofApi proofs) {
+        this.scraps = scraps;
         this.jdbc = jdbc;
         this.stateLogApi = stateLogApi;
         this.auditApi = auditApi;
@@ -52,7 +55,6 @@ public class EquipmentChangeApprovalListener {
                 || event.instanceId() == null
                 || event.result() == null) return;
         String target = targetState(event.result());
-        if (target == null) return;
         var applications =
                 rows(
                         "select to_jsonb(c) from asset.equipment_change c where id=? for update",
@@ -60,6 +62,9 @@ public class EquipmentChangeApprovalListener {
         if (applications.size() != 1
                 || !"PENDING_APPROVAL".equals(applications.getFirst().path("status").asText()))
             return;
+        boolean scrap = "SCRAP".equals(applications.getFirst().path("change_type").asText());
+        if (target == null && !scrap) return;
+        if (target == null) target = "DRAFT";
         int version = applications.getFirst().path("version").asInt();
         var bindings = bindings(event.docId());
         var matches =
@@ -76,15 +81,23 @@ public class EquipmentChangeApprovalListener {
         var proof = proofs.prove(event);
         if (proof.isEmpty()) return;
         proof.get().verify();
+        EquipmentScrapLifecycle.Recovery recovery = null;
+        if (scrap && event.result() != ApprovalResult.APPROVED)
+            recovery =
+                    scraps.restore(
+                            applications.getFirst(), target, proof.get(), event.instanceId());
+        UUID actualActor = recovery == null ? null : recovery.actorId();
+        String actualName = recovery == null ? null : recovery.operatorName();
         OffsetDateTime now = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
         int updated =
                 jdbc.update(
                         """
-                update asset.equipment_change set status=?,updated_at=?,version=version+1
+                update asset.equipment_change set status=?,updated_at=?,updated_by=coalesce(?,updated_by),version=version+1
                 where id=? and status='PENDING_APPROVAL' and version=?
                 """,
                         target,
                         now,
+                        actualActor,
                         event.docId(),
                         version);
         if (updated != 1) throw conflict();
@@ -98,8 +111,8 @@ public class EquipmentChangeApprovalListener {
                         false,
                         true,
                         event.lastOpinion(),
-                        null,
-                        null,
+                        actualActor,
+                        actualName,
                         null,
                         now));
         var frozen =
@@ -121,8 +134,8 @@ public class EquipmentChangeApprovalListener {
                                 "asset",
                                 DOC_TYPE,
                                 event.docId(),
-                                null,
-                                null,
+                                actualActor,
+                                actualName,
                                 "设备变动申请审批结束",
                                 Map.of(
                                         "result",

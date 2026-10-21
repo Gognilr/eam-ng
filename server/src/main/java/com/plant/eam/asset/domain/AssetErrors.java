@@ -38,7 +38,7 @@ public enum AssetErrors implements ErrorCode {
     SPECIAL_REGISTRATION_TEMPLATE_UNAVAILABLE("ASSET-028", "登记模板已配置但无可用发布版本", HttpStatus.CONFLICT),
     EQUIPMENT_CHANGE_ACTION_INVALID("ASSET-029", "变动申请当前状态不允许此动作", HttpStatus.CONFLICT),
     EQUIPMENT_CHANGE_SCRAP_STATUS_UNAVAILABLE(
-            "ASSET-030", "报废申请缺少可信使用状态写回来源，暂不能提交", HttpStatus.CONFLICT),
+            "ASSET-030", "报废恢复处理尚未配置完整，暂不能提交，请联系管理员", HttpStatus.CONFLICT),
     EQUIPMENT_CHANGE_FLOW_UNAVAILABLE("ASSET-031", "变动申请未能选定审批流，无法提交", HttpStatus.CONFLICT);
 
     private final String code;

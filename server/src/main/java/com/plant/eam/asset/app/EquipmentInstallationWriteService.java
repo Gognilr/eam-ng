@@ -33,7 +33,7 @@ public class EquipmentInstallationWriteService implements EquipmentInstallationW
                     "to_location_id",
                     "to_owner_org_id",
                     "executedAt");
-    private static final Set<String> TYPES = Set.of("INSTALL", "REMOVE", "TRANSFER");
+    private static final Set<String> TYPES = Set.of("INSTALL", "REMOVE", "TRANSFER", "SCRAP");
     // hardcode-ok: B01 equipment_event操作者姓名/来源类型/单号列容量。
     private static final int OPERATOR_LIMIT = 50, SOURCE_LIMIT = 40;
     private final EquipmentBusinessWriteCoordinator coordinator;
@@ -74,11 +74,13 @@ public class EquipmentInstallationWriteService implements EquipmentInstallationW
     @Transactional
     public InstallationResult execute(Request source) {
         if (source == null
-                || source.kind() != WriteKind.INSTALLATION
+                || (source.kind() != WriteKind.INSTALLATION && source.kind() != WriteKind.SCRAP)
                 || source.payload() == null
                 || !source.payload().isObject()
                 || !source.payload().propertyNames().equals(FIELDS)
                 || !TYPES.contains(source.payload().path("change_type").asText())) throw bad();
+        if ((source.kind() == WriteKind.SCRAP)
+                != "SCRAP".equals(source.payload().path("change_type").asText())) throw bad();
         var outcome = coordinator.executeAuthorized(source, receipt -> write(source, receipt));
         var result = outcome.result();
         if (!source.equipmentId().toString().equals(result.path("equipmentId").asText())
@@ -113,9 +115,12 @@ public class EquipmentInstallationWriteService implements EquipmentInstallationW
         if (!Objects.equals(old, uuid(p, "from_location_id"))
                 || !Objects.equals(uuid(before, "owner_org_id"), uuid(p, "from_owner_org_id"))
                 || !before.path("use_status").equals(p.path("status_before"))
-                || Set.of("PENDING_SCRAP", "SCRAPPED").contains(before.path("use_status").asText()))
-            throw invalid();
-        if (("INSTALL".equals(type) && (old != null || target == null))
+                || ("SCRAP".equals(type)
+                        ? !"PENDING_SCRAP".equals(before.path("use_status").asText())
+                        : Set.of("PENDING_SCRAP", "SCRAPPED")
+                                .contains(before.path("use_status").asText()))) throw invalid();
+        if (("SCRAP".equals(type) && (target != null || requestedOwner != null))
+                || ("INSTALL".equals(type) && (old != null || target == null))
                 || ("REMOVE".equals(type) && (old == null || target != null))
                 || ("TRANSFER".equals(type)
                         && target == null
@@ -145,7 +150,10 @@ public class EquipmentInstallationWriteService implements EquipmentInstallationW
                         ? (requestedOwner == null ? uuid(before, "owner_org_id") : requestedOwner)
                         : uuid(position, "effective_owner_org_id");
         UUID unit = position == null ? null : uuid(position, "unit_id");
-        String tag = position == null ? null : position.path("tag_no").asText();
+        String tag =
+                "SCRAP".equals(type) && before.hasNonNull("tag_no")
+                        ? before.path("tag_no").asText()
+                        : (position == null ? null : position.path("tag_no").asText());
         if (target == null
                 && requestedOwner != null
                 && !requestedOwner.equals(organizations.lockActiveVisible(requestedOwner)))
@@ -165,6 +173,13 @@ public class EquipmentInstallationWriteService implements EquipmentInstallationW
                 : open.size() != 1 || !old.equals(uuid(open.getFirst(), "location_id")))
             throw invalid();
         validateIntervals(histories);
+        // 规格：Q-584。报废时刻之后不得仍有安装占用，闭合的未来历史也不能忽略。
+        if ("SCRAP".equals(type))
+            for (var history : histories)
+                if (!open.contains(history)
+                        && history.hasNonNull("removed_at")
+                        && time(history, "removed_at").toInstant().isAfter(at.toInstant()))
+                    throw invalid();
         if (old != null
                 && at.toInstant().isBefore(time(open.getFirst(), "installed_at").toInstant()))
             throw invalid();
@@ -210,18 +225,23 @@ public class EquipmentInstallationWriteService implements EquipmentInstallationW
             record(request, authorization, "INSTALL", target, at, now);
         }
         if ("TRANSFER".equals(type)) record(request, authorization, "TRANSFER", target, at, now);
+        if ("SCRAP".equals(type)) {
+            record(request, authorization, "SCRAP", old, at, now);
+            record(request, authorization, "USE_STATUS", old, at, now);
+        }
         int next = Math.addExact(before.path("version").asInt(), 1);
         int updated =
                 jdbc.update(
                         """
                         update asset.equipment set
-                            location_id=?,tag_no=?,owner_org_id=?,unit_id=?,updated_at=?,updated_by=?,version=version+1
+                            location_id=?,tag_no=?,owner_org_id=?,unit_id=?,use_status=?,updated_at=?,updated_by=?,version=version+1
                         where id=? and version=?
                         """,
                         target,
                         tag,
                         owner,
                         unit,
+                        "SCRAP".equals(type) ? "SCRAPPED" : before.path("use_status").asText(),
                         now,
                         actor,
                         id,
@@ -288,6 +308,8 @@ public class EquipmentInstallationWriteService implements EquipmentInstallationW
                 });
         if (old != null) events.publishEvent(new EquipmentRemoved(id, old, at));
         if (target != null) events.publishEvent(new EquipmentInstalled(id, target, at));
+        if ("SCRAP".equals(type))
+            events.publishEvent(new EquipmentUseStatusChanged(id, "PENDING_SCRAP", "SCRAPPED", at));
         verify.run();
         return mapper.createObjectNode().put("equipmentId", id.toString()).put("version", next);
     }
@@ -357,8 +379,8 @@ public class EquipmentInstallationWriteService implements EquipmentInstallationW
         jdbc.update(
                 """
                 insert into asset.equipment_event(id,created_at,created_by,equipment_id,location_id,event_type,occurred_at,title,
-                    source_doc_type,source_doc_id,source_doc_no,operator_id,operator_name)
-                values(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    source_doc_type,source_doc_id,source_doc_no,operator_id,operator_name,attrs)
+                values(?,?,?,?,?,?,?,?,?,?,?,?,?,cast(? as jsonb))
                 """,
                 ids.newId(),
                 now,
@@ -372,7 +394,13 @@ public class EquipmentInstallationWriteService implements EquipmentInstallationW
                 request.docId(),
                 source.docNo(),
                 source.actorId(),
-                source.operatorName());
+                source.operatorName(),
+                "USE_STATUS".equals(type)
+                        ? mapper.createObjectNode()
+                                .put("oldStatus", "PENDING_SCRAP")
+                                .put("newStatus", "SCRAPPED")
+                                .toString()
+                        : null);
     }
 
     private List<List<JsonNode>> snapshot(UUID id) {

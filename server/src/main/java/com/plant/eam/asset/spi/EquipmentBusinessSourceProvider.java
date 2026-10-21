@@ -14,7 +14,8 @@ public interface EquipmentBusinessSourceProvider {
         USE_STATUS,
         TECH_STATUS,
         EVENT,
-        INSTALLATION
+        INSTALLATION,
+        SCRAP
     }
 
     record Request(

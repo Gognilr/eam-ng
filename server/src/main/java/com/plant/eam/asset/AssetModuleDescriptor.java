@@ -18,7 +18,16 @@ class AssetModuleDescriptor implements EamModule {
 
     public Set<String> dependsOn() {
         return Set.of(
-                "org", "authz", "audit", "lifecycle", "attr", "config", "file", "rule", "approval");
+                "org",
+                "authz",
+                "audit",
+                "lifecycle",
+                "attr",
+                "config",
+                "file",
+                "rule",
+                "approval",
+                "iam");
     }
 
     public boolean toggleable() {
@@ -52,7 +61,9 @@ class AssetModuleDescriptor implements EamModule {
                 new ModulePermissionDef(
                         "asset:change:apply", "asset", "发起及撤销设备变动申请", "ACTION", null, 13),
                 new ModulePermissionDef(
-                        "asset:change:execute", "asset", "执行设备变动申请", "ACTION", null, 14));
+                        "asset:change:execute", "asset", "执行设备变动申请", "ACTION", null, 14),
+                new ModulePermissionDef(
+                        "asset:change:restore", "asset", "后台恢复报废设备", "ACTION", null, 15));
     }
 
     public List<ModuleDocTypeDef> docTypes() {

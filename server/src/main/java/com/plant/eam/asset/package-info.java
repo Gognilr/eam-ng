@@ -6,6 +6,7 @@
             "common::security",
             "common::module",
             "org::spi",
+            "iam::api",
             "org::api",
             "authz::api",
             "audit::api",

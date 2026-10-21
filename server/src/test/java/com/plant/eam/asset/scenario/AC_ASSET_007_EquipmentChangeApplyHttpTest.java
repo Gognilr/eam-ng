@@ -186,7 +186,8 @@ class AC_ASSET_007_EquipmentChangeApplyHttpTest extends AuthzScenarioSupport {
                         .andExpect(jsonPath("$.applicantId").value(users.authorUserId().toString()))
                         .andExpect(jsonPath("$.version").value(0))
                         .andExpect(
-                                jsonPath("$.availableActions[*].code", contains("submit", "cancel")))
+                                jsonPath(
+                                        "$.availableActions[*].code", contains("submit", "cancel")))
                         .andReturn();
         var body = objectMapper.readTree(result.getResponse().getContentAsString());
         assertThat(body.path("docNo").asString()).matches("BD-[0-9]{4}-[0-9]{4}");
@@ -270,13 +271,26 @@ class AC_ASSET_007_EquipmentChangeApplyHttpTest extends AuthzScenarioSupport {
         grant("asset:change:view");
         grant("asset:change:apply");
         scopeRule("WRITE", "EQUIP_CHANGE", "D-A");
-        UUID draft = change(equipment("D-A", users.authorOrgId()), "TRANSFER", "DRAFT", "D-A", users.authorOrgId());
-        UUID scrap = change(equipment("D-A", users.authorOrgId()), "SCRAP", "DRAFT", "D-A", users.authorOrgId());
+        UUID draft =
+                change(
+                        equipment("D-A", users.authorOrgId()),
+                        "TRANSFER",
+                        "DRAFT",
+                        "D-A",
+                        users.authorOrgId());
+        UUID scrap =
+                change(
+                        equipment("D-A", users.authorOrgId()),
+                        "SCRAP",
+                        "DRAFT",
+                        "D-A",
+                        users.authorOrgId());
         session = login(users.authorUsername(), users.authorPassword());
         mockMvc.perform(get("/api/v1/asset/changes/{id}", draft).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.availableActions[*].code", contains("submit", "cancel")))
-                .andExpect(jsonPath("$.availableActions[*].requiresComment", contains(false, true)));
+                .andExpect(
+                        jsonPath("$.availableActions[*].requiresComment", contains(false, true)));
         mockMvc.perform(get("/api/v1/asset/changes/{id}", scrap).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.availableActions[*].code", contains("cancel")));
@@ -284,7 +298,13 @@ class AC_ASSET_007_EquipmentChangeApplyHttpTest extends AuthzScenarioSupport {
         users();
         grant("asset:change:view");
         scopeRule("WRITE", "EQUIP_CHANGE", "D-A");
-        UUID viewOnly = change(equipment("D-A", users.authorOrgId()), "TRANSFER", "DRAFT", "D-A", users.authorOrgId());
+        UUID viewOnly =
+                change(
+                        equipment("D-A", users.authorOrgId()),
+                        "TRANSFER",
+                        "DRAFT",
+                        "D-A",
+                        users.authorOrgId());
         session = login(users.authorUsername(), users.authorPassword());
         mockMvc.perform(get("/api/v1/asset/changes/{id}", viewOnly).session(session))
                 .andExpect(status().isOk())
@@ -300,7 +320,13 @@ class AC_ASSET_007_EquipmentChangeApplyHttpTest extends AuthzScenarioSupport {
         grant("asset:change:apply");
         scopeRule("WRITE", "EQUIP_CHANGE", "D-A");
         grantUserPermission(users.approverUserId(), "sys:flow:admin");
-        UUID id = change(equipment("D-A", users.authorOrgId()), "SEAL", "DRAFT", "D-A", users.authorOrgId());
+        UUID id =
+                change(
+                        equipment("D-A", users.authorOrgId()),
+                        "SEAL",
+                        "DRAFT",
+                        "D-A",
+                        users.authorOrgId());
         session = login(users.authorUsername(), users.authorPassword());
         action(id, "submit", "{\"version\":0}")
                 .andExpect(status().isOk())
@@ -325,9 +351,27 @@ class AC_ASSET_007_EquipmentChangeApplyHttpTest extends AuthzScenarioSupport {
         grant("asset:change:view");
         grant("asset:change:apply");
         scopeRule("WRITE", "EQUIP_CHANGE", "D-A");
-        UUID pending = change(equipment("D-A", users.authorOrgId()), "SEAL", "PENDING_APPROVAL", "D-A", users.authorOrgId());
-        UUID draft = change(equipment("D-A", users.authorOrgId()), "SEAL", "DRAFT", "D-A", users.authorOrgId());
-        UUID foreign = change(equipment("D-A", users.authorOrgId()), "SEAL", "DRAFT", "D-B", users.authorOrgId());
+        UUID pending =
+                change(
+                        equipment("D-A", users.authorOrgId()),
+                        "SEAL",
+                        "PENDING_APPROVAL",
+                        "D-A",
+                        users.authorOrgId());
+        UUID draft =
+                change(
+                        equipment("D-A", users.authorOrgId()),
+                        "SEAL",
+                        "DRAFT",
+                        "D-A",
+                        users.authorOrgId());
+        UUID foreign =
+                change(
+                        equipment("D-A", users.authorOrgId()),
+                        "SEAL",
+                        "DRAFT",
+                        "D-B",
+                        users.authorOrgId());
         session = login(users.authorUsername(), users.authorPassword());
         action(pending, "submit", "{\"version\":0}")
                 .andExpect(status().isConflict())
@@ -338,20 +382,34 @@ class AC_ASSET_007_EquipmentChangeApplyHttpTest extends AuthzScenarioSupport {
         users();
         grant("asset:change:view");
         scopeRule("WRITE", "EQUIP_CHANGE", "D-A");
-        UUID noApply = change(equipment("D-A", users.authorOrgId()), "SEAL", "DRAFT", "D-A", users.authorOrgId());
+        UUID noApply =
+                change(
+                        equipment("D-A", users.authorOrgId()),
+                        "SEAL",
+                        "DRAFT",
+                        "D-A",
+                        users.authorOrgId());
         session = login(users.authorUsername(), users.authorPassword());
         action(noApply, "submit", "{\"version\":0}").andExpect(status().isForbidden());
     }
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    @DisplayName("AC-ASSET-007 报废提交fail-closed：409(ASSET-030)、状态仍DRAFT、不写审计")
+    @DisplayName("AC-ASSET-007 未配置报废恢复责任账号时仍fail-closed：409(ASSET-030)、状态仍DRAFT、不写审计")
     void rejectsScrapSubmitFailClosed() throws Exception {
         users();
+        authzJdbc.update(
+                "update sys.cfg_param set value='' where code='asset.change.restore-actor-id'");
         grant("asset:change:view");
         grant("asset:change:apply");
         scopeRule("WRITE", "EQUIP_CHANGE", "D-A");
-        UUID id = change(equipment("D-A", users.authorOrgId()), "SCRAP", "DRAFT", "D-A", users.authorOrgId());
+        UUID id =
+                change(
+                        equipment("D-A", users.authorOrgId()),
+                        "SCRAP",
+                        "DRAFT",
+                        "D-A",
+                        users.authorOrgId());
         session = login(users.authorUsername(), users.authorPassword());
         action(id, "submit", "{\"version\":0}")
                 .andExpect(status().isConflict())
@@ -374,7 +432,13 @@ class AC_ASSET_007_EquipmentChangeApplyHttpTest extends AuthzScenarioSupport {
         grant("asset:change:view");
         grant("asset:change:apply");
         scopeRule("WRITE", "EQUIP_CHANGE", "D-A");
-        UUID id = change(equipment("D-A", users.authorOrgId()), "TRANSFER", "DRAFT", "D-A", users.authorOrgId());
+        UUID id =
+                change(
+                        equipment("D-A", users.authorOrgId()),
+                        "TRANSFER",
+                        "DRAFT",
+                        "D-A",
+                        users.authorOrgId());
         session = login(users.authorUsername(), users.authorPassword());
         action(id, "cancel", "{\"version\":0,\"reason\":\"申请人撤销\"}")
                 .andExpect(status().isOk())
@@ -397,8 +461,20 @@ class AC_ASSET_007_EquipmentChangeApplyHttpTest extends AuthzScenarioSupport {
         grant("asset:change:view");
         grant("asset:change:apply");
         scopeRule("WRITE", "EQUIP_CHANGE", "D-A");
-        UUID draft = change(equipment("D-A", users.authorOrgId()), "TRANSFER", "DRAFT", "D-A", users.authorOrgId());
-        UUID pending = change(equipment("D-A", users.authorOrgId()), "TRANSFER", "PENDING_APPROVAL", "D-A", users.authorOrgId());
+        UUID draft =
+                change(
+                        equipment("D-A", users.authorOrgId()),
+                        "TRANSFER",
+                        "DRAFT",
+                        "D-A",
+                        users.authorOrgId());
+        UUID pending =
+                change(
+                        equipment("D-A", users.authorOrgId()),
+                        "TRANSFER",
+                        "PENDING_APPROVAL",
+                        "D-A",
+                        users.authorOrgId());
         session = login(users.authorUsername(), users.authorPassword());
         action(draft, "cancel", "{\"version\":0}").andExpect(status().isBadRequest());
         action(draft, "cancel", "{\"version\":0,\"reason\":\" \"}")
