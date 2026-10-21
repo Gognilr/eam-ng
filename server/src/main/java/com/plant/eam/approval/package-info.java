@@ -4,6 +4,7 @@
             "common",
             "common::api",
             "common::module",
+            "common::security",
             "lifecycle::api",
             "rule::api",
             "authz::api",

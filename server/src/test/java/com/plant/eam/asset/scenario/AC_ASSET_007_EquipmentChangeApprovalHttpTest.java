@@ -200,4 +200,288 @@ class AC_ASSET_007_EquipmentChangeApprovalHttpTest extends AuthzScenarioSupport 
                 .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("DRAFT"));
         assertThat(instanceStatus(id)).isEqualTo("RETURNED");
     }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    com.plant.eam.approval.api.ApprovalCompletionProofApi proofs;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    com.plant.eam.asset.app.EquipmentChangeApprovalListener callback;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.transaction.PlatformTransactionManager transactions;
+
+    UUID instance(UUID id) {
+        return authzJdbc.queryForObject(
+                "select instance_id from asset.equipment_change_approval where change_id=? order by source_version desc limit 1",
+                UUID.class,
+                id);
+    }
+
+    com.plant.eam.approval.api.ApprovalCompleted completed(UUID instance) {
+        return authzJdbc.queryForObject(
+                "select * from wf.apv_completion where instance_id=?",
+                (rs, n) ->
+                        new com.plant.eam.approval.api.ApprovalCompleted(
+                                instance,
+                                rs.getString("doc_type"),
+                                rs.getObject("doc_id", UUID.class),
+                                rs.getString("gate_code"),
+                                com.plant.eam.approval.api.ApprovalResult.valueOf(
+                                        rs.getString("result")),
+                                rs.getString("last_opinion")),
+                instance);
+    }
+
+    void direct(com.plant.eam.approval.api.ApprovalCompleted event) {
+        com.plant.eam.asset.app.EquipmentChangeApprovalListener target =
+                org.springframework.test.util.AopTestUtils.getUltimateTargetObject(callback);
+        new org.springframework.transaction.support.TransactionTemplate(transactions)
+                .executeWithoutResult(tx -> target.onApprovalCompleted(event));
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 退回后重提保存新实例绑定，旧实例回放及当前未完成的伪结果均不能推进申请")
+    void bindsResubmissionAndIgnoresOldCompletion() throws Exception {
+        UUID id = draftChange("SEAL");
+        submit(id);
+        UUID old = instance(id);
+        returnToApplicant(pendingTask());
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("DRAFT"));
+        var oldEvent = completed(old);
+        long version =
+                authzJdbc.queryForObject(
+                        "select version from asset.equipment_change where id=?", Long.class, id);
+        mockMvc.perform(
+                        post("/api/v1/asset/changes/{id}/actions/submit", id)
+                                .session(author)
+                                .with(csrf())
+                                .contentType("application/json")
+                                .content("{\"version\":" + version + "}"))
+                .andExpect(status().isOk());
+        UUID current = instance(id);
+        assertThat(current).isNotEqualTo(old);
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from asset.equipment_change_approval where change_id=?",
+                                Long.class,
+                                id))
+                .isEqualTo(2);
+        long logs =
+                authzJdbc.queryForObject(
+                        "select count(*) from sys.lc_state_log where doc_type='EQUIP_CHANGE' and doc_id=?",
+                        Long.class,
+                        id);
+        direct(oldEvent);
+        direct(
+                new com.plant.eam.approval.api.ApprovalCompleted(
+                        current,
+                        "EQUIP_CHANGE",
+                        id,
+                        "APPROVAL",
+                        com.plant.eam.approval.api.ApprovalResult.APPROVED,
+                        "不存在的完成"));
+        assertThat(changeStatus(id)).isEqualTo("PENDING_APPROVAL");
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from sys.lc_state_log where doc_type='EQUIP_CHANGE' and doc_id=?",
+                                Long.class,
+                                id))
+                .isEqualTo(logs);
+        reject(pendingTask());
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("REJECTED"));
+        long after =
+                authzJdbc.queryForObject(
+                        "select count(*) from sys.aud_log where doc_id=?", Long.class, id);
+        direct(completed(current));
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from sys.aud_log where doc_id=?", Long.class, id))
+                .isEqualTo(after);
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 真实完成证明无需登录，异结果/意见无证明，只读与跨事务回执拒绝")
+    void provesActualCompletionWithoutUser() throws Exception {
+        UUID id = draftChange("SEAL");
+        submit(id);
+        reject(pendingTask());
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("REJECTED"));
+        var event = completed(instance(id));
+        SecurityContextHolder.clearContext();
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        var proof =
+                tx.execute(
+                        state -> {
+                            var result = proofs.prove(event).orElseThrow();
+                            result.verify();
+                            assertThat(
+                                            proofs.prove(
+                                                    new com.plant.eam.approval.api
+                                                            .ApprovalCompleted(
+                                                            event.instanceId(),
+                                                            event.docType(),
+                                                            id,
+                                                            event.gateCode(),
+                                                            com.plant.eam.approval.api
+                                                                    .ApprovalResult.APPROVED,
+                                                            event.lastOpinion())))
+                                    .isEmpty();
+                            assertThat(
+                                            proofs.prove(
+                                                    new com.plant.eam.approval.api
+                                                            .ApprovalCompleted(
+                                                            event.instanceId(),
+                                                            event.docType(),
+                                                            id,
+                                                            event.gateCode(),
+                                                            event.result(),
+                                                            "篡改意见")))
+                                    .isEmpty();
+                            return result;
+                        });
+        assertThat(proof).isNotNull();
+        assertThatThrownBy(() -> tx.executeWithoutResult(state -> proof.verify()))
+                .isInstanceOf(com.plant.eam.common.api.BizException.class);
+        var readOnly =
+                new org.springframework.transaction.support.TransactionTemplate(transactions);
+        readOnly.setReadOnly(true);
+        assertThatThrownBy(() -> readOnly.executeWithoutResult(state -> proofs.prove(event)))
+                .isInstanceOf(com.plant.eam.common.api.BizException.class);
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 已执行真实回调并写履历审计后申请绑定或证明晚变拒绝提交且回滚")
+    void rollsBackCompletedCallbackAfterWrite() throws Exception {
+        UUID id = draftChange("SEAL");
+        submit(id);
+        reject(pendingTask());
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("REJECTED"));
+        var event = completed(instance(id));
+        SecurityContextHolder.clearContext();
+        String before =
+                authzJdbc.queryForObject(
+                        "select to_jsonb(c)::text from asset.equipment_change c where id=?",
+                        String.class,
+                        id);
+        long auditCount =
+                authzJdbc.queryForObject(
+                        "select count(*) from sys.aud_log where doc_id=?", Long.class, id);
+        long logCount =
+                authzJdbc.queryForObject(
+                        "select count(*) from sys.lc_state_log where doc_type='EQUIP_CHANGE' and doc_id=?",
+                        Long.class,
+                        id);
+        com.plant.eam.asset.app.EquipmentChangeApprovalListener target =
+                org.springframework.test.util.AopTestUtils.getUltimateTargetObject(callback);
+        for (String scenario : List.of("application", "binding", "proof")) {
+            var reached = new java.util.concurrent.atomic.AtomicBoolean();
+            assertThatThrownBy(
+                            () ->
+                                    new org.springframework.transaction.support.TransactionTemplate(
+                                                    transactions)
+                                            .executeWithoutResult(
+                                                    state -> {
+                                                        // 受控同事务回放夹具：暂回到本次已绑定提交版本；整个事务预期回滚，不伪称首次真实投递。
+                                                        authzJdbc.update(
+                                                                "update asset.equipment_change set status='PENDING_APPROVAL',version=(select source_version+1 from asset.equipment_change_approval where instance_id=?) where id=?",
+                                                                event.instanceId(),
+                                                                id);
+                                                        target.onApprovalCompleted(event);
+                                                        assertThat(changeStatus(id))
+                                                                .isEqualTo("REJECTED");
+                                                        assertThat(
+                                                                        authzJdbc.queryForObject(
+                                                                                "select count(*) from sys.aud_log where doc_id=?",
+                                                                                Long.class,
+                                                                                id))
+                                                                .isEqualTo(auditCount + 1);
+                                                        assertThat(
+                                                                        authzJdbc.queryForObject(
+                                                                                "select count(*) from sys.lc_state_log where doc_type='EQUIP_CHANGE' and doc_id=?",
+                                                                                Long.class,
+                                                                                id))
+                                                                .isEqualTo(logCount + 1);
+                                                        reached.set(true);
+                                                        switch (scenario) {
+                                                            case "application" ->
+                                                                    authzJdbc.update(
+                                                                            "update asset.equipment_change set reason='晚变' where id=?",
+                                                                            id);
+                                                            case "binding" ->
+                                                                    authzJdbc.update(
+                                                                            "update asset.equipment_change_approval set gate_code='OTHER' where instance_id=?",
+                                                                            event.instanceId());
+                                                            default ->
+                                                                    authzJdbc.update(
+                                                                            "update wf.apv_completion set last_opinion='晚变' where instance_id=?",
+                                                                            event.instanceId());
+                                                        }
+                                                    }))
+                    .isInstanceOf(com.plant.eam.common.api.BizException.class);
+            assertThat(reached).isTrue();
+            assertThat(
+                            authzJdbc.queryForObject(
+                                    "select to_jsonb(c)::text from asset.equipment_change c where id=?",
+                                    String.class,
+                                    id))
+                    .isEqualTo(before);
+            assertThat(completed(event.instanceId())).isEqualTo(event);
+            assertThat(
+                            authzJdbc.queryForObject(
+                                    "select gate_code from asset.equipment_change_approval where instance_id=?",
+                                    String.class,
+                                    event.instanceId()))
+                    .isEqualTo("APPROVAL");
+            assertThat(
+                            authzJdbc.queryForObject(
+                                    "select count(*) from sys.aud_log where doc_id=?",
+                                    Long.class,
+                                    id))
+                    .isEqualTo(auditCount);
+            assertThat(
+                            authzJdbc.queryForObject(
+                                    "select count(*) from sys.lc_state_log where doc_type='EQUIP_CHANGE' and doc_id=?",
+                                    Long.class,
+                                    id))
+                    .isEqualTo(logCount);
+        }
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 已获取真实完成回执后证明晚变提交拒绝并回滚")
+    void rejectsProofMutationBeforeCommit() throws Exception {
+        UUID id = draftChange("SEAL");
+        submit(id);
+        reject(pendingTask());
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("REJECTED"));
+        var event = completed(instance(id));
+        SecurityContextHolder.clearContext();
+        var reached = new java.util.concurrent.atomic.AtomicBoolean();
+        assertThatThrownBy(
+                        () ->
+                                new org.springframework.transaction.support.TransactionTemplate(
+                                                transactions)
+                                        .executeWithoutResult(
+                                                state -> {
+                                                    var proof = proofs.prove(event).orElseThrow();
+                                                    proof.verify();
+                                                    reached.set(true);
+                                                    authzJdbc.update(
+                                                            "update wf.apv_completion set last_opinion='晚变' where instance_id=?",
+                                                            event.instanceId());
+                                                }))
+                .isInstanceOf(com.plant.eam.common.api.BizException.class);
+        assertThat(reached).isTrue();
+        assertThat(completed(event.instanceId())).isEqualTo(event);
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select has_table_privilege('eam_app','wf.apv_completion','UPDATE') or has_table_privilege('eam_app','wf.apv_completion','DELETE')",
+                                Boolean.class))
+                .isFalse();
+    }
 }

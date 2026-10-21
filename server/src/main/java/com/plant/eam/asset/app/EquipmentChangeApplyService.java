@@ -295,6 +295,7 @@ public class EquipmentChangeApplyService {
 
     private void frozenAndVerify(UUID id, String tag) {
         var frozen = rows(id);
+        var bindings = approvalBindings(id);
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         UUID actor = principal().userId();
         TransactionSynchronizationManager.registerSynchronization(
@@ -309,7 +310,9 @@ public class EquipmentChangeApplyService {
                         access.requireWrite(DOC_TYPE, id);
                         if (SecurityContextHolder.getContext().getAuthentication()
                                 != authentication) throw denied();
-                        if (readOnly || !frozen.equals(rows(id))) throw conflict();
+                        if (readOnly
+                                || !frozen.equals(rows(id))
+                                || !bindings.equals(approvalBindings(id))) throw conflict();
                     }
                 });
     }
@@ -322,6 +325,15 @@ public class EquipmentChangeApplyService {
         // sql-ok: Q-575本类固定SQL，申请id参数绑定。
         return jdbc.query(
                 "select to_jsonb(c) from asset.equipment_change c where id=?",
+                (rs, n) -> mapper.readTree(rs.getString(1)),
+                id);
+    }
+
+    private List<JsonNode> approvalBindings(UUID id) {
+        return jdbc.query(
+                """
+                select to_jsonb(b) from asset.equipment_change_approval b where change_id=? order by source_version
+                """,
                 (rs, n) -> mapper.readTree(rs.getString(1)),
                 id);
     }
@@ -344,16 +356,30 @@ public class EquipmentChangeApplyService {
         Object flowCode = decision.outputs().get("flowCode");
         if (!(flowCode instanceof String flow) || flow.isBlank())
             throw new BizException(AssetErrors.EQUIPMENT_CHANGE_FLOW_UNAVAILABLE);
-        approvals.start(
-                new StartApproval(
-                        DOC_TYPE,
-                        id,
-                        row.path("doc_no").asText(),
-                        text(row, "equipment_name"),
-                        GATE_CODE,
-                        flow,
-                        facts.values(),
-                        actor));
+        UUID instance =
+                approvals.start(
+                        new StartApproval(
+                                DOC_TYPE,
+                                id,
+                                row.path("doc_no").asText(),
+                                text(row, "equipment_name"),
+                                GATE_CODE,
+                                flow,
+                                facts.values(),
+                                actor));
+        if (instance == null) throw new BizException(CommonErrors.INTERNAL_ERROR);
+        jdbc.update(
+                """
+                insert into asset.equipment_change_approval(id,change_id,source_version,instance_id,gate_code,created_at,created_by)
+                values(?,?,?,?,?,?,?)
+                """,
+                ids.newId(),
+                id,
+                row.path("version").asInt(),
+                instance,
+                GATE_CODE,
+                OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS),
+                actor);
     }
 
     private Facts changeFacts(JsonNode row) {

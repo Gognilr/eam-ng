@@ -74,6 +74,7 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
     private final ApplicationEventPublisher eventPublisher;
     private final Ids ids;
     private final Clock clock;
+    private final ApprovalCompletionProofService completions;
 
     public ApprovalServiceImpl(
             JdbcTemplate jdbcTemplate,
@@ -93,7 +94,8 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
             AuditApi auditApi,
             ApplicationEventPublisher eventPublisher,
             Ids ids,
-            Clock clock) {
+            Clock clock,
+            ApprovalCompletionProofService completions) {
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
         this.enginePort = enginePort;
@@ -112,6 +114,7 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
         this.eventPublisher = eventPublisher;
         this.ids = ids;
         this.clock = clock;
+        this.completions = completions;
     }
 
     @Override
@@ -359,7 +362,7 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
                     now,
                     operator.id(),
                     task.instanceId());
-            eventPublisher.publishEvent(
+            completions.publish(
                     new ApprovalCompleted(
                             task.instanceId(),
                             task.docType(),
@@ -1187,7 +1190,7 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
                         operator.id(),
                         task.instanceId());
         if (changed != 1) throw new BizException(ApprovalErrors.TASK_ACTION_INVALID);
-        eventPublisher.publishEvent(
+        completions.publish(
                 new ApprovalCompleted(
                         task.instanceId(),
                         task.docType(),
@@ -1200,7 +1203,7 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
 
     private void publishCompletion(
             InstanceActionRow instance, ApprovalResult result, String opinion) {
-        eventPublisher.publishEvent(
+        completions.publish(
                 new ApprovalCompleted(
                         instance.id(),
                         instance.docType(),
