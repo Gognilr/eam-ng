@@ -27,7 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * B01第4/5/8节：设备变动申请。创建以设备READ与写后申请WRITE复核；提交核当前WRITE、版本行锁，
  * 并按规则集选定审批流启动审批；撤销核当前WRITE及版本行锁；执行核当前WRITE、版本行锁与执行权限， 写执行时间与状态履历。 Q-575：SCRAP 提交缺少可信状态写回来源，失败关闭。
- * Q-580/581：SEAL/UNSEAL经真实来源改设备状态；其余拆装、位号及报废效果仍待接续。
+ * Q-580/581：SEAL/UNSEAL经真实来源改设备状态；Q-582：INSTALL/REMOVE/TRANSFER真实拆装及归属；报废效果仍待接续。
  */
 @Service
 @NoDataScope(reason = "Q-575：固定绑定申请id；创建先核设备READ再核申请WRITE，动作核实时WRITE及版本行锁，审计后完整冻结")
@@ -56,6 +56,7 @@ public class EquipmentChangeApplyService {
     private final OrgQueryApi organizations;
     private final EquipmentChangeSourceService sources;
     private final EquipmentBusinessWriteApi equipmentWrites;
+    private final EquipmentInstallationWriteApi installations;
 
     public EquipmentChangeApplyService(
             JdbcTemplate jdbc,
@@ -72,7 +73,8 @@ public class EquipmentChangeApplyService {
             EquipmentChangeQueryApi queries,
             OrgQueryApi organizations,
             EquipmentChangeSourceService sources,
-            EquipmentBusinessWriteApi equipmentWrites) {
+            EquipmentBusinessWriteApi equipmentWrites,
+            EquipmentInstallationWriteApi installations) {
         this.jdbc = jdbc;
         this.permissions = permissions;
         this.access = access;
@@ -88,6 +90,7 @@ public class EquipmentChangeApplyService {
         this.organizations = organizations;
         this.sources = sources;
         this.equipmentWrites = equipmentWrites;
+        this.installations = installations;
     }
 
     @Transactional
@@ -225,6 +228,12 @@ public class EquipmentChangeApplyService {
                 throw new BizException(AssetErrors.EQUIPMENT_CHANGE_ACTION_INVALID);
             if (Set.of("SEAL", "UNSEAL").contains(changeType))
                 equipmentWrites.setUseStatus(sources.prepare(id, executedAt));
+            if (Set.of("INSTALL", "REMOVE", "TRANSFER").contains(changeType)) {
+                if (executedAt.toInstant().isAfter(clock.instant()))
+                    throw new BizException(AssetErrors.EQUIPMENT_CHANGE_ACTION_INVALID);
+                executedAt = executedAt.truncatedTo(ChronoUnit.MICROS);
+                installations.execute(sources.prepare(id, executedAt));
+            }
             target = "DONE";
         } else {
             if (!CANCELLABLE.contains(status))

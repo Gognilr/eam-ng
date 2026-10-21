@@ -61,7 +61,8 @@ class EquipmentChangeActions {
             result.add(new ActionInfo("cancel", "撤销", "撤销设备变动申请", true));
         if (canExecute
                 && "APPROVED".equals(change.status())
-                && (!Set.of("SEAL", "UNSEAL").contains(change.changeType())
+                && (!Set.of("SEAL", "UNSEAL", "INSTALL", "REMOVE", "TRANSFER")
+                                .contains(change.changeType())
                         || canWriteEquipment(actor, change.equipmentId())))
             result.add(new ActionInfo("execute", "执行", "执行设备变动申请", false));
         return List.copyOf(result);

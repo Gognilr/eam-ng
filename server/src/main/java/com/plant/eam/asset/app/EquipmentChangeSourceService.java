@@ -21,7 +21,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Q-580/581：设备变动拥有方的真实在线执行来源；无后台事件证明时不授权。 */
+/** Q-580/581/582：设备变动拥有方的真实在线状态/拆装执行来源；无后台事件证明时不授权。 */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
 @NoDataScope(reason = "Q-580：真实申请固定id/execute/申请WRITE及设备WRITE；父行锁、动作证明与原业务快照持续复核")
@@ -71,17 +71,29 @@ public class EquipmentChangeSourceService implements EquipmentBusinessSourceProv
             throw invalid();
         UUID equipment = UUID.fromString(change.path("equipment_id").asText());
         access.requireWrite("EQUIPMENT", equipment);
-        String target = target(change);
+        boolean installation = installation(change);
+        if (installation) {
+            // 规格：Q-582。先核完整输入时刻，再统一PG微秒精度，避免列舍入与来源载荷截断不一致。
+            if (executedAt.toInstant().isAfter(clock.instant())) throw invalid();
+            executedAt = executedAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        }
+        String target = installation ? null : target(change);
         var states =
                 jdbc.queryForList(
                         "select use_status from asset.equipment where id=? for update",
                         String.class,
                         equipment);
         if (states.size() != 1) throw new BizException(CommonErrors.NOT_FOUND);
-        if (!states.getFirst().equals(target)
+        if (!installation
+                && !states.getFirst().equals(target)
                 && !states.getFirst().equals(change.path("status_before").asText()))
             throw invalid();
-        var payload = mapper.createObjectNode().put("status", target).put("reason", reason(change));
+        var payload =
+                installation
+                        ? installationPayload(change, executedAt)
+                        : mapper.createObjectNode()
+                                .put("status", target)
+                                .put("reason", reason(change));
         UUID actionId = ids.newId();
         jdbc.update(
                 """
@@ -100,7 +112,12 @@ public class EquipmentChangeSourceService implements EquipmentBusinessSourceProv
                 changeId);
         var request =
                 new Request(
-                        docType(), changeId, actionId, equipment, WriteKind.USE_STATUS, payload);
+                        docType(),
+                        changeId,
+                        actionId,
+                        equipment,
+                        installation ? WriteKind.INSTALLATION : WriteKind.USE_STATUS,
+                        payload);
         verify(request);
         var frozen = actionRows(actionId);
         TransactionSynchronizationManager.registerSynchronization(
@@ -128,7 +145,9 @@ public class EquipmentChangeSourceService implements EquipmentBusinessSourceProv
         var actor = principal();
         if (request == null
                 || !docType().equals(request.docType())
-                || request.kind() != WriteKind.USE_STATUS) throw denied();
+                || request.kind() == null
+                || !Set.of(WriteKind.USE_STATUS, WriteKind.INSTALLATION).contains(request.kind()))
+            throw denied();
         authorize(request.docId(), actor.userId());
         var records =
                 jdbc.query(
@@ -159,10 +178,19 @@ public class EquipmentChangeSourceService implements EquipmentBusinessSourceProv
                 || !proof.validPhase()) throw denied();
         if (!action.path("payload").equals(request.payload()))
             throw new BizException(CommonErrors.VERSION_CONFLICT);
-        String target = target(proof.application());
-        if (!target.equals(request.payload().path("status").asText())
-                || !reason(proof.application()).equals(request.payload().path("reason").asText()))
-            throw denied();
+        if (installation(proof.application())) {
+            if (request.kind() != WriteKind.INSTALLATION
+                    || !installationPayload(
+                                    proof.application(),
+                                    OffsetDateTime.parse(action.path("executed_at").asText()))
+                            .equals(request.payload())) throw denied();
+        } else {
+            String target = target(proof.application());
+            if (request.kind() != WriteKind.USE_STATUS
+                    || !target.equals(request.payload().path("status").asText())
+                    || !reason(proof.application())
+                            .equals(request.payload().path("reason").asText())) throw denied();
+        }
         access.requireWrite("EQUIPMENT", request.equipmentId());
         if (SecurityContextHolder.getContext().getAuthentication() != authentication)
             throw denied();
@@ -185,6 +213,27 @@ public class EquipmentChangeSourceService implements EquipmentBusinessSourceProv
                 || !"SEALED".equals(before)
                 || !ORDINARY.contains(after)) throw invalid();
         return after;
+    }
+
+    private boolean installation(JsonNode change) {
+        return Set.of("INSTALL", "REMOVE", "TRANSFER")
+                .contains(change.path("change_type").asText());
+    }
+
+    private JsonNode installationPayload(JsonNode change, OffsetDateTime at) {
+        var result = mapper.createObjectNode();
+        for (String field :
+                List.of(
+                        "change_type",
+                        "from_location_id",
+                        "from_owner_org_id",
+                        "status_before",
+                        "to_location_id",
+                        "to_owner_org_id")) result.set(field, change.get(field));
+        result.put(
+                "executedAt",
+                at.toInstant().truncatedTo(java.time.temporal.ChronoUnit.MICROS).toString());
+        return result;
     }
 
     /** 状态履历使用真实单号摘要；审批长原因完整保留在申请及冻结快照，不截断。 */

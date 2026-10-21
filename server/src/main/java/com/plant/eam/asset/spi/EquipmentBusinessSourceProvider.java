@@ -13,7 +13,8 @@ public interface EquipmentBusinessSourceProvider {
     enum WriteKind {
         USE_STATUS,
         TECH_STATUS,
-        EVENT
+        EVENT,
+        INSTALLATION
     }
 
     record Request(
