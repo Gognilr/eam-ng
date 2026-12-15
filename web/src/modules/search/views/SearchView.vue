@@ -12,8 +12,8 @@ const auth = useAuthStore();
 const filters = ref({ query: "", types: "" });
 const request = ref({ q: "", types: [] as string[], page: 0 });
 const result = useQuery({
-  queryKey: computed(() => ["search", request.value]),
-  queryFn: () => searchDocuments(request.value.q, request.value.types, request.value.page),
+  queryKey: computed(() => ["search", request.value] as const),
+  queryFn: ({ queryKey: [, criteria] }) => searchDocuments(criteria.q, criteria.types, criteria.page),
   enabled: computed(() => Boolean(request.value.q.trim())),
 });
 const rebuildId = ref("");
@@ -25,7 +25,7 @@ const rebuild = useQuery({
   enabled: computed(() => Boolean(rebuildId.value)),
   refetchInterval: (query) => (query.state.data?.status === "RUNNING" ? 2000 : false),
 });
-function search(value: Record<string, string> = filters.value, page = 0): void {
+function submitSearch(value: Record<string, string>): void {
   filters.value = { query: value.query ?? "", types: value.types ?? "" };
   request.value = {
     q: filters.value.query.trim(),
@@ -33,8 +33,11 @@ function search(value: Record<string, string> = filters.value, page = 0): void {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean),
-    page,
+    page: 0,
   };
+}
+function changePage(page: number): void {
+  request.value = { ...request.value, page: page - 1 };
 }
 const rows = computed(() =>
   (result.data.value?.items ?? []).map((hit) => ({
@@ -46,7 +49,7 @@ const rows = computed(() =>
   })),
 );
 const columns = [
-  { key: "title", label: "标题", sortable: true },
+  { key: "title", label: "标题" },
   { key: "docType", label: "类型" },
   { key: "docId", label: "编号" },
   { key: "snippet", label: "摘要" },
@@ -86,7 +89,7 @@ async function startRebuild(): Promise<void> {
       :page="request.page + 1"
       :page-size="20"
       :total="result.data.value?.total ?? 0"
-      @page-change="(page) => search(filters, page - 1)"
+      @page-change="changePage"
     >
       <template #filters>
         <SearchForm
@@ -96,7 +99,7 @@ async function startRebuild(): Promise<void> {
             { key: 'query', label: '检索词', placeholder: '输入检索词' },
             { key: 'types', label: '单据类型', placeholder: '编码，逗号分隔' },
           ]"
-          @submit="(value) => search(value)"
+          @submit="submitSearch"
         />
       </template>
       <el-alert

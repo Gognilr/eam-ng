@@ -1,8 +1,8 @@
-// ac-coverage：验收场景覆盖检查（07 第 3 节）。
+// ac-coverage：验收场景静态标题索引（07 第 3 节），不判定断言或执行通过。
 // 扫描模块设计文件中的 AC 编号，以及后端 @DisplayName 和 Web 测试标题：
 // - 已进入开发的模块（config.json 的 acCoverage.enforcedPrefixes）中，没有测试的场景 → 失败；
 // - 测试引用了文档中不存在的场景编号 → 失败；
-// - 其余模块只报告覆盖情况。加 --report 输出每个场景对应的测试。
+// - 其余模块只报告标题线索。加 --report 输出定位，不代替执行收据。
 import { cli, err, isMain, lineOf, result } from './lib/repo.mjs';
 
 export const name = 'ac-coverage';
@@ -13,6 +13,65 @@ const AC_ID = /AC-([A-Z]+)-(\d{3})/g;
 const DISPLAY = /@DisplayName\(\s*"(AC-[A-Z]+-\d{3})/g;
 const WEB_SCENARIO = /\b(?:describe|it|test)\s*\(\s*["'](AC-[A-Z]+-\d{3})/g;
 
+// Java/Kotlin source only. Preserve indices, including every CR and LF, so report locations stay stable.
+function jvmTitles(source, kotlin) {
+  const marks = /\/\/|\/\*|"""|"|'/g;
+  const comments = [];
+  const literals = [];
+  let token;
+  while ((token = marks.exec(source))) {
+    const start = token.index;
+    const opening = token[0];
+    let end = marks.lastIndex;
+    if (opening === '//') {
+      while (end < source.length && source[end] !== '\n' && source[end] !== '\r') end++;
+      comments.push([start, end]);
+    } else if (opening === '/*') {
+      let depth = 1;
+      while (depth && end < source.length) {
+        if (source.startsWith('*/', end)) {
+          depth--;
+          end += 2;
+        } else if (kotlin && source.startsWith('/*', end)) {
+          depth++;
+          end += 2;
+        } else {
+          end++;
+        }
+      }
+      comments.push([start, end]);
+    } else {
+      while (end < source.length) {
+        if (source.startsWith(opening, end)) {
+          end += opening.length;
+          break;
+        }
+        // Kotlin raw strings do not process backslash escapes; Java text blocks do.
+        if (source[end] === '\\' && !(kotlin && opening === '"""')) {
+          end = Math.min(source.length, end + 2);
+        } else {
+          end++;
+        }
+      }
+      literals.push([start, end]);
+    }
+    marks.lastIndex = end;
+  }
+
+  const readable = [];
+  let cursor = 0;
+  for (const [start, end] of comments) {
+    readable.push(source.slice(cursor, start), source.slice(start, end).replace(/[^\r\n]/g, ' '));
+    cursor = end;
+  }
+  readable.push(source.slice(cursor));
+  let literal = 0;
+  return [...readable.join('').matchAll(DISPLAY)].filter(({ index }) => {
+    while (literal < literals.length && literals[literal][1] <= index) literal++;
+    return literal === literals.length || index < literals[literal][0];
+  });
+}
+
 export function scan(ctx) {
   const defined = new Map(); // 编号 → 文档位置
   for (const f of ctx.files().filter((f) => DOC_SCOPE.test(f))) {
@@ -22,7 +81,7 @@ export function scan(ctx) {
   const tested = new Map(); // 编号 → [测试文件位置]
   for (const f of ctx.files().filter((f) => TEST_SCOPE.test(f))) {
     const src = ctx.read(f);
-    const matches = f.startsWith('web/') ? src.matchAll(WEB_SCENARIO) : src.matchAll(DISPLAY);
+    const matches = f.startsWith('web/') ? src.matchAll(WEB_SCENARIO) : jvmTitles(src, f.endsWith('.kt'));
     for (const m of matches) {
       const list = tested.get(m[1]) ?? [];
       list.push(`${f}:${lineOf(src, m.index)}`);
@@ -62,9 +121,9 @@ export function run(ctx, { argv = [] } = {}) {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([p, s]) => `${p} ${s.covered}/${s.total}${enforced.has(p) ? '（强制）' : ''}`)
     .join('，');
-  notes.push(`场景 ${defined.size} 个，已有测试 ${[...defined.keys()].filter((id) => tested.has(id)).length} 个：${summary || '无'}`);
+  notes.push(`场景 ${defined.size} 个，有静态标题线索 ${[...defined.keys()].filter((id) => tested.has(id)).length} 个：${summary || '无'}；断言和运行结果未核实`);
   if (argv.includes('--report')) {
-    for (const id of [...defined.keys()].sort()) notes.push(`${id}  ${tested.get(id)?.join('，') ?? '（无测试）'}`);
+    for (const id of [...defined.keys()].sort()) notes.push(`${id}  ${tested.get(id)?.join('，') ?? '（无匹配标题）'}`);
   }
   return result(errors, notes);
 }

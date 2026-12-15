@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { useRouter } from "vue-router";
 import { listTodos } from "@/api/approval";
@@ -18,10 +18,15 @@ const lifecycleTodos = useQuery({
   queryKey: ["lifecycle", "todos", 20],
   queryFn: () => listLifecycleTodos(20),
 });
+const messagePage = ref(1);
+const messagePageSize = 10;
 const messages = useQuery({
-  queryKey: ["notify", "messages", 1, 10],
-  queryFn: () => listMessages(1, 10),
+  queryKey: computed(() => ["notify", "messages", messagePage.value, messagePageSize] as const),
+  queryFn: ({ queryKey: [, , page, size] }) => listMessages(page, size),
 });
+function changeMessagePage(page: number): void {
+  messagePage.value = page;
+}
 const todos = computed(() =>
   mergeWorkbenchTodos(approvalTodos.data.value?.items ?? [], lifecycleTodos.data.value ?? []),
 );
@@ -99,13 +104,13 @@ function formatDueAt(value: string | null): string {
           </template>
         </el-alert>
         <div
-          v-if="todos.length === 0 && !approvalTodos.isPending.value && !lifecycleTodos.isPending.value"
+          v-if="todos.length === 0 && approvalTodos.isSuccess.value && lifecycleTodos.isSuccess.value"
           class="empty-state"
         >
           当前没有平台待办
         </div>
         <ul
-          v-else
+          v-else-if="todos.length"
           class="todo-list"
           aria-label="当前用户待办"
         >
@@ -133,9 +138,10 @@ function formatDueAt(value: string | null): string {
       <PageList
         title="站内消息"
         heading-level="h2"
-        :page="1"
-        :page-size="messages.data.value?.items?.length || 1"
+        :page="messagePage"
+        :page-size="messagePageSize"
         :total="messages.data.value?.total ?? 0"
+        @page-change="changeMessagePage"
       >
         <template #toolbar>
           <el-button
