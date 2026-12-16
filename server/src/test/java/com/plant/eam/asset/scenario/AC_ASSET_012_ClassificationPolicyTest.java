@@ -1,7 +1,7 @@
 package com.plant.eam.asset.scenario;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -13,6 +13,8 @@ import com.plant.eam.authz.support.AuthzScenarioSupport;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.support.DemoIntegrationTest;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -21,6 +23,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @DemoIntegrationTest
 @DisplayName("AC-ASSET-012 Q-484子类本地策略，真实IAM/HTTP/嵌入PG及受控审计回调")
@@ -285,19 +288,65 @@ class AC_ASSET_012_ClassificationPolicyTest extends AuthzScenarioSupport {
         unchanged(owned);
     }
 
+    // 只干预本次分类更新，其他请求和后台任务仍走真实审计。
+    private AtomicInteger interceptLeafAudit(Fixture f, UnaryOperator<UUID> afterLog) {
+        Thread request = Thread.currentThread();
+        var calls = new AtomicInteger();
+        doAnswer(
+                        call -> {
+                            assertThat(Thread.currentThread()).isSameAs(request);
+                            assertThat(
+                                            TransactionSynchronizationManager
+                                                    .isActualTransactionActive())
+                                    .isTrue();
+                            assertThat(
+                                            TransactionSynchronizationManager
+                                                    .getCurrentTransactionName())
+                                    .endsWith(".ClassificationMaintenanceService.update");
+                            var source = Objects.requireNonNull(authzJdbc.getDataSource());
+                            Object transaction =
+                                    TransactionSynchronizationManager.getResource(source);
+                            assertThat(transaction).isNotNull();
+                            UUID receipt = (UUID) call.callRealMethod();
+                            assertThat(receipt).isNotNull();
+                            assertThat(TransactionSynchronizationManager.getResource(source))
+                                    .isSameAs(transaction);
+                            assertThat(
+                                            authzJdbc.queryForObject(
+                                                    "select version from asset.equip_class where id=?",
+                                                    Long.class,
+                                                    f.leaf()))
+                                    .isEqualTo(1L);
+                            assertThat(logs(f.leaf())).isEqualTo(1L);
+                            assertThat(calls.incrementAndGet()).isEqualTo(1);
+                            return afterLog.apply(receipt);
+                        })
+                .when(audit)
+                .log(
+                        argThat(
+                                cmd ->
+                                        cmd != null
+                                                && "BUSINESS".equals(cmd.category())
+                                                && "asset.class.update".equals(cmd.action())
+                                                && "asset".equals(cmd.moduleCode())
+                                                && "ASSET_CLASS".equals(cmd.docType())
+                                                && f.leaf().equals(cmd.docId())));
+        return calls;
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void auditFailureOrEmptyReceiptRollsBack(boolean fail) throws Exception {
         var f = fixture(true);
-        doAnswer(
-                        call -> {
-                            var result = call.callRealMethod();
+        var calls =
+                interceptLeafAudit(
+                        f,
+                        result -> {
                             if (fail) throw new IllegalStateException("受控审计失败");
                             return null;
-                        })
-                .when(audit)
-                .log(any());
+                        });
         update(f, f.leaf(), body(0, policies(f))).andExpect(status().isInternalServerError());
+        assertThat(calls.get()).isEqualTo(1);
         unchanged(f);
     }
 
@@ -305,9 +354,10 @@ class AC_ASSET_012_ClassificationPolicyTest extends AuthzScenarioSupport {
     @ValueSource(booleans = {false, true})
     void controlledAuditRevocationOrIdentitySwitchRollsBack(boolean identity) throws Exception {
         var f = fixture(true);
-        doAnswer(
-                        call -> {
-                            var result = call.callRealMethod();
+        var calls =
+                interceptLeafAudit(
+                        f,
+                        result -> {
                             if (identity) {
                                 var p =
                                         new UserPrincipal(
@@ -321,15 +371,21 @@ class AC_ASSET_012_ClassificationPolicyTest extends AuthzScenarioSupport {
                                         .setAuthentication(
                                                 new UsernamePasswordAuthenticationToken(
                                                         p, "", p.getAuthorities()));
+                                assertThat(
+                                                SecurityContextHolder.getContext()
+                                                        .getAuthentication()
+                                                        .getPrincipal())
+                                        .isSameAs(p);
                             } else
-                                authzJdbc.update(
-                                        "delete from sys.auth_role_permission where role_id=? and permission_code='asset:class:edit'",
-                                        f.role());
+                                assertThat(
+                                                authzJdbc.update(
+                                                        "delete from sys.auth_role_permission where role_id=? and permission_code='asset:class:edit'",
+                                                        f.role()))
+                                        .isEqualTo(1);
                             return result;
-                        })
-                .when(audit)
-                .log(any());
+                        });
         update(f, f.leaf(), body(0, policies(f))).andExpect(status().isForbidden());
+        assertThat(calls.get()).isEqualTo(1);
         unchanged(f);
         assertThat(
                         authzJdbc.queryForObject(
@@ -342,17 +398,19 @@ class AC_ASSET_012_ClassificationPolicyTest extends AuthzScenarioSupport {
     @Test
     void dictionaryRevokedAfterActualAuditRollsBackNewReference() throws Exception {
         var f = fixture(true);
-        doAnswer(
-                        call -> {
-                            var result = call.callRealMethod();
-                            authzJdbc.update(
-                                    "update sys.cfg_dict_item set enabled=false where type_code='SE_CATALOG' and code=?",
-                                    f.kind());
+        var calls =
+                interceptLeafAudit(
+                        f,
+                        result -> {
+                            assertThat(
+                                            authzJdbc.update(
+                                                    "update sys.cfg_dict_item set enabled=false where type_code='SE_CATALOG' and code=?",
+                                                    f.kind()))
+                                    .isEqualTo(1);
                             return result;
-                        })
-                .when(audit)
-                .log(any());
+                        });
         update(f, f.leaf(), body(0, policies(f))).andExpect(status().isUnprocessableEntity());
+        assertThat(calls.get()).isEqualTo(1);
         unchanged(f);
         assertThat(
                         authzJdbc.queryForObject(

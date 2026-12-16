@@ -63,8 +63,8 @@ class AC_ASSET_007_EquipmentChangeCommitTest extends AuthzScenarioSupport {
                     permission);
         authzJdbc.update(
                 "insert into"
-                    + " sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,specialty_scope,domain_scope,version)"
-                    + " values(?,?,'WRITE',ARRAY['EQUIP_CHANGE','EQUIPMENT']::varchar(40)[],'ALL','ALL','ALL',0)",
+                        + " sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,specialty_scope,domain_scope,version)"
+                        + " values(?,?,'WRITE',ARRAY['EQUIP_CHANGE','EQUIPMENT']::varchar(40)[],'ALL','ALL','ALL',0)",
                 UUID.randomUUID(),
                 role);
         UUID classification = UUID.randomUUID();
@@ -77,8 +77,8 @@ class AC_ASSET_007_EquipmentChangeCommitTest extends AuthzScenarioSupport {
         UUID equipment =
                 authzJdbc.queryForObject(
                         "insert into"
-                            + " asset.equipment(equip_code,name,class_id,specialty_code,domain_code,use_status,owner_org_id)"
-                            + " values(?,'提交复核设备',?,'S-A','D-A','STANDBY',?) returning id",
+                                + " asset.equipment(equip_code,name,class_id,specialty_code,domain_code,use_status,owner_org_id)"
+                                + " values(?,'提交复核设备',?,'S-A','D-A','STANDBY',?) returning id",
                         UUID.class,
                         "EQ" + UUID.randomUUID().toString().replace("-", "").substring(0, 7),
                         classification,
@@ -86,9 +86,9 @@ class AC_ASSET_007_EquipmentChangeCommitTest extends AuthzScenarioSupport {
         UUID id =
                 authzJdbc.queryForObject(
                         "insert into"
-                            + " asset.equipment_change(doc_no,status,change_type,equipment_id,equipment_code,equipment_name,owner_org_id,specialty_code,domain_code,reason,status_before,applicant_id,applicant_name,applicant_org_id)"
-                            + " values(?,'APPROVED','SEAL',?,'EQ0000001','原设备',?,'S-A','D-A','原原因','STANDBY',?,'原申请人',?)"
-                            + " returning id",
+                                + " asset.equipment_change(doc_no,status,change_type,equipment_id,equipment_code,equipment_name,owner_org_id,specialty_code,domain_code,reason,status_before,applicant_id,applicant_name,applicant_org_id)"
+                                + " values(?,'APPROVED','SEAL',?,'EQ0000001','原设备',?,'S-A','D-A','原原因','STANDBY',?,'原申请人',?)"
+                                + " returning id",
                         UUID.class,
                         UUID.randomUUID().toString(),
                         equipment,

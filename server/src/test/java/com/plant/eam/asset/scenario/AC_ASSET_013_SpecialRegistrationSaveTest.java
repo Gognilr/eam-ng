@@ -229,7 +229,9 @@ class AC_ASSET_013_SpecialRegistrationSaveTest extends AuthzScenarioSupport {
     void rejectedDate(
             UUID id, Integer cycle, LocalDate submittedNext, boolean manual, LocalDate last) {
         rejects(
-                () -> saves.save(id, cmd(0, null, "CERT", last, cycle, submittedNext, manual, null)),
+                () ->
+                        saves.save(
+                                id, cmd(0, null, "CERT", last, cycle, submittedNext, manual, null)),
                 "ASSET-026");
     }
 
@@ -408,15 +410,7 @@ class AC_ASSET_013_SpecialRegistrationSaveTest extends AuthzScenarioSupport {
                 () ->
                         saves.save(
                                 id,
-                                cmd(
-                                        1,
-                                        UUID.randomUUID(),
-                                        "CERT3",
-                                        null,
-                                        null,
-                                        null,
-                                        false,
-                                        attrs)),
+                                cmd(1, UUID.randomUUID(), "CERT3", null, null, null, false, attrs)),
                 "COMMON-409-VERSION");
     }
 

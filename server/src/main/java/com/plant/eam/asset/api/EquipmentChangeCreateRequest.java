@@ -19,7 +19,9 @@ public final class EquipmentChangeCreateRequest {
     private LocalDate plannedAt;
 
     @NotBlank
-    @Schema(types = {"string"}, requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(
+            types = {"string"},
+            requiredMode = Schema.RequiredMode.REQUIRED)
     public String getChangeType() {
         return changeType;
     }
@@ -41,7 +43,9 @@ public final class EquipmentChangeCreateRequest {
         equipmentId = value;
     }
 
-    @Schema(types = {"string", "null"}, format = "uuid")
+    @Schema(
+            types = {"string", "null"},
+            format = "uuid")
     public UUID getToLocationId() {
         return toLocationId;
     }
@@ -50,7 +54,9 @@ public final class EquipmentChangeCreateRequest {
         toLocationId = value;
     }
 
-    @Schema(types = {"string", "null"}, format = "uuid")
+    @Schema(
+            types = {"string", "null"},
+            format = "uuid")
     public UUID getToOwnerOrgId() {
         return toOwnerOrgId;
     }
@@ -69,7 +75,9 @@ public final class EquipmentChangeCreateRequest {
     }
 
     @NotBlank
-    @Schema(types = {"string"}, requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(
+            types = {"string"},
+            requiredMode = Schema.RequiredMode.REQUIRED)
     public String getReason() {
         return reason;
     }
@@ -78,7 +86,9 @@ public final class EquipmentChangeCreateRequest {
         reason = value;
     }
 
-    @Schema(types = {"string", "null"}, format = "date")
+    @Schema(
+            types = {"string", "null"},
+            format = "date")
     public LocalDate getPlannedAt() {
         return plannedAt;
     }

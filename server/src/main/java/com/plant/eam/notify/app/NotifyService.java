@@ -211,7 +211,7 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
         requireSelf(userId);
         validateFilter(page, size, category);
         return jdbc.query(
-                "select id, event_code, category, title, body, doc_type, doc_id, created_at, read_at, merged_count, ack_required, acked_at, handled_at from sys.ntf_message where recipient_id = ? and (?::boolean is distinct from true or read_at is null) and (?::varchar is null or category = ?) order by created_at desc limit ? offset ?",
+                "select id, event_code, category, title, body, doc_type, doc_id, created_at, read_at, merged_count, ack_required, acked_at, handled_at from sys.ntf_message where recipient_id = ? and (?::boolean is distinct from true or read_at is null) and (?::varchar is null or category = ?) order by created_at desc, id desc limit ? offset ?",
                 (rs, rowNum) -> message(rs, userId),
                 userId,
                 unread,

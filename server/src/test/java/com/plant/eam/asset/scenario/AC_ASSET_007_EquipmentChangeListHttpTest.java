@@ -1,7 +1,5 @@
 package com.plant.eam.asset.scenario;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -21,12 +19,12 @@ class AC_ASSET_007_EquipmentChangeListHttpTest extends AuthzScenarioSupport {
         if (allowed)
             authzJdbc.update(
                     "insert into sys.auth_role_permission(role_id,permission_code)"
-                        + " values(?,'asset:change:view')",
+                            + " values(?,'asset:change:view')",
                     role);
         authzJdbc.update(
                 "insert into"
-                    + " sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,specialty_scope,specialty_codes,domain_scope,domain_codes,version)"
-                    + " values(?,?,'READ',ARRAY['EQUIP_CHANGE']::varchar(40)[],'ALL','SPECIFIED',ARRAY['S-A']::varchar(32)[],'SPECIFIED',ARRAY['D-A']::varchar(32)[],0)",
+                        + " sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,specialty_scope,specialty_codes,domain_scope,domain_codes,version)"
+                        + " values(?,?,'READ',ARRAY['EQUIP_CHANGE']::varchar(40)[],'ALL','SPECIFIED',ARRAY['S-A']::varchar(32)[],'SPECIFIED',ARRAY['D-A']::varchar(32)[],0)",
                 UUID.randomUUID(),
                 role);
     }
@@ -35,15 +33,15 @@ class AC_ASSET_007_EquipmentChangeListHttpTest extends AuthzScenarioSupport {
         UUID classification = UUID.randomUUID(), equipment = UUID.randomUUID();
         authzJdbc.update(
                 "insert into asset.equip_class(id,path,level,code,name,specialty_code,domain_code)"
-                    + " values(?,?,1,?,'变动读取分类','S-A',?)",
+                        + " values(?,?,1,?,'变动读取分类','S-A',?)",
                 classification,
                 "/" + classification + "/",
                 classification.toString(),
                 domain);
         authzJdbc.update(
                 "insert into"
-                    + " asset.equipment(id,equip_code,name,class_id,specialty_code,domain_code,use_status)"
-                    + " values(?,?,'变动读取设备',?,'S-A',?,'SCRAPPED')",
+                        + " asset.equipment(id,equip_code,name,class_id,specialty_code,domain_code,use_status)"
+                        + " values(?,?,'变动读取设备',?,'S-A',?,'SCRAPPED')",
                 equipment,
                 String.format(Locale.ROOT, "EQ%07d", codes.incrementAndGet()),
                 classification,
@@ -54,9 +52,9 @@ class AC_ASSET_007_EquipmentChangeListHttpTest extends AuthzScenarioSupport {
     UUID change(UUID equipment, DemoUsers users, String domain) {
         return authzJdbc.queryForObject(
                 "insert into"
-                    + " asset.equipment_change(doc_no,change_type,equipment_id,equipment_code,equipment_name,owner_org_id,specialty_code,domain_code,reason,applicant_id,applicant_name,applicant_org_id,status_before,rule_versions,source_doc_type,source_doc_id)"
-                    + " values(?,'SCRAP',?,'EQ0000001','申请原设备名称',?,'S-A',?,'申请原原因',?,'申请原姓名',?,'STANDBY',?::jsonb,'TEST_SOURCE',?)"
-                    + " returning id",
+                        + " asset.equipment_change(doc_no,change_type,equipment_id,equipment_code,equipment_name,owner_org_id,specialty_code,domain_code,reason,applicant_id,applicant_name,applicant_org_id,status_before,rule_versions,source_doc_type,source_doc_id)"
+                        + " values(?,'SCRAP',?,'EQ0000001','申请原设备名称',?,'S-A',?,'申请原原因',?,'申请原姓名',?,'STANDBY',?::jsonb,'TEST_SOURCE',?)"
+                        + " returning id",
                 UUID.class,
                 UUID.randomUUID().toString(),
                 equipment,
@@ -72,7 +70,7 @@ class AC_ASSET_007_EquipmentChangeListHttpTest extends AuthzScenarioSupport {
         UUID id = change(equipment(domain), users, domain);
         authzJdbc.update(
                 "update asset.equipment_change set owner_org_id=?,specialty_code=?,doc_no=? where"
-                    + " id=?",
+                        + " id=?",
                 owner,
                 specialty,
                 number,
@@ -88,13 +86,13 @@ class AC_ASSET_007_EquipmentChangeListHttpTest extends AuthzScenarioSupport {
         UUID role = authorRoleId(users);
         authzJdbc.update(
                 "update sys.auth_scope_rule set org_scope='SPECIFIED',org_ids=ARRAY[?]::uuid[]"
-                    + " where role_id=? and 'EQUIP_CHANGE'=any(doc_types)",
+                        + " where role_id=? and 'EQUIP_CHANGE'=any(doc_types)",
                 users.authorOrgId(),
                 role);
         authzJdbc.update(
                 "insert into"
-                    + " sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,org_ids,specialty_scope,specialty_codes,domain_scope,domain_codes,version)"
-                    + " values(?,?,'READ',ARRAY['EQUIP_CHANGE']::varchar(40)[],'SPECIFIED',ARRAY[?]::uuid[],'SPECIFIED',ARRAY['S-B']::varchar(32)[],'SPECIFIED',ARRAY['D-B']::varchar(32)[],0)",
+                        + " sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,org_ids,specialty_scope,specialty_codes,domain_scope,domain_codes,version)"
+                        + " values(?,?,'READ',ARRAY['EQUIP_CHANGE']::varchar(40)[],'SPECIFIED',ARRAY[?]::uuid[],'SPECIFIED',ARRAY['S-B']::varchar(32)[],'SPECIFIED',ARRAY['D-B']::varchar(32)[],0)",
                 UUID.randomUUID(),
                 role,
                 organizationId(users.approverUserId()));
@@ -140,7 +138,7 @@ class AC_ASSET_007_EquipmentChangeListHttpTest extends AuthzScenarioSupport {
         var users = createDemoUsers();
         authzJdbc.update(
                 "insert into sys.auth_role_permission(role_id,permission_code)"
-                    + " values(?,'asset:change:view')",
+                        + " values(?,'asset:change:view')",
                 authorRoleId(users));
         application(users, users.authorOrgId(), "S-A", "D-A", UUID.randomUUID().toString());
         var session = login(users.authorUsername(), users.authorPassword());

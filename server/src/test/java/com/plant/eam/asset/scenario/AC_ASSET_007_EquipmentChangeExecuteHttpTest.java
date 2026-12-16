@@ -44,8 +44,8 @@ class AC_ASSET_007_EquipmentChangeExecuteHttpTest extends AuthzScenarioSupport {
     void scopeRule(String access, String docType, String domain) {
         authzJdbc.update(
                 "insert into"
-                    + " sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,specialty_scope,specialty_codes,domain_scope,domain_codes,version)"
-                    + " values(?,?,?,ARRAY[?]::varchar(40)[],'ALL','SPECIFIED',ARRAY['S-A']::varchar(32)[],'SPECIFIED',ARRAY[?]::varchar(32)[],0)",
+                        + " sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,specialty_scope,specialty_codes,domain_scope,domain_codes,version)"
+                        + " values(?,?,?,ARRAY[?]::varchar(40)[],'ALL','SPECIFIED',ARRAY['S-A']::varchar(32)[],'SPECIFIED',ARRAY[?]::varchar(32)[],0)",
                 UUID.randomUUID(),
                 role,
                 access,
@@ -57,14 +57,14 @@ class AC_ASSET_007_EquipmentChangeExecuteHttpTest extends AuthzScenarioSupport {
         UUID classification = UUID.randomUUID(), id = UUID.randomUUID();
         authzJdbc.update(
                 "insert into asset.equip_class(id,path,level,code,name,specialty_code,domain_code)"
-                    + " values(?,?,1,?,'变动申请分类','S-A','D-A')",
+                        + " values(?,?,1,?,'变动申请分类','S-A','D-A')",
                 classification,
                 "/" + classification + "/",
                 classification.toString());
         authzJdbc.update(
                 "insert into"
-                    + " asset.equipment(id,equip_code,name,class_id,specialty_code,domain_code,use_status,owner_org_id)"
-                    + " values(?,?,'变动申请设备',?,'S-A','D-A','STANDBY',?)",
+                        + " asset.equipment(id,equip_code,name,class_id,specialty_code,domain_code,use_status,owner_org_id)"
+                        + " values(?,?,'变动申请设备',?,'S-A','D-A','STANDBY',?)",
                 id,
                 String.format(Locale.ROOT, "EQ%07d", codes.incrementAndGet()),
                 classification,
@@ -75,11 +75,11 @@ class AC_ASSET_007_EquipmentChangeExecuteHttpTest extends AuthzScenarioSupport {
     UUID change(String status) {
         return authzJdbc.queryForObject(
                 "insert into"
-                    + " asset.equipment_change(doc_no,status,change_type,equipment_id,equipment_code,equipment_name,owner_org_id,from_owner_org_id,specialty_code,domain_code,reason,status_before,applicant_id,applicant_name,applicant_org_id,version,rule_versions)"
-                    + " values(?,?,?,?,'EQ0000001','申请原设备名称',?,?,'S-A','D-A','申请原原因','STANDBY',?,'申请原姓名',?,0,jsonb_build_object('ASSET_CHANGE_FLOW',(select"
-                    + " v.id from sys.rule_set s join sys.rule_set_version v on v.rule_set_id=s.id"
-                    + " where s.type_code='ASSET_CHANGE_FLOW' and v.status='PUBLISHED' limit 1)))"
-                    + " returning id",
+                        + " asset.equipment_change(doc_no,status,change_type,equipment_id,equipment_code,equipment_name,owner_org_id,from_owner_org_id,specialty_code,domain_code,reason,status_before,applicant_id,applicant_name,applicant_org_id,version,rule_versions)"
+                        + " values(?,?,?,?,'EQ0000001','申请原设备名称',?,?,'S-A','D-A','申请原原因','STANDBY',?,'申请原姓名',?,0,jsonb_build_object('ASSET_CHANGE_FLOW',(select"
+                        + " v.id from sys.rule_set s join sys.rule_set_version v on v.rule_set_id=s.id"
+                        + " where s.type_code='ASSET_CHANGE_FLOW' and v.status='PUBLISHED' limit 1)))"
+                        + " returning id",
                 UUID.class,
                 UUID.randomUUID().toString(),
                 status,
@@ -121,7 +121,7 @@ class AC_ASSET_007_EquipmentChangeExecuteHttpTest extends AuthzScenarioSupport {
     List<String> transitionsOf(UUID id) {
         return authzJdbc.queryForList(
                 "select from_state||'>'||to_state from sys.lc_state_log where"
-                    + " doc_type='EQUIP_CHANGE' and doc_id=? order by occurred_at",
+                        + " doc_type='EQUIP_CHANGE' and doc_id=? order by occurred_at",
                 String.class,
                 id);
     }
@@ -149,7 +149,7 @@ class AC_ASSET_007_EquipmentChangeExecuteHttpTest extends AuthzScenarioSupport {
         assertThat(
                         authzJdbc.queryForObject(
                                 "select count(*) from sys.aud_log where doc_id=? and"
-                                    + " action='asset.change.execute'",
+                                        + " action='asset.change.execute'",
                                 Integer.class,
                                 id))
                 .isEqualTo(1);

@@ -44,8 +44,8 @@ class AC_ASSET_007_EquipmentChangeSealTest extends AuthzScenarioSupport {
     void scopeRule(String access, String docType, String domain) {
         authzJdbc.update(
                 "insert into"
-                    + " sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,specialty_scope,specialty_codes,domain_scope,domain_codes,version)"
-                    + " values(?,?,?,ARRAY[?]::varchar(40)[],'ALL','SPECIFIED',ARRAY['S-A']::varchar(32)[],'SPECIFIED',ARRAY[?]::varchar(32)[],0)",
+                        + " sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,specialty_scope,specialty_codes,domain_scope,domain_codes,version)"
+                        + " values(?,?,?,ARRAY[?]::varchar(40)[],'ALL','SPECIFIED',ARRAY['S-A']::varchar(32)[],'SPECIFIED',ARRAY[?]::varchar(32)[],0)",
                 UUID.randomUUID(),
                 role,
                 access,
@@ -63,8 +63,8 @@ class AC_ASSET_007_EquipmentChangeSealTest extends AuthzScenarioSupport {
                 classification.toString());
         authzJdbc.update(
                 "insert into"
-                    + " asset.equipment(id,equip_code,name,class_id,specialty_code,domain_code,use_status,owner_org_id)"
-                    + " values(?,?,'变动申请设备',?,'S-A','D-A','STANDBY',?)",
+                        + " asset.equipment(id,equip_code,name,class_id,specialty_code,domain_code,use_status,owner_org_id)"
+                        + " values(?,?,'变动申请设备',?,'S-A','D-A','STANDBY',?)",
                 id,
                 String.format(Locale.ROOT, "EQ%07d", codes.incrementAndGet()),
                 classification,
@@ -75,11 +75,11 @@ class AC_ASSET_007_EquipmentChangeSealTest extends AuthzScenarioSupport {
     UUID change(String status) {
         return authzJdbc.queryForObject(
                 "insert into"
-                    + " asset.equipment_change(doc_no,status,change_type,equipment_id,equipment_code,equipment_name,owner_org_id,from_owner_org_id,specialty_code,domain_code,reason,status_before,applicant_id,applicant_name,applicant_org_id,version,rule_versions)"
-                    + " values(?,?,?,?,'EQ0000001','申请原设备名称',?,?,'S-A','D-A','申请原原因','STANDBY',?,'申请原姓名',?,0,jsonb_build_object('ASSET_CHANGE_FLOW',(select"
-                    + " v.id from sys.rule_set s join sys.rule_set_version v on v.rule_set_id=s.id"
-                    + " where s.type_code='ASSET_CHANGE_FLOW' and v.status='PUBLISHED' limit 1)))"
-                    + " returning id",
+                        + " asset.equipment_change(doc_no,status,change_type,equipment_id,equipment_code,equipment_name,owner_org_id,from_owner_org_id,specialty_code,domain_code,reason,status_before,applicant_id,applicant_name,applicant_org_id,version,rule_versions)"
+                        + " values(?,?,?,?,'EQ0000001','申请原设备名称',?,?,'S-A','D-A','申请原原因','STANDBY',?,'申请原姓名',?,0,jsonb_build_object('ASSET_CHANGE_FLOW',(select"
+                        + " v.id from sys.rule_set s join sys.rule_set_version v on v.rule_set_id=s.id"
+                        + " where s.type_code='ASSET_CHANGE_FLOW' and v.status='PUBLISHED' limit 1)))"
+                        + " returning id",
                 UUID.class,
                 UUID.randomUUID().toString(),
                 status,
@@ -193,7 +193,7 @@ class AC_ASSET_007_EquipmentChangeSealTest extends AuthzScenarioSupport {
         UUID id = change("APPROVED");
         authzJdbc.update(
                 "update asset.equipment_change set"
-                    + " change_type='UNSEAL',status_before='SEALED',status_after='IDLE' where id=?",
+                        + " change_type='UNSEAL',status_before='SEALED',status_after='IDLE' where id=?",
                 id);
         authzJdbc.update("update asset.equipment set use_status='SEALED' where id=?", device(id));
         action(id, "execute", "{\"version\":0,\"executedAt\":\"2026-10-21T10:30:00+09:00\"}")
@@ -447,8 +447,8 @@ class AC_ASSET_007_EquipmentChangeSealTest extends AuthzScenarioSupport {
         assertThat(
                         authzJdbc.queryForObject(
                                 "select"
-                                    + " has_table_privilege('eam_app','asset.equipment_change_action','UPDATE')"
-                                    + " or has_table_privilege('eam_app','asset.equipment_change_action','DELETE')",
+                                        + " has_table_privilege('eam_app','asset.equipment_change_action','UPDATE')"
+                                        + " or has_table_privilege('eam_app','asset.equipment_change_action','DELETE')",
                                 Boolean.class))
                 .isFalse();
     }

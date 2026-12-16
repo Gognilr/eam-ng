@@ -180,7 +180,9 @@ class AC_ASSET_013_SpecialRegistrationSaveHttpTest extends AuthzScenarioSupport 
     @DisplayName("AC-ASSET-013 未标记特种设备409(ASSET-027)，不写")
     void rejectsUnmarkedEquipment() throws Exception {
         fixture("WRITE", true, false);
-        save(equipment, "{\"version\":0}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ASSET-027"));
+        save(equipment, "{\"version\":0}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ASSET-027"));
         unchanged();
     }
 

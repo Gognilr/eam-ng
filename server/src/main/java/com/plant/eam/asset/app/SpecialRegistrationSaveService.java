@@ -21,15 +21,15 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * WP-2.4/Q-572：特种设备登记内部保存；复用Q-568资格与Q-572值协调器，不重建历史解析/共享锁/REF-FILE资格。
- * B01第8节：GET、PUT /api/v1/asset/equipments/{id}/special-reg。本切片只做内部保存，后续再开放PUT。
+ * WP-2.4/Q-572：特种设备登记内部保存；复用Q-568资格与Q-572值协调器，不重建历史解析/共享锁/REF-FILE资格。 B01第8节：GET、PUT
+ * /api/v1/asset/equipments/{id}/special-reg。本切片只做内部保存，后续再开放PUT。
  */
 @Service
 @NoDataScope(
-        reason =
-                "Q-572/Q-568：固定edit/父WRITE/version行锁后按ID写自有父与登记；模板/历史/REF/FILE经拥有方API，保存前后与提交终态复核")
+        reason = "Q-572/Q-568：固定edit/父WRITE/version行锁后按ID写自有父与登记；模板/历史/REF/FILE经拥有方API，保存前后与提交终态复核")
 public class SpecialRegistrationSaveService {
-    // hardcode-ok: B01第9节登记列容量（reg_cert_no/register_code/device_code/internal_no各60、inspection_org 200、inspection_conclusion 100、safety_grade 10）。
+    // hardcode-ok: B01第9节登记列容量（reg_cert_no/register_code/device_code/internal_no各60、inspection_org
+    // 200、inspection_conclusion 100、safety_grade 10）。
     private static final int CODE_LIMIT = 60;
     private static final int ORG_LIMIT = 200;
     private static final int CONCLUSION_LIMIT = 100;
@@ -115,14 +115,8 @@ public class SpecialRegistrationSaveService {
         JsonNode values = prepared.values();
         String valuesJson = values == null ? null : values.toString();
         var at = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
-        UUID registrationId = write(
-                equipmentId,
-                actor,
-                at,
-                cmd,
-                next,
-                valuesJson,
-                prepared.templateVersionId());
+        UUID registrationId =
+                write(equipmentId, actor, at, cmd, next, valuesJson, prepared.templateVersionId());
         int nextVersion = Math.addExact(cmd.parentVersion(), 1);
         if (jdbc.update(
                         "update asset.equipment set updated_at=?,updated_by=?,version=version+1 where id=? and version=?",
@@ -243,7 +237,8 @@ public class SpecialRegistrationSaveService {
     }
 
     private void bound(String value, int limit) {
-        if (value != null && value.length() > limit) throw new BizException(CommonErrors.BAD_REQUEST);
+        if (value != null && value.length() > limit)
+            throw new BizException(CommonErrors.BAD_REQUEST);
     }
 
     private JsonNode preserved(UUID id) {

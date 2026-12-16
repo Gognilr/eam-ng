@@ -3,15 +3,16 @@
 // - 已进入开发的模块（config.json 的 acCoverage.enforcedPrefixes）中，没有测试的场景 → 失败；
 // - 测试引用了文档中不存在的场景编号 → 失败；
 // - 其余模块只报告标题线索。加 --report 输出定位，不代替执行收据。
-import { cli, err, isMain, lineOf, result } from './lib/repo.mjs';
+import { cli, err, isMain, lineOf, mask, result } from './lib/repo.mjs';
 
 export const name = 'ac-coverage';
 
 const DOC_SCOPE = /^docs\/开发规划\/模块设计\/[^/]+\.md$/;
 const TEST_SCOPE = /^(server\/src\/test\/.+\.java|app\/.+\/src\/test\/.+\.kt|web\/(tests|e2e)\/.+\.ts)$/;
-const AC_ID = /AC-([A-Z]+)-(\d{3})/g;
-const DISPLAY = /@DisplayName\(\s*"(AC-[A-Z]+-\d{3})/g;
-const WEB_SCENARIO = /\b(?:describe|it|test)\s*\(\s*["'](AC-[A-Z]+-\d{3})/g;
+// Markdown 和中文可紧邻编号；但编号不能嵌在 ASCII 字母、数字组成的词中。
+const AC_ID = /(?<![A-Za-z0-9])AC-([A-Z]+)-(\d{3})(?![A-Za-z0-9])/g;
+const DISPLAY = /@DisplayName\(\s*"(AC-[A-Z]+-\d{3})(?![A-Za-z0-9])/g;
+const WEB_SCENARIO = /\b(?:describe|it|test)\s*\(\s*["'](AC-[A-Z]+-\d{3})(?![A-Za-z0-9])/g;
 
 // Java/Kotlin source only. Preserve indices, including every CR and LF, so report locations stay stable.
 function jvmTitles(source, kotlin) {
@@ -72,6 +73,13 @@ function jvmTitles(source, kotlin) {
   });
 }
 
+// 用等长遮罩辨别函数名是否在代码中；从原文取标题，保留行号。
+// 只给出静态线索，不推断跳过状态、断言或执行结果。
+function webTitles(source) {
+  const code = mask(source, { strings: true });
+  return [...source.matchAll(WEB_SCENARIO)].filter(({ index }) => code[index] === source[index]);
+}
+
 export function scan(ctx) {
   const defined = new Map(); // 编号 → 文档位置
   for (const f of ctx.files().filter((f) => DOC_SCOPE.test(f))) {
@@ -81,7 +89,7 @@ export function scan(ctx) {
   const tested = new Map(); // 编号 → [测试文件位置]
   for (const f of ctx.files().filter((f) => TEST_SCOPE.test(f))) {
     const src = ctx.read(f);
-    const matches = f.startsWith('web/') ? src.matchAll(WEB_SCENARIO) : jvmTitles(src, f.endsWith('.kt'));
+    const matches = f.startsWith('web/') ? webTitles(src) : jvmTitles(src, f.endsWith('.kt'));
     for (const m of matches) {
       const list = tested.get(m[1]) ?? [];
       list.push(`${f}:${lineOf(src, m.index)}`);

@@ -30,8 +30,7 @@ public class SpecialRegistrationController {
     @PutMapping
     @Operation(operationId = "asset_equipment_save_special_reg", summary = "保存特种设备登记（固定字段与动态参数）")
     public SpecialRegistrationRef save(
-            @PathVariable UUID id,
-            @Valid @RequestBody SpecialRegistrationSaveRequest request) {
+            @PathVariable UUID id, @Valid @RequestBody SpecialRegistrationSaveRequest request) {
         return saves.save(
                 id,
                 new SpecialRegistrationSaveService.Command(

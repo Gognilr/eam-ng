@@ -17,6 +17,8 @@
             "file::spi",
             "config::api",
             "config::spi",
+            "approval::api",
+            "rule::api",
             "lifecycle::api"
         })
 package com.plant.eam.asset;

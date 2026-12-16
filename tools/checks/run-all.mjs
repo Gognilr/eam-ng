@@ -17,6 +17,12 @@ import * as agentsSync from './agents-sync.mjs';
 export const CHECKS = [layout, hardcode, sqlConcat, datascope, datascopeJdbc, acCoverage, seed, errorCatalog, agentsSync];
 
 const args = process.argv.slice(2);
+const unknown = args.filter((arg) => arg !== '--self-test' && !CHECKS.some((c) => c.name === arg));
+if (unknown.length) {
+  console.error(`未知检查名或选项：${unknown.join('，')}。可用：--self-test、${CHECKS.map((c) => c.name).join('、')}`);
+  process.exit(2);
+}
+
 let failed = 0;
 
 if (args.includes('--self-test')) {
@@ -27,8 +33,9 @@ if (args.includes('--self-test')) {
 }
 
 const selected = args.filter((a) => !a.startsWith('--'));
+const checks = CHECKS.filter((c) => !selected.length || selected.includes(c.name));
 const ctx = createContext(REPO_ROOT);
-for (const check of CHECKS.filter((c) => !selected.length || selected.includes(c.name))) {
+for (const check of checks) {
   const r = await check.run(ctx, { argv: [] });
   console.log(`== ${check.name}：${r.errors.length ? `失败（${r.errors.length} 项）` : '通过'}`);
   for (const n of r.notes) console.log(`  · ${n}`);
@@ -36,5 +43,5 @@ for (const check of CHECKS.filter((c) => !selected.length || selected.includes(c
   if (r.errors.length) failed++;
 }
 
-console.log(failed ? `\n结果：${failed} 项失败` : '\n结果：全部通过');
+console.log(failed ? `\n结果：${failed} 项失败` : `\n结果：${selected.length ? '所选检查通过' : '全部通过'}（${checks.length}/${CHECKS.length} 项已运行）`);
 process.exitCode = failed ? 1 : 0;
