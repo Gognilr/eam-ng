@@ -14,10 +14,18 @@ public record ImportJobView(
         int createdRows,
         int updatedRows,
         int failedRows,
+        int replayedRows,
+        int predictedCreated,
+        int predictedUpdated,
+        int predictedReplayed,
+        List<RowIssue> rowIssues,
         UUID errorFileId,
         UUID resultFileId,
         List<ImportRow> preview,
         List<Action> availableActions) {
+    @io.swagger.v3.oas.annotations.media.Schema(name = "ImportRowIssue")
+    public record RowIssue(String sheetName, int rowNumber, String columnKey, String message) {}
+
     @io.swagger.v3.oas.annotations.media.Schema(name = "ImportJobAction")
     public record Action(String code, String name) {}
 }

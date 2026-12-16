@@ -1,0 +1,327 @@
+package com.plant.eam.asset.scenario;
+
+import static org.assertj.core.api.Assertions.*;
+
+import com.plant.eam.authz.support.AuthzScenarioSupport;
+import com.plant.eam.common.api.BizException;
+import com.plant.eam.file.api.FileApi;
+import com.plant.eam.imports.api.ImportJobView;
+import com.plant.eam.imports.app.ImportService;
+import com.plant.eam.support.DemoIntegrationTest;
+import java.io.*;
+import java.util.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.context.*;
+
+@DemoIntegrationTest
+@DisplayName("AC-ASSET-004 设备台账分批导入，真实 Excel / PG，非现场容量验收")
+class AC_ASSET_004_EquipmentImportTest extends AuthzScenarioSupport {
+    @Autowired ImportService imports;
+    @Autowired FileApi files;
+    UUID leaf, maker, model, location;
+    String tag;
+    Map<String, Object> initial, update;
+
+    @BeforeEach
+    void prepare() throws Exception {
+        var users = createDemoUsers();
+        var role = authorRoleId(users);
+        UUID owner = organizationId(users.authorUserId());
+        String token = UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        String domain = "D" + token, specialty = "S" + token;
+        for (var permission :
+                List.of(
+                        "asset:equipment:edit",
+                        "asset:equipment:view",
+                        "asset:location:view",
+                        "asset:class:view",
+                        "sys:org:view"))
+            authzJdbc.update(
+                    "insert into sys.auth_role_permission(role_id,permission_code) values(?,?) on conflict do nothing",
+                    role,
+                    permission);
+        for (String type : List.of("EQUIPMENT", "ASSET_CLASS", "ASSET_LOCATION", "ORG_UNIT"))
+            for (String access :
+                    "EQUIPMENT".equals(type) ? List.of("READ", "WRITE") : List.of("READ"))
+                authzJdbc.update(
+                        """
+                  insert into sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,specialty_scope,specialty_codes,domain_scope,domain_codes,version)
+                  values(?,?,?,cast(? as varchar(40)[]),'ALL','SPECIFIED',cast(? as varchar(32)[]),'SPECIFIED',cast(? as varchar(32)[]),0)
+                  """,
+                        UUID.randomUUID(),
+                        role,
+                        access,
+                        "{" + type + "}",
+                        "{" + specialty + "}",
+                        "{" + domain + "}");
+        authzJdbc.update("insert into asset.asset_domain(code,name) values(?,'导入域')", domain);
+        authzJdbc.update(
+                "insert into sys.cfg_dict_item(type_code,code,name) values('SPECIALTY',?,'导入专业')",
+                specialty);
+        leaf = UUID.randomUUID();
+        UUID parent = null;
+        String path = "/";
+        int level = 0;
+        for (UUID id : List.of(UUID.randomUUID(), UUID.randomUUID(), leaf)) {
+            path += id + "/";
+            authzJdbc.update(
+                    "insert into asset.equip_class(id,parent_id,path,level,code,name,domain_code,specialty_code) values(?,?,?,?,?,'导入分类',?,?)",
+                    id,
+                    parent,
+                    path,
+                    ++level,
+                    id.toString(),
+                    domain,
+                    specialty);
+            parent = id;
+        }
+        maker = UUID.randomUUID();
+        model = UUID.randomUUID();
+        authzJdbc.update(
+                "insert into asset.manufacturer(id,name) values(?,?)", maker, maker.toString());
+        authzJdbc.update(
+                "insert into asset.model(id,manufacturer_id,model_no,class_id) values(?,?,?,?)",
+                model,
+                maker,
+                model.toString(),
+                leaf);
+        var template = UUID.randomUUID();
+        var version = UUID.randomUUID();
+        authzJdbc.update(
+                "insert into sys.attr_template(id,code,name,target_kind,target_ref) values(?,?,'导入模板','EQUIP_CLASS',?)",
+                template,
+                template.toString(),
+                leaf.toString());
+        authzJdbc.update(
+                """
+            insert into sys.attr_template_version(id,template_id,version_no,status,definition)
+            values(?,?,1,'PUBLISHED','{"fields":[{"code":"label","name":"说明","type":"TEXT","required":true,"importable":true}],"subtables":[],"recordTypes":[]}'::jsonb)
+            """,
+                version,
+                template);
+        authzJdbc.update(
+                "update sys.attr_template set current_version_id=? where id=?", version, template);
+        UUID unit = UUID.randomUUID();
+        location = UUID.randomUUID();
+        tag = "P-" + token;
+        authzJdbc.update(
+                "insert into asset.location(id,path,depth,node_type,code,name,effective_owner_org_id) values(?,?,1,'UNIT',?,'导入装置',?)",
+                unit,
+                "/" + unit + "/",
+                "UNIT-" + token,
+                owner);
+        authzJdbc.update(
+                """
+            insert into asset.location(id,parent_id,path,depth,node_type,code,tag_no,name,effective_owner_org_id,unit_id)
+            values(?,?,?,2,'TAG',?,?,'导入位号',?,?)
+            """,
+                location,
+                unit,
+                "/" + unit + "/" + location + "/",
+                "LOC-" + token,
+                tag,
+                owner,
+                unit);
+        try (var input =
+                getClass().getResourceAsStream("/db/seed/default/config/number-rules.json")) {
+            for (var rule : objectMapper.readTree(input))
+                if ("ASSET_EQUIP_CODE".equals(rule.path("code").asText()))
+                    authzJdbc.update(
+                            "insert into sys.cfg_number_rule(code,name,segments,enabled) values(?,?,cast(? as jsonb),true) on conflict(code) do nothing",
+                            rule.get("code").asText(),
+                            rule.get("name").asText(),
+                            rule.get("content").get("segments").toString());
+        }
+        var session = login(users.authorUsername(), users.authorPassword());
+        SecurityContextHolder.setContext(
+                (SecurityContext) session.getAttribute("SPRING_SECURITY_CONTEXT"));
+        initial =
+                Map.of("classId", leaf.toString(), "mode", "INITIAL", "batchCode", "BOOK-" + token);
+        update = Map.of("classId", leaf.toString(), "mode", "UPDATE");
+    }
+
+    @AfterEach
+    void logout() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-004 原批重传只读回执；无编码、换批冒用、过期版本和状态改写均拒绝")
+    void replayAndVersionedUpdate() throws Exception {
+        byte[] data = book(initial, List.of(newRow()));
+        var preview = preview(initial, data);
+        assertThat(preview.rowIssues()).isEmpty();
+        assertThat(preview.predictedCreated()).isOne();
+        var done = confirm(preview);
+        assertThat(done.status()).isEqualTo("DONE");
+        String code =
+                authzJdbc.queryForObject(
+                        "select equip_code from asset.equipment where location_id=?",
+                        String.class,
+                        location);
+        try (var out =
+                new XSSFWorkbook(
+                        new ByteArrayInputStream(
+                                files.content(done.resultFileId(), false).content()))) {
+            var result = out.getSheetAt(0);
+            var receipt = new HashMap<String, String>();
+            var formatter = new org.apache.poi.ss.usermodel.DataFormatter();
+            for (var column : result.getRow(0))
+                receipt.put(
+                        column.getStringCellValue(),
+                        formatter.formatCellValue(
+                                result.getRow(1).getCell(column.getColumnIndex())));
+            assertThat(receipt)
+                    .containsEntry("equipCode", code)
+                    .containsEntry("tagNo", tag)
+                    .containsEntry("version", "0")
+                    .containsEntry("action", "CREATED");
+        }
+        var replay = confirm(preview(initial, data));
+        assertThat(replay.replayedRows()).isOne();
+        assertThat(replay.updatedRows() + replay.createdRows()).isZero();
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from asset.equipment_event where location_id=?",
+                                Integer.class,
+                                location))
+                .isOne();
+        var another = new HashMap<>(initial);
+        another.put("batchCode", "WRONG");
+        assertThat(preview(another, data).errorRows()).isOne();
+        Map<String, String> valid =
+                Map.of("tagNo", tag, "equipCode", code, "version", "0", "name", "核对后改名");
+        var old = new HashMap<>(valid);
+        old.remove("equipCode");
+        assertThat(preview(update, book(update, List.of(old))).errorRows()).isOne();
+        var illegal = new HashMap<>(valid);
+        illegal.put("useStatus", "RUNNING");
+        assertThat(preview(update, book(update, List.of(illegal))).errorRows()).isOne();
+        var revised = book(update, List.of(valid));
+        var write = confirm(preview(update, revised));
+        assertThat(write.status()).isEqualTo("DONE");
+        assertThat(write.updatedRows()).isOne();
+        assertThat(confirm(preview(update, revised)).replayedRows()).isOne();
+        assertThat(preview(initial, data).errorRows()).isOne();
+        var stale = new HashMap<>(valid);
+        stale.put("name", "旧表");
+        assertThat(preview(update, book(update, List.of(stale))).errorRows()).isOne();
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select name from asset.equipment where location_id=?",
+                                String.class,
+                                location))
+                .isEqualTo("核对后改名");
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-004 全文件查重、旧模板拒绝、预览后安装记录换代导致整批回滚并生成行错误")
+    void duplicatesAndInstallDrift() throws Exception {
+        var duplicate = preview(initial, book(initial, List.of(newRow(), newRow())));
+        assertThat(duplicate.errorRows()).isEqualTo(2);
+        assertThat(duplicate.availableActions()).isEmpty();
+        assertThatThrownBy(() -> confirm(duplicate)).isInstanceOf(BizException.class);
+        byte[] data = book(initial, List.of(newRow()));
+        assertThatThrownBy(() -> preview(update, data)).isInstanceOf(BizException.class);
+        assertThat(confirm(preview(initial, data)).createdRows()).isOne();
+        String code =
+                authzJdbc.queryForObject(
+                        "select equip_code from asset.equipment where location_id=?",
+                        String.class,
+                        location);
+        var waiting =
+                preview(
+                        update,
+                        book(
+                                update,
+                                List.of(
+                                        Map.of(
+                                                "tagNo",
+                                                tag,
+                                                "equipCode",
+                                                code,
+                                                "version",
+                                                "0",
+                                                "name",
+                                                "不应生效"))));
+        assertThat(waiting.rowIssues()).isEmpty();
+        authzJdbc.update(
+                "update asset.install_hist set removed_at=clock_timestamp() where location_id=? and removed_at is null",
+                location);
+        authzJdbc.update(
+                "insert into asset.install_hist(equipment_id, location_id, installed_at) select id,location_id,clock_timestamp() from asset.equipment where location_id=?",
+                location);
+        var failed = confirm(waiting);
+        assertThat(failed.status()).isEqualTo("FAILED");
+        assertThat(failed.failedRows()).isOne();
+        assertThat(failed.errorFileId()).isNotNull();
+        assertThat(failed.rowIssues().getFirst().rowNumber()).isEqualTo(3);
+        assertThat(preview(initial, data).errorRows()).isOne();
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select name from asset.equipment where location_id=?",
+                                String.class,
+                                location))
+                .isEqualTo("首建泵");
+    }
+
+    private Map<String, String> newRow() {
+        return Map.of(
+                "tagNo",
+                tag,
+                "name",
+                "首建泵",
+                "manufacturerName",
+                maker.toString(),
+                "modelName",
+                model.toString(),
+                "useStatus",
+                "STANDBY",
+                "techStatus",
+                "GOOD",
+                "specialEquipment",
+                "false",
+                "attr.label",
+                "标签");
+    }
+
+    private byte[] book(Map<String, Object> params, List<Map<String, String>> data)
+            throws Exception {
+        try (var workbook =
+                        new XSSFWorkbook(
+                                new ByteArrayInputStream(
+                                        imports.template("T07_EQUIPMENT", params)));
+                var bytes = new ByteArrayOutputStream()) {
+            var sheet = workbook.getSheetAt(0);
+            int index = 2;
+            for (var values : data) {
+                var row = sheet.createRow(index++);
+                for (var column : sheet.getRow(0)) {
+                    String value = values.get(column.getStringCellValue());
+                    if (value != null) row.createCell(column.getColumnIndex()).setCellValue(value);
+                }
+            }
+            workbook.write(bytes);
+            return bytes.toByteArray();
+        }
+    }
+
+    private ImportJobView preview(Map<String, Object> params, byte[] data) {
+        var file =
+                files.upload(
+                        new MockMultipartFile(
+                                "file",
+                                UUID.randomUUID() + ".xlsx",
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                data),
+                        "IMPORT");
+        return imports.create("T07_EQUIPMENT", params, file.id(), List.of());
+    }
+
+    private ImportJobView confirm(ImportJobView job) {
+        return imports.confirm(job.id(), job.version());
+    }
+}

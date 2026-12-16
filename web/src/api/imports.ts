@@ -14,3 +14,7 @@ export const confirmImport = (id: string, version: number) =>
       body: { version },
     })
     .then(unwrap);
+
+export type ImportClass = components["schemas"]["ClassificationRef"];
+export const importClasses = (parentId?: string) =>
+  client.GET("/api/v1/asset/classes/tree", { params: { query: { parentId } } }).then(unwrap);

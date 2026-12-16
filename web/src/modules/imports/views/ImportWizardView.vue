@@ -1,104 +1,98 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useQuery } from "@tanstack/vue-query";
-import {
-  importDefinitions,
-  createImport,
-  confirmImport,
-  importJob,
-  type ImportJob,
-} from "@/api/imports";
-import { uploadFile, downloadFile } from "@/api/client";
+import { importDefinitions, type ImportClass } from "@/api/imports";
 import { errorMessage } from "@/api/problem";
-const definitions = useQuery({ queryKey: ["imports", "defs"], queryFn: importDefinitions });
+import { useAuthStore } from "@/app/stores/auth";
+import EquipmentImportOptions from "../components/EquipmentImportOptions.vue";
+import ImportReport from "../components/ImportReport.vue";
+import { equipmentDefinition, useImportJob } from "../use-import-job";
+
+const auth = useAuthStore();
+const definitions = useQuery({
+  queryKey: ["imports", "defs"], queryFn: importDefinitions,
+  refetchOnMount: "always", refetchOnReconnect: false,
+});
 const code = ref("");
+const selected = computed(() => definitions.data.value?.find((item) => item.code === code.value));
+const equipment = computed(() => code.value === equipmentDefinition);
+// 导入定义声明的设备子类必须来自当前授权树，不要求用户手工抄 UUID。
+const classPicker = computed(() => equipment.value || selected.value?.params?.some((param) =>
+  param.code === "classId" && param.required && param.type === "UUID",
+));
+const otherFields = computed(() => equipment.value ? [] : selected.value?.params?.filter(
+  (param) => !classPicker.value || param.code !== "classId",
+));
+const equipmentClass = ref<ImportClass>();
+const mode = ref("");
+const batch = ref("");
 const params = ref<Record<string, string>>({});
 const workbook = ref<File>();
 const attachments = ref<File[]>([]);
-const attachmentCategory = ref("");
-const job = ref<ImportJob>();
-const busy = ref(false);
-const error = ref("");
-const selected = computed(() => definitions.data.value?.find((item) => item.code === code.value));
-watch(code, () => {
-  params.value = {};
-  job.value = undefined;
-  error.value = "";
-  attachments.value = [];
-  attachmentCategory.value = selected.value?.attachmentCategories?.[0] ?? "";
+const category = ref("");
+const fileKey = ref(0);
+const batchInvalid = computed(() => mode.value === "INITIAL" && !/^[A-Za-z0-9_.\p{Script=Han}-]{1,64}$/u.test(batch.value));
+const ready = computed(() => {
+  if (!selected.value || !definitions.isSuccess.value || definitions.isPaused.value) return false;
+  if (classPicker.value && !equipmentClass.value?.id) return false;
+  if (equipment.value) return !!mode.value && !batchInvalid.value;
+  return !otherFields.value?.some((field) => field.required && !params.value[field.code ?? ""]?.trim());
 });
-const columns = computed(() => Object.keys(job.value?.preview?.[0]?.values ?? {}));
+const scope = computed(() => {
+  if (!equipment.value) return [selected.value?.name ?? code.value, equipmentClass.value?.name].filter(Boolean).join(" · ");
+  const kind = mode.value === "INITIAL" ? "建库批次 " + batch.value : "按设备编码更新";
+  return [equipmentClass.value?.name, equipmentClass.value?.code, kind].filter(Boolean).join(" · ");
+});
+const input = computed(() => {
+  const values: Record<string, string> = {};
+  if (classPicker.value) values.classId = equipmentClass.value?.id ?? "";
+  if (equipment.value) {
+    values.mode = mode.value;
+    if (mode.value === "INITIAL") values.batchCode = batch.value;
+  } else {
+    Object.assign(values, params.value);
+  }
+  return {
+    defCode: code.value, params: values, workbook: workbook.value,
+    attachments: attachments.value, category: category.value,
+  };
+});
+const {
+  job, active, readbackId, error, fieldError,
+  template, validate, update, errors, result, reset,
+} = useImportJob(input);
+const busy = computed(() => Boolean(active.value) || definitions.isFetching.value);
+const locked = computed(() => busy.value || Boolean(readbackId.value) || job.value?.status === "IMPORTING");
+
+function clearFiles(): void {
+  workbook.value = undefined;
+  attachments.value = [];
+  fileKey.value++;
+}
+watch([equipmentClass, mode, batch, params], clearFiles, { deep: true, flush: "sync" });
+watch(mode, () => { batch.value = ""; }, { flush: "sync" });
+watch(code, () => {
+  equipmentClass.value = undefined;
+  mode.value = "";
+  params.value = {};
+  category.value = selected.value?.attachmentCategories?.[0] ?? "";
+  clearFiles();
+}, { flush: "sync" });
+watch(() => auth.user, () => { code.value = ""; reset(); }, { deep: true, flush: "sync" });
+watch(selected, (current, previous) => {
+  if (previous && current !== previous && current?.code === previous.code) code.value = "";
+});
+watch([definitions.isError, definitions.data], () => {
+  if (definitions.isError.value || !selected.value) code.value = "";
+});
 function pickWorkbook(event: Event): void {
   workbook.value = (event.target as HTMLInputElement).files?.[0];
 }
 function pickAttachments(event: Event): void {
   attachments.value = Array.from((event.target as HTMLInputElement).files ?? []);
 }
-async function perform(action: () => Promise<void>): Promise<void> {
-  busy.value = true;
-  error.value = "";
-  try {
-    await action();
-  } catch (failure) {
-    error.value = errorMessage(failure);
-  } finally {
-    busy.value = false;
-  }
-}
-function template(): void {
-  void perform(async () => {
-    const query = new URLSearchParams(params.value);
-    await downloadFile(
-      `/api/v1/imports/defs/${encodeURIComponent(code.value)}/template?${query}`,
-      `${code.value}-template.xlsx`,
-    );
-  });
-}
-function validate(): void {
-  void perform(async () => {
-    if (!workbook.value) throw new Error("请选择导入工作簿");
-    const source = await uploadFile(workbook.value, "IMPORT");
-    if (!source.id) throw new Error("上传结果无效");
-    const uploaded = [];
-    for (const file of attachments.value) {
-      if (!attachmentCategory.value) throw new Error("导入定义未提供附件分类");
-      const value = await uploadFile(file, attachmentCategory.value);
-      uploaded.push({ fileId: value.id, category: attachmentCategory.value });
-    }
-    job.value = await createImport({
-      defCode: code.value,
-      sourceFileId: source.id,
-      params: params.value,
-      attachments: uploaded,
-    });
-  });
-}
-function confirm(): void {
-  void perform(async () => {
-    if (job.value?.id) job.value = await confirmImport(job.value.id, job.value.version ?? 0);
-  });
-}
-function refresh(): void {
-  void perform(async () => {
-    if (job.value?.id) job.value = await importJob(job.value.id);
-  });
-}
-function errors(): void {
-  void perform(async () => {
-    if (job.value?.id)
-      await downloadFile(`/api/v1/imports/jobs/${job.value.id}/errors`, "import-errors.xlsx");
-  });
-}
-function result(): void {
-  void perform(async () => {
-    if (job.value?.resultFileId)
-      await downloadFile(
-        `/api/v1/file/files/${job.value.resultFileId}/content`,
-        "import-result.xlsx",
-      );
-  });
-}
 </script>
+
 <template>
   <section
     class="tool-page"
@@ -110,173 +104,231 @@ function result(): void {
       </h1>
       <el-button
         :loading="definitions.isFetching.value"
+        :disabled="locked"
         @click="definitions.refetch()"
       >
         刷新定义
       </el-button>
     </header>
-    <el-alert
-      v-if="error || definitions.error.value"
-      type="error"
-      :closable="false"
-      :title="error || errorMessage(definitions.error.value)"
-    />
-    <el-form
-      label-position="top"
-      class="tool-form"
+    <p
+      v-if="definitions.isPaused.value"
+      role="alert"
+      class="tool-error"
     >
-      <el-form-item label="导入定义">
-        <el-select
-          v-model="code"
-          filterable
-          aria-label="导入定义"
+      网络已断开，恢复连接后请刷新定义。
+    </p>
+    <p
+      v-else-if="definitions.error.value"
+      role="alert"
+      class="tool-error"
+    >
+      {{ errorMessage(definitions.error.value) }} 请刷新定义后重试。
+    </p>
+    <p
+      v-else-if="definitions.isPending.value"
+      role="status"
+    >
+      正在读取导入定义…
+    </p>
+    <p
+      v-else-if="!definitions.data.value?.length"
+      role="status"
+    >
+      当前账号没有可用的导入定义，请联系管理员核对授权后刷新。
+    </p>
+    <template v-else>
+      <section class="panel setup">
+        <div class="tool-heading">
+          <h2>1 · 准备工作簿</h2>
+          <el-button
+            :disabled="!ready || locked"
+            :loading="active === 'template'"
+            @click="template"
+          >
+            下载模板
+          </el-button>
+        </div>
+        <el-form
+          label-position="top"
+          class="settings"
+          @submit.prevent
         >
-          <el-option
-            v-for="def in definitions.data.value"
-            :key="def.code"
-            :value="def.code ?? ''"
-            :label="`${def.code} · ${def.name}`"
+          <el-form-item
+            label="导入定义"
+            required
+            :error="fieldError('defCode')"
+          >
+            <el-select
+              v-model="code"
+              filterable
+              aria-label="导入定义"
+              :disabled="locked"
+              placeholder="请选择导入定义"
+            >
+              <el-option
+                v-for="def in definitions.data.value"
+                :key="def.code"
+                :value="def.code ?? ''"
+                :label="def.code + ' · ' + def.name"
+              />
+            </el-select>
+          </el-form-item>
+          <EquipmentImportOptions
+            v-if="classPicker"
+            v-model="equipmentClass"
+            v-model:mode="mode"
+            v-model:batch="batch"
+            :equipment="equipment"
+            :disabled="locked"
+            :batch-invalid="batchInvalid"
+            :field-error="fieldError"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item
-        v-for="param in selected?.params"
-        :key="param.code"
-        :label="param.name"
-        :required="param.required"
-      >
-        <el-switch
-          v-if="param.type === 'BOOLEAN'"
-          :model-value="params[param.code ?? ''] === 'true'"
-          @update:model-value="
-            (v: boolean | string | number) => (params[param.code ?? ''] = String(v))
-          "
-        /><el-date-picker
-          v-else-if="param.type === 'DATE'"
-          v-model="params[param.code ?? '']"
-          value-format="YYYY-MM-DD"
-        /><el-input
-          v-else
-          v-model="params[param.code ?? '']"
-          :aria-label="param.name"
-          :placeholder="param.description"
-        />
-      </el-form-item>
-      <el-form-item label="工作簿">
-        <input
-          type="file"
-          accept=".xlsx"
-          aria-label="导入工作簿"
-          :disabled="busy"
-          @change="pickWorkbook"
+          <el-form-item
+            v-for="param in otherFields"
+            :key="param.code"
+            :label="param.name"
+            :required="param.required"
+            :error="fieldError(param.code ?? '')"
+          >
+            <el-switch
+              v-if="param.type === 'BOOLEAN'"
+              :model-value="params[param.code ?? ''] === 'true'"
+              :aria-label="param.name"
+              :disabled="locked"
+              @update:model-value="(v: boolean | string | number) => (params[param.code ?? ''] = String(v))"
+            />
+            <el-date-picker
+              v-else-if="param.type === 'DATE'"
+              v-model="params[param.code ?? '']"
+              :disabled="locked"
+              value-format="YYYY-MM-DD"
+            />
+            <el-input
+              v-else
+              v-model="params[param.code ?? '']"
+              :aria-label="param.name"
+              :placeholder="param.description"
+              :disabled="locked"
+            />
+          </el-form-item>
+        </el-form>
+        <div
+          v-if="selected"
+          :key="fileKey"
+          class="files"
         >
-      </el-form-item>
-      <el-form-item
-        v-if="selected?.attachmentCategories?.length"
-        label="行附件"
-      >
-        <el-select
-          v-model="attachmentCategory"
-          aria-label="附件分类"
-        >
-          <el-option
-            v-for="category in selected.attachmentCategories"
-            :key="category"
-            :value="category"
-            :label="category"
-          />
-        </el-select>
-        <input
-          type="file"
-          multiple
-          aria-label="导入行附件"
-          :disabled="busy"
-          @change="pickAttachments"
-        >
-      </el-form-item>
-    </el-form>
-    <div class="tool-toolbar">
-      <el-button
-        :disabled="!code || busy"
-        @click="template"
-      >
-        下载模板
-      </el-button><el-button
-        type="primary"
-        :disabled="!code || !workbook"
-        :loading="busy"
-        @click="validate"
-      >
-        预校验
-      </el-button><el-button
-        v-if="job"
-        :disabled="busy"
-        @click="refresh"
-      >
-        刷新任务
-      </el-button><el-button
-        v-if="job?.availableActions?.some((a) => a.code === 'confirm')"
-        :loading="busy"
-        @click="confirm"
-      >
-        确认导入
-      </el-button><el-button
-        v-if="job?.errorFileId"
-        :disabled="busy"
-        @click="errors"
-      >
-        下载错误行
-      </el-button><el-button
-        v-if="job?.resultFileId"
-        :disabled="busy"
-        @click="result"
-      >
-        下载结果
-      </el-button>
-    </div>
-    <template v-if="job">
-      <dl class="tool-summary">
-        <div>
-          <dt>状态</dt>
-          <dd>{{ job.statusName }}</dd>
-        </div>
-        <div>
-          <dt>总行数</dt>
-          <dd>{{ job.totalRows }}</dd>
-        </div>
-        <div>
-          <dt>错误行</dt>
-          <dd>{{ job.errorRows }}</dd>
-        </div>
-        <div>
-          <dt>新增 / 更新 / 失败</dt>
-          <dd>{{ job.createdRows }} / {{ job.updatedRows }} / {{ job.failedRows }}</dd>
-        </div>
-      </dl>
-      <el-table :data="job.preview ?? []">
-        <el-table-column
-          prop="sheetName"
-          label="工作表"
-          width="120"
-        /><el-table-column
-          prop="rowNumber"
-          label="行号"
-          width="80"
-        /><el-table-column
-          v-for="column in columns"
-          :key="column"
-          :label="column"
-          min-width="140"
-        >
-          <template #default="scope">
-            {{ scope.row.values?.[column] }}
+          <label>
+            工作簿（.xlsx）
+            <input
+              type="file"
+              accept=".xlsx"
+              aria-label="导入工作簿"
+              :disabled="locked || !ready"
+              @change="pickWorkbook"
+            >
+            <span
+              v-if="fieldError('sourceFileId')"
+              class="tool-error"
+            >{{ fieldError('sourceFileId') }}</span>
+          </label>
+          <template v-if="selected.attachmentCategories?.length">
+            <el-select
+              v-model="category"
+              aria-label="附件分类"
+              :disabled="locked"
+            >
+              <el-option
+                v-for="item in selected.attachmentCategories"
+                :key="item"
+                :value="item"
+                :label="item"
+              />
+            </el-select>
+            <label>
+              行附件
+              <input
+                type="file"
+                multiple
+                aria-label="导入行附件"
+                :disabled="locked"
+                @change="pickAttachments"
+              >
+              <span
+                v-if="fieldError('attachments')"
+                class="tool-error"
+              >{{ fieldError('attachments') }}</span>
+            </label>
           </template>
-        </el-table-column>
-      </el-table>
+          <el-button
+            :type="job ? 'default' : 'primary'"
+            :disabled="!ready || !workbook || locked"
+            :loading="active === 'validate'"
+            @click="validate"
+          >
+            预校验
+          </el-button>
+        </div>
+        <p
+          v-else
+          class="instruction"
+        >
+          请先选择导入定义，再下载对应的 Excel 模板。
+        </p>
+      </section>
+      <p
+        v-if="error"
+        class="tool-error"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+      <div
+        v-if="readbackId"
+        class="tool-heading"
+        role="status"
+      >
+        <span v-if="active === 'confirm'">正在确认写入，请勿重复操作…</span>
+        <span v-else-if="active === 'refresh'">正在读取任务…</span>
+        <template v-else>
+          <span>最新结果尚未核实，请先刷新原任务，不要重复导入。</span>
+          <el-button
+            :disabled="busy"
+            @click="update('refresh')"
+          >
+            刷新任务
+          </el-button>
+        </template>
+      </div>
+      <ImportReport
+        v-if="job"
+        :job="job"
+        :disabled="busy"
+        :file-name="workbook?.name ?? ''"
+        :scope="scope"
+        @confirm="update('confirm')"
+        @refresh="update('refresh')"
+        @errors="errors"
+        @result="result"
+      />
     </template>
-    <el-empty
-      v-else-if="definitions.data.value?.length === 0"
-      description="没有可用的导入定义"
-    />
   </section>
 </template>
+
+<style scoped>
+.tool-page { grid-template-columns: minmax(0, 1fr); }
+.setup { display: grid; gap: 16px; padding: 18px; min-width: 0; }
+h2, p { margin: 0; }
+h2 { font-size: 16px; }
+.settings { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); }
+.settings .el-form-item { min-width: 0; margin-bottom: 0; }
+.settings :deep(.el-form-item__label) { color: var(--c-text-2); }
+.instruction { color: var(--c-text-2); line-height: 1.6; font-size: 13px; }
+.files { display: flex; flex-wrap: wrap; gap: 14px 32px; padding-top: 14px; border-top: 1px solid var(--c-line); align-items: flex-end; }
+.files label { display: grid; gap: 6px; max-width: 100%; color: var(--c-text-2); }
+.files input { font-size: 13px; max-width: 100%; min-width: 0; }
+.files input::file-selector-button { height: 32px; margin-right: 8px; padding-inline: 12px; border-radius: 3px; border: 1px solid var(--c-line-strong); background: var(--c-surface-2); color: inherit; cursor: pointer; }
+.files .el-select { width: min(100%, 180px); }
+.files .el-button { margin-left: auto; }
+@media (max-width: 980px) { .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .settings { grid-template-columns: minmax(0, 1fr); } }
+</style>

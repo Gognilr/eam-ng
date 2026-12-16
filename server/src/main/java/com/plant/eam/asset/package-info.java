@@ -3,6 +3,7 @@
         allowedDependencies = {
             "common",
             "common::api",
+            "common::imports",
             "common::security",
             "common::module",
             "org::spi",

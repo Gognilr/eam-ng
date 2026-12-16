@@ -1,4 +1,5 @@
 import { client, unwrap } from "./client";
+import type { paths } from "./generated/schema";
 
 export type AssetListKind = "equipment" | "change";
 export const assetPageSize = 20;
@@ -17,14 +18,35 @@ export function getChange(id: string) {
   return client.GET("/api/v1/asset/changes/{id}", { params: { path: { id } } }).then(unwrap);
 }
 
-export async function listAssets(kind: AssetListKind, page: number) {
+type LedgerQuery = NonNullable<paths["/api/v1/asset/equipments/ledger"]["get"]["parameters"]["query"]>;
+export type LedgerFilters = Pick<LedgerQuery, "q" | "locationId" | "classId" | "history">;
+
+export async function listAssets(kind: AssetListKind, page: number, filters: LedgerFilters = {}) {
   const params = { query: { page, size: assetPageSize } };
   if (kind === "equipment") {
-    const pageData = await client.GET("/api/v1/asset/equipments", { params }).then(unwrap);
+    const pageData = await client.GET("/api/v1/asset/equipments/ledger", {
+      params: { query: { ...filters, ...params.query } },
+    }).then(unwrap);
     return { ...pageData, kind } as const;
   }
   const pageData = await client.GET("/api/v1/asset/changes", { params }).then(unwrap);
   return { ...pageData, kind } as const;
+}
+
+export type LedgerTreeKind = "location" | "class";
+
+export function getLedgerNode(kind: LedgerTreeKind, id: string) {
+  const params = { path: { id } };
+  return kind === "location"
+    ? client.GET("/api/v1/asset/locations/{id}", { params }).then(unwrap)
+    : client.GET("/api/v1/asset/classes/{id}", { params }).then(unwrap);
+}
+
+export function listLedgerNodes(kind: LedgerTreeKind, parentId?: string) {
+  const params = { query: { parentId } };
+  return kind === "location"
+    ? client.GET("/api/v1/asset/locations/tree", { params }).then(unwrap)
+    : client.GET("/api/v1/asset/classes/tree", { params }).then(unwrap);
 }
 
 // B01 §4：新建只传申请事实，当前安装、状态和申请人由服务端冻结。

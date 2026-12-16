@@ -4310,6 +4310,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/equipments/{id}/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按实物及可选安装主键读取可见安装区间；位号为原位置资料现值 */
+        get: operations["asset_equipment_installations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset/equipments/{id}/criticality": {
         parameters: {
             query?: never;
@@ -4336,6 +4353,23 @@ export interface paths {
         };
         /** 按设备READ范围读取本设备有效BOM，不隐式继承型号 */
         get: operations["asset_equipment_bom"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipments/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按编码、名称、位号和可见位置/分类子树查询实物，或展开原安装区间 */
+        get: operations["asset_equipment_ledger"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4551,25 +4585,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             string?: boolean;
-            short?: boolean;
-            binary?: boolean;
+            integralNumber?: boolean;
             pojo?: boolean;
+            floatingPointNumber?: boolean;
+            short?: boolean;
+            double?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
             /** @deprecated */
             textual?: boolean;
-            double?: boolean;
             boolean?: boolean;
-            long?: boolean;
-            int?: boolean;
-            number?: boolean;
-            missingNode?: boolean;
+            binary?: boolean;
             valueNode?: boolean;
             container?: boolean;
-            integralNumber?: boolean;
+            missingNode?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            floatingPointNumber?: boolean;
-            bigInteger?: boolean;
-            bigDecimal?: boolean;
+            long?: boolean;
+            number?: boolean;
+            int?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -6277,6 +6311,15 @@ export interface components {
             updatedRows?: number;
             /** Format: int32 */
             failedRows?: number;
+            /** Format: int32 */
+            replayedRows?: number;
+            /** Format: int32 */
+            predictedCreated?: number;
+            /** Format: int32 */
+            predictedUpdated?: number;
+            /** Format: int32 */
+            predictedReplayed?: number;
+            rowIssues?: components["schemas"]["ImportRowIssue"][];
             /** Format: uuid */
             errorFileId?: string;
             /** Format: uuid */
@@ -6293,6 +6336,13 @@ export interface components {
             values?: {
                 [key: string]: unknown;
             };
+        };
+        ImportRowIssue: {
+            sheetName?: string;
+            /** Format: int32 */
+            rowNumber?: number;
+            columnKey?: string;
+            message?: string;
         };
         ImportConfirmRequest: {
             /** Format: int32 */
@@ -8164,6 +8214,30 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        EquipmentInstallationSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            locationId?: string;
+            tagNo?: string;
+            /** Format: date-time */
+            installedAt?: string;
+            /** Format: date-time */
+            removedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        PageResultEquipmentInstallationSummary: {
+            items?: components["schemas"]["EquipmentInstallationSummary"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
         CriticalityAssessmentRef: {
             /** Format: uuid */
             id?: string;
@@ -8195,6 +8269,32 @@ export interface components {
         };
         PageResultCriticalityAssessmentRef: {
             items?: components["schemas"]["CriticalityAssessmentRef"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        EquipmentLedgerRef: {
+            /** Format: uuid */
+            id?: string;
+            equipCode?: string;
+            name?: string;
+            tagNo?: string;
+            /** Format: uuid */
+            locationId?: string;
+            /** Format: uuid */
+            installationId?: string;
+            /** Format: date-time */
+            installedAt?: string;
+            /** Format: date-time */
+            removedAt?: string;
+            useStatus?: string;
+            techStatus?: string;
+        };
+        PageResultEquipmentLedgerRef: {
+            items?: components["schemas"]["EquipmentLedgerRef"][];
             /** Format: int64 */
             total?: number;
             /** Format: int64 */
@@ -15633,6 +15733,32 @@ export interface operations {
             };
         };
     };
+    asset_equipment_installations: {
+        parameters: {
+            query?: {
+                installationId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultEquipmentInstallationSummary"];
+                };
+            };
+        };
+    };
     asset_criticality_history: {
         parameters: {
             query?: {
@@ -15679,6 +15805,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResultBomRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_ledger: {
+        parameters: {
+            query?: {
+                q?: string;
+                locationId?: string;
+                classId?: string;
+                history?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultEquipmentLedgerRef"];
                 };
             };
         };

@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { useQuery } from "@tanstack/vue-query";
+import { getLedgerNode, type LedgerTreeKind } from "@/api/asset";
+import { isAssetId } from "../use-ledger-filters";
+import AssetReadState from "./AssetReadState.vue";
+import LedgerNodes from "./LedgerNodes.vue";
+
+const props = defineProps<{ kind: LedgerTreeKind; selected?: string }>();
+defineEmits<{ select: [id?: string] }>();
+const location = computed(() => props.kind === "location");
+const title = computed(() => location.value ? "位置树" : "设备分类");
+
+// 从一页通直达也只有节点 ID。按当前权限复核名称和路径，不复用上次显示过的节点文字。
+const selectedNode = useQuery({
+  queryKey: computed(() => ["asset", "ledger-node", props.kind, props.selected] as const),
+  queryFn: async ({ queryKey: [, , kind, id] }) => {
+    if (!isAssetId(id)) throw new Error("请重新选择查询范围。");
+    const row = await getLedgerNode(kind, id);
+    if (row.id !== id) throw new Error("未能核对查询范围，请重新选择。");
+    return row;
+  },
+  enabled: computed(() => isAssetId(props.selected)),
+  staleTime: 0,
+});
+const node = computed(() => selectedNode.isSuccess.value && !selectedNode.isFetching.value
+  && !selectedNode.isPaused.value && selectedNode.data.value?.id === props.selected ? selectedNode.data.value : undefined);
+const ancestors = computed(() => {
+  const path = node.value?.path?.split("/").filter(isAssetId) ?? [];
+  return path.at(-1) === props.selected ? path.slice(0, -1) : [];
+});
+</script>
+
+<template>
+  <section
+    class="ledger-tree panel"
+    :data-page-code="location ? 'asset.location.tree' : undefined"
+    :aria-label="title"
+  >
+    <header>
+      <h2>{{ title }}</h2>
+      <button
+        type="button"
+        :aria-pressed="!selected"
+        @click="$emit('select')"
+      >
+        {{ location ? "全部位置" : "全部分类" }}
+      </button>
+    </header>
+    <div
+      v-if="selected"
+      class="chosen"
+      aria-live="polite"
+    >
+      <AssetReadState
+        allowed
+        :loading="selectedNode.isFetching.value"
+        :paused="selectedNode.isPaused.value"
+        :error="selectedNode.error.value"
+        @retry="selectedNode.refetch()"
+      >
+        <template v-if="node">
+          已选：
+          <span
+            v-if="'tagNo' in node && node.tagNo"
+            class="font-mono"
+          >{{ node.tagNo }}</span>
+          {{ node.name || node.code || "未提供名称" }}
+        </template>
+      </AssetReadState>
+    </div>
+    <div class="branches">
+      <LedgerNodes
+        :kind="kind"
+        :selected="selected"
+        :ancestors="ancestors"
+        @select="$emit('select', $event)"
+      />
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.ledger-tree { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-bottom: 1px solid var(--c-line); }
+h2 { margin: 0; font-size: 14px; }
+button { color: var(--c-ink); background: transparent; border: 0; font-size: 12px; padding: 6px 4px; cursor: pointer; }
+button[aria-pressed=true] { font-weight: 700; }
+.chosen { background: var(--c-surface-2); border-bottom: 1px solid var(--c-line); padding: 8px 12px; color: var(--c-text-2); line-height: 1.5; }
+.chosen :deep(p) { margin: 0; }
+.branches { padding: 5px; max-height: 38vh; overflow: auto; }
+</style>

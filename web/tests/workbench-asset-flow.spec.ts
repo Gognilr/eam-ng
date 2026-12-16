@@ -76,7 +76,7 @@ beforeEach(async () => {
       title: "泵 " + searchParams.get("page"), detailRoute: ledger + "/" + equipment,
     }], page: Number(searchParams.get("page")), size: 20, total: 21 });
     const record = { id: equipment, version: 4, name: "循环泵", equipCode: "EQ-X", tagNo: "P-001", locationId: removed ? null : change, useStatus: removed ? "SCRAPPED" : "RUNNING" };
-    if (path === ledger) return json({ items: [record], total: 21, page: Number(searchParams.get("page")), size: 20 });
+    if (path === ledger + "/ledger") return json({ items: [record], total: 21, page: Number(searchParams.get("page")), size: 20 });
     if (path === ledger + "/" + equipment) return gone ? json({ detail: "记录不存在" }, 404) : json(record);
     if (path === ledger + "/" + equipment + "/timeline") return json({
       items: [{ title: "原安装记录", occurredAt: "2026-01-01T00:10:00Z", voided: true, voidReason: "登记有误" }],

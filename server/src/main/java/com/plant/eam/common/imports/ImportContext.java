@@ -34,6 +34,18 @@ public record ImportContext(
         this(params, operatorId, references, Map.of());
     }
 
+    public UUID jobId() {
+        return (UUID) references.get("jobId");
+    }
+
+    public boolean confirming() {
+        return Boolean.TRUE.equals(references.get("confirming"));
+    }
+
+    public String sourceHash() {
+        return (String) references.get("sourceHash");
+    }
+
     public List<UUID> fileIds(ImportRow row) {
         return fileIdsByRow.getOrDefault(ImportRowKey.of(row), List.of());
     }

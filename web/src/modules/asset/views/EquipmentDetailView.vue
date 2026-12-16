@@ -1,38 +1,60 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed } from "vue";
 import { useRoute } from "vue-router";
-import { localRegisteredRoute } from "@/app/router";
 import { useQuery } from "@tanstack/vue-query";
-import { assetPageSize, getEquipment, getEquipmentTimeline } from "@/api/asset";
-import PageList from "@/components/PageList/PageList.vue";
+import { getEquipment } from "@/api/asset";
+import { getEquipmentInstallations } from "@/api/equipment-history";
+import { useAuthStore } from "@/app/stores/auth";
 import { formatDateTime } from "@/utils/date-time";
 import AssetBack from "../components/AssetBack.vue";
 import AssetReadState from "../components/AssetReadState.vue";
+import EquipmentHistory from "../components/EquipmentHistory.vue";
 import EquipmentState from "../components/EquipmentState.vue";
 import ScrapDraft from "../components/ScrapDraft.vue";
-import { currentTag, useAssetAccess } from "../presentation";
+import { assetUuid, belongsTo, installationState } from "../history-display";
+import { assetLists, currentTag, useAssetAccess } from "../presentation";
 
 const route = useRoute();
-const id = computed(() => String(route.params.id ?? ""));
+const auth = useAuthStore();
+const id = computed(() => assetUuid(route.params.id) ?? "");
 const allowed = useAssetAccess("equipment");
-const page = ref(1);
-watch(id, () => { page.value = 1; }, { flush: "sync" });
+const allowLocation = computed(() => allowed.value && auth.can("asset:location:view"));
+const installationId = computed(() => assetUuid(route.query.installationId));
+const linkProblem = computed(() => {
+  if (route.query.installationId === undefined) return undefined;
+  if (!installationId.value) return "安装记录链接无效，请返回后重新选择。";
+  if (!allowLocation.value) return "当前账号没有查看安装记录的权限。";
+  return undefined;
+});
 const detail = useQuery({
   queryKey: computed(() => ["asset", "equipment", id.value] as const),
   queryFn: ({ queryKey: [, , key] }) => getEquipment(key),
-  enabled: computed(() => allowed.value && !!id.value),
-  refetchOnMount: "always",
-});
-const record = computed(() => allowed.value && detail.isSuccess.value && !detail.isPaused.value
-  && !detail.isFetching.value && detail.data.value?.id === id.value ? detail.data.value : undefined);
-const history = useQuery({
-  queryKey: computed(() => ["asset", "equipment", id.value, "timeline", page.value] as const),
-  queryFn: ({ queryKey: [, , key, , current] }) => getEquipmentTimeline(key, current),
-  enabled: computed(() => !!record.value),
+  enabled: computed(() => allowed.value && !!id.value && !linkProblem.value),
   staleTime: 0,
 });
-const events = computed(() => record.value && history.isSuccess.value && !history.isPaused.value
-  && history.data.value?.page === page.value ? history.data.value : undefined);
+const record = computed(() => allowed.value && !linkProblem.value && detail.isSuccess.value && !detail.isPaused.value
+  && !detail.isFetching.value && detail.data.value?.id === id.value ? detail.data.value : undefined);
+
+// 20 W03：按实物和安装记录精确定位。所选记录可能不在第一页；独立于下方分页，不回退到现装设备。
+const locate = computed(() => !!record.value && allowLocation.value && !!installationId.value);
+const installation = useQuery({
+  queryKey: computed(() => ["asset", "equipment", id.value, "selection", installationId.value] as const),
+  queryFn: ({ queryKey: [, , key, , selected] }) => getEquipmentInstallations(key, 1, selected),
+  enabled: locate,
+  staleTime: 0,
+});
+const selected = computed(() => {
+  if (!locate.value || !installation.isSuccess.value || installation.isPaused.value || installation.isFetching.value) return undefined;
+  const data = installation.data.value;
+  const row = data?.items?.[0];
+  if (data?.page === 1 && data.total === 1 && data.items?.length === 1
+    && row && row.id === installationId.value && belongsTo(row, id.value)) return row;
+  return undefined;
+});
+function retry() {
+  if (locate.value && installation.error.value) void installation.refetch();
+  else void detail.refetch();
+}
 </script>
 
 <template>
@@ -46,24 +68,77 @@ const events = computed(() => record.value && history.isSuccess.value && !histor
       </h1>
       <AssetBack kind="equipment" />
     </header>
-    <AssetReadState
-      :allowed="allowed"
-      :loading="detail.isFetching.value"
-      :paused="detail.isPaused.value"
-      :error="detail.error.value"
-      @retry="detail.refetch()"
+    <p
+      v-if="allowed && linkProblem"
+      role="alert"
     >
-      <template v-if="record">
+      {{ linkProblem }}
+      <router-link
+        v-if="id"
+        replace
+        :to="assetLists.equipment.path + '/' + id"
+      >
+        仅查看该实物档案
+      </router-link>
+    </p>
+    <AssetReadState
+      v-else
+      :allowed="allowed"
+      :loading="detail.isFetching.value || (locate && (installation.isPending.value || installation.isFetching.value))"
+      :paused="detail.isPaused.value || (locate && installation.isPaused.value)"
+      :error="detail.error.value || (locate && installation.error.value)"
+      @retry="retry"
+    >
+      <p
+        v-if="!record"
+        role="alert"
+      >
+        未取得匹配的设备档案，请返回后重新选择。
+      </p>
+      <p
+        v-else-if="installationId && !selected"
+        role="alert"
+      >
+        未找到匹配的安装记录，可能已不在可查看的范围内。请返回台账重新选择。
+      </p>
+      <template v-else>
+        <section
+          v-if="selected"
+          class="panel selection"
+          data-selected-installation
+          aria-label="所选安装记录"
+        >
+          <header class="tool-heading">
+            <h2>
+              {{ installationState(selected, record.locationId) }}
+              <span class="font-mono">{{ selected.tagNo || '未提供位号' }}</span>
+            </h2>
+            <router-link :to="{ path: assetLists.equipment.path, query: { locationId: selected.locationId } }">
+              查看该位置及下级现装设备
+            </router-link>
+          </header>
+          <div class="installation-facts">
+            <span>实物编码 <strong class="font-mono">{{ record.equipCode || '未提供' }}</strong></span>
+            <span>安装 <span class="font-mono">{{ formatDateTime(selected.installedAt) }}</span></span>
+            <span v-if="selected.removedAt">拆下 <span class="font-mono">{{ formatDateTime(selected.removedAt) }}</span></span>
+          </div>
+          <p class="page-note">
+            位号按该位置当前登记显示。下方是同一实物的当前档案，不是安装时的状态快照。
+          </p>
+        </section>
         <article class="panel nameplate">
           <header class="tool-heading">
             <h2>
               <span class="font-mono">{{ currentTag(record) }}</span>
               {{ record.name || '未提供名称' }}
             </h2>
-            <EquipmentState
-              :usage="record.useStatus"
-              :technical="record.techStatus"
-            />
+            <div class="tool-toolbar">
+              <span class="caption">当前状态</span>
+              <EquipmentState
+                :usage="record.useStatus"
+                :technical="record.techStatus"
+              />
+            </div>
           </header>
           <dl>
             <div>
@@ -118,83 +193,29 @@ const events = computed(() => record.value && history.isSuccess.value && !histor
             @refresh="detail.refetch()"
           />
         </article>
-        <PageList
-          title="设备履历"
-          heading-level="h2"
-          :page="page"
-          :page-size="assetPageSize"
-          :total="events?.total ?? 0"
-          @page-change="page = $event"
-        >
-          <AssetReadState
-            :allowed="allowed"
-            :loading="history.isFetching.value"
-            :paused="history.isPaused.value"
-            :error="history.error.value"
-            @retry="history.refetch()"
-          >
-            <ol v-if="events?.items?.length">
-              <li
-                v-for="event in events.items"
-                :key="event.id"
-              >
-                <span class="font-mono">{{ formatDateTime(event.occurredAt) }}</span>
-                <div>
-                  <strong>{{ event.title || '履历记录' }}</strong>
-                  <p v-if="event.description">
-                    {{ event.description }}
-                  </p>
-                  <p
-                    v-if="event.locationId"
-                    class="font-mono"
-                  >
-                    当时位置标识：{{ event.locationId }}
-                  </p>
-                  <router-link
-                    v-if="event.sourceDocType === 'EQUIP_CHANGE' && event.sourceDocId && localRegisteredRoute('/asset/changes/' + event.sourceDocId)"
-                    :to="'/asset/changes/' + event.sourceDocId"
-                  >
-                    查看变动申请 {{ event.sourceDocNo }}
-                  </router-link>
-                  <p v-else-if="event.sourceDocNo">
-                    来源单号：<span class="font-mono">{{ event.sourceDocNo }}</span>
-                  </p>
-                  <p
-                    v-if="event.voided"
-                    class="tool-error"
-                  >
-                    已作废：{{ event.voidReason || '原因未提供' }}
-                  </p>
-                </div>
-              </li>
-            </ol>
-            <p
-              v-else
-              role="status"
-            >
-              该设备暂无可查看的履历，当前档案不代表历史安装情况。
-            </p>
-          </AssetReadState>
-        </PageList>
+        <EquipmentHistory
+          :key="id"
+          :equipment-id="id"
+          :current-location-id="record.locationId"
+          :selected="selected"
+          :allow-location="allowLocation"
+        />
       </template>
-      <p
-        v-else
-        role="alert"
-      >
-        未取得匹配的设备档案，请返回后重新选择。
-      </p>
     </AssetReadState>
   </section>
 </template>
 
 <style scoped>
-.nameplate { padding: 18px; }
-.nameplate h2 { margin: 0; font: 700 22px/1.4 var(--font-heading); overflow-wrap: anywhere; }
+.selection, .nameplate { padding: 16px 18px; overflow-wrap: anywhere; }
+.selection { background: var(--c-ink-bg); }
+.selection h2 { margin: 0; font-size: 16px; color: var(--c-ink); }
+.selection h2 span { margin-left: 10px; font-size: 18px; }
+.selection .page-note, .caption { color: var(--c-text-2); font-size: 13px; }
+.installation-facts { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 8px; }
+.nameplate h2 { margin: 0; font: 700 22px/1.4 var(--font-heading); }
 .nameplate h2 span { margin-right: 12px; }
-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 16px; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--c-line); }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr)); gap: 12px 16px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--c-line); }
 dt { color: var(--c-text-2); font-size: 12px; }
-dd { margin: 4px 0 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
-ol { list-style: none; margin: 0; padding: 0; }
-li { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px 24px; padding: 12px 0; border-bottom: 1px solid var(--c-line); overflow-wrap: anywhere; }
-li p { margin: 4px 0; }
+dd { margin: 3px 0 0; font-family: var(--font-mono); }
+dl > div:first-child dd { font-weight: 700; }
 </style>

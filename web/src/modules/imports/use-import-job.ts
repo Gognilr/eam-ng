@@ -1,0 +1,152 @@
+import { onBeforeUnmount, ref, shallowRef, watch, type Ref } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
+import { confirmImport, createImport, importJob, type ImportJob } from "@/api/imports";
+import { downloadFile, uploadFile } from "@/api/client";
+import { ApiError, errorMessage } from "@/api/problem";
+
+export const equipmentDefinition = "T07_EQUIPMENT";
+
+type ImportInput = {
+  defCode: string;
+  params: Record<string, string>;
+  workbook?: File;
+  attachments: File[];
+  category: string;
+};
+type Action = "template" | "validate" | "confirm" | "refresh" | "errors" | "result";
+
+export function useImportJob(input: Ref<ImportInput>) {
+  const cache = useQueryClient();
+  const job = shallowRef<ImportJob>();
+  const readbackId = ref("");
+  const active = ref<Action>();
+  const error = ref("");
+  const fields = ref<Record<string, string[]>>({});
+  let generation = 0;
+
+  function reset(): void {
+    generation++;
+    job.value = undefined;
+    readbackId.value = "";
+    error.value = "";
+    fields.value = {};
+  }
+  watch(input, reset, { flush: "sync", deep: true });
+  onBeforeUnmount(reset);
+
+  function fieldError(key: string): string | undefined {
+    return (fields.value[key] ?? fields.value["params." + key])?.join("；");
+  }
+
+  async function perform(action: Action, task: (current: () => boolean) => Promise<void>) {
+    if (active.value) return;
+    active.value = action;
+    error.value = "";
+    fields.value = {};
+    const started = generation;
+    const current = () => generation === started;
+    try {
+      await task(current);
+    } catch (failure) {
+      if (!current()) return;
+      if (failure instanceof ApiError) {
+        fields.value = failure.problem?.errors ?? {};
+        // 读权限已失效时不再保留任务详情和下载入口，不推测范围外对象是否存在。
+        if ([401, 403, 404].includes(failure.status)) {
+          job.value = undefined;
+          readbackId.value = "";
+        }
+        error.value = errorMessage(failure);
+        if (failure.problem?.code === "IMP-001") {
+          error.value += "。请按当前参数重新下载模板，保留原表头，从第 3 行填入数据。";
+        }
+      } else {
+        error.value = failure instanceof TypeError ? "网络异常，请检查连接。" : errorMessage(failure);
+      }
+    } finally {
+      active.value = undefined;
+    }
+  }
+
+  function template() {
+    const { defCode, params } = input.value;
+    const query = new URLSearchParams(params);
+    return perform("template", () => downloadFile(
+      "/api/v1/imports/defs/" + encodeURIComponent(defCode) + "/template?" + query,
+      defCode + "-template.xlsx",
+    ));
+  }
+
+  function receive(response: ImportJob, expectedId?: string): void {
+    if (!response.id || (expectedId && expectedId !== response.id) || response.defCode !== input.value.defCode) {
+      throw new Error("任务与本次导入不一致，不能使用该结果。");
+    }
+    readbackId.value = "";
+    job.value = response;
+  }
+
+  function validate() {
+    const { defCode, params, workbook, attachments, category } = input.value;
+    if (active.value || readbackId.value || !workbook) return;
+    reset();
+    return perform("validate", async (current) => {
+      const source = await uploadFile(workbook, "IMPORT");
+      if (!current()) return;
+      if (!source.id) throw new Error("工作簿上传结果无效。");
+      const uploaded = [];
+      for (const file of attachments) {
+        if (!category) throw new Error("请先选择附件分类。");
+        const fileInfo = await uploadFile(file, category);
+        if (!current()) return;
+        if (!fileInfo.id) throw new Error("行附件上传结果无效。");
+        uploaded.push({ fileId: fileInfo.id, category });
+      }
+      const response = await createImport({ defCode, sourceFileId: source.id, params, attachments: uploaded });
+      if (current()) receive(response);
+    });
+  }
+
+  // 发出确认后原预览不再可用。断网或版本冲突只允许读取原任务，不能自动重发确认。
+  function update(action: "refresh" | "confirm") {
+    const id = job.value?.id ?? readbackId.value;
+    const version = job.value?.version;
+    if (!id || active.value) return;
+    if (action === "confirm" && (version === undefined
+      || !job.value?.availableActions?.some((item) => item.code === "confirm"))) return;
+    readbackId.value = id;
+    job.value = undefined;
+    return perform(action, async (current) => {
+      try {
+        const response = action === "confirm" && version !== undefined
+          ? await confirmImport(id, version) : await importJob(id);
+        if (current()) receive(response, id);
+      } finally {
+        // 分批失败和确认响应丢失都可能已有写入，不能沿用缓存的台账或搜索。
+        if (input.value.defCode === equipmentDefinition && current()) {
+          for (const key of ["asset", "search", "command-search"]) {
+            void cache.invalidateQueries({ queryKey: [key] });
+          }
+        }
+      }
+    });
+  }
+
+  function errors() {
+    const id = job.value?.id;
+    if (id && job.value?.errorFileId) {
+      return perform("errors", () => downloadFile(
+        "/api/v1/imports/jobs/" + encodeURIComponent(id) + "/errors", "import-errors.xlsx",
+      ));
+    }
+  }
+  function result() {
+    const file = job.value?.resultFileId;
+    if (file) {
+      return perform("result", () => downloadFile(
+        "/api/v1/file/files/" + encodeURIComponent(file) + "/content", "import-result.xlsx",
+      ));
+    }
+  }
+
+  return { job, active, error, fieldError, readbackId, template, validate, update, errors, result, reset };
+}

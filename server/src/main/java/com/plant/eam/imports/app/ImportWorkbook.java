@@ -25,6 +25,9 @@ public class ImportWorkbook {
             var keys = sheet.createRow(0);
             var labels = sheet.createRow(1);
             var instructions = book.createSheet("instructions");
+            boolean versioned = columns.stream().anyMatch(c -> c.code().startsWith("template_"));
+            var textStyle = book.createCellStyle();
+            textStyle.setDataFormat(book.createDataFormat().getFormat("@"));
             var font = book.createFont();
             font.setColor(IndexedColors.RED.getIndex());
             var requiredStyle = book.createCellStyle();
@@ -65,6 +68,11 @@ public class ImportWorkbook {
                     validation.setErrorStyle(DataValidation.ErrorStyle.STOP);
                     sheet.addValidationData(validation);
                 }
+                if (column.code().startsWith("template_")) sheet.setColumnHidden(i, true);
+                if (versioned
+                        && (column.type() == ImportValueType.TEXT
+                                || column.type() == ImportValueType.CODE))
+                    sheet.setDefaultColumnStyle(i, textStyle);
                 sheet.setColumnWidth(i, 24 * 256);
             }
             sheet.createFreezePane(0, DATA_START);
@@ -82,6 +90,7 @@ public class ImportWorkbook {
             var definitions = new HashMap<String, ImportColumn>();
             for (var column : columns)
                 if (definitions.put(column.code(), column) != null) throw invalid();
+            boolean versioned = columns.stream().anyMatch(c -> c.code().startsWith("template_"));
             for (int s = 0; s < book.getNumberOfSheets(); s++) {
                 var sheet = book.getSheetAt(s);
                 if (book.isSheetHidden(s) || "instructions".equals(sheet.getSheetName())) continue;
@@ -97,15 +106,25 @@ public class ImportWorkbook {
                     if (!seen.add(key) || !definitions.containsKey(key)) throw invalid();
                     mapping.put(c, definitions.get(key));
                 }
-                if (columns.stream().anyMatch(c -> c.required() && !seen.contains(c.code())))
-                    throw invalid();
+                if (columns.stream()
+                        .anyMatch(
+                                c ->
+                                        (c.required() || c.code().startsWith("template_"))
+                                                && !seen.contains(c.code()))) throw invalid();
                 for (int r = DATA_START; r <= sheet.getLastRowNum(); r++) {
                     var row = sheet.getRow(r);
                     if (row == null) continue;
                     Map<String, Object> values = new LinkedHashMap<>();
                     boolean nonempty = false;
                     for (var entry : mapping.entrySet()) {
-                        var value = value(row.getCell(entry.getKey()), entry.getValue().type());
+                        var value =
+                                value(
+                                        row.getCell(entry.getKey()),
+                                        entry.getValue().type(),
+                                        versioned);
+                        if (entry.getValue().code().startsWith("template_")
+                                && value != null
+                                && !value.toString().isBlank()) throw invalid();
                         nonempty |= value != null && !value.toString().isBlank();
                         values.put(entry.getValue().code(), value);
                     }
@@ -116,16 +135,18 @@ public class ImportWorkbook {
                     if (result.size() > MAX_ROWS) throw invalid();
                 }
             }
+            if (versioned && result.isEmpty()) throw invalid();
             return List.copyOf(result);
         } catch (IOException | RuntimeException e) {
             throw invalid();
         }
     }
 
-    private Object value(Cell cell, ImportValueType type) {
+    private Object value(Cell cell, ImportValueType type, boolean preserveText) {
         if (cell == null || cell.getCellType() == CellType.BLANK) return null;
         return switch (cell.getCellType()) {
-            case STRING -> cell.getStringCellValue().trim();
+            case STRING ->
+                    preserveText ? cell.getStringCellValue() : cell.getStringCellValue().trim();
             case BOOLEAN -> cell.getBooleanCellValue();
             case NUMERIC -> {
                 if (DateUtil.isCellDateFormatted(cell)) {
@@ -156,7 +177,9 @@ public class ImportWorkbook {
                                 index -> {
                                     int next = sheet.getRow(0).getLastCellNum();
                                     sheet.getRow(0).createCell(next).setCellValue("errorReason");
-                                    sheet.getRow(1).createCell(next).setCellValue("错误原因");
+                                    var labels = sheet.getRow(1);
+                                    if (labels == null) labels = sheet.createRow(1);
+                                    labels.createCell(next).setCellValue("错误原因");
                                     return next;
                                 });
                 String reason =

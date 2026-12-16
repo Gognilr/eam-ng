@@ -156,17 +156,41 @@ public class ImportService {
                 }
             }
             fileIds.put(ImportRowKey.of(row), List.copyOf(rowFiles));
-            var context = new ImportContext(params, actor, Map.of(), fileIds);
-            rowErrors.addAll(def.validate(row, context).errors());
-            if (!rowErrors.isEmpty()) errors.put(ImportRowKey.of(row), List.copyOf(rowErrors));
+            if (!rowErrors.isEmpty()) errors.put(ImportRowKey.of(row), rowErrors);
         }
         UUID id = ids.newId();
+        String hash = ImportFingerprint.source(payload.content());
+        var context = context(def, rows, params, actor, id, hash, fileIds, false);
+        var seen = new HashMap<String, ImportRowKey>();
+        var duplicates = new HashSet<ImportRowKey>();
+        for (var row : rows) {
+            var key = ImportRowKey.of(row);
+            for (String identifier : def.duplicateKeys(row, context)) {
+                var first = seen.putIfAbsent(identifier, key);
+                if (first != null && !first.equals(key)) {
+                    duplicates.add(first);
+                    duplicates.add(key);
+                }
+            }
+        }
+        var intents = new LinkedHashMap<String, Intent>();
+        for (var row : rows) {
+            var key = ImportRowKey.of(row);
+            var rowErrors = new ArrayList<>(errors.getOrDefault(key, List.of()));
+            if (duplicates.contains(key))
+                rowErrors.add(new ImportFieldError(null, "工作簿内存在重复业务标识，请核对后仅保留一行"));
+            var checked = def.validate(row, context);
+            rowErrors.addAll(checked.errors());
+            if (rowErrors.isEmpty() && checked.action() != null)
+                intents.put(key(row), intent(checked));
+            if (!rowErrors.isEmpty()) errors.put(ImportRowKey.of(row), List.copyOf(rowErrors));
+        }
         OffsetDateTime now = OffsetDateTime.now(clock);
         Map<String, List<UUID>> storedFiles = new LinkedHashMap<>();
         fileIds.forEach(
                 (key, value) -> storedFiles.put(key.sheetIndex() + ":" + key.rowNumber(), value));
         jdbc.update(
-                "insert into sys.imp_job(id,created_at,created_by,updated_at,updated_by,def_code,params,source_file_id,status,total_rows,error_rows,preview,row_file_ids) values (?,?,?,?,?,?,?::jsonb,?,'VALIDATED',?,?,?::jsonb,?::jsonb)",
+                "insert into sys.imp_job(id,created_at,created_by,updated_at,updated_by,def_code,params,source_file_id,status,total_rows,error_rows,preview,row_file_ids,source_sha256,row_intents) values (?,?,?,?,?,?,?::jsonb,?,'VALIDATED',?,?,?::jsonb,?::jsonb,?,?::jsonb)",
                 id,
                 now,
                 actor,
@@ -178,19 +202,13 @@ public class ImportService {
                 rows.size(),
                 errors.size(),
                 mapper.writeValueAsString(rows.stream().limit(PREVIEW_SIZE).toList()),
-                mapper.writeValueAsString(storedFiles));
+                mapper.writeValueAsString(storedFiles),
+                hash,
+                mapper.writeValueAsString(intents));
         files.attachPrivate(sourceFileId, "IMPORT_JOB", id, "IMPORT");
         if (!errors.isEmpty()) {
             for (var row : rows)
-                for (var error : errors.getOrDefault(ImportRowKey.of(row), List.of()))
-                    jdbc.update(
-                            "insert into sys.imp_error(id,job_id,sheet_name,row_no,column_key,message) values (?,?,?,?,?,?)",
-                            ids.newId(),
-                            id,
-                            row.sheetName(),
-                            row.rowNumber(),
-                            error.columnKey(),
-                            limited(error.message()));
+                saveErrors(id, row, errors.getOrDefault(ImportRowKey.of(row), List.of()));
             UUID errorFile =
                     store(id, workbook.errors(payload.content(), errors), "import-errors.xlsx");
             jdbc.update("update sys.imp_job set error_file_id=? where id=?", errorFile, id);
@@ -207,6 +225,87 @@ public class ImportService {
                         "导入预校验完成",
                         Map.of("totalRows", rows.size(), "errorRows", errors.size())));
         return job(id);
+    }
+
+    private record Intent(String action, String binding) {}
+
+    private static String key(ImportRow row) {
+        return row.sheetIndex() + ":" + row.rowNumber();
+    }
+
+    private static Intent intent(RowResult checked) {
+        return checked.action() == null ? null : new Intent(checked.action(), checked.binding());
+    }
+
+    private ImportContext context(
+            ImportDef def,
+            List<ImportRow> rows,
+            Map<String, Object> params,
+            UUID actor,
+            UUID jobId,
+            String hash,
+            Map<ImportRowKey, List<UUID>> filesByRow,
+            boolean confirming) {
+        var references = new HashMap<String, Object>();
+        references.put("jobId", jobId);
+        references.put("confirming", confirming);
+        references.put("sourceHash", hash);
+        var base = new ImportContext(params, actor, references, filesByRow);
+        var resolved = def.prepareReferences(rows, base);
+        if (resolved.isEmpty()) return base;
+        resolved.forEach(
+                (k, v) -> {
+                    if (references.putIfAbsent(k, v) != null)
+                        throw new IllegalStateException("导入引用标识冲突");
+                });
+        return new ImportContext(params, actor, references, filesByRow);
+    }
+
+    private void saveErrors(UUID id, ImportRow row, List<ImportFieldError> errors) {
+        for (var error : errors)
+            jdbc.update(
+                    "insert into sys.imp_error(id,job_id,sheet_name,row_no,column_key,message) values (?,?,?,?,?,?)",
+                    ids.newId(),
+                    id,
+                    row.sheetName(),
+                    row.rowNumber(),
+                    error.columnKey(),
+                    limited(error.message()));
+    }
+
+    private static final class RowConflict extends RuntimeException {
+        final ImportRow row;
+        final List<ImportFieldError> errors;
+
+        RowConflict(ImportRow row, List<ImportFieldError> errors) {
+            super("确认导入时行校验冲突");
+            this.row = row;
+            this.errors = errors;
+        }
+
+        RowConflict(ImportRow row, String message) {
+            this(row, List.of(new ImportFieldError(null, message)));
+        }
+    }
+
+    private UpsertResult execute(
+            ImportDef def, ImportRow row, ImportContext context, Intent expected) {
+        try {
+            var prepared = def.prepareWrite(row, context);
+            RowResult checked = prepared.checked();
+            if (!checked.valid()) throw new RowConflict(row, checked.errors());
+            if (!Objects.equals(expected, intent(checked)))
+                throw new RowConflict(row, "预览后目标、安装关系、模板或版本已变化，请重新核对并预校验");
+            var result = Objects.requireNonNull(prepared.write().get());
+            if (expected != null && !expected.action().equals(result.action()))
+                throw new RowConflict(row, "实际写入动作与预览不一致，请重新核对并预校验");
+            return result;
+        } catch (RowConflict e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // 不把原始异常、SQL、行内容或范围外对象信息写入回执。
+            throw new RowConflict(row, "当前行未能确认，请核对目标、版本、引用和权限后重新预校验");
+        }
     }
 
     public ImportJobView confirm(UUID id, int version) {
@@ -233,12 +332,12 @@ public class ImportService {
                             return current;
                         });
         var def = definition(job.code());
-        var context = new ImportContext(job.params(), actor, Map.of(), job.rowFiles());
         try {
-            var rows =
-                    workbook.read(
-                            files.content(job.source(), false).content(),
-                            def.columns(job.params()));
+            var source = files.content(job.source(), false).content();
+            var hash = ImportFingerprint.source(source);
+            if (job.sourceHash() != null && !hash.equals(job.sourceHash()))
+                throw new BizException(ImportErrors.STATE_CONFLICT);
+            var rows = workbook.read(source, def.columns(job.params()));
             List<UpsertResult> results = new ArrayList<>();
             for (int offset = 0; offset < rows.size(); offset += BATCH_SIZE) {
                 var batch = rows.subList(offset, Math.min(offset + BATCH_SIZE, rows.size()));
@@ -249,22 +348,39 @@ public class ImportService {
                                         throw new BizException(
                                                 CommonErrors.AUTHENTICATION_REQUIRED);
                                     require(def, actor);
+                                    var context =
+                                            context(
+                                                    def,
+                                                    rows,
+                                                    job.params(),
+                                                    actor,
+                                                    id,
+                                                    hash,
+                                                    job.rowFiles(),
+                                                    true);
                                     List<UpsertResult> written = new ArrayList<>();
-                                    for (var row : batch) {
-                                        if (!def.validate(row, context).valid())
-                                            throw new BizException(ImportErrors.STATE_CONFLICT);
+                                    for (var row : batch)
                                         written.add(
-                                                Objects.requireNonNull(def.upsert(row, context)));
-                                    }
+                                                execute(
+                                                        def,
+                                                        row,
+                                                        context,
+                                                        job.intents().get(key(row))));
+                                    int replayed =
+                                            (int)
+                                                    written.stream()
+                                                            .filter(UpsertResult::replayed)
+                                                            .count();
                                     int created =
                                             (int)
                                                     written.stream()
                                                             .filter(UpsertResult::created)
                                                             .count();
                                     jdbc.update(
-                                            "update sys.imp_job set created_rows=created_rows+?,updated_rows=updated_rows+?,updated_at=?,version=version+1 where id=? and status='IMPORTING'",
+                                            "update sys.imp_job set created_rows=created_rows+?,updated_rows=updated_rows+?,replayed_rows=replayed_rows+?,updated_at=?,version=version+1 where id=? and status='IMPORTING'",
                                             created,
-                                            written.size() - created,
+                                            written.size() - created - replayed,
+                                            replayed,
                                             OffsetDateTime.now(clock),
                                             id);
                                     return written;
@@ -298,10 +414,39 @@ public class ImportService {
             transactions.executeWithoutResult(
                     tx ->
                             jdbc.update(
-                                    "update sys.imp_job set status='FAILED',failed_rows=total_rows-created_rows-updated_rows,finished_at=?,updated_at=?,version=version+1 where id=? and status='IMPORTING'",
+                                    "update sys.imp_job set status='FAILED',failed_rows=total_rows-created_rows-updated_rows-replayed_rows,finished_at=?,updated_at=?,version=version+1 where id=? and status='IMPORTING'",
                                     OffsetDateTime.now(clock),
                                     OffsetDateTime.now(clock),
                                     id));
+            if (failure instanceof RowConflict conflict) {
+                transactions.executeWithoutResult(
+                        tx -> {
+                            saveErrors(id, conflict.row, conflict.errors);
+                            jdbc.update(
+                                    "update sys.imp_job set error_rows=1 where id=? and status='FAILED'",
+                                    id);
+                        });
+                // 即使存储回执失败，已提交批次、失败状态和定位信息也必须保留。
+                try {
+                    transactions.executeWithoutResult(
+                            tx -> {
+                                var source = files.content(job.source(), false).content();
+                                var output =
+                                        workbook.errors(
+                                                source,
+                                                Map.of(
+                                                        ImportRowKey.of(conflict.row),
+                                                        conflict.errors));
+                                var errorFile = store(id, output, "import-errors.xlsx");
+                                jdbc.update(
+                                        "update sys.imp_job set error_file_id=? where id=? and status='FAILED'",
+                                        errorFile,
+                                        id);
+                            });
+                } catch (RuntimeException unavailable) {
+                    // 保留可在线核对的行级原因，不输出文件名或异常详情。
+                }
+            }
         }
         return job(id);
     }
@@ -312,8 +457,19 @@ public class ImportService {
         var job = owned(id, actor);
         var def = definition(job.code());
         require(def, actor);
+        var issues =
+                jdbc.query(
+                        "select sheet_name,row_no,column_key,message from sys.imp_error where job_id=? order by sheet_name,row_no,column_key,id limit ?",
+                        (rs, n) ->
+                                new ImportJobView.RowIssue(
+                                        rs.getString(1),
+                                        rs.getInt(2),
+                                        rs.getString(3),
+                                        rs.getString(4)),
+                        id,
+                        PREVIEW_SIZE);
         return jdbc.queryForObject(
-                "select status,version,total_rows,error_rows,created_rows,updated_rows,failed_rows,error_file_id,result_file_id,preview::text from sys.imp_job where id=?",
+                "select status,version,total_rows,error_rows,created_rows,updated_rows,failed_rows,replayed_rows,error_file_id,result_file_id,preview::text from sys.imp_job where id=?",
                 (rs, n) -> {
                     String status = rs.getString("status");
                     List<ImportRow> preview =
@@ -329,6 +485,11 @@ public class ImportService {
                             rs.getInt("created_rows"),
                             rs.getInt("updated_rows"),
                             rs.getInt("failed_rows"),
+                            rs.getInt("replayed_rows"),
+                            job.count("CREATED"),
+                            job.count("UPDATED"),
+                            job.count("REPLAYED"),
+                            issues,
                             rs.getObject("error_file_id", UUID.class),
                             rs.getObject("result_file_id", UUID.class),
                             preview,
@@ -354,7 +515,7 @@ public class ImportService {
     private Job owned(UUID id, UUID actor) {
         var jobs =
                 jdbc.query(
-                        "select def_code,params::text,source_file_id,status,version,error_rows,row_file_ids::text from sys.imp_job where id=? and created_by=?",
+                        "select def_code,params::text,source_file_id,status,version,error_rows,row_file_ids::text,source_sha256,row_intents::text from sys.imp_job where id=? and created_by=?",
                         (rs, n) -> {
                             Map<String, Object> params =
                                     mapper.readValue(
@@ -379,7 +540,11 @@ public class ImportService {
                                     rs.getString("status"),
                                     rs.getInt("version"),
                                     rs.getInt("error_rows"),
-                                    rowFiles);
+                                    rowFiles,
+                                    rs.getString("source_sha256"),
+                                    mapper.readValue(
+                                            rs.getString("row_intents"),
+                                            new TypeReference<Map<String, Intent>>() {}));
                         },
                         id,
                         actor);
@@ -394,7 +559,13 @@ public class ImportService {
             String status,
             int version,
             int errors,
-            Map<ImportRowKey, List<UUID>> rowFiles) {}
+            Map<ImportRowKey, List<UUID>> rowFiles,
+            String sourceHash,
+            Map<String, Intent> intents) {
+        int count(String action) {
+            return (int) intents.values().stream().filter(i -> action.equals(i.action())).count();
+        }
+    }
 
     private ImportDef definition(String code) {
         var def = definitions.get(code);
