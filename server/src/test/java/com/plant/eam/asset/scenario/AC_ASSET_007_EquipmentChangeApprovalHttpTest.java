@@ -10,12 +10,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.plant.eam.authz.support.AuthzScenarioSupport;
 import com.plant.eam.support.DemoIntegrationTest;
 import com.plant.eam.support.DemoScenarioSupport.DemoUsers;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
+import org.springframework.dao.DataAccessException;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @DemoIntegrationTest
 @DisplayName("AC-ASSET-007 设备变动申请审批接入：规则集选流、审批通过/驳回/退回")
@@ -173,6 +177,7 @@ class AC_ASSET_007_EquipmentChangeApprovalHttpTest extends AuthzScenarioSupport 
         await().atMost(Duration.ofSeconds(10))
                 .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("APPROVED"));
         assertThat(instanceStatus(id)).isEqualTo("APPROVED");
+        noChangeTodo(author);
         mockMvc.perform(get("/api/v1/asset/changes/{id}", id).session(author))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"))
@@ -188,6 +193,7 @@ class AC_ASSET_007_EquipmentChangeApprovalHttpTest extends AuthzScenarioSupport 
         await().atMost(Duration.ofSeconds(10))
                 .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("REJECTED"));
         assertThat(instanceStatus(id)).isEqualTo("REJECTED");
+        noChangeTodo(author);
     }
 
     @Test
@@ -199,6 +205,115 @@ class AC_ASSET_007_EquipmentChangeApprovalHttpTest extends AuthzScenarioSupport 
         await().atMost(Duration.ofSeconds(10))
                 .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("DRAFT"));
         assertThat(instanceStatus(id)).isEqualTo("RETURNED");
+    }
+
+    private void noChangeTodo(MockHttpSession session) throws Exception {
+        mockMvc.perform(get("/api/v1/lifecycle/todos").session(session).param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.docType == 'EQUIP_CHANGE')]").isEmpty());
+        mockMvc.perform(get("/api/v1/lifecycle/todos/count").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$['asset.change.returned']").value(0));
+    }
+
+    private void returnedTodo(UUID id) throws Exception {
+        mockMvc.perform(get("/api/v1/lifecycle/todos").session(author).param("limit", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].docType").value("EQUIP_CHANGE"))
+                .andExpect(jsonPath("$[0].docId").value(id.toString()))
+                .andExpect(
+                        jsonPath("$[0].docNo")
+                                .value(
+                                        authzJdbc.queryForObject(
+                                                "select doc_no from asset.equipment_change where id=?",
+                                                String.class,
+                                                id)))
+                .andExpect(jsonPath("$[0].todoType").value("RETURNED"))
+                .andExpect(jsonPath("$[0].route").value("/asset/changes/" + id))
+                .andExpect(jsonPath("$[0].dueAt").doesNotExist());
+        mockMvc.perform(get("/api/v1/lifecycle/todos/count").session(author))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$['asset.change.returned']").value(1));
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 审批待办只给当前经办人，退回转申请人待办，详情撤销后立即移除")
+    void routesPendingAndReturnedWorkToActualActors() throws Exception {
+        UUID id = draftChange("SEAL");
+        noChangeTodo(author);
+        submit(id);
+        var task = pendingTask();
+        mockMvc.perform(get("/api/v1/approval/todo").session(approver))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].id", contains(task.toString())));
+        mockMvc.perform(get("/api/v1/approval/todo").session(author))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
+        noChangeTodo(approver);
+        noChangeTodo(author);
+        returnToApplicant(task);
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("DRAFT"));
+        mockMvc.perform(get("/api/v1/approval/todo").session(approver))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
+        noChangeTodo(approver);
+        returnedTodo(id);
+        mockMvc.perform(get("/api/v1/asset/changes/{id}", id).session(author))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(2))
+                .andExpect(jsonPath("$.availableActions[*].code", contains("submit", "cancel")));
+        mockMvc.perform(
+                        post("/api/v1/asset/changes/{id}/actions/cancel", id)
+                                .session(author)
+                                .with(csrf())
+                                .contentType("application/json")
+                                .content(
+                                        """
+                        {"version":2,"reason":"退回后撤销"}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        noChangeTodo(author);
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 退回待办必须匹配申请人、本轮版本和审批事实，失去写范围后无列表和计数")
+    void rejectsStaleReturnsAndLossOfScope() throws Exception {
+        UUID id = draftChange("SEAL");
+        submit(id);
+        returnToApplicant(pendingTask());
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("DRAFT"));
+        returnedTodo(id);
+        // 测试库受控反例：标题、草稿或历史退回单独存在不构成待办。
+        authzJdbc.update("update asset.equipment_change set version=3 where id=?", id);
+        noChangeTodo(author);
+        authzJdbc.update(
+                "update asset.equipment_change set version=2,applicant_id=? where id=?",
+                users.approverUserId(),
+                id);
+        noChangeTodo(author);
+        authzJdbc.update(
+                "update asset.equipment_change set applicant_id=? where id=?",
+                users.authorUserId(),
+                id);
+        UUID instance = instance(id);
+        authzJdbc.update(
+                "update wf.apv_completion set last_opinion='不一致' where instance_id=?", instance);
+        noChangeTodo(author);
+        authzJdbc.update(
+                "update wf.apv_completion set last_opinion='请补充资料' where instance_id=?", instance);
+        returnedTodo(id);
+        authzJdbc.update(
+                "update sys.auth_scope_rule set access='READ' where role_id=? and doc_types=ARRAY['EQUIP_CHANGE']::varchar(40)[]",
+                role);
+        authzJdbc.update("update sys.auth_version set version=version+1 where id=1");
+        noChangeTodo(author);
+        mockMvc.perform(get("/api/v1/asset/changes/{id}", id).session(author))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableActions").isEmpty());
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -249,6 +364,7 @@ class AC_ASSET_007_EquipmentChangeApprovalHttpTest extends AuthzScenarioSupport 
         await().atMost(Duration.ofSeconds(10))
                 .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("DRAFT"));
         var oldEvent = completed(old);
+        returnedTodo(id);
         long version =
                 authzJdbc.queryForObject(
                         "select version from asset.equipment_change where id=?", Long.class, id);
@@ -282,6 +398,7 @@ class AC_ASSET_007_EquipmentChangeApprovalHttpTest extends AuthzScenarioSupport 
                         com.plant.eam.approval.api.ApprovalResult.APPROVED,
                         "不存在的完成"));
         assertThat(changeStatus(id)).isEqualTo("PENDING_APPROVAL");
+        noChangeTodo(author);
         assertThat(
                         authzJdbc.queryForObject(
                                 "select count(*) from sys.lc_state_log where doc_type='EQUIP_CHANGE' and doc_id=?",
@@ -449,6 +566,73 @@ class AC_ASSET_007_EquipmentChangeApprovalHttpTest extends AuthzScenarioSupport 
                                     id))
                     .isEqualTo(logCount);
         }
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 运行角色仅追加完成事实时可取真实回执，实例并发写仍被锁定")
+    void runtimeRoleCanProveAppendOnlyCompletionWithoutLosingInstanceLock() throws Exception {
+        UUID id = draftChange("SEAL");
+        submit(id);
+        returnToApplicant(pendingTask());
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("DRAFT"));
+        var event = completed(instance(id));
+        UUID completionId =
+                authzJdbc.queryForObject(
+                        "select id from wf.apv_completion where instance_id=?",
+                        UUID.class,
+                        event.instanceId());
+
+        var holder = new TransactionTemplate(transactions);
+        var contender = new TransactionTemplate(transactions);
+        contender.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        holder.executeWithoutResult(
+                state -> {
+                    // 嵌入库的测试夹具缺省未加载部署角色的 wf 通用权限。
+                    // 仅本次事务补可变实例的读与锁所需权限，绝不改完成事实的迁移授权。
+                    authzJdbc.execute("grant usage on schema wf to eam_app");
+                    authzJdbc.execute(
+                            "grant select, update (version) on wf.apv_instance to eam_app");
+                    authzJdbc.execute("set local role eam_app");
+                    assertThat(authzJdbc.queryForObject("select current_user", String.class))
+                            .isEqualTo("eam_app");
+                    assertThat(
+                                    authzJdbc.queryForObject(
+                                            """
+                    select has_table_privilege(current_user,'wf.apv_completion','SELECT')
+                        and has_table_privilege(current_user,'wf.apv_completion','INSERT')
+                        and not has_any_column_privilege(current_user,'wf.apv_completion','UPDATE')
+                        and not has_table_privilege(current_user,'wf.apv_completion','DELETE,TRUNCATE')
+                    """,
+                                            Boolean.class))
+                            .isTrue();
+
+                    var receipt = proofs.prove(event).orElseThrow();
+                    assertThat(receipt.completionId()).isEqualTo(completionId);
+                    // 第二个 JDBC 事务用真实 PG 锁冲突判定，而非 sleep 或并发时序猜测。
+                    assertThatThrownBy(
+                                    () ->
+                                            contender.executeWithoutResult(
+                                                    ignored ->
+                                                            authzJdbc.queryForObject(
+                                                                    "select id from wf.apv_instance where id=? for update nowait",
+                                                                    UUID.class,
+                                                                    event.instanceId())))
+                            .isInstanceOf(DataAccessException.class)
+                            .hasRootCauseInstanceOf(SQLException.class)
+                            .satisfies(
+                                    error ->
+                                            assertThat(
+                                                            ((SQLException)
+                                                                            ((DataAccessException)
+                                                                                            error)
+                                                                                    .getRootCause())
+                                                                    .getSQLState())
+                                                    .isEqualTo("55P03"));
+                    receipt.verify();
+                    state.setRollbackOnly();
+                });
+        assertThat(completed(event.instanceId())).isEqualTo(event);
     }
 
     @Test

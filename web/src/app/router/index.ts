@@ -6,6 +6,7 @@ import LoginView from "@/modules/iam/views/LoginView.vue";
 import ChangePasswordView from "@/modules/iam/views/ChangePasswordView.vue";
 import NotAvailableView from "@/app/views/NotAvailableView.vue";
 import WorkbenchView from "@/modules/workbench/WorkbenchView.vue";
+import { changeRoutes, equipmentRoutes } from "@/modules/asset/routes";
 import { demoRequestRoutes } from "@/modules/demo/routes";
 import { approvalFlowRoutes, approvalRoutes } from "@/modules/approval/routes";
 import { notifyRoutes } from "@/modules/notify/routes";
@@ -55,6 +56,8 @@ export const router = createRouter({
 });
 
 const routeSets: Record<string, RouteRecordRaw[]> = {
+  "/asset/equipments": equipmentRoutes,
+  "/asset/changes": changeRoutes,
   "/demo/requests": demoRequestRoutes,
   "/approval/todo": approvalRoutes,
   "/approval/flows": approvalFlowRoutes,

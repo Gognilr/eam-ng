@@ -1,29 +1,21 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { ApiError, errorMessage } from "@/api/problem";
-import {
-  addSigners,
-  approveTask,
-  createDelegation,
-  getInstance,
-  listCc,
-  listDelegations,
-  listDone,
-  listTodos,
-  rejectTask,
-  returnTask,
-  transferTask,
-  updateDelegation,
-  type ApprovalDelegation,
-  type ApprovalTask,
-} from "@/api/approval";
-import { availableTaskActions, taskActionLabel, type TaskAction } from "../available-actions";
+import { errorMessage } from "@/api/problem";
+import { createDelegation, listDelegations, updateDelegation, type ApprovalDelegation } from "@/api/approval";
+import { formatDateTime } from "@/utils/date-time";
+import { isCancel, isUuid } from "../input";
+import PendingApprovals from "../components/PendingApprovals.vue";
+import ApprovalHistoryTable from "../components/ApprovalHistoryTable.vue";
 
 type WorkbenchTab = "todo" | "done" | "cc" | "delegations";
 
 const queryClient = useQueryClient();
+const route = useRoute();
+const targeted = computed(() => route.query.taskId !== undefined);
+const count = ref<number>();
 const activeTab = ref<WorkbenchTab>("todo");
 const delegationDialogVisible = ref(false);
 const editingDelegation = ref<ApprovalDelegation>();
@@ -36,153 +28,14 @@ const delegationForm = reactive({
   reason: "",
 });
 
-const todoQuery = useQuery({
-  queryKey: ["approval", "todo"],
-  queryFn: listTodos,
-  enabled: computed(() => activeTab.value === "todo"),
-});
-const doneQuery = useQuery({
-  queryKey: ["approval", "done"],
-  queryFn: listDone,
-  enabled: computed(() => activeTab.value === "done"),
-});
-const ccQuery = useQuery({
-  queryKey: ["approval", "cc"],
-  queryFn: listCc,
-  enabled: computed(() => activeTab.value === "cc"),
-});
 const delegationQuery = useQuery({
   queryKey: ["approval", "delegations"],
   queryFn: listDelegations,
   enabled: computed(() => activeTab.value === "delegations"),
 });
-const tasks = computed<ApprovalTask[]>(() => todoQuery.data.value?.items ?? []);
-
-function formatDate(value: string | undefined): string {
-  return value ? new Date(value).toLocaleString("zh-CN", { hour12: false }) : "—";
-}
-
-function isCancel(error: unknown): boolean {
-  return error === "cancel" || error === "close";
-}
-
-function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-}
-
-async function promptOpinion(title: string): Promise<string> {
-  const result = await ElMessageBox.prompt("请输入办理意见。", title, {
-    inputType: "textarea",
-    inputValidator: (value) => Boolean(value.trim()) || "办理意见不能为空。",
-    confirmButtonText: "确认",
-    cancelButtonText: "取消",
-  });
-  return result.value;
-}
-
-async function handleTaskAction(task: ApprovalTask, action: TaskAction): Promise<void> {
-  if (!availableTaskActions(task).includes(action) || !task.id || task.version === undefined) return;
-  try {
-    if (action === "APPROVE") {
-      const opinion = await promptOpinion("审批通过");
-      try {
-        await approveTask(task.id, { version: task.version, opinion });
-      } catch (error) {
-        if (!(error instanceof ApiError) || error.problem?.code !== "APV-011") throw error;
-        const { value: credential } = await ElMessageBox.prompt(
-          "此审批节点要求再次验证当前账号口令。凭据不会写入审批意见。",
-          "身份确认",
-          {
-            inputType: "password",
-            inputValidator: (value) => Boolean(value) || "请输入当前账号口令。",
-            confirmButtonText: "验证并通过",
-            cancelButtonText: "取消",
-          },
-        );
-        await approveTask(task.id, { version: task.version, opinion, credential });
-      }
-      ElMessage.success("审批已完成。");
-    } else if (action === "REJECT") {
-      const opinion = await promptOpinion("驳回审批");
-      await rejectTask(task.id, { version: task.version, opinion });
-      ElMessage.success("审批已驳回。");
-    } else if (action === "RETURN") {
-      const previousTargets = task.instanceId
-        ? (await getInstance(task.instanceId)).history
-            ?.filter((item) => item.action === "APPROVE" && item.nodeCode)
-            .map((item) => item.nodeCode as string) ?? []
-        : [];
-      const targets = [...new Set(["APPLICANT", ...previousTargets])];
-      const { value: targetNodeCode } = await ElMessageBox.prompt(
-        `可选目标：${targets.join("、")}`,
-        "退回审批",
-        {
-          inputPlaceholder: "填写目标节点编码，或 APPLICANT",
-          inputValidator: (value) => targets.includes(value.trim()) || "请选择有效的退回目标。",
-          confirmButtonText: "下一步",
-          cancelButtonText: "取消",
-        },
-      );
-      const opinion = await promptOpinion("退回意见");
-      await returnTask(task.id, {
-        version: task.version,
-        targetNodeCode: targetNodeCode.trim(),
-        opinion,
-      });
-      ElMessage.success("审批已退回。");
-    } else if (action === "TRANSFER") {
-      const { value: toUserId } = await ElMessageBox.prompt("填写接收人的用户编号。", "转办审批", {
-        inputValidator: (value) => isUuid(value) || "请输入有效的用户编号。",
-        confirmButtonText: "下一步",
-        cancelButtonText: "取消",
-      });
-      const opinion = await promptOpinion("转办说明");
-      await transferTask(task.id, { version: task.version, toUserId, opinion });
-      ElMessage.success("审批任务已转办。");
-    } else if (action === "ADD_SIGN") {
-      const { value: idsText } = await ElMessageBox.prompt(
-        "填写加签人员用户编号，多个编号用英文逗号分隔。",
-        "审批加签",
-        {
-          inputValidator: (value) => {
-            const ids = value.split(",").map((item) => item.trim()).filter(Boolean);
-            return ids.length > 0 && ids.every(isUuid) || "请输入一个或多个有效的用户编号。";
-          },
-          confirmButtonText: "下一步",
-          cancelButtonText: "取消",
-        },
-      );
-      const { value: position } = await ElMessageBox.prompt("输入 BEFORE 或 AFTER。", "加签位置", {
-        inputValue: "BEFORE",
-        inputValidator: (value) => ["BEFORE", "AFTER"].includes(value.toUpperCase()) || "请输入 BEFORE 或 AFTER。",
-        confirmButtonText: "下一步",
-        cancelButtonText: "取消",
-      });
-      const opinion = await promptOpinion("加签说明");
-      await addSigners(task.id, {
-        version: task.version,
-        userIds: idsText.split(",").map((item) => item.trim()).filter(Boolean),
-        position: position.toUpperCase() as "BEFORE" | "AFTER",
-        opinion,
-      });
-      ElMessage.success("已添加审批人。");
-    }
-    await refreshApprovalLists();
-  } catch (error) {
-    if (isCancel(error)) return;
-    ElMessage.error(errorMessage(error));
-  }
-}
-
-async function refreshApprovalLists(): Promise<void> {
-  await Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["approval", "todo"] }),
-    queryClient.invalidateQueries({ queryKey: ["approval", "done"] }),
-    queryClient.invalidateQueries({ queryKey: ["approval", "cc"] }),
-    queryClient.invalidateQueries({ queryKey: ["approval", "delegations"] }),
-    queryClient.invalidateQueries({ queryKey: ["notify", "messages"] }),
-  ]);
-}
+watch(() => route.query.taskId, () => {
+  if (route.name === "approval-todo") activeTab.value = "todo";
+});
 
 function openNewDelegation(): void {
   editingDelegation.value = undefined;
@@ -274,7 +127,7 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
 </script>
 
 <template>
-  <section>
+  <section :data-page-code="targeted && activeTab === 'todo' ? 'approval.task.detail' : 'approval.task.list'">
     <header class="page-header">
       <div>
         <p class="eyebrow">
@@ -283,14 +136,25 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
         <h1 class="page-heading">
           我的审批
         </h1>
-        <p class="page-note">
-          待办操作按钮按服务端返回的 availableActions 展示。
-        </p>
+        <div
+          v-if="targeted"
+          class="page-note tool-toolbar"
+        >
+          <router-link
+            to="/"
+            data-return
+          >
+            返回工作台
+          </router-link>
+          <router-link to="/approval/todo">
+            查看全部待办
+          </router-link>
+        </div>
       </div>
       <span
-        v-if="activeTab === 'todo'"
+        v-if="activeTab === 'todo' && count != null && !targeted"
         class="count"
-      >{{ todoQuery.data.value?.total ?? 0 }} 项待办</span>
+      >{{ count }} 项待办</span>
     </header>
 
     <el-tabs
@@ -301,81 +165,9 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
         label="我的待办"
         name="todo"
       >
-        <el-table
-          v-loading="todoQuery.isLoading.value"
-          :data="tasks"
-          size="small"
-          row-key="id"
-        >
-          <el-table-column
-            prop="docTitle"
-            label="单据标题"
-            min-width="210"
-          />
-          <el-table-column
-            prop="nodeName"
-            label="审批节点"
-            width="160"
-          />
-          <el-table-column
-            label="单据编号"
-            min-width="220"
-          >
-            <template #default="scope">
-              <span class="font-mono">{{ scope.row.docId }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="进入时间"
-            width="185"
-          >
-            <template #default="scope">
-              {{ formatDate(scope.row.createdAt) }}
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="办理时限"
-            width="185"
-          >
-            <template #default="scope">
-              {{ formatDate(scope.row.dueAt) }}
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="委托来源"
-            width="170"
-          >
-            <template #default="scope">
-              {{ scope.row.delegatedFromUserName || "—" }}
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="操作"
-            width="300"
-            fixed="right"
-          >
-            <template #default="scope">
-              <el-button
-                v-for="action in availableTaskActions(scope.row)"
-                :key="action"
-                link
-                :type="action === 'APPROVE' ? 'primary' : action === 'REJECT' ? 'danger' : 'default'"
-                @click="handleTaskAction(scope.row, action)"
-              >
-                {{ taskActionLabel(action) }}
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-        <el-empty
-          v-if="!todoQuery.isLoading.value && tasks.length === 0"
-          description="当前没有待办"
-        />
-        <el-alert
-          v-if="todoQuery.isError.value"
-          title="待办读取失败"
-          type="error"
-          :closable="false"
+        <PendingApprovals
+          :active="activeTab === 'todo'"
+          @count="count = $event"
         />
       </el-tab-pane>
 
@@ -383,42 +175,9 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
         label="我的已办"
         name="done"
       >
-        <el-table
-          v-loading="doneQuery.isLoading.value"
-          :data="doneQuery.data.value?.items ?? []"
-          size="small"
-          row-key="id"
-        >
-          <el-table-column
-            prop="docTitle"
-            label="单据标题"
-            min-width="220"
-          />
-          <el-table-column
-            prop="nodeName"
-            label="审批节点"
-            width="160"
-          />
-          <el-table-column
-            label="单据编号"
-            min-width="240"
-          >
-            <template #default="scope">
-              <span class="font-mono">{{ scope.row.docId }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="办理时间"
-            width="190"
-          >
-            <template #default="scope">
-              {{ formatDate(scope.row.doneAt) }}
-            </template>
-          </el-table-column>
-        </el-table>
-        <el-empty
-          v-if="!doneQuery.isLoading.value && (doneQuery.data.value?.items?.length ?? 0) === 0"
-          description="暂无已办"
+        <ApprovalHistoryTable
+          kind="done"
+          :active="activeTab === 'done'"
         />
       </el-tab-pane>
 
@@ -426,45 +185,9 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
         label="抄送我的"
         name="cc"
       >
-        <el-table
-          v-loading="ccQuery.isLoading.value"
-          :data="ccQuery.data.value?.items ?? []"
-          size="small"
-          row-key="id"
-        >
-          <el-table-column
-            prop="docTitle"
-            label="单据标题"
-            min-width="230"
-          />
-          <el-table-column
-            label="单据编号"
-            min-width="250"
-          >
-            <template #default="scope">
-              <span class="font-mono">{{ scope.row.docId }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="抄送时间"
-            width="190"
-          >
-            <template #default="scope">
-              {{ formatDate(scope.row.createdAt) }}
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="已读时间"
-            width="190"
-          >
-            <template #default="scope">
-              {{ formatDate(scope.row.readAt) }}
-            </template>
-          </el-table-column>
-        </el-table>
-        <el-empty
-          v-if="!ccQuery.isLoading.value && (ccQuery.data.value?.items?.length ?? 0) === 0"
-          description="暂无抄送"
+        <ApprovalHistoryTable
+          kind="cc"
+          :active="activeTab === 'cc'"
         />
       </el-tab-pane>
 
@@ -505,7 +228,7 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
             min-width="330"
           >
             <template #default="scope">
-              {{ formatDate(scope.row.startAt) }} 至 {{ formatDate(scope.row.endAt) }}
+              {{ formatDateTime(scope.row.startAt, "—") }} 至 {{ formatDateTime(scope.row.endAt, "—") }}
             </template>
           </el-table-column>
           <el-table-column

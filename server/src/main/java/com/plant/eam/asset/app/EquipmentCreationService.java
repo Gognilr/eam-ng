@@ -265,6 +265,7 @@ public class EquipmentCreationService {
                     }
                 });
         // 规格：B01第7节/Q-545。仍在原事务内发布，提交前回执拒绝时事务监听者不得收到。
+        events.publishEvent(new EquipmentSearchIndexer.Changed(id));
         events.publishEvent(new EquipmentCreated(id, request.getClassId(), at));
         if (location != null) events.publishEvent(new EquipmentInstalled(id, location, at));
         return new EquipmentCreatedRef(id, code, 0);

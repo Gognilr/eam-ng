@@ -15,21 +15,24 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 final class LocationInstalledEquipmentSynchronization {
     private LocationInstalledEquipmentSynchronization() {}
 
-    static void refresh(JdbcTemplate jdbc, List<UUID> locations, UUID actor, OffsetDateTime at) {
+    static List<UUID> refresh(
+            JdbcTemplate jdbc, List<UUID> locations, UUID actor, OffsetDateTime at) {
         transaction();
         String ids = ids(locations);
         jdbc.queryForList(
                 "select id from asset.equipment where location_id=any(?::uuid[]) order by id for update",
                 UUID.class,
                 ids);
-        jdbc.update(
+        return jdbc.queryForList(
                 """
                 update asset.equipment e set owner_org_id=l.effective_owner_org_id,unit_id=l.unit_id,
                   updated_by=?,updated_at=?,version=e.version+1
                 from asset.location l
                 where l.id=e.location_id and l.id=any(?::uuid[])
                   and (e.owner_org_id,e.unit_id) is distinct from (l.effective_owner_org_id,l.unit_id)
+                returning e.id
                 """,
+                UUID.class,
                 actor,
                 at,
                 ids);

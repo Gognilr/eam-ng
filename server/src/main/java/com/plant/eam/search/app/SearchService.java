@@ -8,6 +8,7 @@ import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.*;
 import com.plant.eam.search.api.*;
 import com.plant.eam.search.domain.SearchErrors;
+import com.plant.eam.search.spi.BatchSearchSourceProvider;
 import com.plant.eam.search.spi.SearchSourceProvider;
 import java.time.*;
 import java.util.*;
@@ -68,7 +69,7 @@ public class SearchService implements SearchIndexApi {
             throw new BizException(SearchErrors.INVALID_DOCUMENT);
         provider(doc.docType());
         OffsetDateTime now = OffsetDateTime.now(clock);
-        String snippet = doc.body().substring(0, Math.min(500, doc.body().length()));
+        String snippet = snippet(doc);
         jdbc.update(
                 """
             insert into sys.srch_doc(id,created_at,updated_at,doc_type,doc_id,title,tokens,snippet,owner_org_id,specialty_code,domain_code,visibility,source_updated_at,enabled)
@@ -89,6 +90,10 @@ public class SearchService implements SearchIndexApi {
                 doc.domainCode(),
                 doc.visibility(),
                 doc.sourceUpdatedAt());
+    }
+
+    private static String snippet(SearchDocument doc) {
+        return doc.body().substring(0, Math.min(500, doc.body().length()));
     }
 
     @Transactional
@@ -139,6 +144,15 @@ public class SearchService implements SearchIndexApi {
         if (words.isEmpty()) return new SearchPage(List.of(), 0, page, size);
         String tokenQuery = String.join(" ", words),
                 typeFilter = mapper.writeValueAsString(types == null ? List.of() : types);
+        String equipmentTypes =
+                mapper.writeValueAsString(
+                        providers.stream()
+                                .filter(p -> p.group() == SearchGroup.EQUIPMENT)
+                                .map(SearchSourceProvider::docType)
+                                .distinct()
+                                .toList());
+        String literal =
+                "%" + query.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
         Map<String, ScopeFilter> filters = new HashMap<>();
         List<SearchPage.Hit> hits = new ArrayList<>();
         long total = 0, skip = (long) page * size;
@@ -148,7 +162,9 @@ public class SearchService implements SearchIndexApi {
                     jdbc.query(
                             """
                 select doc_type,doc_id,title,snippet,owner_org_id,specialty_code,domain_code,visibility,source_updated_at
-                from sys.srch_doc where enabled and tokens @@ plainto_tsquery('simple',?)
+                from sys.srch_doc where enabled
+                  and (tokens @@ plainto_tsquery('simple',?)
+                       or (?::jsonb @> jsonb_build_array(doc_type) and snippet ilike ? escape '!'))
                   and (?::jsonb='[]'::jsonb or ?::jsonb @> jsonb_build_array(doc_type))
                 order by ts_rank(tokens,plainto_tsquery('simple',?)) desc,source_updated_at desc,doc_type,doc_id
                 limit ? offset ?
@@ -166,11 +182,16 @@ public class SearchService implements SearchIndexApi {
                                             rs.getObject(
                                                     "source_updated_at", OffsetDateTime.class)),
                             tokenQuery,
+                            equipmentTypes,
+                            literal,
                             typeFilter,
                             typeFilter,
                             tokenQuery,
                             CHUNK_SIZE,
                             offset);
+            // 保留 SQL 的相关度、时间、类型和 UUID 稳定顺序，先过滤，再分来源批量核对。
+            Map<Candidate, SearchSourceProvider> scoped = new LinkedHashMap<>();
+            Map<BatchSearchSourceProvider, Set<UUID>> requested = new HashMap<>();
             for (var candidate : candidates) {
                 var matches =
                         providers.stream()
@@ -192,14 +213,30 @@ public class SearchService implements SearchIndexApi {
                                     candidate.domain() != null),
                             false)) continue;
                 }
-                if (!matches.getFirst().canRead(actor, candidate.id())) continue;
+                var source = matches.getFirst();
+                scoped.put(candidate, source);
+                if (source instanceof BatchSearchSourceProvider batch)
+                    requested
+                            .computeIfAbsent(batch, ignored -> new HashSet<>())
+                            .add(candidate.id());
+            }
+            Map<BatchSearchSourceProvider, Map<UUID, SearchDocument>> fresh = new HashMap<>();
+            requested.forEach(
+                    (batch, ids) ->
+                            fresh.put(batch, batch.readableDocuments(actor, Set.copyOf(ids))));
+            for (var entry : scoped.entrySet()) {
+                var candidate = entry.getKey();
+                var source = entry.getValue();
+                if (source instanceof BatchSearchSourceProvider batch) {
+                    if (!candidate.matches(fresh.get(batch).get(candidate.id()))) continue;
+                } else if (!source.canRead(actor, candidate.id())) continue;
                 Optional<String> detailRoute =
                         detailRoute(providers, candidate.type(), candidate.id());
                 if (detailRoute.isEmpty()) continue;
                 if (total >= skip && hits.size() < size)
                     hits.add(
                             new SearchPage.Hit(
-                                    matches.getFirst().group(),
+                                    source.group(),
                                     candidate.type(),
                                     candidate.id(),
                                     candidate.title(),
@@ -224,7 +261,20 @@ public class SearchService implements SearchIndexApi {
             String specialty,
             String domain,
             String visibility,
-            OffsetDateTime updated) {}
+            OffsetDateTime updated) {
+        // 变更了非检索字段不影响可见性；不向用户返回失效的标题、摘要或范围。
+        boolean matches(SearchDocument live) {
+            return live != null
+                    && type.equals(live.docType())
+                    && id.equals(live.docId())
+                    && title.equals(live.title())
+                    && Objects.equals(snippet, SearchService.snippet(live))
+                    && Objects.equals(org, live.ownerOrgId())
+                    && Objects.equals(specialty, live.specialtyCode())
+                    && Objects.equals(domain, live.domainCode())
+                    && visibility.equals(live.visibility());
+        }
+    }
 
     private SearchSourceProvider provider(String type) {
         var matches = providers.stream().filter(p -> type.equals(p.docType())).toList();

@@ -123,4 +123,36 @@ describe("AC-SRCH-002 global command panel", () => {
 
     wrapper.unmount();
   });
+
+  it("skips mismatched equipment links, preserves the code and ignores IME confirmation", async () => {
+    const id = "00000000-0000-4000-8000-000000000123";
+    const path = "/asset/equipments/" + id;
+    const allowed = [...menus, { code: "asset:equipment:list", name: "设备台账", routePath: "/asset/equipments", children: [] }];
+    const plugins = testPlugins();
+    useAuthStore().setUser({ username: "qa", menus: allowed } as components["schemas"]["CurrentUser"]);
+    registerMenuRoutes(allowed);
+    vi.mocked(searchDocuments).mockResolvedValue({
+      items: [
+        { group: "EQUIPMENT", docType: "EQUIPMENT", docId: "mismatch", title: "不匹配", detailRoute: path },
+        { group: "EQUIPMENT", docType: "EQUIPMENT", docId: id, title: "P-A 循环泵",
+          snippet: "EQ-A P-A 循环泵", detailRoute: path },
+      ],
+      total: 2, page: 0, size: 20,
+    });
+    const push = vi.spyOn(router, "push").mockResolvedValue(undefined);
+    const wrapper = mount(CommandPalette, {
+      props: { modelValue: true, menus: allowed },
+      global: { plugins },
+    });
+    await wrapper.get("input").setValue("EQ-A");
+    await flushPromises();
+    expect(wrapper.get(".palette-item").attributes("disabled")).toBeDefined();
+    expect(wrapper.get(".palette-item.selected").text()).toContain("EQ-A");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true }));
+    expect(push).not.toHaveBeenCalled();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await flushPromises();
+    expect(push).toHaveBeenCalledWith(path);
+    wrapper.unmount();
+  });
 });

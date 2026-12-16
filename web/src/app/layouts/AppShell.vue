@@ -78,7 +78,11 @@ onBeforeUnmount(() => stream?.close());
 <template>
   <div class="app-shell">
     <aside class="sidebar">
-      <div class="brand">
+      <router-link
+        to="/"
+        class="brand"
+        aria-label="返回工作台"
+      >
         <div
           class="brand-mark"
           aria-hidden="true"
@@ -93,7 +97,7 @@ onBeforeUnmount(() => stream?.close());
             设备资产管理
           </div>
         </div>
-      </div>
+      </router-link>
       <nav
         class="menu"
         aria-label="主菜单"
@@ -192,6 +196,8 @@ onBeforeUnmount(() => stream?.close());
 
 .brand {
   display: flex;
+  color: inherit;
+  text-decoration: none;
   min-height: 68px;
   align-items: center;
   gap: 12px;

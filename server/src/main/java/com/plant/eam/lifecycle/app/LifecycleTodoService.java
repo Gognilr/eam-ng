@@ -8,6 +8,7 @@ import com.plant.eam.iam.api.CurrentUser;
 import com.plant.eam.iam.api.CurrentUserApi;
 import com.plant.eam.lifecycle.api.TodoItem;
 import com.plant.eam.lifecycle.domain.LifecycleErrors;
+import com.plant.eam.lifecycle.spi.LiveTodoProvider;
 import com.plant.eam.lifecycle.spi.TodoProvider;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -26,7 +28,10 @@ public class LifecycleTodoService {
 
     private final CurrentUserApi currentUserApi;
     private final List<TodoProvider> providers;
-    private final Cache<java.util.UUID, Map<String, Integer>> countCache =
+
+    private record CountKey(UUID userId, String code) {}
+
+    private final Cache<CountKey, Integer> countCache =
             Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(1)).build();
 
     public LifecycleTodoService(CurrentUserApi currentUserApi, List<TodoProvider> providers) {
@@ -64,16 +69,22 @@ public class LifecycleTodoService {
     @Transactional(readOnly = true)
     public Map<String, Integer> counts() {
         CurrentUser user = currentUserApi.current();
-        return countCache.get(user.id(), ignored -> countByProvider(user));
-    }
-
-    private Map<String, Integer> countByProvider(CurrentUser user) {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (TodoProvider provider : providers) {
-            int count = provider.count(user);
-            if (count < 0) throw new BizException(CommonErrors.INTERNAL_ERROR);
+            int count =
+                    provider instanceof LiveTodoProvider
+                            ? checkedCount(provider, user)
+                            : countCache.get(
+                                    new CountKey(user.id(), provider.code()),
+                                    ignored -> checkedCount(provider, user));
             counts.put(provider.code(), count);
         }
         return Collections.unmodifiableMap(counts);
+    }
+
+    private int checkedCount(TodoProvider provider, CurrentUser user) {
+        int count = provider.count(user);
+        if (count < 0) throw new BizException(CommonErrors.INTERNAL_ERROR);
+        return count;
     }
 }

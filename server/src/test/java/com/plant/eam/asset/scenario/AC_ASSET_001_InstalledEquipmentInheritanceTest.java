@@ -146,6 +146,12 @@ class AC_ASSET_001_InstalledEquipmentInheritanceTest extends AuthzScenarioSuppor
                 .isEqualTo(nextOwner);
         assertThat(
                         authzJdbc.queryForObject(
+                                "select owner_org_id from sys.srch_doc where doc_type='EQUIPMENT' and doc_id=? and enabled",
+                                UUID.class,
+                                inheritedEquipment))
+                .isEqualTo(nextOwner);
+        assertThat(
+                        authzJdbc.queryForObject(
                                 "select owner_org_id from asset.equipment where id=?",
                                 UUID.class,
                                 overriddenEquipment))

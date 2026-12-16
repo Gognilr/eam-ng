@@ -8,6 +8,7 @@ const props = defineProps<{
   columns: DataColumn[];
   rows: DataRow[];
   exportable?: boolean;
+  emptyText?: string;
 }>();
 const emit = defineEmits(["sort-change", "export"]);
 const instance = getCurrentInstance();
@@ -80,7 +81,7 @@ function sort(key: string): void {
             :colspan="Math.max(1, columns.length)"
             class="empty-cell"
           >
-            暂无数据
+            <span role="status">{{ emptyText ?? "暂无数据" }}</span>
           </td>
         </tr>
       </tbody>

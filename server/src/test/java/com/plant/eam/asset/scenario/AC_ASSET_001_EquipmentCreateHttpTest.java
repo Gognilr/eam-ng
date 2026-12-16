@@ -615,6 +615,14 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
         assertThat(response.path("version").asInt(-1)).isZero();
         assertThat(response.path("equipCode").asText()).matches("EQ[0-9]{7}");
         var row = authzJdbc.queryForMap("select * from asset.equipment where id=?", id);
+        var indexed =
+                authzJdbc.queryForMap(
+                        "select title,snippet,visibility,owner_org_id from sys.srch_doc where doc_type='EQUIPMENT' and doc_id=? and enabled",
+                        id);
+        assertThat(indexed.get("title")).isEqualTo(row.get("name"));
+        assertThat(indexed.get("snippet")).isEqualTo(row.get("equip_code") + " " + row.get("name"));
+        assertThat(indexed.get("visibility")).isEqualTo("SCOPED");
+        assertThat(indexed.get("owner_org_id")).isEqualTo(organization);
         assertThat(row.get("owner_org_id")).isEqualTo(organization);
         assertThat(row.get("location_id")).isNull();
         assertThat(row.get("tag_no")).isNull();

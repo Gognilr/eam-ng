@@ -337,6 +337,12 @@ class AC_ASSET_007_ScrapLifecycleHttpTest extends AuthzScenarioSupport {
                 .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("DRAFT"));
         assertThat(equipmentStatus(eq)).isEqualTo("STANDBY");
         long v = equipmentVersion(eq);
+        mockMvc.perform(get("/api/v1/lifecycle/todos").session(author).param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.docType == 'EQUIP_CHANGE')]").isEmpty());
+        mockMvc.perform(get("/api/v1/lifecycle/todos/count").session(author))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$['asset.change.returned']").value(0));
         action(id, "cancel", Map.of("version", version(id), "reason", "撤销草稿"))
                 .andExpect(status().isOk());
         assertThat(equipmentVersion(eq)).isEqualTo(v);

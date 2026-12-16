@@ -22,6 +22,7 @@ class AssetModuleDescriptor implements EamModule {
                 "authz",
                 "audit",
                 "lifecycle",
+                "search",
                 "attr",
                 "config",
                 "file",
@@ -115,7 +116,25 @@ class AssetModuleDescriptor implements EamModule {
     }
 
     public List<ModuleMenuDef> menus() {
-        return List.of();
+        return List.of(
+                new ModuleMenuDef(
+                        "asset:equipment:list",
+                        code(),
+                        null,
+                        "设备台账",
+                        "/asset/equipments",
+                        null,
+                        "asset:equipment:view",
+                        300),
+                new ModuleMenuDef(
+                        "asset:change:list",
+                        code(),
+                        null,
+                        "变动申请",
+                        "/asset/changes",
+                        null,
+                        "asset:change:view",
+                        310));
     }
 
     public List<ModuleRuleSetTypeDef> ruleSetTypes() {

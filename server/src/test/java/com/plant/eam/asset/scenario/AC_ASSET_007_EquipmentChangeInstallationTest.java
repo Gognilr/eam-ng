@@ -211,6 +211,15 @@ class AC_ASSET_007_EquipmentChangeInstallationTest extends AuthzScenarioSupport 
         authorizeInstallation(true);
         UUID target = location(), id = installationChange("INSTALL", null, target);
         execute(id);
+        String tag =
+                authzJdbc.queryForObject(
+                        "select tag_no from asset.location where id=?", String.class, target);
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select title from sys.srch_doc where doc_type='EQUIPMENT' and doc_id=? and enabled",
+                                String.class,
+                                device(id)))
+                .isEqualTo(tag + " 变动申请设备");
         assertThat(
                         authzJdbc.queryForObject(
                                 "select location_id from asset.equipment where id=?",
@@ -253,6 +262,12 @@ class AC_ASSET_007_EquipmentChangeInstallationTest extends AuthzScenarioSupport 
         authorizeInstallation(true);
         UUID id = installationChange("REMOVE", location(), null);
         execute(id);
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select title from sys.srch_doc where doc_type='EQUIPMENT' and doc_id=? and enabled",
+                                String.class,
+                                device(id)))
+                .isEqualTo("变动申请设备");
         var row =
                 authzJdbc.queryForMap(
                         "select location_id,tag_no,unit_id,owner_org_id from asset.equipment where"

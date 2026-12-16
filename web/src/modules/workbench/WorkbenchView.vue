@@ -1,24 +1,29 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useQuery } from "@tanstack/vue-query";
+import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useRouter } from "vue-router";
 import { listTodos } from "@/api/approval";
 import { errorMessage } from "@/api/problem";
 import { listLifecycleTodos, listMessages } from "@/api/workbench";
 import { localRegisteredRoute } from "@/app/router";
 import PageList from "@/components/PageList/PageList.vue";
+import { formatDateTime } from "@/utils/date-time";
 import { mergeWorkbenchTodos } from "./todo-list";
 
 const router = useRouter();
 const approvalTodos = useQuery({
   queryKey: ["approval", "todo"],
   queryFn: listTodos,
+  refetchOnMount: "always",
 });
 const lifecycleTodos = useQuery({
   queryKey: ["lifecycle", "todos", 20],
   queryFn: () => listLifecycleTodos(20),
+  refetchOnMount: "always",
 });
-const messagePage = ref(1);
+const cache = useQueryClient();
+const pageKey = ["workbench-ui", "message-page"];
+const messagePage = ref(cache.getQueryData<number>(pageKey) ?? 1);
 const messagePageSize = 10;
 const messages = useQuery({
   queryKey: computed(() => ["notify", "messages", messagePage.value, messagePageSize] as const),
@@ -26,21 +31,25 @@ const messages = useQuery({
 });
 function changeMessagePage(page: number): void {
   messagePage.value = page;
+  cache.setQueryData(pageKey, page);
 }
-const todos = computed(() =>
-  mergeWorkbenchTodos(approvalTodos.data.value?.items ?? [], lifecycleTodos.data.value ?? []),
-);
+// 两个来源单独判定：重取失败或失去权限时，不继续展示上一次返回的待办。
+const loading = computed(() => approvalTodos.isFetching.value || lifecycleTodos.isFetching.value);
+const paused = computed(() => approvalTodos.isPaused.value || lifecycleTodos.isPaused.value);
+const complete = computed(() => !loading.value && !paused.value
+  && approvalTodos.isSuccess.value && lifecycleTodos.isSuccess.value);
+const todos = computed(() => mergeWorkbenchTodos(
+  approvalTodos.isSuccess.value && !approvalTodos.isPaused.value && !approvalTodos.isFetching.value
+    ? approvalTodos.data.value?.items ?? [] : [],
+  lifecycleTodos.isSuccess.value && !lifecycleTodos.isPaused.value && !lifecycleTodos.isFetching.value
+    ? lifecycleTodos.data.value ?? [] : [],
+));
 
 function openTodo(route: string | null): void {
   const safeRoute = localRegisteredRoute(route);
   if (safeRoute) void router.push(safeRoute);
 }
 
-function formatDueAt(value: string | null): string {
-  if (!value) return "未设置期限";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "未设置期限" : date.toLocaleString("zh-CN");
-}
 </script>
 
 <template>
@@ -69,7 +78,12 @@ function formatDueAt(value: string | null): string {
         :total="todos.length"
       >
         <template #toolbar>
-          <span class="count-label">{{ todos.length }} 项</span>
+          <span
+            v-if="complete || todos.length"
+            class="count-label"
+          >
+            {{ complete ? "" : "已读取 " }}{{ todos.length }} 项
+          </span>
         </template>
         <el-alert
           v-if="approvalTodos.error.value"
@@ -103,9 +117,24 @@ function formatDueAt(value: string | null): string {
             </el-button>
           </template>
         </el-alert>
+        <p
+          v-if="paused"
+          class="loading-state"
+          role="status"
+        >
+          网络已断开，部分待办尚未读取。
+        </p>
+        <p
+          v-else-if="loading"
+          class="loading-state"
+          role="status"
+        >
+          正在读取待办…
+        </p>
         <div
-          v-if="todos.length === 0 && approvalTodos.isSuccess.value && lifecycleTodos.isSuccess.value"
+          v-if="todos.length === 0 && complete"
           class="empty-state"
+          role="status"
         >
           当前没有平台待办
         </div>
@@ -116,21 +145,26 @@ function formatDueAt(value: string | null): string {
         >
           <li
             v-for="todo in todos"
-            :key="todo.id"
+            :key="todo.source + ':' + todo.docType + ':' + todo.id"
             class="todo-row"
           >
             <div class="todo-copy">
               <span class="todo-source">{{ todo.source === "approval" ? "审批" : "生命周期" }}</span>
               <strong>{{ todo.title }}</strong>
-              <span class="todo-meta">{{ todo.docType }} · {{ formatDueAt(todo.dueAt) }}</span>
+              <span class="todo-meta">{{ todo.docType === 'EQUIP_CHANGE' ? '设备变动申请' : todo.docType || '待办' }} · {{ formatDateTime(todo.dueAt, '未设置期限') }}</span>
             </div>
             <el-button
               v-if="localRegisteredRoute(todo.route)"
+              :aria-label="'打开 ' + todo.title"
               text
               @click="openTodo(todo.route)"
             >
               打开
             </el-button>
+            <span
+              v-else
+              class="todo-unavailable"
+            >入口不可用</span>
           </li>
         </ul>
       </PageList>
@@ -189,7 +223,7 @@ function formatDueAt(value: string | null): string {
             <time
               v-if="message.createdAt"
               :datetime="message.createdAt"
-            >{{ new Date(message.createdAt).toLocaleString("zh-CN") }}</time>
+            >{{ formatDateTime(message.createdAt) }}</time>
           </li>
         </ul>
         <div
@@ -201,8 +235,9 @@ function formatDueAt(value: string | null): string {
         <div
           v-if="messages.isPending.value"
           class="loading-state"
+          role="status"
         >
-          正在读取站内消息…
+          {{ messages.isPaused.value ? "网络已断开，站内消息尚未读取。" : "正在读取站内消息…" }}
         </div>
       </PageList>
     </div>
@@ -212,15 +247,16 @@ function formatDueAt(value: string | null): string {
 <style scoped>
 .workbench-page { display: grid; gap: 22px; }
 .workbench-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--c-line); padding-bottom: 18px; }
-.workbench-heading h1 { margin: 0; font: 700 26px/1.25 var(--font-serif); }
+.workbench-heading h1 { margin: 0; font: 700 26px/1.25 var(--font-heading); }
 .eyebrow { margin: 0 0 6px; color: var(--c-text-2); font: 12px var(--font-mono); letter-spacing: .04em; }
 .workbench-caption, .count-label { color: var(--c-text-2); font-size: 12px; }
 .workbench-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr); align-items: start; gap: 18px; }
 .todo-list, .message-list { margin: 0; padding: 0; list-style: none; }
 .todo-row, .message-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid var(--c-line); padding: 13px 2px; }
-.todo-copy { display: grid; gap: 4px; }
+.todo-copy { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+.todo-unavailable { flex-shrink: 0; font-size: 12px; color: var(--c-text-2); }
 .todo-source, .todo-meta, .message-row time { color: var(--c-text-2); font-size: 12px; }
-.message-row { display: block; }
+.message-row { display: block; overflow-wrap: anywhere; }
 .message-title-row { display: flex; justify-content: space-between; gap: 12px; }
 .message-row p { margin: 7px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .unread-mark { color: var(--c-alarm); font-size: 12px; }

@@ -71,14 +71,15 @@ public class ApprovalCompletionProofService implements ApprovalCompletionProofAp
                 || event.docType() == null
                 || event.gateCode() == null
                 || event.result() == null) return Optional.empty();
-        // 固定顺序先实例后完成事实，既有完成命令持有实例锁。
+        // Q-583：实例共享锁与完成命令的实例写锁互斥，直至事务结束。
+        // 完成事实仅可追加且实例唯一。普通读后保留完整快照复核；FOR SHARE 会要求额外 UPDATE 权限。
         var instance =
                 rows(
                         "select to_jsonb(i) from wf.apv_instance i where id=? for share",
                         event.instanceId());
         var completion =
                 rows(
-                        "select to_jsonb(c) from wf.apv_completion c where instance_id=? for share",
+                        "select to_jsonb(c) from wf.apv_completion c where instance_id=?",
                         event.instanceId());
         if (instance.size() != 1
                 || completion.size() != 1

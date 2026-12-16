@@ -29,7 +29,8 @@ export function mergeWorkbenchTodos(
       docType: item.docType ?? "",
       docId: item.docId ?? "",
       dueAt: item.dueAt ?? null,
-      route: item.route ?? null,
+      route: item.docType === "EQUIP_CHANGE" && (!item.docId || item.route !== "/asset/changes/" + item.docId)
+        ? null : item.route ?? null,
     })),
     ...approval.map((item) => ({
       id: item.id ?? `approval:${item.docType ?? ""}:${item.docId ?? item.instanceId ?? "unknown"}`,
@@ -38,7 +39,7 @@ export function mergeWorkbenchTodos(
       docType: item.docType ?? "",
       docId: item.docId ?? "",
       dueAt: item.dueAt ?? null,
-      route: "/approval/todo",
+      route: item.id ? "/approval/todo?taskId=" + encodeURIComponent(item.id) : null,
     })),
   ];
   return items

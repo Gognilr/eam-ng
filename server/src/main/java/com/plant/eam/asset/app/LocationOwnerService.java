@@ -150,7 +150,11 @@ public class LocationOwnerService {
         }
         var installedLocations = affected.stream().map(Row::id).toList();
         LocationInstalledEquipmentSynchronization.refresh(
-                jdbc, installedLocations, actor.userId(), changedAt);
+                        jdbc, installedLocations, actor.userId(), changedAt)
+                .forEach(
+                        equipmentId ->
+                                events.publishEvent(
+                                        new EquipmentSearchIndexer.Changed(equipmentId)));
         jdbc.update(
                 "insert into asset.location_owner_hist(location_id,old_owner_org_id,new_owner_org_id,affected_count,reason,changed_by,changed_at) values(?,?,?,?,?,?,?)",
                 id,

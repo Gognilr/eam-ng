@@ -306,6 +306,7 @@ public class EquipmentInstallationWriteService implements EquipmentInstallationW
                         verify.run();
                     }
                 });
+        events.publishEvent(new EquipmentSearchIndexer.Changed(id));
         if (old != null) events.publishEvent(new EquipmentRemoved(id, old, at));
         if (target != null) events.publishEvent(new EquipmentInstalled(id, target, at));
         if ("SCRAP".equals(type))

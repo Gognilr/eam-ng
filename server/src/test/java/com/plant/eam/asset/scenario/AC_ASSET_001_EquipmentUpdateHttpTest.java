@@ -202,6 +202,29 @@ class AC_ASSET_001_EquipmentUpdateHttpTest extends AuthzScenarioSupport {
     }
 
     @Test
+    @DisplayName("AC-SRCH-002 设备名称随 PUT 同步索引，业务回滚时不暴露未提交的名称")
+    void updatesIndexInSameTransaction() throws Exception {
+        fixture(true);
+        save("{\"version\":0,\"name\":\"已改名\"}").andExpect(status().isOk());
+        String query =
+                "select title from sys.srch_doc where doc_type='EQUIPMENT' and doc_id=? and enabled";
+        assertThat(authzJdbc.queryForObject(query, String.class, equipment)).isEqualTo("已改名");
+        SecurityContextHolder.setContext(
+                (SecurityContext) session.getAttribute("SPRING_SECURITY_CONTEXT"));
+        var request =
+                json.readValue("{\"version\":1,\"name\":\"不应生效\"}", EquipmentUpdateRequest.class);
+        new TransactionTemplate(transactions)
+                .executeWithoutResult(
+                        tx -> {
+                            updates.update(equipment, request);
+                            assertThat(authzJdbc.queryForObject(query, String.class, equipment))
+                                    .isEqualTo("不应生效");
+                            tx.setRollbackOnly();
+                        });
+        assertThat(authzJdbc.queryForObject(query, String.class, equipment)).isEqualTo("已改名");
+    }
+
+    @Test
     @DisplayName("AC-ASSET-001 仅设备edit的名称/备注PUT真实提交，保留原参数版本及系统字段和历史")
     void updatesMasterFieldsWithoutDirectoryOrViewPermission() throws Exception {
         fixture();

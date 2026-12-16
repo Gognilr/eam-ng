@@ -191,6 +191,7 @@ public class EquipmentUpdateService {
             events.publishEvent(
                     new EquipmentClassChanged(id, uuid(original, "class_id"), targetClass, at));
         }
+        events.publishEvent(new EquipmentSearchIndexer.Changed(id));
         return new EquipmentUpdatedRef(id, next);
     }
 
