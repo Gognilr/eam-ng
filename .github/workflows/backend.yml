@@ -26,6 +26,13 @@ jobs:
           java-version: 25
           cache: maven
 
+      - name: 为离线 PDF 测试预装 Chromium Headless Shell
+        if: steps.guard.outputs.exists == 'true'
+        working-directory: server
+        run: |
+          ./mvnw -B -ntp dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile="$RUNNER_TEMP/playwright.cp"
+          java -cp "$(cat "$RUNNER_TEMP/playwright.cp")" com.microsoft.playwright.CLI install --with-deps --only-shell chromium
+
       - name: mvnw verify（测试、Modulith、ArchUnit、Spotless、迁移）
         if: steps.guard.outputs.exists == 'true'
         working-directory: server
