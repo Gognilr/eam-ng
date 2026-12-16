@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.plant.eam.authz.support.AuthzScenarioSupport;
+import com.plant.eam.common.CommonErrors;
+import com.plant.eam.common.api.BizException;
 import com.plant.eam.support.DemoIntegrationTest;
 import com.plant.eam.support.DemoScenarioSupport.DemoUsers;
 import java.time.Duration;
@@ -656,7 +658,7 @@ class AC_ASSET_007_ScrapLifecycleHttpTest extends AuthzScenarioSupport {
     }
 
     @Test
-    @DisplayName("AC-ASSET-007 报废执行来源同实例跨事务重放幂等且异载荷409，HTTP重复仍409")
+    @DisplayName("AC-ASSET-007 报废执行同实例跨事务回放幂等，运行角色只追加动作事实时异载荷仍409")
     void replaysActualScrapSourceWithoutRewriting() throws Exception {
         UUID eq = equipment(), id = createScrap(eq);
         submit(id);
@@ -699,15 +701,36 @@ class AC_ASSET_007_ScrapLifecycleHttpTest extends AuthzScenarioSupport {
                         eq,
                         com.plant.eam.asset.spi.EquipmentBusinessSourceProvider.WriteKind.SCRAP,
                         changed);
-        assertThatThrownBy(() -> tx.execute(state -> installationWrites.execute(other)))
-                .isInstanceOf(com.plant.eam.common.api.BizException.class)
-                .satisfies(
-                        e ->
-                                assertThat(
-                                                ((com.plant.eam.common.api.BizException) e)
-                                                        .status()
-                                                        .value())
-                                        .isEqualTo(409));
+        // 用真实迁移权限读取同一动作，须能判定载荷冲突，而非因行锁要求 UPDATE 而失败。
+        assertThatThrownBy(
+                        () ->
+                                tx.execute(
+                                        state -> {
+                                            useAppendOnlyActionRole();
+                                            return installationWrites.execute(other);
+                                        }))
+                .isInstanceOfSatisfying(
+                        BizException.class,
+                        error -> {
+                            assertThat(error.status().value()).isEqualTo(409);
+                            assertThat(error.code())
+                                    .isEqualTo(CommonErrors.VERSION_CONFLICT.code());
+                        });
+    }
+
+    private void useAppendOnlyActionRole() {
+        authzJdbc.execute("set local role eam_app");
+        assertThat(
+                        authzJdbc.queryForObject(
+                                """
+                select current_user = 'eam_app'
+                    and has_table_privilege(current_user,'asset.equipment_change_action','SELECT')
+                    and has_table_privilege(current_user,'asset.equipment_change_action','INSERT')
+                    and not has_any_column_privilege(current_user,'asset.equipment_change_action','UPDATE')
+                    and not has_table_privilege(current_user,'asset.equipment_change_action','DELETE,TRUNCATE')
+                """,
+                                Boolean.class))
+                .isTrue();
     }
 
     @Test

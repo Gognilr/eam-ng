@@ -387,13 +387,24 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
 
     @Override
     public AutoCloseable subscribe(UUID userId, Consumer<NotifyStreamEvent> consumer) {
-        CopyOnWriteArrayList<Consumer<NotifyStreamEvent>> listeners =
-                subscribers.computeIfAbsent(userId, ignored -> new CopyOnWriteArrayList<>());
-        listeners.add(consumer);
-        return () -> {
-            listeners.remove(consumer);
-            if (listeners.isEmpty()) subscribers.remove(userId, listeners);
-        };
+        // 旧标签页退订与新连接注册按用户互斥，避免从映射中移除刚加入的连接。
+        subscribers.compute(
+                userId,
+                (id, listeners) -> {
+                    if (listeners == null) listeners = new CopyOnWriteArrayList<>();
+                    listeners.add(consumer);
+                    return listeners;
+                });
+        return () -> unsubscribe(userId, consumer);
+    }
+
+    private void unsubscribe(UUID userId, Consumer<NotifyStreamEvent> consumer) {
+        subscribers.computeIfPresent(
+                userId,
+                (id, listeners) -> {
+                    listeners.remove(consumer);
+                    return listeners.isEmpty() ? null : listeners;
+                });
     }
 
     /** Invoked by the persistent repeat task; completion events cancel this task by message id. */
@@ -1125,10 +1136,9 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
                 listener.accept(event);
                 delivered = true;
             } catch (RuntimeException exception) {
-                listeners.remove(listener);
+                unsubscribe(userId, listener);
             }
         }
-        if (listeners.isEmpty()) subscribers.remove(userId, listeners);
         return delivered;
     }
 

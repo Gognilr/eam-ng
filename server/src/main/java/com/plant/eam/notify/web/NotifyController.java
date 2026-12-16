@@ -111,29 +111,33 @@ public class NotifyController {
         UUID userId = currentUserApi.current().id();
         SseEmitter emitter = new SseEmitter(0L);
         AtomicReference<AutoCloseable> subscription = new AtomicReference<>();
+        Runnable unsubscribe = () -> close(subscription.getAndSet(null));
+        emitter.onCompletion(unsubscribe);
+        emitter.onTimeout(unsubscribe);
+        emitter.onError(ignored -> unsubscribe.run());
+        subscription.set(
+                notifyStreamApi.subscribe(
+                        userId,
+                        event -> {
+                            try {
+                                emitter.send(
+                                        SseEmitter.event()
+                                                .id(event.id().toString())
+                                                .name(event.type())
+                                                .data(event));
+                            } catch (IOException exception) {
+                                // 容器负责异步错误派发；仍须让投递层知道写入失败。
+                                unsubscribe.run();
+                                throw new UncheckedIOException(exception);
+                            }
+                        }));
         try {
-            subscription.set(
-                    notifyStreamApi.subscribe(
-                            userId,
-                            event -> {
-                                try {
-                                    emitter.send(
-                                            SseEmitter.event()
-                                                    .id(event.id().toString())
-                                                    .name(event.type())
-                                                    .data(event));
-                                } catch (IOException exception) {
-                                    emitter.completeWithError(exception);
-                                    throw new UncheckedIOException(exception);
-                                }
-                            }));
             notifyService.replayBrowser(userId);
         } catch (RuntimeException exception) {
-            emitter.completeWithError(exception);
+            // 尚未把 emitter 交给 MVC，不能依赖异步完成回调释放订阅。
+            unsubscribe.run();
+            throw exception;
         }
-        emitter.onCompletion(() -> close(subscription.get()));
-        emitter.onTimeout(() -> close(subscription.get()));
-        emitter.onError(ignored -> close(subscription.get()));
         return emitter;
     }
 

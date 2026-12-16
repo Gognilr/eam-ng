@@ -9,6 +9,7 @@ import { formatDateTime } from "@/utils/date-time";
 import AssetBack from "../components/AssetBack.vue";
 import AssetReadState from "../components/AssetReadState.vue";
 import EquipmentState from "../components/EquipmentState.vue";
+import ScrapDraft from "../components/ScrapDraft.vue";
 import { currentTag, useAssetAccess } from "../presentation";
 
 const route = useRoute();
@@ -111,6 +112,11 @@ const events = computed(() => record.value && history.isSuccess.value && !histor
           >
             使用受限：{{ record.usageBlockReason || '请核对设备登记信息' }}
           </p>
+          <ScrapDraft
+            :key="record.id + ':' + record.version"
+            :equipment="record"
+            @refresh="detail.refetch()"
+          />
         </article>
         <PageList
           title="设备履历"

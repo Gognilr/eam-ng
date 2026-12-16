@@ -172,6 +172,7 @@ public class EquipmentScrapSource {
         var context =
                 new Context(
                         request,
+                        readActionRows(actionId),
                         change,
                         finalState,
                         executedAt,
@@ -209,12 +210,14 @@ public class EquipmentScrapSource {
                         request, c.actor, c.name, c.change.path("doc_no").asText(), c.execution));
     }
 
+    private List<JsonNode> readActionRows(UUID id) {
+        // Q-581/585：动作事实只追加；FOR SHARE 要求 UPDATE。读首份原文供事务复核，不锁事实行。
+        return rows("select to_jsonb(a) from asset.equipment_change_action a where id=?", id);
+    }
+
     /** 仅回放已实际完成且有协调器回执的在线报废动作，不反向制造后台执行身份。 */
     private Optional<Authorization> replay(Request request) {
-        var actions =
-                rows(
-                        "select to_jsonb(a) from asset.equipment_change_action a where id=? for share",
-                        request.actionInstanceId());
+        var actions = readActionRows(request.actionInstanceId());
         if (actions.size() != 1) return Optional.empty();
         var action = actions.getFirst();
         String code = action.path("action_code").asText();
@@ -260,6 +263,7 @@ public class EquipmentScrapSource {
         var context =
                 new Context(
                         request,
+                        actions,
                         original,
                         target,
                         OffsetDateTime.parse(action.path("executed_at").asText()),
@@ -312,6 +316,7 @@ public class EquipmentScrapSource {
 
         Context(
                 Request request,
+                List<JsonNode> actionRows,
                 JsonNode change,
                 String finalState,
                 OffsetDateTime executedAt,
@@ -335,10 +340,8 @@ public class EquipmentScrapSource {
             this.completion = completion;
             this.configured = configured;
             this.permission = permission;
-            actionRows =
-                    rows(
-                            "select to_jsonb(a) from asset.equipment_change_action a where id=?",
-                            request.actionInstanceId());
+            if (actionRows.size() != 1) throw denied();
+            this.actionRows = List.copyOf(actionRows);
             executionRows =
                     execution == null
                             ? List.of()
@@ -397,10 +400,7 @@ public class EquipmentScrapSource {
             }
             if (!expected.equals(projected)
                     || !(after || (!finalOnly && initial))
-                    || !actionRows.equals(
-                            rows(
-                                    "select to_jsonb(a) from asset.equipment_change_action a where id=?",
-                                    request.actionInstanceId()))
+                    || !actionRows.equals(readActionRows(request.actionInstanceId()))
                     || (execution != null
                             && !executionRows.equals(
                                     rows(

@@ -3,6 +3,9 @@ package com.plant.eam.common.web;
 import com.plant.eam.common.CommonErrors;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.api.TooManyRequestsException;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -15,7 +18,11 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestControllerAdvice
 public class ProblemDetailsAdvice {
@@ -96,7 +103,21 @@ public class ProblemDetailsAdvice {
     }
 
     @ExceptionHandler(Exception.class)
-    ProblemDetail handleUnexpected(Exception exception) {
+    ProblemDetail handleUnexpected(
+            Exception exception, HttpServletRequest request, HttpServletResponse response)
+            throws Exception {
+        // SSE 已提交后无法再改写为 ProblemDetail。按实际映射判断，不信任请求的 Accept。
+        if (request.getDispatcherType() == DispatcherType.ASYNC
+                && response.isCommitted()
+                && request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE)
+                        instanceof HandlerMethod handler
+                && SseEmitter.class.isAssignableFrom(handler.getMethod().getReturnType())) {
+            if (exception instanceof AsyncRequestNotUsableException) {
+                return null;
+            }
+            // 其他异常交还给容器，保留原始失败，不当作正常断连。
+            throw exception;
+        }
         ProblemDetail detail =
                 ProblemDetail.forStatusAndDetail(
                         CommonErrors.INTERNAL_ERROR.status(),

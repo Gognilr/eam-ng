@@ -22,6 +22,8 @@ export const changeTypes = new Map([
   ["TRANSFER", "调拨"], ["REMOVE", "拆下入库"], ["INSTALL", "安装"],
   ["SEAL", "封存"], ["UNSEAL", "启封"], ["SCRAP", "报废"],
 ]);
+export type ChangeAction = "submit" | "cancel" | "execute";
+export const actionLabels = { submit: "提交", cancel: "撤销", execute: "执行报废" } as const;
 export const changeStates = new Map([
   ["DRAFT", "草稿"], ["PENDING_APPROVAL", "审批中"], ["APPROVED", "已批准，待执行"],
   ["DONE", "已执行"], ["REJECTED", "已驳回"], ["CANCELLED", "已撤销"],

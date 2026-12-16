@@ -3,15 +3,19 @@ import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { ApiError, errorMessage } from "@/api/problem";
-import { cancelChange, getChange, submitChange } from "@/api/asset";
+import { cancelChange, executeScrap, getChange, submitChange } from "@/api/asset";
+import { localRegisteredRoute } from "@/app/router";
 import { useAuthStore } from "@/app/stores/auth";
 import { hasAvailableAction } from "@/utils/actions";
 import { formatDateTime } from "@/utils/date-time";
 import AssetBack from "../components/AssetBack.vue";
 import AssetReadState from "../components/AssetReadState.vue";
-import { changeStates, changeTypes, describeCode, useAssetAccess, useStates } from "../presentation";
+import ChangeConfirmation from "../components/ChangeConfirmation.vue";
+import ScrapHistory from "../components/ScrapHistory.vue";
+import { actionLabels, changeStates, changeTypes, describeCode, useAssetAccess, useStates, type ChangeAction } from "../presentation";
 
-type ApplicantAction = "submit" | "cancel";
+type Choice = { code: ChangeAction; version: number; id: string; equipmentId?: string; changeType?: string };
+const supported: ChangeAction[] = ["submit", "execute", "cancel"];
 const auth = useAuthStore();
 const cache = useQueryClient();
 const route = useRoute();
@@ -25,8 +29,11 @@ const detail = useQuery({
 });
 const record = computed(() => allowed.value && detail.isSuccess.value && !detail.isPaused.value
   && !detail.isFetching.value && detail.data.value?.id === id.value ? detail.data.value : undefined);
-const choice = ref<{ code: ApplicantAction; version: number; id: string }>();
-const reason = ref("");
+const canViewEquipment = useAssetAccess("equipment");
+const equipmentLink = computed(() => canViewEquipment.value && record.value?.equipmentId
+  ? localRegisteredRoute("/asset/equipments/" + record.value.equipmentId) : undefined);
+const choice = ref<Choice>();
+const fieldErrors = ref<Record<string, string[]>>({});
 const busy = ref(false);
 const outcome = ref("");
 const actionError = ref("");
@@ -35,7 +42,8 @@ let generation = 0;
 
 function dismiss(): void {
   choice.value = undefined;
-  reason.value = "";
+  fieldErrors.value = {};
+  actionError.value = "";
 }
 watch([id, () => auth.user], () => {
   generation++;
@@ -46,59 +54,88 @@ watch([id, () => auth.user], () => {
   reloadRequired.value = false;
 }, { deep: true, flush: "sync" });
 
-function offered(code: ApplicantAction): boolean {
+// B01 §4：只接入报废执行，授权和可流转性来自当前详情，不从状态推导。
+function offered(code: ChangeAction): boolean {
   const current = record.value;
   return !reloadRequired.value && !!current?.id && current.version !== undefined
+    && Number.isInteger(current.version) && current.version >= 0
+    && (code !== "execute" || (current.changeType === "SCRAP" && !!current.docNo
+      && !!current.equipmentId && !!current.equipmentCode))
     && hasAvailableAction(current.availableActions, code);
 }
+const actions = computed(() => supported.filter(offered));
 
-function confirmAction(code: ApplicantAction): void {
+function confirmAction(code: ChangeAction): void {
   const current = record.value;
   if (busy.value || !current?.id || current.version === undefined || !offered(code)) return;
   actionError.value = "";
   outcome.value = "";
-  choice.value = { code, id: current.id, version: current.version };
+  choice.value = { code, id: current.id, version: current.version,
+    equipmentId: current.equipmentId, changeType: current.changeType };
 }
 
-async function apply(): Promise<void> {
+function stillOffered(action: Choice): boolean {
+  const current = record.value;
+  if (offered(action.code) && action.id === current?.id && action.version === current.version
+    && action.equipmentId === current.equipmentId && action.changeType === current.changeType) return true;
+  dismiss();
+  reloadRequired.value = true;
+  actionError.value = "当前申请或可用操作已变化，请刷新后核对。";
+  return false;
+}
+watch(record, (current) => {
+  if (current && choice.value && !busy.value) stillOffered(choice.value);
+});
+
+async function apply(note: string, executedAt: string): Promise<void> {
   const action = choice.value;
-  if (!action || busy.value) return;
-  if (!offered(action.code) || action.id !== record.value?.id || action.version !== record.value.version) {
-    dismiss();
-    reloadRequired.value = true;
-    actionError.value = "当前申请或可用操作已变化，请刷新后核对。";
-    return;
-  }
-  const note = reason.value.trim();
-  if (action.code === "cancel" && !note) {
-    actionError.value = "请填写撤销原因。";
-    return;
-  }
+  if (!action || busy.value || !stillOffered(action)) return;
+  if (action.code !== "submit" && !note.trim()) return;
+  if (action.code === "execute" && !executedAt) return;
   const started = generation;
   const actor = auth.user;
   busy.value = true;
+  fieldErrors.value = {};
   actionError.value = "";
   try {
-    if (action.code === "submit") await submitChange(action.id, action.version);
-    else await cancelChange(action.id, action.version, note);
+    const saved = action.code === "submit" ? await submitChange(action.id, action.version)
+      : action.code === "cancel" ? await cancelChange(action.id, action.version, note)
+        : await executeScrap(action.id, action.version, executedAt, note);
     if (actor !== auth.user) return;
     if (started === generation) {
       dismiss();
-      outcome.value = action.code === "submit" ? "申请已提交。" : "申请已撤销。";
+      if (saved.id !== action.id || (action.code === "execute" && (saved.changeType !== "SCRAP"
+        || saved.equipmentId !== action.equipmentId || !saved.executedAt || saved.status !== "DONE"))) {
+        reloadRequired.value = true;
+        actionError.value = "未能核对办理结果，请刷新申请后查看，勿重复操作。";
+      } else {
+        outcome.value = action.code === "execute" ? "已执行报废。" : "申请已" + actionLabels[action.code] + "。";
+      }
     }
     await Promise.all([
       cache.invalidateQueries({ queryKey: ["asset"] }),
       cache.invalidateQueries({ queryKey: ["lifecycle", "todos"] }),
       cache.invalidateQueries({ queryKey: ["approval", "todo"] }),
       cache.invalidateQueries({ queryKey: ["notify", "messages"] }),
+      ...(action.code === "execute" ? [
+        cache.invalidateQueries({ queryKey: ["search"] }),
+        cache.invalidateQueries({ queryKey: ["command-search"] }),
+      ] : []),
     ]);
   } catch (error) {
     if (started !== generation) return;
+    // hardcode-ok: HTTP 400/422 为请求及字段校验错误，此时可在原表单更正。
+    if (error instanceof ApiError && (error.status === 400 || error.status === 422) && error.problem?.errors) {
+      fieldErrors.value = error.problem.errors;
+      actionError.value = errorMessage(error);
+      return;
+    }
     dismiss();
     reloadRequired.value = true;
-    // hardcode-ok: 05 第 6 节规定 HTTP 409 为乐观锁冲突的协议状态码，不是业务阈值。
-    actionError.value = error instanceof ApiError && error.status === 409
-      ? "单据已被他人修改，请刷新申请后核对。" : errorMessage(error);
+    // 05 §6：ASSET-029/030/031 也是 409，必须保留真实业务原因。
+    actionError.value = error instanceof ApiError && error.problem?.code === "COMMON-409-VERSION"
+      ? "单据已被他人修改，请刷新申请后核对。"
+      : error instanceof ApiError ? errorMessage(error) : "办理结果未确认，请刷新申请后查看，勿重复操作。";
   } finally {
     if (started === generation) busy.value = false;
   }
@@ -123,7 +160,17 @@ async function reload(): Promise<void> {
       <h1 class="page-heading">
         设备变动申请
       </h1>
-      <AssetBack kind="change" />
+      <div class="tool-toolbar">
+        <el-button
+          v-if="allowed && !choice"
+          data-reload
+          :disabled="busy || detail.isFetching.value"
+          @click="reload"
+        >
+          刷新申请
+        </el-button>
+        <AssetBack kind="change" />
+      </div>
     </header>
     <p
       v-if="outcome"
@@ -137,12 +184,6 @@ async function reload(): Promise<void> {
       role="alert"
     >
       {{ actionError }}
-      <el-button
-        v-if="reloadRequired"
-        @click="reload"
-      >
-        刷新申请
-      </el-button>
     </div>
     <AssetReadState
       :allowed="allowed"
@@ -165,6 +206,12 @@ async function reload(): Promise<void> {
         <p class="page-note">
           申请时的设备信息 · {{ formatDateTime(record.createdAt, '未提供申请时间') }}
         </p>
+        <router-link
+          v-if="equipmentLink"
+          :to="equipmentLink"
+        >
+          查看当前设备档案与履历
+        </router-link>
         <dl>
           <div>
             <dt>设备编码</dt><dd class="font-mono">
@@ -185,7 +232,7 @@ async function reload(): Promise<void> {
           <div>
             <dt>原使用状态</dt><dd>{{ describeCode(useStates, record.statusBefore) }}</dd>
           </div>
-          <div>
+          <div v-if="record.changeType !== 'SCRAP' || record.statusAfter">
             <dt>拟变更使用状态</dt><dd>{{ describeCode(useStates, record.statusAfter) }}</dd>
           </div>
           <div>
@@ -196,6 +243,11 @@ async function reload(): Promise<void> {
           <div>
             <dt>更新时间</dt><dd class="font-mono">
               {{ formatDateTime(record.updatedAt, '未提供') }}
+            </dd>
+          </div>
+          <div v-if="record.executedAt">
+            <dt>实际执行时间（北京时间）</dt><dd class="font-mono">
+              {{ formatDateTime(record.executedAt) }}
             </dd>
           </div>
           <div
@@ -234,74 +286,42 @@ async function reload(): Promise<void> {
             <dt>变动原因</dt><dd>{{ record.reason || '未提供' }}</dd>
           </div>
         </dl>
-        <form
+        <ChangeConfirmation
           v-if="choice"
-          class="confirm-form"
-          @submit.prevent="apply"
-        >
-          <strong>确认{{ choice.code === 'submit' ? '提交' : '撤销' }}申请 {{ record.docNo }}？</strong>
-          <label v-if="choice.code === 'cancel'">
-            <span>撤销原因 <span
-              class="tool-error"
-              aria-hidden="true"
-            >*</span></span>
-            <textarea
-              v-model="reason"
-              rows="3"
-              required
-              :disabled="busy"
-              aria-label="撤销原因"
-            />
-            <small>{{ reason.length }} 字</small>
-          </label>
-          <div class="tool-toolbar">
-            <button
-              type="submit"
-              :class="{ danger: choice.code === 'cancel' }"
-              :disabled="busy"
-            >
-              {{ busy ? '正在办理…' : choice.code === 'submit' ? '确认提交' : '确认撤销' }}
-            </button>
-            <button
-              type="button"
-              :disabled="busy"
-              @click="dismiss(); actionError = ''"
-            >
-              返回核对
-            </button>
-          </div>
-        </form>
+          :action="choice.code"
+          :record="record"
+          :busy="busy"
+          :fields="fieldErrors"
+          @apply="apply"
+          @dismiss="dismiss"
+        />
         <div
-          v-else-if="offered('submit') || offered('cancel')"
+          v-else-if="actions.length"
           class="tool-toolbar"
         >
           <button
-            v-if="offered('submit')"
+            v-for="action in actions"
+            :key="action"
             type="button"
-            class="primary"
-            data-action="submit"
+            :class="action === 'submit' ? 'primary' : 'danger'"
+            :data-action="action"
             :disabled="busy"
-            @click="confirmAction('submit')"
+            @click="confirmAction(action)"
           >
-            提交
-          </button>
-          <button
-            v-if="offered('cancel')"
-            type="button"
-            class="danger"
-            data-action="cancel"
-            :disabled="busy"
-            @click="confirmAction('cancel')"
-          >
-            撤销
+            {{ actionLabels[action] }}
           </button>
         </div>
         <p
           v-else
           class="page-note"
         >
-          当前没有可用的提交或撤销操作。
+          当前没有可办理的操作。若审批进度已变化，请刷新申请。
         </p>
+        <ScrapHistory
+          v-if="record.changeType === 'SCRAP' && record.id"
+          :id="record.id"
+          :key="record.id"
+        />
       </article>
       <p
         v-else-if="!reloadRequired"
@@ -320,10 +340,8 @@ dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215
 dt { color: var(--c-text-2); font-size: 12px; }
 dd { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .wide { grid-column: 1 / -1; }
-.confirm-form, label { display: grid; gap: 10px; }
-textarea { width: min(100%, 600px); resize: vertical; border: 1px solid var(--c-line-strong); background: var(--c-surface); padding: 8px; }
 button { background: transparent; border: 1px solid var(--c-line-strong); border-radius: 3px; color: var(--c-text); padding: 7px 14px; cursor: pointer; }
-.primary, button[type=submit] { background: var(--c-ink); border-color: var(--c-ink); color: #fff; }
+.primary { background: var(--c-ink); border-color: var(--c-ink); color: #fff; }
 button.danger { color: var(--c-alarm); border-color: var(--c-alarm); background: transparent; }
 button:disabled { cursor: wait; opacity: .7; }
 </style>

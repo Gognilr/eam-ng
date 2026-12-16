@@ -5,6 +5,8 @@ import ElementPlus from "element-plus";
 import type { Component } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CurrentUser } from "@/api/auth";
+import type { components } from "@/api/generated/schema";
+import { registerAuthDirective } from "@/app/directives/auth";
 import { localRegisteredRoute, registerMenuRoutes, router } from "@/app/router";
 import { useAuthStore } from "@/app/stores/auth";
 import WorkbenchView from "@/modules/workbench/WorkbenchView.vue";
@@ -33,6 +35,8 @@ let conflict: boolean;
 let actions: string[];
 let approvalFailed: boolean;
 let changeDone: boolean;
+let snapshot: components["schemas"]["EquipmentChangeRef"];
+let failure: { code: string; detail: string } | undefined;
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -48,6 +52,8 @@ beforeEach(async () => {
   requests = [];
   gone = removed = conflict = approvalFailed = changeDone = false;
   actions = [];
+  snapshot = { id: change, version: 7, docNo: "CH-01", status: "DRAFT", equipmentName: "循环泵" };
+  failure = undefined;
   vi.stubGlobal("fetch", vi.fn(async (request: Request) => {
     requests.push(request.clone());
     const { pathname, searchParams } = new URL(request.url);
@@ -69,21 +75,35 @@ beforeEach(async () => {
       group: "EQUIPMENT", docType: "EQUIPMENT", docId: equipment,
       title: "泵 " + searchParams.get("page"), detailRoute: ledger + "/" + equipment,
     }], page: Number(searchParams.get("page")), size: 20, total: 21 });
-    const record = { id: equipment, name: "循环泵", equipCode: "EQ-X", tagNo: "P-001", locationId: removed ? null : change, useStatus: removed ? "SCRAPPED" : "RUNNING" };
+    const record = { id: equipment, version: 4, name: "循环泵", equipCode: "EQ-X", tagNo: "P-001", locationId: removed ? null : change, useStatus: removed ? "SCRAPPED" : "RUNNING" };
     if (path === ledger) return json({ items: [record], total: 21, page: Number(searchParams.get("page")), size: 20 });
     if (path === ledger + "/" + equipment) return gone ? json({ detail: "记录不存在" }, 404) : json(record);
     if (path === ledger + "/" + equipment + "/timeline") return json({
       items: [{ title: "原安装记录", occurredAt: "2026-01-01T00:10:00Z", voided: true, voidReason: "登记有误" }],
       total: 1, page: 1, size: 20,
     });
+    if (path === changes && request.method === "POST") {
+      snapshot = { ...snapshot, equipmentId: equipment, equipmentCode: record.equipCode, changeType: "SCRAP", version: 0 };
+      actions = ["submit", "cancel"];
+      return json(snapshot, 201);
+    }
+    if (path === "/lifecycle/state-logs") return json([{
+      docType: "EQUIP_CHANGE", docId: change, event: "EXECUTE", fromState: "APPROVED", toState: "DONE",
+      comment: "现场拆下完成", operatorName: "经办人甲", occurredAt: "2026-12-01T01:03:10Z",
+    }]);
+    if (path === "/approval/history") return json({ detail: "不可见" }, 404);
     if (path.startsWith(changes + "/" + change)) {
       if (request.method === "POST") {
         if (conflict) return json({ code: "COMMON-409-VERSION", detail: "请刷新申请" }, 409);
+        if (failure) return json(failure, 409);
+        if (path.endsWith("/actions/execute")) {
+          removed = true;
+          snapshot = { ...snapshot, status: "DONE", version: 8, executedAt: "2026-12-01T01:02:31Z" };
+        }
         changeDone = true;
         actions = [];
       }
-      return json({ id: change, version: 7, docNo: "CH-01", status: "DRAFT",
-        equipmentName: "循环泵", availableActions: actions.map((code) => ({ code })) });
+      return json({ ...snapshot, availableActions: actions.map((code) => ({ code })) });
     }
     throw new Error("未登记的测试请求：" + path);
   }));
@@ -101,7 +121,7 @@ function render(view: Component, props = {}) {
   app?.unmount();
   app = mount(view, {
     props,
-    global: { plugins: [pinia, router, ElementPlus, [VueQueryPlugin, { queryClient: cache }]] },
+    global: { plugins: [pinia, router, registerAuthDirective, ElementPlus, [VueQueryPlugin, { queryClient: cache }]] },
   });
   return app;
 }
@@ -257,6 +277,99 @@ describe("工作台真实入口与设备查询契约", () => {
     await vi.waitFor(() => expect(detail.text()).toContain("请刷新申请"));
     expect(detail.find("form").exists()).toBe(false);
     expect(detail.find("[data-action]").exists()).toBe(false);
+    expect(requests.filter((r) => r.method === "POST")).toHaveLength(1);
+  });
+
+  it("AC-ASSET-007：从有权设备档案保存单台报废草稿，不代填快照或连带提交", async () => {
+    await router.push(ledger + "/" + equipment);
+    const detail = render(EquipmentDetailView);
+    await vi.waitFor(() => expect(detail.text()).toContain("原安装记录"));
+    expect(detail.find("[data-new-scrap]").exists()).toBe(false);
+    const applicant = { ...user, permissions: [...user.permissions!, "asset:change:apply"] };
+    useAuthStore().setUser({ ...applicant, menus: menus.filter((item) => item.routePath !== changes) });
+    await flushPromises();
+    expect(detail.find("[data-new-scrap]").exists()).toBe(false);
+    useAuthStore().setUser(applicant);
+    await vi.waitFor(() => expect(detail.find("[data-new-scrap]").exists()).toBe(true));
+    await detail.get("[data-new-scrap]").trigger("click");
+    await detail.get("textarea").setValue("   ");
+    await detail.get("form").trigger("submit");
+    expect(requests.some((r) => r.method === "POST")).toBe(false);
+    await detail.get("textarea").setValue("  达到报废条件  ");
+    await detail.get('input[type="date"]').setValue("2026-12-01");
+    await detail.get("form").trigger("submit");
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(changes + "/" + change));
+    const posts = requests.filter((r) => r.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(new URL(posts[0]!.url).pathname).toBe("/api/v1" + changes);
+    expect(await posts[0]!.json()).toEqual({
+      equipmentId: equipment, changeType: "SCRAP", reason: "达到报废条件", plannedAt: "2026-12-01",
+    });
+    const draft = render(ChangeDetailView);
+    await vi.waitFor(() => expect(draft.find('[data-action="submit"]').exists()).toBe(true));
+    expect(draft.find('[data-action="execute"]').exists()).toBe(false);
+  });
+
+  it("AC-ASSET-007：不由已批准状态猜执行，确认后只发送报废版本、带时区实际时间及执行原因，按需查看记录", async () => {
+    snapshot = { ...snapshot, status: "APPROVED", changeType: "SCRAP", equipmentId: equipment, equipmentCode: "EQ-X" };
+    await router.push(changes + "/" + change);
+    const detail = render(ChangeDetailView);
+    await vi.waitFor(() => expect(detail.text()).toContain("已批准"));
+    expect(detail.find('[data-action="execute"]').exists()).toBe(false);
+    actions = ["execute"];
+    await cache.invalidateQueries({ queryKey: ["asset", "change", change] });
+    await vi.waitFor(() => expect(detail.find('[data-action="execute"]').exists()).toBe(true));
+    await detail.get('[data-action="execute"]').trigger("click");
+    expect(detail.get("form").text()).toContain("EQ-X");
+    await detail.get("form").trigger("submit");
+    await detail.get('input[type="datetime-local"]').setValue("2026-12-01T09:02:31");
+    await detail.get("form").trigger("submit");
+    expect(requests.some((r) => r.method === "POST")).toBe(false);
+    await detail.get("textarea").setValue("  现场拆下完成  ");
+    await detail.get("form").trigger("submit");
+    await vi.waitFor(() => expect(detail.text()).toContain("2026-12-01 09:02"));
+    const posts = requests.filter((r) => r.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(new URL(posts[0]!.url).pathname).toBe("/api/v1" + changes + "/" + change + "/actions/execute");
+    expect(await posts[0]!.json()).toEqual({ version: 7, executedAt: "2026-12-01T09:02:31+08:00", reason: "现场拆下完成" });
+    expect(detail.find("[data-action]").exists()).toBe(false);
+    expect(detail.find('a[href="' + ledger + "/" + equipment + '"]').exists()).toBe(true);
+    expect(requests.some((r) => r.url.includes("state-logs"))).toBe(false);
+    await detail.get("[data-change-history]").trigger("click");
+    await vi.waitFor(() => expect(detail.text()).toContain("经办人甲"));
+    expect(detail.text()).toContain("现场拆下完成");
+    expect(detail.text()).toContain("暂无可查看的审批记录");
+    const queries = requests.filter((r) => /state-logs|approval\/history/.test(r.url));
+    expect(queries).toHaveLength(2);
+    for (const req of queries) {
+      expect(Object.fromEntries(new URL(req.url).searchParams)).toEqual({ docType: "EQUIP_CHANGE", docId: change });
+    }
+  });
+
+  it("AC-ASSET-007：其他变动不复用报废执行，确认途中版本变化收回旧入口，业务冲突不谎报版本冲突", async () => {
+    actions = ["execute"];
+    snapshot = { ...snapshot, status: "APPROVED", changeType: "INSTALL", equipmentId: equipment, equipmentCode: "EQ-X" };
+    await router.push(changes + "/" + change);
+    const detail = render(ChangeDetailView);
+    await vi.waitFor(() => expect(detail.text()).toContain("已批准"));
+    expect(detail.find('[data-action="execute"]').exists()).toBe(false);
+    snapshot = { ...snapshot, changeType: "SCRAP" };
+    await cache.invalidateQueries({ queryKey: ["asset", "change", change] });
+    await vi.waitFor(() => expect(detail.find('[data-action="execute"]').exists()).toBe(true));
+    await detail.get('[data-action="execute"]').trigger("click");
+    snapshot = { ...snapshot, version: 8, status: "DRAFT" };
+    actions = ["submit"];
+    await cache.invalidateQueries({ queryKey: ["asset", "change", change] });
+    await vi.waitFor(() => expect(detail.text()).toContain("当前申请或可用操作已变化"));
+    expect(detail.find("form").exists()).toBe(false);
+    expect(requests.some((r) => r.method === "POST")).toBe(false);
+    await detail.get("[data-reload]").trigger("click");
+    await vi.waitFor(() => expect(detail.find('[data-action="submit"]').exists()).toBe(true));
+    failure = { code: "ASSET-030", detail: "报废恢复处理尚未配置完整，暂不能提交，请联系管理员" };
+    await detail.get('[data-action="submit"]').trigger("click");
+    await detail.get("form").trigger("submit");
+    await vi.waitFor(() => expect(detail.text()).toContain("报废恢复处理尚未配置完整"));
+    expect(detail.text()).not.toContain("他人修改");
     expect(requests.filter((r) => r.method === "POST")).toHaveLength(1);
   });
 });

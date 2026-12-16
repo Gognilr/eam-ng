@@ -153,8 +153,8 @@ async function refreshApprovalLists(): Promise<void> {
     queryClient.invalidateQueries({ queryKey: ["approval", "delegations"] }),
     queryClient.invalidateQueries({ queryKey: ["notify", "messages"] }),
     queryClient.invalidateQueries({ queryKey: ["lifecycle", "todos"] }),
-    queryClient.invalidateQueries({ queryKey: ["asset", "change"] }),
-    queryClient.invalidateQueries({ queryKey: ["asset", "list", "change"] }),
+    // B01 §4：报废驳回/退回可能同步恢复使用状态，档案、履历和台账也需重新读取。
+    queryClient.invalidateQueries({ queryKey: ["asset"] }),
   ]);
 }
 </script>
