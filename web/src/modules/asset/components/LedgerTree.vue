@@ -5,6 +5,7 @@ import { getLedgerNode, type LedgerTreeKind } from "@/api/asset";
 import { isAssetId } from "../use-ledger-filters";
 import AssetReadState from "./AssetReadState.vue";
 import LedgerNodes from "./LedgerNodes.vue";
+import LocationOwnership from "./LocationOwnership.vue";
 
 const props = defineProps<{ kind: LedgerTreeKind; selected?: string }>();
 defineEmits<{ select: [id?: string] }>();
@@ -69,6 +70,11 @@ const ancestors = computed(() => {
         </template>
       </AssetReadState>
     </div>
+    <LocationOwnership
+      v-if="location && node && 'nodeType' in node && node.nodeType"
+      :key="node.id"
+      :node="node"
+    />
     <div class="branches">
       <LedgerNodes
         :kind="kind"

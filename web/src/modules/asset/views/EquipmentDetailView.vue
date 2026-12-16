@@ -8,6 +8,7 @@ import { useAuthStore } from "@/app/stores/auth";
 import { formatDateTime } from "@/utils/date-time";
 import AssetBack from "../components/AssetBack.vue";
 import AssetReadState from "../components/AssetReadState.vue";
+import EquipmentBom from "../components/EquipmentBom.vue";
 import EquipmentHistory from "../components/EquipmentHistory.vue";
 import EquipmentState from "../components/EquipmentState.vue";
 import ScrapDraft from "../components/ScrapDraft.vue";
@@ -193,6 +194,11 @@ function retry() {
             @refresh="detail.refetch()"
           />
         </article>
+        <EquipmentBom
+          :key="record.id + ':' + (record.modelId ?? '') + ':' + record.version"
+          :equipment="record"
+          :selected-installation="!!selected"
+        />
         <EquipmentHistory
           :key="id"
           :equipment-id="id"
