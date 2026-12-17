@@ -9,12 +9,13 @@ const props = defineProps<{
   disabled: boolean;
   fileName: string;
   scope: string;
+  readOnly?: boolean;
 }>();
 const emit = defineEmits<{ confirm: []; refresh: []; errors: []; result: [] }>();
 const checking = ref(false);
 const review = ref<HTMLElement>();
 const equipment = computed(() => props.job.defCode === equipmentDefinition);
-const offered = computed(() => props.job.availableActions?.some((item) => item.code === "confirm"));
+const offered = computed(() => !props.readOnly && props.job.availableActions?.some((item) => item.code === "confirm"));
 // 旧定义可能未提供逐行计划，不能把默认 0 当成“整批无变动”。
 const hasPlan = computed(() => equipment.value || [props.job.predictedCreated, props.job.predictedUpdated,
   props.job.predictedReplayed].some((value) => (value ?? 0) > 0));
@@ -128,6 +129,9 @@ function apply(): void {
       class="tool-error"
     >
       {{ job.totalRows === 0 ? '工作簿没有数据行，请填写后重新预校验。' : '预校验明细或版本不完整，请刷新任务后再核对。' }}
+    </p>
+    <p v-else-if="preflight && readOnly">
+      这是本次服务器预校验的只读回执，尚无已完成导入结果。
     </p>
     <p
       v-else-if="preflight && !offered"
