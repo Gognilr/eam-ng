@@ -15,6 +15,10 @@ const cache = useQueryClient();
 const pageKey = ["workbench-ui", "message-page"];
 const messagePage = ref(cache.getQueryData<number>(pageKey) ?? 1);
 const messagePageSize = 10;
+// hardcode-ok: 此为工作台单次读取预算，不是待办总量或服务端记录上限。
+const lifecycleReadStep = 20;
+const lifecycleReadMax = 60;
+const lifecycleLimit = ref(lifecycleReadStep);
 // 断网令本轮待办及消息回执失效，恢复连接不接受中断前的迟到响应。
 const connected = ref(navigator.onLine);
 const connectionEpoch = ref(0);
@@ -40,8 +44,8 @@ const approvalTodos = useQuery({
   refetchOnReconnect: false,
 });
 const lifecycleTodos = useQuery({
-  queryKey: computed(() => ["lifecycle", "todos", 20, "workbench", connectionEpoch.value] as const),
-  queryFn: ({ signal }) => listLifecycleTodos(20, signal),
+  queryKey: computed(() => ["lifecycle", "todos", lifecycleLimit.value, "workbench", connectionEpoch.value] as const),
+  queryFn: ({ queryKey: [, , requested], signal }) => listLifecycleTodos(requested, signal),
   enabled: connected,
   refetchOnMount: "always",
   refetchOnReconnect: false,
@@ -65,12 +69,20 @@ const loading = computed(() => approvalTodos.isFetching.value || lifecycleTodos.
 const paused = computed(() => !connected.value || approvalTodos.isPaused.value || lifecycleTodos.isPaused.value);
 const complete = computed(() => !loading.value && !paused.value
   && approvalTodos.isSuccess.value && lifecycleTodos.isSuccess.value);
+const currentLifecycle = computed(() => connected.value && lifecycleTodos.isSuccess.value
+  && !lifecycleTodos.isPaused.value && !lifecycleTodos.isFetching.value ? lifecycleTodos.data.value : undefined);
+const lifecycleMayHaveMore = computed(() => (currentLifecycle.value?.length ?? 0) >= lifecycleLimit.value);
+const canReadMoreLifecycle = computed(() => lifecycleMayHaveMore.value && lifecycleLimit.value < lifecycleReadMax);
 const todos = computed(() => connected.value ? mergeWorkbenchTodos(
   approvalTodos.isSuccess.value && !approvalTodos.isPaused.value && !approvalTodos.isFetching.value
     ? approvalTodos.data.value?.items ?? [] : [],
-  lifecycleTodos.isSuccess.value && !lifecycleTodos.isPaused.value && !lifecycleTodos.isFetching.value
-    ? lifecycleTodos.data.value ?? [] : [],
+  currentLifecycle.value ?? [],
 ) : []);
+function readMoreLifecycle(): void {
+  if (canReadMoreLifecycle.value) {
+    lifecycleLimit.value = Math.min(lifecycleLimit.value + lifecycleReadStep, lifecycleReadMax);
+  }
+}
 
 function openTodo(route: string | null): void {
   const safeRoute = localRegisteredRoute(route);
@@ -109,7 +121,7 @@ function openTodo(route: string | null): void {
             v-if="complete || todos.length"
             class="count-label"
           >
-            {{ complete ? "" : "已读取 " }}{{ todos.length }} 项
+            {{ complete && !lifecycleMayHaveMore ? "" : "已读取 " }}{{ todos.length }} 项
           </span>
         </template>
         <el-alert
@@ -194,6 +206,20 @@ function openTodo(route: string | null): void {
             >入口不可用</span>
           </li>
         </ul>
+        <p
+          v-if="lifecycleMayHaveMore"
+          role="status"
+          class="tool-toolbar"
+        >
+          生命周期待办：已读取 {{ currentLifecycle?.length }} 条，可能还有更多。
+          <el-button
+            v-if="canReadMoreLifecycle"
+            text
+            @click="readMoreLifecycle"
+          >
+            读取更多生命周期待办
+          </el-button>
+        </p>
       </PageList>
 
       <PageList
