@@ -12,6 +12,7 @@ import EquipmentBom from "../components/EquipmentBom.vue";
 import EquipmentHistory from "../components/EquipmentHistory.vue";
 import EquipmentState from "../components/EquipmentState.vue";
 import ScrapDraft from "../components/ScrapDraft.vue";
+import SpecialRegistrationCard from "../components/SpecialRegistrationCard.vue";
 import { assetUuid, belongsTo, installationState } from "../history-display";
 import { assetLists, currentTag, useAssetAccess } from "../presentation";
 
@@ -194,6 +195,11 @@ function retry() {
             @refresh="detail.refetch()"
           />
         </article>
+        <SpecialRegistrationCard
+          v-if="record.specialEquipment === true && auth.can('asset:equipment:edit')"
+          :key="id"
+          :equipment-id="id"
+        />
         <EquipmentBom
           :key="record.id + ':' + (record.modelId ?? '') + ':' + record.version"
           :equipment="record"
