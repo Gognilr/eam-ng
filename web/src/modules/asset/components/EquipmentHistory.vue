@@ -7,7 +7,7 @@ import type { components } from "@/api/generated/schema";
 import { localRegisteredRoute } from "@/app/router";
 import PageList from "@/components/PageList/PageList.vue";
 import { formatDateTime } from "@/utils/date-time";
-import { assetUuid, belongsTo, eventLabel, installationState, statusChange, type Installation } from "../history-display";
+import { assetUuid, belongsTo, eventLabel, eventLabels, installationState, statusChange, type Installation } from "../history-display";
 import { assetLists, useAssetAccess } from "../presentation";
 import AssetReadState from "./AssetReadState.vue";
 import EquipmentEventVoid from "./EquipmentEventVoid.vue";
@@ -21,9 +21,19 @@ const props = defineProps<{
 const allowed = useAssetAccess("equipment");
 const allowChange = useAssetAccess("change");
 const installationPage = ref(1);
-const eventPage = ref(1);
+const eventCriteria = ref<{ page: number; eventType?: string }>({ page: 1 });
+const eventPage = computed(() => eventCriteria.value.page);
 const voidNotice = ref("");
-watch(eventPage, () => { voidNotice.value = ""; });
+watch(eventCriteria, () => { voidNotice.value = ""; });
+function changeEventType(event: Event): void {
+  const eventType = (event.target as HTMLSelectElement).value;
+  if (!allowed.value || (eventType && !eventLabels.has(eventType))) return;
+  // B01 §3.4：类型和页码一次提交，不先按旧页或旧类型请求。
+  eventCriteria.value = { page: 1, eventType: eventType || undefined };
+}
+function changeEventPage(page: number): void {
+  eventCriteria.value = { ...eventCriteria.value, page };
+}
 const installations = useQuery({
   queryKey: computed(() => ["asset", "equipment", props.equipmentId, "installations", installationPage.value] as const),
   queryFn: async ({ queryKey: [, , key, , page] }) => {
@@ -40,11 +50,12 @@ const rows = computed(() => allowed.value && props.allowLocation && installation
   && !installations.isPaused.value && !installations.isFetching.value
   && installations.data.value?.page === installationPage.value ? installations.data.value : undefined);
 const history = useQuery({
-  queryKey: computed(() => ["asset", "equipment", props.equipmentId, "timeline", eventPage.value] as const),
-  queryFn: async ({ queryKey: [, , key, , page] }) => {
-    const data = await getEquipmentTimeline(key, page);
-    if (data.page !== page || !data.items?.every((event) => !event.equipmentId || event.equipmentId === key)) {
-      throw new Error("设备履历与当前实物不匹配，请重新读取。");
+  queryKey: computed(() => ["asset", "equipment", props.equipmentId, "timeline", eventCriteria.value] as const),
+  queryFn: async ({ queryKey: [, , key, , { page, eventType }], signal }) => {
+    const data = await getEquipmentTimeline(key, page, eventType, signal);
+    if (data.page !== page || !data.items?.every((event) =>
+      (!event.equipmentId || event.equipmentId === key) && (!eventType || event.eventType === eventType))) {
+      throw new Error("设备履历与当前实物或事件类型不匹配，请重新读取。");
     }
     return data;
   },
@@ -157,8 +168,30 @@ const timeline = computed(() => events.value?.items?.map((event) => ({
       :page="eventPage"
       :page-size="assetPageSize"
       :total="events?.total ?? 0"
-      @page-change="eventPage = $event"
+      @page-change="changeEventPage"
     >
+      <template
+        v-if="allowed"
+        #filters
+      >
+        <label class="event-filter">
+          事件类型
+          <select
+            aria-label="事件类型"
+            :value="eventCriteria.eventType ?? ''"
+            @change="changeEventType"
+          >
+            <option value="">全部可见事件</option>
+            <option
+              v-for="[value, label] in eventLabels"
+              :key="value"
+              :value="value"
+            >
+              {{ label }}
+            </option>
+          </select>
+        </label>
+      </template>
       <p
         v-if="voidNotice"
         role="status"
@@ -174,7 +207,7 @@ const timeline = computed(() => events.value?.items?.map((event) => ({
       >
         <template v-if="timeline?.length">
           <p class="legend">
-            本台实物的全部可见履历，按发生时间倒序。
+            本台实物{{ eventCriteria.eventType ? "所选类型" : "的全部" }}可见履历，按发生时间倒序。
           </p>
           <ol class="timeline">
             <li
@@ -222,10 +255,10 @@ const timeline = computed(() => events.value?.items?.map((event) => ({
           v-else
           role="status"
         >
-          本页暂无可查看的履历，请返回台账核对设备。
+          {{ eventCriteria.eventType ? "本页没有该类型的可见履历，可换一种类型查询。" : "本页暂无可查看的履历，请返回台账核对设备。" }}
           <el-button
             v-if="eventPage > 1"
-            @click="eventPage = 1"
+            @click="changeEventPage(1)"
           >
             返回第一页
           </el-button>
@@ -239,6 +272,8 @@ const timeline = computed(() => events.value?.items?.map((event) => ({
 .history-columns { display: grid; align-items: start; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; }
 .legend, .period { color: var(--c-text-2); font-size: 13px; }
 .legend { margin: 0 0 8px; }
+.event-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--c-text-2); font-size: 13px; }
+.event-filter select { max-width: 100%; padding: 5px 9px; border: 1px solid var(--c-line-strong); border-radius: 3px; color: var(--c-text); background: var(--c-surface); }
 .period { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; }
 ol { list-style: none; margin: 0; padding: 0; }
 li { padding: 10px 0; overflow-wrap: anywhere; }

@@ -21,7 +21,7 @@ export function installationState(row: Installation, currentLocationId?: string)
 }
 
 // B01 §3.4：同一张申请可同时产生拆下、报废和状态变更，标题不能代替事件类型。
-const eventLabels = new Map<string, string>([
+export const eventLabels: ReadonlyMap<string, string> = new Map<string, string>([
   ...changeTypes, ["REMOVE", "拆下"], ["USE_STATUS", "使用状态变更"], ["TECH_STATUS", "技术状况变更"],
   ["REPAIR", "维修"], ["PART_REPLACE", "部件更换"], ["PM", "预防性维护"], ["INSPECTION", "检验"],
   ["MODIFICATION", "技改"], ["OUTSOURCE_OUT", "外修出厂"], ["OUTSOURCE_BACK", "外修返厂"], ["CUSTOM", "专属履历"],

@@ -8,9 +8,10 @@ export function getEquipment(id: string) {
   return client.GET("/api/v1/asset/equipments/{id}", { params: { path: { id } } }).then(unwrap);
 }
 
-export function getEquipmentTimeline(id: string, page: number) {
+export function getEquipmentTimeline(id: string, page: number, eventType?: string, signal?: AbortSignal) {
   return client.GET("/api/v1/asset/equipments/{id}/timeline", {
-    params: { path: { id }, query: { page, size: assetPageSize } },
+    signal,
+    params: { path: { id }, query: { page, size: assetPageSize, eventType } },
   }).then(unwrap);
 }
 
