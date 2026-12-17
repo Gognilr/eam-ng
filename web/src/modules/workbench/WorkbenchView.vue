@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { listCurrentTodos } from "@/api/approval";
 import { errorMessage } from "@/api/problem";
 import { listLifecycleTodos, listMessages } from "@/api/workbench";
@@ -11,6 +11,7 @@ import { formatDateTime } from "@/utils/date-time";
 import { mergeWorkbenchTodos } from "./todo-list";
 
 const router = useRouter();
+const route = useRoute();
 const cache = useQueryClient();
 const pageKey = ["workbench-ui", "message-page"];
 const messagePage = ref(cache.getQueryData<number>(pageKey) ?? 1);
@@ -18,7 +19,14 @@ const messagePageSize = 10;
 // hardcode-ok: 此为工作台单次读取预算，不是待办总量或服务端记录上限。
 const lifecycleReadStep = 20;
 const lifecycleReadMax = 60;
-const lifecycleLimit = ref(lifecycleReadStep);
+const lifecycleLimit = computed(() => {
+  // 返回工作台保留读取窗口，不保留待办数据；URL 参数只能使用既有预算档位。
+  const value = route.query.lifecycleLimit;
+  const requested = typeof value === "string" ? Number(value) : 0;
+  return Number.isInteger(requested) && String(requested) === value
+    && requested >= lifecycleReadStep && requested <= lifecycleReadMax
+    && requested % lifecycleReadStep === 0 ? requested : lifecycleReadStep;
+});
 // 断网令本轮待办及消息回执失效，恢复连接不接受中断前的迟到响应。
 const connected = ref(navigator.onLine);
 const connectionEpoch = ref(0);
@@ -80,7 +88,8 @@ const todos = computed(() => connected.value ? mergeWorkbenchTodos(
 ) : []);
 function readMoreLifecycle(): void {
   if (canReadMoreLifecycle.value) {
-    lifecycleLimit.value = Math.min(lifecycleLimit.value + lifecycleReadStep, lifecycleReadMax);
+    const next = Math.min(lifecycleLimit.value + lifecycleReadStep, lifecycleReadMax);
+    void router.replace({ query: { ...route.query, lifecycleLimit: String(next) } });
   }
 }
 
