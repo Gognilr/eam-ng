@@ -71,8 +71,8 @@ export function addSigners(
     .then(requireOk);
 }
 
-export function listDelegations(): Promise<ApprovalDelegation[]> {
-  return client.GET("/api/v1/approval/delegations").then(unwrap);
+export function listDelegations(signal?: AbortSignal): Promise<ApprovalDelegation[]> {
+  return client.GET("/api/v1/approval/delegations", { signal }).then(unwrap);
 }
 
 export function createDelegation(

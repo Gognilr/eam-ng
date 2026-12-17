@@ -30,9 +30,12 @@ const delegationForm = reactive({
 
 const delegationQuery = useQuery({
   queryKey: ["approval", "delegations"],
-  queryFn: listDelegations,
+  queryFn: ({ signal }) => listDelegations(signal),
   enabled: computed(() => activeTab.value === "delegations"),
 });
+const delegationRows = computed(() => activeTab.value === "delegations"
+  && delegationQuery.isSuccess.value && !delegationQuery.isPaused.value
+  && !delegationQuery.isFetching.value ? delegationQuery.data.value : undefined);
 watch(() => route.query.taskId, () => {
   if (route.name === "approval-todo") activeTab.value = "todo";
 });
@@ -195,7 +198,35 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
         label="我的委托"
         name="delegations"
       >
-        <div class="delegation-toolbar">
+        <p
+          v-if="delegationQuery.isPaused.value"
+          role="status"
+        >
+          网络已断开，尚未核对当前委托。
+        </p>
+        <p
+          v-else-if="delegationQuery.isFetching.value"
+          role="status"
+        >
+          正在读取审批委托…
+        </p>
+        <el-alert
+          v-else-if="delegationQuery.isError.value"
+          :title="'委托读取失败：' + errorMessage(delegationQuery.error.value)"
+          type="error"
+          :closable="false"
+        >
+          <el-button
+            text
+            @click="delegationQuery.refetch()"
+          >
+            重试读取
+          </el-button>
+        </el-alert>
+        <div
+          v-if="delegationRows"
+          class="delegation-toolbar"
+        >
           <span class="page-note">限定单据类型；类型留空表示全部类型。</span>
           <el-button
             type="primary"
@@ -205,8 +236,8 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
           </el-button>
         </div>
         <el-table
-          v-loading="delegationQuery.isLoading.value"
-          :data="delegationQuery.data.value ?? []"
+          v-if="delegationRows?.length"
+          :data="delegationRows"
           size="small"
           row-key="id"
         >
@@ -260,8 +291,8 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
           </el-table-column>
         </el-table>
         <el-empty
-          v-if="!delegationQuery.isLoading.value && (delegationQuery.data.value?.length ?? 0) === 0"
-          description="暂无委托"
+          v-else-if="delegationRows"
+          description="暂无审批委托"
         />
       </el-tab-pane>
     </el-tabs>
