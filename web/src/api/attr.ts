@@ -10,8 +10,8 @@ export function listAttrTemplates(): Promise<AttrTemplateSummary[]> {
   return client.GET("/api/v1/attr/templates").then((result) => unwrap(result));
 }
 
-export function getAttrTemplate(id: string): Promise<AttrTemplateDetail> {
-  return client.GET("/api/v1/attr/templates/{id}", { params: { path: { id } } }).then(unwrap);
+export function getAttrTemplate(id: string, signal?: AbortSignal): Promise<AttrTemplateDetail> {
+  return client.GET("/api/v1/attr/templates/{id}", { signal, params: { path: { id } } }).then(unwrap);
 }
 
 export function createAttrTemplate(
