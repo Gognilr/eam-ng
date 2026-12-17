@@ -51,7 +51,10 @@ function page(items: unknown[], currentPage = 1, total = items.length) {
   return json({ items, page: currentPage, size: 20, total });
 }
 
-async function open(path: string, grants = permissions, exact: () => Response = () => page([position])) {
+async function open(
+  path: string, grants = permissions, exact: () => Response = () => page([position]),
+  currentArchive: () => Response = () => json(archive),
+) {
   const pinia = createPinia();
   setActivePinia(pinia);
   const auth = useAuthStore(pinia);
@@ -64,7 +67,7 @@ async function open(path: string, grants = permissions, exact: () => Response = 
     const url = new URL(request.url);
     calls.push(url);
     const endpoint = url.pathname.replace(/^\/api\/v1/, "");
-    if (endpoint === detail) return json(archive);
+    if (endpoint === detail) return currentArchive();
     if (endpoint === detail + "/timeline") return page(events);
     if (endpoint === detail + "/installations") {
       if (url.searchParams.has("installationId")) return exact();
@@ -151,6 +154,33 @@ describe("W03 实物档案与安装位置", () => {
     expect(calls.some((url) => url.pathname.includes(replacement))).toBe(false);
   });
 
+  it("精确历史记录已经不可见时只给同实物显式入口，切到当前必须再次读授权", async () => {
+    let allowed = true;
+    const app = await open(selected, permissions, () => page([]),
+      () => allowed ? json(archive) : json({ detail: "最新设备授权不足" }, 403));
+    await vi.waitFor(() => expect(app.find("[data-open-current-equipment]").exists()).toBe(true));
+    expect(app.get("[data-open-current-equipment]").attributes("href")).toBe(detail);
+    expect(router.currentRoute.value.fullPath).toBe(selected);
+    expect(app.find(".nameplate").exists()).toBe(false);
+    expect(app.find("[data-equipment-events]").exists()).toBe(false);
+    expect(calls.filter((url) => url.pathname === "/api/v1" + detail)).toHaveLength(1);
+    allowed = false;
+    await app.get("[data-open-current-equipment]").trigger("click");
+    await vi.waitFor(() => expect(app.text()).toContain("当前账号没有查看权限"));
+    expect(router.currentRoute.value.fullPath).toBe(detail);
+    expect(calls.filter((url) => url.pathname === "/api/v1" + detail)).toHaveLength(2);
+    expect(app.find(".nameplate").exists()).toBe(false);
+    expect(app.find("[data-open-current-equipment]").exists()).toBe(false);
+  });
+
+  it("安装查询暂时失败先重试，不能借不可确认的错误展示当前跳转", async () => {
+    const app = await open(selected, permissions, () => json({ detail: "服务器暂不可用" }, 503));
+    await vi.waitFor(() => expect(app.text()).toContain("服务器暂不可用"));
+    expect(app.find("[data-open-current-equipment]").exists()).toBe(false);
+    expect(app.find(".nameplate").exists()).toBe(false);
+    expect(app.findAll("button").some((button) => button.text() === "重新读取")).toBe(true);
+  });
+
   it("历史授权失效后清空所选位号、实物和事件，保留返回入口", async () => {
     let expired = false;
     const app = await open(selected, permissions,
@@ -163,5 +193,6 @@ describe("W03 实物档案与安装位置", () => {
     expect(app.text()).not.toContain(archive.equipCode);
     expect(app.text()).not.toContain("同一变动申请");
     expect(app.find("[data-return]").exists()).toBe(true);
+    expect(app.get("[data-open-current-equipment]").attributes("href")).toBe(detail);
   });
 });

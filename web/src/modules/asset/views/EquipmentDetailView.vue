@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, shallowRef } from "vue";
+import { computed, shallowRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { getEquipment } from "@/api/asset";
+import { ApiError } from "@/api/problem";
 import type { components } from "@/api/generated/schema";
 import type { AssessmentResult } from "@/api/equipment-technical-assessment";
 import EquipmentManualUseStatus from "../components/EquipmentManualUseStatus.vue";
@@ -58,6 +59,22 @@ const selected = computed(() => {
   if (data?.page === 1 && data.total === 1 && data.items?.length === 1
     && row && row.id === installationId.value && belongsTo(row, id.value)) return row;
   return undefined;
+});
+const mayLeaveUnavailableHistory = computed(() => {
+  // 当前实物和精确历史是两次授权；只在前者有新鲜响应，后者明确不可见时提示离开历史。
+  if (!record.value || !locate.value || installation.isFetching.value || installation.isPaused.value) return false;
+  const failure = installation.error.value;
+  if (failure instanceof ApiError && (failure.status === 403 || failure.status === 404)) return true;
+  const data = installation.data.value;
+  return installation.isSuccess.value && data?.page === 1 && data.total === 0
+    && Array.isArray(data.items) && data.items.length === 0;
+});
+watch([id, installationId], ([current, installationKey], [previous, previousInstallation]) => {
+  if (current && current === previous && previousInstallation && !installationKey
+    && route.query.installationId === undefined && allowed.value) {
+    // 进入当前档案不能复用历史页面读到的旧动作或授权状态。
+    void detail.refetch();
+  }
 });
 const lastBasics = shallowRef<{ id: string; actor: string; version: number }>();
 const shownSavedVersion = computed(() => {
@@ -122,6 +139,19 @@ function retry() {
       {{ linkProblem }}
       <router-link
         v-if="id"
+        replace
+        :to="assetLists.equipment.path + '/' + id"
+      >
+        仅查看该实物档案
+      </router-link>
+    </p>
+    <p
+      v-else-if="mayLeaveUnavailableHistory"
+      role="alert"
+    >
+      未找到匹配的安装记录。记录不存在或已不在可查看的范围内。
+      <router-link
+        data-open-current-equipment
         replace
         :to="assetLists.equipment.path + '/' + id"
       >
