@@ -167,6 +167,44 @@ class AC_ASSET_005_EquipmentManualStatusTest extends AuthzScenarioSupport {
     }
 
     @Test
+    void authorizedCurrentArchiveOffersTechnicalAssessment() throws Exception {
+        var user = createDemoUsers();
+        authorize(user, "WRITE", true);
+        UUID id = equipment();
+        var session = login(user.authorUsername(), user.authorPassword());
+        mockMvc.perform(get("/api/v1/asset/equipments/{id}", id).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(0))
+                .andExpect(
+                        jsonPath("$.availableActions[*].code")
+                                .value(org.hamcrest.Matchers.hasItem("set-tech-status")));
+
+        submit(
+                        id,
+                        session,
+                        "tech",
+                        "{\"version\":0,\"status\":\"DEFECTIVE\",\"reason\":\"合成评定依据\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.useStatus").value("RUNNING"))
+                .andExpect(jsonPath("$.techStatus").value("DEFECTIVE"));
+        mockMvc.perform(get("/api/v1/asset/equipments/{id}", id).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.useStatus").value("RUNNING"))
+                .andExpect(jsonPath("$.techStatus").value("DEFECTIVE"));
+        mockMvc.perform(
+                        get("/api/v1/asset/equipments/{id}/timeline", id)
+                                .param("eventType", "TECH_STATUS")
+                                .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].eventType").value("TECH_STATUS"))
+                .andExpect(jsonPath("$.items[0].description").value("合成评定依据"));
+    }
+
+    @Test
     void techIsIndependentButSameTechCannotWrite() throws Exception {
         var user = createDemoUsers();
         authorize(user, "WRITE", true);

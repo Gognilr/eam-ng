@@ -4,6 +4,8 @@ import { useRoute } from "vue-router";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { getEquipment } from "@/api/asset";
 import type { components } from "@/api/generated/schema";
+import type { AssessmentResult } from "@/api/equipment-technical-assessment";
+import EquipmentTechnicalAssessment from "../components/EquipmentTechnicalAssessment.vue";
 import EquipmentBasicsEdit from "../components/EquipmentBasicsEdit.vue";
 import { getEquipmentInstallations } from "@/api/equipment-history";
 import { useAuthStore } from "@/app/stores/auth";
@@ -74,6 +76,26 @@ function showVerifiedBasics(archive: components["schemas"]["EquipmentArchiveRef"
   cache.setQueryData(["asset", "equipment", before.id], archive);
   void cache.invalidateQueries({ queryKey: ["asset", "list", "equipment"], refetchType: "none" });
   void cache.invalidateQueries({ queryKey: ["search"], refetchType: "none" });
+}
+const assessmentNotice = shallowRef<{ id: string; actor: string; state: AssessmentResult["state"]; text: string }>();
+const shownAssessment = computed(() => {
+  const note = assessmentNotice.value;
+  return !installationId.value && record.value?.id === note?.id && assetUuid(auth.user?.id) === note?.actor
+    ? note : undefined;
+});
+function assessmentSettled(result: AssessmentResult): void {
+  const before = record.value;
+  const actor = assetUuid(auth.user?.id);
+  if (!before?.id || !actor || installationId.value || before.useStatus === "SCRAPPED") return;
+  if (result.state === "verified" && result.archive.id === before.id) {
+    assessmentNotice.value = { id: before.id, actor, state: "verified", text: "已评定并核对设备档案，使用状态未改变。" };
+    cache.setQueryData(["asset", "equipment", before.id], result.archive);
+    void cache.invalidateQueries({ queryKey: ["asset", "list", "equipment"], refetchType: "none" });
+  } else if (result.state === "unverified") {
+    assessmentNotice.value = { id: before.id, actor, state: "unverified", text: result.message };
+    void detail.refetch();
+  }
+  void cache.invalidateQueries({ queryKey: ["asset", "equipment", before.id, "timeline"] });
 }
 function retry() {
   if (locate.value && installation.error.value) void installation.refetch();
@@ -162,6 +184,12 @@ function retry() {
                 :usage="record.useStatus"
                 :technical="record.techStatus"
               />
+              <EquipmentTechnicalAssessment
+                :key="record.id + ':technical-assessment'"
+                :equipment="record"
+                :historical="Boolean(installationId)"
+                @settled="assessmentSettled"
+              />
               <EquipmentBasicsEdit
                 v-if="!installationId && record.useStatus !== 'SCRAPPED'"
                 :key="record.id + ':basics-edit'"
@@ -175,6 +203,12 @@ function retry() {
             role="status"
           >
             已保存并核对档案版本 {{ shownSavedVersion }}。
+          </p>
+          <p
+            v-if="shownAssessment"
+            :role="shownAssessment.state === 'verified' ? 'status' : 'alert'"
+          >
+            {{ shownAssessment.text }}
           </p>
           <dl>
             <div>
