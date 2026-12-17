@@ -122,14 +122,6 @@ public class EquipmentHistoryQueryService implements EquipmentHistoryApi {
                 || size > SIZE_LIMIT
                 || (eventType != null && !EVENT_TYPES.contains(eventType)))
             throw new BizException(CommonErrors.BAD_REQUEST);
-        Long total =
-                jdbc.queryForObject(
-                        "select count(*) from asset.equipment_event where equipment_id=? and (?::varchar is null or event_type=?)",
-                        Long.class,
-                        equipmentId,
-                        eventType,
-                        eventType);
-        parent(actor, equipmentId);
         var rows =
                 jdbc.query(
                         "select * from asset.equipment_event where equipment_id=? and (?::varchar is null or event_type=?) order by occurred_at desc,id desc limit ? offset ?",
@@ -140,7 +132,6 @@ public class EquipmentHistoryQueryService implements EquipmentHistoryApi {
                         size,
                         ((long) page - 1) * size);
         var current = parent(actor, equipmentId);
-        if (total == null || total < rows.size()) throw denied();
         for (var row : rows) {
             if (!equipmentId.equals(row.equipmentId())
                     || (eventType != null && !eventType.equals(row.eventType()))) throw denied();
@@ -150,8 +141,55 @@ public class EquipmentHistoryQueryService implements EquipmentHistoryApi {
                 rows.stream()
                         .map(row -> row.withActions(actions.actions(actor, current, row)))
                         .toList();
-        parent(actor, equipmentId);
-        return new PageResult<>(result, total, page, size);
+        // 04 分页 / Q-506、514：动作判定期间可能追加或作废履历。只复读当前页的
+        // 主键/版本/作废位和同一快照的总数，不再读取大字段，不锁写方。
+        var proof = timelineReceipt(equipmentId, eventType, page, size);
+        var latest = parent(actor, equipmentId);
+        if (!current.equals(latest)
+                || !rows.stream().map(EventRevision::of).toList().equals(proof.items())) {
+            throw new BizException(CommonErrors.VERSION_CONFLICT);
+        }
+        return new PageResult<>(result, proof.total(), page, size);
+    }
+
+    private record EventRevision(UUID id, int version, boolean voided) {
+        static EventRevision of(EquipmentEventRef row) {
+            return new EventRevision(row.id(), row.version(), row.voided());
+        }
+    }
+
+    private PageResult<EventRevision> timelineReceipt(
+            UUID equipmentId, String eventType, int page, int size) {
+        return jdbc.query(
+                """
+                with matched as not materialized (
+                    select id,version,voided,occurred_at from asset.equipment_event
+                    where equipment_id=? and (?::varchar is null or event_type=?)
+                )
+                select n.total,w.id,w.version,w.voided
+                from (select count(*) as total from matched) n
+                left join (select * from matched order by occurred_at desc,id desc limit ? offset ?) w on true
+                order by w.occurred_at desc,w.id desc
+                """,
+                rs -> {
+                    if (!rs.next()) throw denied();
+                    long total = rs.getLong("total");
+                    var revisions = new ArrayList<EventRevision>();
+                    do {
+                        UUID id = rs.getObject("id", UUID.class);
+                        if (id != null) {
+                            revisions.add(
+                                    new EventRevision(
+                                            id, rs.getInt("version"), rs.getBoolean("voided")));
+                        }
+                    } while (rs.next());
+                    return new PageResult<>(revisions, total, page, size);
+                },
+                equipmentId,
+                eventType,
+                eventType,
+                size,
+                ((long) page - 1) * size);
     }
 
     private EquipmentRef parent(UUID actor, UUID id) {

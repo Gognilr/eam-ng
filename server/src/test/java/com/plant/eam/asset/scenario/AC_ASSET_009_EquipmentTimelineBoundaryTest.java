@@ -14,6 +14,7 @@ import com.plant.eam.common.security.UserPrincipal;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import tools.jackson.databind.json.JsonMapper;
@@ -77,33 +78,63 @@ class AC_ASSET_009_EquipmentTimelineBoundaryTest {
     }
 
     @Test
-    void withdrawnParentAfterCountingDoesNotReturnTotal() {
-        when(jdbc.queryForObject(anyString(), eq(Long.class), eq(id), isNull(), isNull()))
+    void withdrawnParentAfterPageReadDoesNotReturnTotal() {
+        when(jdbc.query(
+                        anyString(),
+                        any(RowMapper.class),
+                        eq(id),
+                        isNull(),
+                        isNull(),
+                        eq(20),
+                        eq(0L)))
                 .thenAnswer(
                         call -> {
                             when(equipment.get(id))
                                     .thenThrow(new BizException(CommonErrors.NOT_FOUND));
-                            return 3L;
+                            return List.of();
                         });
         assertThatThrownBy(() -> service().timeline(id, null, 1, 20))
                 .isInstanceOfSatisfying(
                         BizException.class, e -> assertThat(e.status().value()).isEqualTo(404));
-        verify(jdbc).queryForObject(anyString(), eq(Long.class), eq(id), isNull(), isNull());
+        verify(jdbc)
+                .query(
+                        anyString(),
+                        any(RowMapper.class),
+                        eq(id),
+                        isNull(),
+                        isNull(),
+                        eq(20),
+                        eq(0L));
         verifyNoMoreInteractions(jdbc);
     }
 
     @Test
-    void identitySwitchAfterCountingIsRejected() {
-        when(jdbc.queryForObject(anyString(), eq(Long.class), eq(id), isNull(), isNull()))
+    void identitySwitchAfterPageReadIsRejected() {
+        when(jdbc.query(
+                        anyString(),
+                        any(RowMapper.class),
+                        eq(id),
+                        isNull(),
+                        isNull(),
+                        eq(20),
+                        eq(0L)))
                 .thenAnswer(
                         call -> {
                             identify(UUID.randomUUID());
-                            return 3L;
+                            return List.of();
                         });
         assertThatThrownBy(() -> service().timeline(id, null, 1, 20))
                 .isInstanceOfSatisfying(
                         BizException.class, e -> assertThat(e.status().value()).isEqualTo(403));
-        verify(jdbc).queryForObject(anyString(), eq(Long.class), eq(id), isNull(), isNull());
+        verify(jdbc)
+                .query(
+                        anyString(),
+                        any(RowMapper.class),
+                        eq(id),
+                        isNull(),
+                        isNull(),
+                        eq(20),
+                        eq(0L));
         verifyNoMoreInteractions(jdbc);
     }
 
