@@ -14,6 +14,8 @@ import { hitRoute } from "../hit-route";
 const auth = useAuthStore();
 const route = useRoute();
 const cache = useQueryClient();
+// hardcode-ok: 当前检索接口固定返回 20 条分页，和 api/search.ts 保持一致。
+const pageSize = 20;
 type SearchState = {
   filters: { query: string; types: string };
   request: { q: string; types: string[]; page: number };
@@ -84,11 +86,26 @@ function changePage(page: number): void {
 }
 const data = computed(() => request.value.q && result.isSuccess.value && !result.isPaused.value
   && !result.isFetching.value ? result.data.value : undefined);
+const expiredPage = computed(() => {
+  const current = data.value;
+  const page = request.value.page;
+  const total = current?.total;
+  return page > 0 && current?.page === page && current.size === pageSize
+    && Array.isArray(current.items) && current.items.length === 0
+    && typeof total === "number" && Number.isSafeInteger(total) && total >= 0 && page * pageSize >= total;
+});
+function retrySearch(): void {
+  if (request.value.q && result.isError.value && !result.isFetching.value && !result.isPaused.value) {
+    void result.refetch();
+  }
+}
 const emptyText = computed(() => {
   if (!request.value.q) return "输入设备编码、位号或名称开始检索。";
   if (result.isPaused.value) return "网络已断开，恢复连接后再检索。";
   if (result.isFetching.value) return "正在检索…";
-  if (result.isError.value) return "检索失败，请稍后重试。";
+  if (result.isError.value) return "检索失败，尚未确认这一页的结果。";
+  if (expiredPage.value) return "本页已超出当前有权结果的范围。";
+  if (!data.value) return "尚未确认检索结果。";
   return "没有可访问的匹配结果，请更换检索词或单据类型。";
 });
 const rows = computed(() =>
@@ -140,7 +157,7 @@ async function startRebuild(): Promise<void> {
       title="检索结果"
       heading-level="h2"
       :page="request.page + 1"
-      :page-size="20"
+      :page-size="pageSize"
       :total="data?.total ?? 0"
       @page-change="changePage"
     >
@@ -161,6 +178,13 @@ async function startRebuild(): Promise<void> {
         :closable="false"
         :title="actionError || errorMessage(result.error.value || rebuild.error.value)"
       />
+      <el-button
+        v-if="request.q && result.isError.value && !result.isFetching.value && !result.isPaused.value"
+        text
+        @click="retrySearch"
+      >
+        重试当前检索
+      </el-button>
       <p
         v-if="rebuild.data.value"
         class="font-mono"
@@ -199,6 +223,13 @@ async function startRebuild(): Promise<void> {
           </template>
         </template>
       </DataTable>
+      <el-button
+        v-if="expiredPage"
+        text
+        @click="changePage(1)"
+      >
+        返回第一页
+      </el-button>
     </PageList>
   </section>
 </template>
