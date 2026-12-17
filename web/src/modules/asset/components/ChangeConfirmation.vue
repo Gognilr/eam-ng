@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import type { components } from "@/api/generated/schema";
+import { installationExecution } from "../installation-execution";
 import { actionLabels, type ChangeAction } from "../presentation";
 
 const props = defineProps<{
@@ -12,7 +13,11 @@ const props = defineProps<{
 const emit = defineEmits<{ apply: [reason: string, executedAt: string]; dismiss: [] }>();
 const time = ref("");
 const reason = ref("");
-const reasonLabel = computed(() => props.action === "execute" ? "执行原因" : "撤销原因");
+const installation = computed(() => props.action === "execute" ? installationExecution(props.record) : undefined);
+const actionLabel = computed(() => installation.value?.label ?? actionLabels[props.action]);
+const reasonRequired = computed(() => props.action === "cancel" || (props.action === "execute" && !installation.value));
+const reasonLabel = computed(() => installation.value ? "执行备注（选填）"
+  : props.action === "execute" ? "执行原因" : "撤销原因");
 const missingTime = ref(false);
 const missingReason = ref(false);
 
@@ -23,7 +28,7 @@ function confirm(): void {
   // hardcode-ok: datetime-local 在整分钟时省略秒，YYYY-MM-DDTHH:mm 为 16 个字符。
   const instant = actual ? actual + (actual.length === 16 ? ":00" : "") + "+08:00" : "";
   missingTime.value = props.action === "execute" && !Number.isFinite(Date.parse(instant));
-  missingReason.value = props.action !== "submit" && !reason.value.trim();
+  missingReason.value = reasonRequired.value && !reason.value.trim();
   if (missingTime.value || missingReason.value) return;
   emit("apply", reason.value.trim(), instant);
 }
@@ -34,7 +39,7 @@ function confirm(): void {
     class="confirm-form"
     @submit.prevent="confirm"
   >
-    <strong>{{ action === 'execute' ? '确认执行报废' : '确认' + actionLabels[action] + '申请' }} {{ record.docNo }}？</strong>
+    <strong>{{ '确认' + actionLabel + (action === 'execute' ? '' : '申请') }} {{ record.docNo }}？</strong>
     <template v-if="record.changeType === 'SCRAP'">
       <p>
         报废设备：<span class="font-mono">{{ record.equipmentCode || record.equipmentId }}</span>
@@ -53,6 +58,20 @@ function confirm(): void {
         执行后设备将正式报废，不能再撤销此申请。如仍有安装记录，将结束本次安装并释放位号。
       </p>
     </template>
+    <template v-if="installation">
+      <p>设备：<span class="font-mono">{{ record.equipmentCode }}</span> {{ record.equipmentName }}</p>
+      <p v-if="installation.from">
+        原位号标识：<span class="font-mono">{{ installation.from }}</span>
+      </p>
+      <p v-if="installation.to">
+        目标位号标识：<span class="font-mono">{{ installation.to }}</span>；属地按目标位号确定。
+      </p>
+      <p v-else-if="installation.toOwner">
+        目标保管单位标识：<span class="font-mono">{{ installation.toOwner }}</span>
+      </p>
+      <p v-if="record.changeType === 'REMOVE'">只登记拆下入库，不安装到其他位号。</p>
+      <p>请确认该变动已经实际发生。此操作只登记记录，不控制现场设备。</p>
+    </template>
     <label v-if="action === 'execute'">
       <span>实际执行时间（北京时间） <span
         class="tool-error"
@@ -67,7 +86,8 @@ function confirm(): void {
         :disabled="busy"
         @input="missingTime = false"
       >
-      <small>不得早于本次申请提交或当前安装开始时间，也不得晚于服务器当前时间。</small>
+      <small v-if="installation">不得晚于服务器当前时间；有原安装的，须核对实际拆下时间。</small>
+      <small v-else>不得早于本次申请提交或当前安装开始时间，也不得晚于服务器当前时间。</small>
       <span
         v-if="missingTime || fields.executedAt"
         role="alert"
@@ -76,13 +96,14 @@ function confirm(): void {
     </label>
     <label v-if="action !== 'submit'">
       <span>{{ reasonLabel }} <span
+        v-if="reasonRequired"
         class="tool-error"
         aria-hidden="true"
       >*</span></span>
       <textarea
         v-model="reason"
         rows="3"
-        required
+        :required="reasonRequired"
         :disabled="busy"
         :aria-label="reasonLabel"
         @input="missingReason = false"
@@ -100,7 +121,7 @@ function confirm(): void {
         :class="{ danger: action !== 'submit' }"
         :disabled="busy"
       >
-        {{ busy ? '正在办理…' : '确认' + actionLabels[action] }}
+        {{ busy ? '正在办理…' : '确认' + actionLabel }}
       </button>
       <button
         type="button"

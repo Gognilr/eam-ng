@@ -70,9 +70,9 @@ export function cancelChange(id: string, version: number, reason: string) {
   }).then(unwrap);
 }
 
-export function executeScrap(id: string, version: number, executedAt: string, reason: string) {
+export function executeChange(id: string, version: number, executedAt: string, reason?: string) {
   return client.POST("/api/v1/asset/changes/{id}/actions/execute", {
-    params: { path: { id } }, body: { version, executedAt, reason },
+    params: { path: { id } }, body: { version, executedAt, ...(reason ? { reason } : {}) },
   }).then(unwrap);
 }
 
