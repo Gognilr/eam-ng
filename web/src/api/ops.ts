@@ -86,6 +86,8 @@ export const runOpsJob = (code: string) =>
 export const feedbackList = () => client.GET("/api/v1/ops/feedback").then(unwrap);
 export const submitFeedback = (body: components["schemas"]["FeedbackCommand"]) =>
   client.POST("/api/v1/ops/feedback", { body }).then(unwrap);
+export const feedbackDetail = (id: string, signal?: AbortSignal) =>
+  client.GET("/api/v1/ops/feedback/{id}", { signal, params: { path: { id } } }).then(unwrap);
 export const handleFeedback = (id: string, action: string, version: number, resolution: string) =>
   client
     .POST("/api/v1/ops/feedback/{id}/actions/{action}", {
