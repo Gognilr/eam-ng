@@ -438,8 +438,9 @@ public class FileStorageManagementService implements com.plant.eam.file.api.File
     private boolean volumeHasFiles(String code) {
         Boolean found =
                 jdbcTemplate.queryForObject(
-                        "select exists (select 1 from sys.file_blob where volume_code = ?) or exists (select 1 from sys.file_upload where volume_code = ?)",
+                        "select exists (select 1 from sys.file_blob where volume_code = ? or thumb_volume_code = ?) or exists (select 1 from sys.file_upload where volume_code = ?)",
                         Boolean.class,
+                        code,
                         code,
                         code);
         return Boolean.TRUE.equals(found);
