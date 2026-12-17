@@ -88,8 +88,13 @@ class AC_CFG_001_DictionaryNaturalKeysTest extends DemoScenarioSupport {
                                     .allSatisfy(i -> assertThat(i.parentCode()).isNull())
                                     .extracting(i -> i.code())
                                     .containsExactly(
-                                            "DESIGN", "MANUFACTURE", "INSTALL", "OPERATION",
-                                            "MAINTENANCE", "WEAR", "EXTERNAL");
+                                            "DESIGN",
+                                            "MANUFACTURE",
+                                            "INSTALL",
+                                            "OPERATION",
+                                            "MAINTENANCE",
+                                            "WEAR",
+                                            "EXTERNAL");
                         });
         assertThat(dictionaries)
                 .filteredOn(d -> "FAULT_MEASURE".equals(d.code()))
