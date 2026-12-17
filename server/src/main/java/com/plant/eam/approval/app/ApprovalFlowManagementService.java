@@ -449,7 +449,7 @@ public class ApprovalFlowManagementService implements ApprovalFlowApi, ConfigCon
         String query =
                 lock
                         ? "select id, flow_id, version_no, version, status, definition::text from wf.apv_flow_version where flow_id = ? and status = 'DRAFT' order by version_no desc limit 1 for update"
-                        : "select id, flow_id, version_no, status, definition::text from wf.apv_flow_version where flow_id = ? and status = 'DRAFT' order by version_no desc limit 1";
+                        : "select id, flow_id, version_no, version, status, definition::text from wf.apv_flow_version where flow_id = ? and status = 'DRAFT' order by version_no desc limit 1";
         return jdbcTemplate.query(query, (rs, rowNum) -> versionRow(rs), flowId).stream()
                 .findFirst();
     }

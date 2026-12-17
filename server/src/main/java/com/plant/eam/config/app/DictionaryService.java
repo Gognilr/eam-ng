@@ -9,7 +9,9 @@ import com.plant.eam.config.domain.ConfigErrors;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,6 +19,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
@@ -75,28 +79,70 @@ public class DictionaryService implements DictionaryApi {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public List<DictionaryTypeView> all() {
+        // 事务内读自己的快照，但绝不把未提交或较旧的事务快照放入共享缓存。
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            return loadDictionaries();
+        }
         List<DictionaryTypeView> current = cache;
         if (current != null) {
             return current;
         }
         synchronized (this) {
             if (cache == null) {
-                List<DictionaryTypeView> loaded =
-                        jdbcTemplate.query(
-                                "select code, name, module_code, hierarchical, items_editable from sys.cfg_dict_type order by code",
-                                (rs, rowNum) ->
-                                        new DictionaryTypeView(
-                                                rs.getString("code"),
-                                                rs.getString("name"),
-                                                rs.getString("module_code"),
-                                                rs.getBoolean("hierarchical"),
-                                                rs.getBoolean("items_editable"),
-                                                listItems(rs.getString("code"), true)));
-                cache = List.copyOf(loaded);
+                cache = loadDictionaries();
             }
             return cache;
+        }
+    }
+
+    private List<DictionaryTypeView> loadDictionaries() {
+        // 单条查询保证类型与字典项来自同一数据库快照，并保留无启用项的字典类型与原排序。
+        return jdbcTemplate.query(
+                """
+                select t.code as type_code, t.name as type_name, t.module_code, t.hierarchical,
+                       t.items_editable, i.code, i.name, i.parent_code, i.sort, i.color,
+                       i.extra::text, i.builtin, i.enabled, i.remark, i.sync_seq
+                from sys.cfg_dict_type t
+                left join sys.cfg_dict_item i on i.type_code = t.code and i.enabled = true
+                order by t.code, i.sort, i.code
+                """,
+                rs -> {
+                    Map<String, DictionarySnapshot> types = new LinkedHashMap<>();
+                    int row = 0;
+                    while (rs.next()) {
+                        String typeCode = rs.getString("type_code");
+                        DictionarySnapshot type = types.get(typeCode);
+                        if (type == null) {
+                            type =
+                                    new DictionarySnapshot(
+                                            typeCode,
+                                            rs.getString("type_name"),
+                                            rs.getString("module_code"),
+                                            rs.getBoolean("hierarchical"),
+                                            rs.getBoolean("items_editable"),
+                                            new ArrayList<>());
+                            types.put(typeCode, type);
+                        }
+                        if (rs.getString("code") != null) {
+                            type.items().add(dictionaryItemViewMapper.mapRow(rs, row));
+                        }
+                        row++;
+                    }
+                    return types.values().stream().map(DictionarySnapshot::view).toList();
+                });
+    }
+
+    private record DictionarySnapshot(
+            String code,
+            String name,
+            String moduleCode,
+            boolean hierarchical,
+            boolean itemsEditable,
+            List<DictionaryItemView> items) {
+        DictionaryTypeView view() {
+            return new DictionaryTypeView(
+                    code, name, moduleCode, hierarchical, itemsEditable, items);
         }
     }
 
@@ -177,7 +223,7 @@ public class DictionaryService implements DictionaryApi {
                 request.color(),
                 json(request.extra()),
                 request.remark());
-        refresh();
+        invalidateAfterCommit();
         auditWriter.write(
                 "config.dictionary.create",
                 "CFG_DICT_ITEM",
@@ -228,7 +274,7 @@ public class DictionaryService implements DictionaryApi {
         if (updated != 1) {
             throw new BizException(ConfigErrors.CONFIGURATION_CONFLICT, itemCode);
         }
-        refresh();
+        invalidateAfterCommit();
         auditWriter.write(
                 "config.dictionary.update",
                 "CFG_DICT_ITEM",
@@ -256,26 +302,13 @@ public class DictionaryService implements DictionaryApi {
         if (updated == 0) {
             throw new BizException(ConfigErrors.CONFIGURATION_CONFLICT, itemCode);
         }
-        refresh();
+        invalidateAfterCommit();
         auditWriter.write(
                 "config.dictionary.disable",
                 "CFG_DICT_ITEM",
                 null,
                 "已停用字典项",
                 Map.of("typeCode", typeCode, "itemCode", itemCode));
-    }
-
-    private List<DictionaryItemView> listItems(String typeCode, boolean enabledOnly) {
-        if (enabledOnly) {
-            return jdbcTemplate.query(
-                    "select code, name, parent_code, sort, color, extra::text, builtin, enabled, remark, sync_seq from sys.cfg_dict_item where type_code = ? and enabled = true order by sort, code",
-                    dictionaryItemViewMapper,
-                    typeCode);
-        }
-        return jdbcTemplate.query(
-                "select code, name, parent_code, sort, color, extra::text, builtin, enabled, remark, sync_seq from sys.cfg_dict_item where type_code = ? order by sort, code",
-                dictionaryItemViewMapper,
-                typeCode);
     }
 
     private TypeInfo requireType(String typeCode) {
@@ -364,8 +397,19 @@ public class DictionaryService implements DictionaryApi {
         }
     }
 
-    private void refresh() {
-        cache = null;
+    private void invalidateAfterCommit() {
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status == STATUS_COMMITTED) {
+                            // 与冷加载使用同一把锁，避免旧快照在提交后的失效之后回填。
+                            synchronized (DictionaryService.this) {
+                                cache = null;
+                            }
+                        }
+                    }
+                });
     }
 
     private String json(Map<String, Object> value) {

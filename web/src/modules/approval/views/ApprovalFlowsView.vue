@@ -12,6 +12,7 @@ import {
   reassignTask,
   saveFlow,
   simulateFlow,
+  type ApprovalFlow,
   type ApprovalFlowDefinition,
 } from "@/api/approval";
 import { useAuthStore } from "@/app/stores/auth";
@@ -26,6 +27,8 @@ const factsText = ref("{}");
 const savePending = ref(false);
 const simulationPending = ref(false);
 const simulation = ref<Awaited<ReturnType<typeof simulateFlow>>>();
+const simulationError = ref("");
+let simulationGeneration = 0;
 
 const flowsQuery = useQuery({ queryKey: ["approval", "flows"], queryFn: listFlows });
 const flows = computed(() => flowsQuery.data.value ?? []);
@@ -59,6 +62,27 @@ watch(selectedFlow, (flow) => {
   definitionText.value = flow?.definition ? JSON.stringify(flow.definition, null, 2) : "";
   simulation.value = undefined;
 });
+
+const savedDefinitionText = computed(() => selectedFlow.value?.definition
+  ? JSON.stringify(selectedFlow.value.definition, null, 2) : "");
+const simulationDirty = computed(() => definitionText.value !== savedDefinitionText.value);
+const canSimulate = computed(() => {
+  const flow = selectedFlow.value;
+  return editable.value && flowQuery.isSuccess.value && !flowQuery.isFetching.value && !flowQuery.isPaused.value
+    && !!flow?.versionId && Number.isSafeInteger(flow.version) && !!flow.definition?.docType
+    && flow.definition.flowCode === selectedFlowCode.value && !simulationDirty.value && !savePending.value
+    && isUuid(applicantUserId.value) === true;
+});
+watch([selectedFlowCode, selectedFlow, definitionText, applicantUserId, factsText, () => auth.user], () => {
+  simulationGeneration++;
+  simulation.value = undefined;
+  simulationError.value = "";
+}, { deep: true, flush: "sync" });
+
+function sameSimulationVersion(a: ApprovalFlow, b: ApprovalFlow): boolean {
+  return a.versionId === b.versionId && a.version === b.version && a.status === b.status
+    && a.definition?.flowCode === b.definition?.flowCode;
+}
 
 const previewNodes = computed(() => {
   try {
@@ -130,25 +154,38 @@ async function publishDraft(): Promise<void> {
 }
 
 async function runSimulation(): Promise<void> {
-  if (!editable.value || !selectedFlow.value || simulationPending.value) return;
+  const flow = selectedFlow.value;
+  const docType = flow?.definition?.docType;
+  if (!canSimulate.value || !flow || !docType || simulationPending.value) return;
+  const code = selectedFlowCode.value;
+  const input = { docType, applicantUserId: applicantUserId.value, factsText: factsText.value };
+  const generation = simulationGeneration;
+  const current = () => generation === simulationGeneration && editable.value;
+  const changed = "服务器已保存版本发生变化，请重新读取流程后再试算。";
   simulationPending.value = true;
   simulation.value = undefined;
+  simulationError.value = "";
   try {
-    const definition = parseDefinition();
-    const facts: unknown = JSON.parse(factsText.value);
+    const facts: unknown = JSON.parse(input.factsText);
     if (!facts || typeof facts !== "object" || Array.isArray(facts)) {
       throw new Error("试算事实必须是 JSON 对象。");
     }
-    if (!definition.docType) {
-      throw new Error("流程定义缺少单据类型。");
-    }
-    simulation.value = await simulateFlow(selectedFlowCode.value, {
-      docType: definition.docType,
-      applicantUserId: applicantUserId.value,
+    // 现有接口只接受事实、始终试算服务器当前草稿/发布版；前后核对版本，不声称可锁定版本。
+    const before = await getFlow(code);
+    if (!current()) return;
+    if (!sameSimulationVersion(flow, before)) throw new Error(changed);
+    const result = await simulateFlow(code, {
+      docType: input.docType,
+      applicantUserId: input.applicantUserId,
       facts: facts as Record<string, unknown>,
     });
+    if (!current()) return;
+    const after = await getFlow(code);
+    if (!current()) return;
+    if (!sameSimulationVersion(flow, after) || result.flowCode !== code) throw new Error(changed);
+    simulation.value = result;
   } catch (error) {
-    ElMessage.error(errorMessage(error));
+    if (current()) simulationError.value = errorMessage(error);
   } finally {
     simulationPending.value = false;
   }
@@ -349,7 +386,7 @@ function formatDate(value: string | undefined): string {
                   流程试算
                 </p>
                 <p class="page-note">
-                  输入当前单据类型登记的事实；服务端校验条件并解析审批人。
+                  只试算服务器已保存的流程定义。输入当前单据类型登记的事实，未保存的编辑不参与。
                 </p>
               </div>
               <el-form
@@ -372,13 +409,39 @@ function formatDate(value: string | undefined): string {
                 </el-form-item>
                 <el-button
                   type="primary"
-                  :disabled="!editable || !applicantUserId"
+                  :disabled="!canSimulate"
                   :loading="simulationPending"
                   @click="runSimulation"
                 >
                   试算
                 </el-button>
               </el-form>
+              <p
+                v-if="simulationDirty"
+                role="status"
+              >
+                流程定义尚未保存。请先保存，再试算。
+              </p>
+              <el-alert
+                v-if="simulationError"
+                :title="simulationError"
+                type="error"
+                :closable="false"
+              >
+                <el-button
+                  link
+                  :disabled="simulationDirty || flowQuery.isFetching.value"
+                  @click="flowQuery.refetch()"
+                >
+                  重新读取流程
+                </el-button>
+              </el-alert>
+              <p
+                v-if="simulation"
+                role="status"
+              >
+                按已保存版本 V{{ selectedFlow.versionNo }} 试算。
+              </p>
               <el-table
                 v-if="simulation"
                 :data="simulation.nodes"
