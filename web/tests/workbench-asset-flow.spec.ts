@@ -399,6 +399,62 @@ describe("工作台真实入口与设备查询契约", () => {
     expect(requests.filter(r => r.method === "POST")).toHaveLength(0);
   });
 
+  it.each([
+    ["SEAL", undefined, "封存", "封存"],
+    ["UNSEAL", "IDLE", "启封", "停用"],
+  ] as const)("Q-581：%s 只执行当前批准单，并保留独立的目标和必填原因", async (kind, target, label, state) => {
+    useAuthStore(pinia).setUser({ ...user, permissions: [...user.permissions!, "asset:change:execute"] });
+    actions = ["execute"];
+    snapshot = { ...snapshot, status: "PENDING_APPROVAL", changeType: kind,
+      equipmentId: equipment, equipmentCode: "EQ-X", statusAfter: target };
+    await router.push(changes + "/" + change);
+    const detail = render(ChangeDetailView);
+    await vi.waitFor(() => expect(detail.text()).toContain("审批中"));
+    expect(detail.find('[data-action="execute"]').exists()).toBe(false);
+    snapshot = { ...snapshot, status: "APPROVED", statusAfter: kind === "UNSEAL" ? "SCRAPPED" : undefined };
+    await cache.invalidateQueries({ queryKey: ["asset", "change", change] });
+    if (kind === "UNSEAL") {
+      await vi.waitFor(() => expect(detail.text()).toContain("当前申请没有有效的启封目标"));
+      expect(detail.find('[data-action="execute"]').exists()).toBe(false);
+      snapshot = { ...snapshot, statusAfter: target };
+      await cache.invalidateQueries({ queryKey: ["asset", "change", change] });
+    }
+    await vi.waitFor(() => expect(detail.get('[data-action="execute"]').text()).toBe("执行" + label));
+    await detail.get('[data-action="execute"]').trigger("click");
+    expect(detail.get("form").text()).toContain("使用状态将设置为：" + state);
+    expect(detail.get("form").text()).not.toContain("选择位号");
+    await detail.get('input[type="datetime-local"]').setValue("2026-12-01T09:02:31");
+    await detail.get("form").trigger("submit");
+    expect(requests.filter(r => r.method === "POST")).toHaveLength(0);
+    await detail.get("textarea").setValue("受控" + label + "执行");
+    await detail.get("form").trigger("submit");
+    await vi.waitFor(() => expect(detail.text()).toContain("已执行" + label));
+    const posts = requests.filter(r => r.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(await posts[0]!.json()).toEqual({
+      version: 7, executedAt: "2026-12-01T09:02:31+08:00", reason: "受控" + label + "执行",
+    });
+  });
+
+  it("Q-581：受控接口拒绝未来执行时间后，不显示已办理、不自动重发", async () => {
+    useAuthStore(pinia).setUser({ ...user, permissions: [...user.permissions!, "asset:change:execute"] });
+    actions = ["execute"];
+    snapshot = { ...snapshot, status: "APPROVED", changeType: "SEAL",
+      equipmentId: equipment, equipmentCode: "EQ-X" };
+    failure = { code: "ASSET-029", detail: "服务器拒绝未来的执行时间" };
+    await router.push(changes + "/" + change);
+    const detail = render(ChangeDetailView);
+    await vi.waitFor(() => expect(detail.get('[data-action="execute"]').text()).toBe("执行封存"));
+    await detail.get('[data-action="execute"]').trigger("click");
+    await detail.get('input[type="datetime-local"]').setValue("2099-01-01T09:10");
+    await detail.get("textarea").setValue("时间边界样本");
+    await detail.get("form").trigger("submit");
+    await vi.waitFor(() => expect(detail.text()).toContain("服务器拒绝未来的执行时间"));
+    expect(detail.text()).not.toContain("已执行封存");
+    expect(detail.find('[data-action="execute"]').exists()).toBe(false);
+    expect(requests.filter(r => r.method === "POST")).toHaveLength(1);
+  });
+
   it("AC-ASSET-007：其他变动不复用报废执行，确认途中版本变化收回旧入口，业务冲突不谎报版本冲突", async () => {
     actions = ["execute"];
     snapshot = { ...snapshot, status: "APPROVED", changeType: "INSTALL", equipmentId: equipment, equipmentCode: "EQ-X" };
