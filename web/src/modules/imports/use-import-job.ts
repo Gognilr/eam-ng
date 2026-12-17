@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/vue-query";
 import { confirmImport, createImport, importJob, type ImportJob } from "@/api/imports";
 import { downloadFile, uploadFile } from "@/api/client";
 import { ApiError, errorMessage } from "@/api/problem";
+import { useAuthStore } from "@/app/stores/auth";
+import { requireImportWorkbook } from "./workbook-download";
 
 export const equipmentDefinition = "T07_EQUIPMENT";
 
@@ -17,15 +19,19 @@ type Action = "template" | "validate" | "confirm" | "refresh" | "errors" | "resu
 
 export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: string) => void) {
   const cache = useQueryClient();
+  const auth = useAuthStore();
   const job = shallowRef<ImportJob>();
   const readbackId = ref("");
   const active = ref<Action>();
   const error = ref("");
   const fields = ref<Record<string, string[]>>({});
   let generation = 0;
+  let downloadController: AbortController | undefined;
 
   function reset(): void {
     generation++;
+    downloadController?.abort();
+    downloadController = undefined;
     job.value = undefined;
     readbackId.value = "";
     error.value = "";
@@ -68,13 +74,31 @@ export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: strin
     }
   }
 
+  function workbookDownload(action: "template" | "errors" | "result", url: string, name: string) {
+    const recipient = auth.user;
+    if (!recipient?.id) return;
+    return perform(action, async (current) => {
+      const controller = new AbortController();
+      downloadController = controller;
+      try {
+        await downloadFile(url, name, {
+          signal: controller.signal,
+          stillCurrent: () => current() && auth.user === recipient,
+          validate: requireImportWorkbook,
+        });
+      } finally {
+        if (downloadController === controller) downloadController = undefined;
+      }
+    });
+  }
+
   function template() {
     const { defCode, params } = input.value;
     const query = new URLSearchParams(params);
-    return perform("template", () => downloadFile(
+    return workbookDownload("template",
       "/api/v1/imports/defs/" + encodeURIComponent(defCode) + "/template?" + query,
       defCode + "-template.xlsx",
-    ));
+    );
   }
 
   function receive(response: ImportJob, expectedId?: string): void {
@@ -135,17 +159,17 @@ export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: strin
   function errors() {
     const id = job.value?.id;
     if (id && job.value?.errorFileId) {
-      return perform("errors", () => downloadFile(
+      return workbookDownload("errors",
         "/api/v1/imports/jobs/" + encodeURIComponent(id) + "/errors", "import-errors.xlsx",
-      ));
+      );
     }
   }
   function result() {
     const file = job.value?.resultFileId;
     if (file) {
-      return perform("result", () => downloadFile(
+      return workbookDownload("result",
         "/api/v1/file/files/" + encodeURIComponent(file) + "/content", "import-result.xlsx",
-      ));
+      );
     }
   }
 
