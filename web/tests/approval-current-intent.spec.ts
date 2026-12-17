@@ -36,7 +36,7 @@ it("审批意见和二次身份确认不得提交到已换页、切换账号或�
     const endpoint = new URL(req.url).pathname;
     if (endpoint === "/api/v1/approval/todo") {
       return Response.json({ items: [
-        { id: first, docTitle: "第一张真实页面夹具", version: 1, availableActions: ["APPROVE"] },
+        { id: first, docTitle: "第一张真实页面夹具", version: 1, availableActions: ["APPROVE", "REJECT"] },
         { id: second, docTitle: "第二张真实页面夹具", version: 2, availableActions: ["APPROVE"] },
       ], total: 2 });
     }
@@ -83,6 +83,24 @@ it("审批意见和二次身份确认不得提交到已换页、切换账号或�
     await vi.waitFor(() => expect(posts).toHaveBeenCalledTimes(2));
     expect(posts.mock.calls[1]).toEqual([
       "/api/v1/approval/tasks/" + first + "/actions/approve", { version: 1, opinion: "当前账号重新明确同意" },
+    ]);
+    const reject = () => view.findAll(".selected-todo button").find((button) => button.text() === "驳回");
+    const rejection = defer();
+    dialogs.prompt.mockReturnValueOnce(rejection.answer);
+    await vi.waitFor(() => expect(reject()).toBeDefined());
+    await reject()!.trigger("click");
+    await router.push(chosen(second));
+    await router.push(chosen(first));
+    rejection.release({ value: "已离开原单，不应驳回" });
+    await flushPromises();
+    expect(posts).toHaveBeenCalledTimes(2);
+
+    dialogs.prompt.mockResolvedValueOnce({ value: "本次明确驳回" });
+    await vi.waitFor(() => expect(reject()?.attributes("disabled")).toBeUndefined());
+    await reject()!.trigger("click");
+    await vi.waitFor(() => expect(posts).toHaveBeenCalledTimes(3));
+    expect(posts.mock.calls[2]).toEqual([
+      "/api/v1/approval/tasks/" + first + "/actions/reject", { version: 1, opinion: "本次明确驳回" },
     ]);
   } finally {
     view.unmount();

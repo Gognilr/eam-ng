@@ -58,26 +58,26 @@ async function handleTaskAction(task: ApprovalTask, action: TaskAction): Promise
   if (acting.value || !availableTaskActions(task).includes(action) || !task.id || task.version === undefined) return;
   acting.value = true;
   try {
+    const actor = auth.user?.id;
+    const generation = approvalContext;
+    const id = task.id;
+    const version = task.version;
+    const stillDeciding = () => {
+      // 对话框可在路由切换后仍返回。回到同一路由也不复用上一次按钮意图。
+      const current = actor && actor === auth.user?.id && generation === approvalContext
+        && props.active && ready.value && tasks.value.some((row) => row.id === id
+          && row.version === version && availableTaskActions(row).includes(action));
+      if (!current) ElMessage.error("审批页面或待办已变化，未提交本次操作。");
+      return current;
+    };
     if (action === "APPROVE") {
-      const actor = auth.user?.id;
-      const generation = approvalContext;
-      const id = task.id;
-      const version = task.version;
-      const stillApproving = () => {
-        // 对话框可在路由切换后仍返回。回到同一路由也不复用上一次按钮意图。
-        const current = actor && actor === auth.user?.id && generation === approvalContext
-          && props.active && ready.value && tasks.value.some((row) => row.id === id
-            && row.version === version && availableTaskActions(row).includes("APPROVE"));
-        if (!current) ElMessage.error("审批页面或待办已变化，未提交本次操作。");
-        return current;
-      };
       const opinion = await promptOpinion("审批通过");
-      if (!stillApproving()) return;
+      if (!stillDeciding()) return;
       try {
         await approveTask(id, { version, opinion });
       } catch (error) {
         if (!(error instanceof ApiError) || error.problem?.code !== "APV-011") throw error;
-        if (!stillApproving()) return;
+        if (!stillDeciding()) return;
         const { value: credential } = await ElMessageBox.prompt(
           "此审批节点要求再次验证当前账号口令。凭据不会写入审批意见。",
           "身份确认",
@@ -88,13 +88,14 @@ async function handleTaskAction(task: ApprovalTask, action: TaskAction): Promise
             cancelButtonText: "取消",
           },
         );
-        if (!stillApproving()) return;
+        if (!stillDeciding()) return;
         await approveTask(id, { version, opinion, credential });
       }
       ElMessage.success("审批已完成。");
     } else if (action === "REJECT") {
       const opinion = await promptOpinion("驳回审批");
-      await rejectTask(task.id, { version: task.version, opinion });
+      if (!stillDeciding()) return;
+      await rejectTask(id, { version, opinion });
       ElMessage.success("审批已驳回。");
     } else if (action === "RETURN") {
       const previousTargets = task.instanceId
