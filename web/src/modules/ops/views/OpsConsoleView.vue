@@ -15,13 +15,13 @@ import {
   runOpsJob,
   feedbackList,
   submitFeedback,
-  handleFeedback,
 } from "@/api/ops";
 import { uploadFile, downloadFile } from "@/api/client";
 import { recentActions } from "@/api/recent-actions";
 import type { components } from "@/api/generated/schema";
 import { errorMessage } from "@/api/problem";
 import { formatDateTime } from "@/utils/date-time";
+import FeedbackHandlerDialog from "../components/FeedbackHandlerDialog.vue";
 const auth = useAuthStore();
 const route = useRoute();
 const cache = useQueryClient();
@@ -385,8 +385,10 @@ const queryError = computed(
       usage: usage.error.value,
     })[tab.value as "health"],
 );
-const chosen = ref<components["schemas"]["FeedbackView"]>();
-const resolution = ref("");
+const selectedFeedbackId = ref<string>();
+watch([() => auth.user?.id, tab, () => allowed("ops:feedback:handle")], () => {
+  selectedFeedbackId.value = undefined;
+}, { flush: "sync" });
 async function execute(action: () => Promise<void>): Promise<void> {
   error.value = "";
   busy.value = true;
@@ -434,21 +436,8 @@ function run(code?: string): void {
       await cache.invalidateQueries({ queryKey: ["ops", "jobs"] });
     });
 }
-function handle(action?: string): void {
-  if (action && chosen.value?.id)
-    void execute(async () => {
-      chosen.value = await handleFeedback(
-        chosen.value!.id!,
-        action,
-        chosen.value!.version ?? 0,
-        resolution.value,
-      );
-      refresh();
-    });
-}
 function inspect(value: components["schemas"]["FeedbackView"]): void {
-  chosen.value = value;
-  resolution.value = value.resolution ?? "";
+  if (value.id && allowed("ops:feedback:handle")) selectedFeedbackId.value = value.id;
 }
 function selectPeriod(): void {
   if (period.value?.[0] && period.value?.[1])
@@ -1288,56 +1277,18 @@ function downloadScreenshot(id: string): void {
         </template>
       </el-tab-pane>
     </el-tabs>
-    <el-dialog
-      :model-value="Boolean(chosen)"
-      title="处理反馈"
-      width="min(680px, 94vw)"
-      @close="chosen = undefined"
-    >
-      <template v-if="chosen">
-        <p class="feedback-description">
-          {{ chosen.description }}
-        </p>
-        <p class="font-mono">
-          {{ chosen.channel }} · {{ chosen.route }}
-        </p>
-        <el-button
-          v-if="chosen.screenshotFileId"
-          @click="downloadScreenshot(chosen.screenshotFileId)"
-        >
-          下载截图
-        </el-button><el-input
-          v-model="resolution"
-          type="textarea"
-          :rows="4"
-          :maxlength="3000"
-          show-word-limit
-          aria-label="处理结论"
-        />
-        <div class="tool-toolbar">
-          <el-button
-            v-for="action in chosen.availableActions"
-            :key="action.code"
-            :loading="busy"
-            @click="handle(action.code)"
-          >
-            {{ action.label }}
-          </el-button>
-        </div>
-      </template>
-    </el-dialog>
+    <FeedbackHandlerDialog
+      v-if="selectedFeedbackId && allowed('ops:feedback:handle')"
+      :key="selectedFeedbackId"
+      :feedback-id="selectedFeedbackId"
+      @close="selectedFeedbackId = undefined"
+      @download="downloadScreenshot"
+    />
   </section>
 </template>
 <style scoped>
 h2 {
   font-size: 18px;
   margin: 24px 0 12px;
-}
-.feedback-description {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.el-textarea {
-  margin: 14px 0;
 }
 </style>
