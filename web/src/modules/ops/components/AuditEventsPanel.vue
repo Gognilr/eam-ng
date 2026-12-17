@@ -27,7 +27,7 @@ const result = computed(() => actor.value && online.value && query.isSuccess.val
   && !query.isFetching.value && query.data.value?.page === page.value ? query.data.value : undefined);
 const labels: Record<string, string> = {
   PERMISSION: "权限", CONFIG: "配置", BUSINESS: "业务", PII_VIEW: "敏感信息查看",
-  EXPORT: "导出", INTEGRATION: "集成", SYSTEM: "系统",
+  EXPORT: "导出", INTEGRATION: "集成", SYSTEM: "系统", SECURITY: "安全", OPERATION: "运维操作",
 };
 </script>
 
