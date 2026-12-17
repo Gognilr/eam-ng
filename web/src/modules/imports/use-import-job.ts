@@ -15,7 +15,7 @@ type ImportInput = {
 };
 type Action = "template" | "validate" | "confirm" | "refresh" | "errors" | "result";
 
-export function useImportJob(input: Ref<ImportInput>) {
+export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: string) => void) {
   const cache = useQueryClient();
   const job = shallowRef<ImportJob>();
   const readbackId = ref("");
@@ -113,6 +113,7 @@ export function useImportJob(input: Ref<ImportInput>) {
     if (!id || active.value) return;
     if (action === "confirm" && (version === undefined
       || !job.value?.availableActions?.some((item) => item.code === "confirm"))) return;
+    if (action === "confirm") onConfirmStart(id);
     readbackId.value = id;
     job.value = undefined;
     return perform(action, async (current) => {

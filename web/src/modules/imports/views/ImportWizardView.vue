@@ -6,9 +6,11 @@ import { errorMessage } from "@/api/problem";
 import { useAuthStore } from "@/app/stores/auth";
 import EquipmentImportOptions from "../components/EquipmentImportOptions.vue";
 import ImportReport from "../components/ImportReport.vue";
+import { forgetImportReceipt, importReceiptId, recentImportReceipt, rememberImportReceipt } from "../receipt-link";
 import { equipmentDefinition, useImportJob } from "../use-import-job";
 
 const auth = useAuthStore();
+const recentReceipt = ref(recentImportReceipt(auth.user));
 const definitions = useQuery({
   queryKey: ["imports", "defs"], queryFn: importDefinitions,
   refetchOnMount: "always", refetchOnReconnect: false,
@@ -60,7 +62,10 @@ const input = computed(() => {
 const {
   job, active, readbackId, error, fieldError,
   template, validate, update, errors, result, reset,
-} = useImportJob(input);
+} = useImportJob(input, (id) => {
+  rememberImportReceipt(auth.user, id);
+  recentReceipt.value = recentImportReceipt(auth.user);
+});
 const busy = computed(() => Boolean(active.value) || definitions.isFetching.value);
 const locked = computed(() => busy.value || Boolean(readbackId.value) || job.value?.status === "IMPORTING");
 
@@ -78,7 +83,13 @@ watch(code, () => {
   category.value = selected.value?.attachmentCategories?.[0] ?? "";
   clearFiles();
 }, { flush: "sync" });
-watch(() => auth.user, () => { code.value = ""; reset(); }, { deep: true, flush: "sync" });
+watch(() => auth.user, (user, previous) => {
+  forgetImportReceipt(previous);
+  forgetImportReceipt(user);
+  recentReceipt.value = undefined;
+  code.value = "";
+  reset();
+}, { deep: true, flush: "sync" });
 watch(selected, (current, previous) => {
   if (previous && current !== previous && current?.code === previous.code) code.value = "";
 });
@@ -110,6 +121,11 @@ function pickAttachments(event: Event): void {
         刷新定义
       </el-button>
     </header>
+    <p v-if="recentReceipt && recentReceipt !== job?.id && !readbackId">
+      <router-link :to="{ name: 'import-receipt', params: { id: recentReceipt } }">
+        查看上次确认的导入回执
+      </router-link>
+    </p>
     <p
       v-if="definitions.isPaused.value"
       role="alert"
@@ -299,6 +315,11 @@ function pickAttachments(event: Event): void {
           </el-button>
         </template>
       </div>
+      <p v-if="importReceiptId(readbackId || job?.id)">
+        <router-link :to="{ name: 'import-receipt', params: { id: readbackId || job?.id } }">
+          打开只读回执链接
+        </router-link>
+      </p>
       <ImportReport
         v-if="job"
         :job="job"

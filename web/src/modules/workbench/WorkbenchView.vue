@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useRouter } from "vue-router";
 import { listTodos } from "@/api/approval";
@@ -25,10 +25,33 @@ const cache = useQueryClient();
 const pageKey = ["workbench-ui", "message-page"];
 const messagePage = ref(cache.getQueryData<number>(pageKey) ?? 1);
 const messagePageSize = 10;
-const messages = useQuery({
-  queryKey: computed(() => ["notify", "messages", messagePage.value, messagePageSize] as const),
-  queryFn: ({ queryKey: [, , page, size] }) => listMessages(page, size),
+// 即使当前没有请求，断网也使本轮回执失效。恢复连接后新请求不能接受中断前的迟到响应。
+const connected = ref(navigator.onLine);
+const messageEpoch = ref(0);
+function disconnected(): void {
+  if (connected.value) messageEpoch.value++;
+  connected.value = false;
+}
+function reconnected(): void { connected.value = true; }
+onMounted(() => {
+  window.addEventListener("offline", disconnected);
+  window.addEventListener("online", reconnected);
+  if (!navigator.onLine) disconnected();
 });
+onBeforeUnmount(() => {
+  window.removeEventListener("offline", disconnected);
+  window.removeEventListener("online", reconnected);
+});
+const messages = useQuery({
+  queryKey: computed(() => ["notify", "messages", "workbench", messagePage.value, messagePageSize, messageEpoch.value] as const),
+  queryFn: ({ queryKey: [, , , page, size], signal }) => listMessages(page, size, signal),
+  enabled: connected,
+  staleTime: 0,
+  refetchOnMount: "always",
+  refetchOnReconnect: false,
+});
+const currentMessages = computed(() => connected.value && messages.isSuccess.value
+  && !messages.isPaused.value && !messages.isFetching.value ? messages.data.value : undefined);
 function changeMessagePage(page: number): void {
   messagePage.value = page;
   cache.setQueryData(pageKey, page);
@@ -174,20 +197,28 @@ function openTodo(route: string | null): void {
         heading-level="h2"
         :page="messagePage"
         :page-size="messagePageSize"
-        :total="messages.data.value?.total ?? 0"
+        :total="currentMessages?.total ?? 0"
         @page-change="changeMessagePage"
       >
         <template #toolbar>
           <el-button
             text
             :loading="messages.isFetching.value"
+            :disabled="!connected"
             @click="messages.refetch()"
           >
             刷新
           </el-button>
         </template>
+        <p
+          v-if="!connected || messages.isPaused.value"
+          class="loading-state"
+          role="status"
+        >
+          网络已断开，尚未核对当前站内消息。
+        </p>
         <el-alert
-          v-if="messages.error.value"
+          v-else-if="messages.error.value"
           type="error"
           :closable="false"
           :title="errorMessage(messages.error.value)"
@@ -203,12 +234,12 @@ function openTodo(route: string | null): void {
           </template>
         </el-alert>
         <ul
-          v-else-if="messages.data.value?.items?.length"
+          v-else-if="currentMessages?.items?.length"
           class="message-list"
           aria-label="当前用户站内消息"
         >
           <li
-            v-for="message in messages.data.value.items"
+            v-for="message in currentMessages.items"
             :key="message.id"
             class="message-row"
           >
@@ -227,17 +258,17 @@ function openTodo(route: string | null): void {
           </li>
         </ul>
         <div
-          v-else-if="!messages.isPending.value"
+          v-else-if="currentMessages"
           class="empty-state"
         >
           当前没有站内消息
         </div>
         <div
-          v-if="messages.isPending.value"
+          v-else
           class="loading-state"
           role="status"
         >
-          {{ messages.isPaused.value ? "网络已断开，站内消息尚未读取。" : "正在读取站内消息…" }}
+          正在读取站内消息…
         </div>
       </PageList>
     </div>
