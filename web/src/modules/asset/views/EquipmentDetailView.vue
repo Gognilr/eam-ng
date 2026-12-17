@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, shallowRef } from "vue";
 import { useRoute } from "vue-router";
-import { useQuery } from "@tanstack/vue-query";
+import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { getEquipment } from "@/api/asset";
+import type { components } from "@/api/generated/schema";
+import EquipmentBasicsEdit from "../components/EquipmentBasicsEdit.vue";
 import { getEquipmentInstallations } from "@/api/equipment-history";
 import { useAuthStore } from "@/app/stores/auth";
 import { formatDateTime } from "@/utils/date-time";
@@ -18,6 +20,7 @@ import { assetLists, currentTag, useAssetAccess } from "../presentation";
 
 const route = useRoute();
 const auth = useAuthStore();
+const cache = useQueryClient();
 const id = computed(() => assetUuid(route.params.id) ?? "");
 const allowed = useAssetAccess("equipment");
 const allowLocation = computed(() => allowed.value && auth.can("asset:location:view"));
@@ -53,6 +56,25 @@ const selected = computed(() => {
     && row && row.id === installationId.value && belongsTo(row, id.value)) return row;
   return undefined;
 });
+const lastBasics = shallowRef<{ id: string; actor: string; version: number }>();
+const shownSavedVersion = computed(() => {
+  const saved = lastBasics.value;
+  const current = record.value;
+  return !installationId.value && saved && current && saved.actor === assetUuid(auth.user?.id)
+    && saved.id === current.id && saved.version === current.version
+    ? saved.version : undefined;
+});
+function showVerifiedBasics(archive: components["schemas"]["EquipmentArchiveRef"]) {
+  const before = record.value;
+  const operator = assetUuid(auth.user?.id);
+  if (!before?.id || !operator || installationId.value || before.id !== archive.id || archive.version == null
+    || before.version == null || archive.version <= before.version) return;
+  // 编辑组件已经通过同一实物 GET 核对保存回执，不再触发第二次读回。
+  lastBasics.value = { id: before.id, actor: operator, version: archive.version };
+  cache.setQueryData(["asset", "equipment", before.id], archive);
+  void cache.invalidateQueries({ queryKey: ["asset", "list", "equipment"], refetchType: "none" });
+  void cache.invalidateQueries({ queryKey: ["search"], refetchType: "none" });
+}
 function retry() {
   if (locate.value && installation.error.value) void installation.refetch();
   else void detail.refetch();
@@ -140,8 +162,20 @@ function retry() {
                 :usage="record.useStatus"
                 :technical="record.techStatus"
               />
+              <EquipmentBasicsEdit
+                v-if="!installationId && record.useStatus !== 'SCRAPPED'"
+                :key="record.id + ':basics-edit'"
+                :equipment="record"
+                @verified="showVerifiedBasics"
+              />
             </div>
           </header>
+          <p
+            v-if="shownSavedVersion !== undefined"
+            role="status"
+          >
+            已保存并核对档案版本 {{ shownSavedVersion }}。
+          </p>
           <dl>
             <div>
               <dt>设备编码</dt><dd>{{ record.equipCode || '未提供' }}</dd>
