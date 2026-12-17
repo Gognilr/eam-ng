@@ -168,6 +168,9 @@ public class EquipmentBusinessStatusService {
                 source.docNo(),
                 source.actorId(),
                 source.operatorName());
+        if (use && "EQUIP_CHANGE".equals(request.docType())) {
+            recordSealOperation(request, source, at);
+        }
         var frozen = snapshot(id);
         Runnable verify =
                 () -> {
@@ -215,6 +218,60 @@ public class EquipmentBusinessStatusService {
         verify.run();
         return result;
     }
+
+    private void recordSealOperation(Request request, Authorization source, OffsetDateTime now) {
+        // B01 §3.4：使用来源校验已冻结的真实封存/启封动作，不从前端或状态名猜测变动类型。
+        var operations =
+                jdbc.query(
+                        """
+                        select source_snapshot->>'change_type' as change_type, executed_at
+                        from asset.equipment_change_action
+                        where id=? and change_id=? and equipment_id=? and action_code='EXECUTE'
+                            and source_snapshot->>'change_type' in ('SEAL', 'UNSEAL')
+                        """,
+                        (rs, n) ->
+                                new SealOperation(
+                                        rs.getString("change_type"),
+                                        rs.getObject("executed_at", OffsetDateTime.class)),
+                        request.actionInstanceId(),
+                        request.docId(),
+                        request.equipmentId());
+        if (operations.isEmpty()) return;
+        var operation = operations.getFirst();
+        var locations =
+                jdbc.query(
+                        """
+                        select location_id from asset.install_hist
+                        where equipment_id=? and installed_at<=? and (removed_at is null or removed_at>?)
+                        limit 2 for share
+                        """,
+                        (rs, n) -> rs.getObject("location_id", UUID.class),
+                        request.equipmentId(),
+                        operation.executedAt(),
+                        operation.executedAt());
+        // 历史位置不确定时保持空，不以当前位号代替，也不改变原状态流转资格。
+        jdbc.update(
+                """
+                insert into asset.equipment_event(id,created_at,created_by,equipment_id,location_id,event_type,occurred_at,
+                    title,source_doc_type,source_doc_id,source_doc_no,operator_id,operator_name)
+                values(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                """,
+                ids.newId(),
+                now,
+                source.actorId(),
+                request.equipmentId(),
+                locations.size() == 1 ? locations.getFirst() : null,
+                operation.type(),
+                operation.executedAt(),
+                "SEAL".equals(operation.type()) ? "执行设备封存" : "执行设备启封",
+                request.docType(),
+                request.docId(),
+                source.docNo(),
+                source.actorId(),
+                source.operatorName());
+    }
+
+    private record SealOperation(String type, OffsetDateTime executedAt) {}
 
     private List<List<JsonNode>> snapshot(UUID id) {
         return List.of(

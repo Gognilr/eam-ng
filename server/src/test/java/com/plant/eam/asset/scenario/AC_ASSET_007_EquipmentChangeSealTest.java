@@ -150,6 +150,92 @@ class AC_ASSET_007_EquipmentChangeSealTest extends AuthzScenarioSupport {
     }
 
     @Test
+    @DisplayName("AC-ASSET-007 封存启封可在设备时间线按变动类型筛选，保留实际执行时刻和状态履历")
+    void exposesSealAndUnsealByPerformedChangeType() throws Exception {
+        users();
+        grant("asset:change:view");
+        grant("asset:change:execute");
+        grant("asset:equipment:view");
+        scopeRule("WRITE", "EQUIP_CHANGE", "D-A");
+        scopeRule("WRITE", "EQUIPMENT", "D-A");
+        session = login(users.authorUsername(), users.authorPassword());
+        for (String kind : List.of("SEAL", "UNSEAL")) {
+            UUID id = change("APPROVED");
+            UUID equipment = device(id);
+            if ("UNSEAL".equals(kind)) {
+                authzJdbc.update(
+                        "update asset.equipment_change set change_type='UNSEAL',status_before='SEALED',status_after='IDLE' where id=?",
+                        id);
+                authzJdbc.update(
+                        "update asset.equipment set use_status='SEALED' where id=?", equipment);
+            }
+            var execution = OffsetDateTime.parse("2026-10-21T10:30:12.123456+09:00");
+            UUID historical = null;
+            if ("SEAL".equals(kind)) {
+                historical = UUID.randomUUID();
+                authzJdbc.update(
+                        "insert into asset.location(id,path,depth,node_type,code,tag_no,name,effective_owner_org_id) values(?,?,1,'TAG',?,?,'已结束的测试位号',?)",
+                        historical,
+                        "/" + historical + "/",
+                        historical.toString().substring(0, 18),
+                        "P-" + codes.incrementAndGet(),
+                        users.authorOrgId());
+                authzJdbc.update(
+                        "insert into asset.install_hist(equipment_id,location_id,installed_at,removed_at) values(?,?,?,?)",
+                        equipment,
+                        historical,
+                        execution.minusHours(1),
+                        execution.plusHours(1));
+            }
+            action(
+                            id,
+                            "execute",
+                            objectMapper.writeValueAsString(
+                                    Map.of("version", 0, "executedAt", execution)))
+                    .andExpect(status().isOk());
+            var result =
+                    mockMvc.perform(
+                                    get("/api/v1/asset/equipments/{id}/timeline", equipment)
+                                            .session(session)
+                                            .param("eventType", kind))
+                            .andExpect(status().isOk())
+                            .andExpect(jsonPath("$.total").value(1))
+                            .andExpect(jsonPath("$.items[0].eventType").value(kind))
+                            .andExpect(jsonPath("$.items[0].sourceDocId").value(id.toString()))
+                            .andExpect(jsonPath("$.items[0].sourceDocType").value("EQUIP_CHANGE"))
+                            .andReturn();
+            var occurred =
+                    objectMapper
+                            .readTree(result.getResponse().getContentAsByteArray())
+                            .path("items")
+                            .get(0)
+                            .get("occurredAt")
+                            .asString();
+            assertThat(OffsetDateTime.parse(occurred).toInstant()).isEqualTo(execution.toInstant());
+            var actualLocation =
+                    objectMapper
+                            .readTree(result.getResponse().getContentAsByteArray())
+                            .path("items")
+                            .get(0)
+                            .path("locationId");
+            assertThat(actualLocation.asText(null))
+                    .isEqualTo(historical == null ? null : historical.toString());
+            assertThat(
+                            count(
+                                    "select count(*) from asset.equipment_event where equipment_id=? and event_type='USE_STATUS'",
+                                    equipment))
+                    .isEqualTo(1);
+            assertThat(count("select version from asset.equipment where id=?", equipment))
+                    .isEqualTo(1);
+            assertThat(
+                            count(
+                                    "select count(*) from sys.aud_log where doc_id=? and action='asset.equipment.business-use-status'",
+                                    equipment))
+                    .isEqualTo(1);
+        }
+    }
+
+    @Test
     @DisplayName("AC-ASSET-007 真实在线封存不需手工status权限，设备与申请、来源动作、幂等、履历和审计一起提交")
     void sealsEquipment() throws Exception {
         authorize(true);
