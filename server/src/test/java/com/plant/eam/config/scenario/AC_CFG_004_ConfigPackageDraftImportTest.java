@@ -311,6 +311,140 @@ class AC_CFG_004_ConfigPackageDraftImportTest extends DemoScenarioSupport {
                 .items();
     }
 
+    @Test
+    @DisplayName("AC-CFG-004 普通编码规则包预览拒绝空编码段，仍允许合法包省略可选启用字段")
+    void numberRulePreviewRejectsEmptySegmentsBeforeSelectableDiff() throws Exception {
+        DemoUsers users = createDemoUsers();
+        UUID roleId =
+                jdbcTemplate.queryForObject(
+                        "select apr.role_id from sys.auth_post_role apr join sys.org_person_post"
+                            + " assignment on assignment.post_id = apr.post_id where"
+                            + " assignment.person_id = (select person_id from sys.iam_user where id"
+                            + " = ?) limit 1",
+                        UUID.class,
+                        users.authorUserId());
+        jdbcTemplate.update(
+                "insert into sys.auth_role_permission (role_id, permission_code) values (?, ?) on"
+                    + " conflict do nothing",
+                roleId,
+                "sys:package:import");
+        MockHttpSession session = login(users.authorUsername(), users.authorPassword());
+        String code = "ZZ_IMPORT_PREVIEW_RULE";
+        Integer previewsBefore =
+                jdbcTemplate.queryForObject(
+                        "select count(*) from sys.cfg_package_log where created_by=? and"
+                            + " direction='IMPORT'",
+                        Integer.class,
+                        users.authorUserId());
+
+        UUID invalid =
+                uploadNumberRule(
+                        session,
+                        """
+                        [{"code":"%s","name":"导入夹具","content":{"segments":[]}}]
+                        """
+                                .formatted(code));
+        MvcResult failed =
+                mockMvc.perform(
+                                post("/api/v1/config/packages/preview")
+                                        .session(session)
+                                        .with(csrf())
+                                        .contentType("application/json")
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        Map.of("fileId", invalid))))
+                        .andExpect(status().isUnprocessableEntity())
+                        .andReturn();
+        assertThat(failed.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .contains("CFG-007", "编码规则缺少编码段")
+                .doesNotContain("\"diff\"");
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select count(*) from sys.cfg_package_log where created_by=? and"
+                                    + " direction='IMPORT'",
+                                Integer.class,
+                                users.authorUserId()))
+                .isEqualTo(previewsBefore);
+
+        UUID valid =
+                uploadNumberRule(
+                        session,
+                        """
+                        [{"code":"%s","name":"导入夹具","content":{"segments":[{"type":"SEQ","width":4,"reset":"NONE"}]}}]
+                        """
+                                .formatted(code));
+        MvcResult result =
+                mockMvc.perform(
+                                post("/api/v1/config/packages/preview")
+                                        .session(session)
+                                        .with(csrf())
+                                        .contentType("application/json")
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        Map.of("fileId", valid))))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
+        assertThat(body.path("diff").size()).isOne();
+        assertThat(body.path("diff").path(0).path("changeType").asString()).isEqualTo("NEW");
+        assertThat(body.path("diff").path(0).path("code").asString()).isEqualTo(code);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select count(*) from sys.cfg_number_rule where code=?",
+                                Integer.class,
+                                code))
+                .isZero();
+
+        mockMvc.perform(
+                        post(
+                                        "/api/v1/config/packages/{id}/actions/apply",
+                                        body.path("id").asString())
+                                .session(session)
+                                .with(csrf())
+                                .contentType("application/json")
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "selectedItems",
+                                                        Map.of("number-rule", List.of(code))))))
+                .andExpect(status().isNoContent());
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select enabled from sys.cfg_number_rule where code=?",
+                                Boolean.class,
+                                code))
+                .isTrue();
+    }
+
+    private UUID uploadNumberRule(MockHttpSession session, String json) throws Exception {
+        MvcResult upload =
+                mockMvc.perform(
+                                multipart("/api/v1/file/files")
+                                        .file(
+                                                new MockMultipartFile(
+                                                        "file",
+                                                        "number-rule-test.zip",
+                                                        "application/zip",
+                                                        packageBytes(
+                                                                "number-rule",
+                                                                "number-rule/number-rules.json",
+                                                                1,
+                                                                json.getBytes(
+                                                                        java.nio.charset
+                                                                                .StandardCharsets
+                                                                                .UTF_8))))
+                                        .param("category", "PACKAGE")
+                                        .session(session)
+                                        .with(csrf()))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        return UUID.fromString(
+                objectMapper
+                        .readTree(upload.getResponse().getContentAsString())
+                        .path("id")
+                        .asString());
+    }
+
     private static byte[] packageBytes(String ruleCode) throws Exception {
         String sectionPath = "rule/rules.json";
         byte[] section =
