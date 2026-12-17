@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import type { components } from "@/api/generated/schema";
 import {
@@ -22,10 +22,22 @@ const version = ref<PrintVersion>();
 const error = ref("");
 const busy = ref(false);
 const preview = ref("");
+const previewLoading = ref(false);
+let previewRequest: AbortController | undefined;
 const creating = ref(false);
 const form = ref({ code: "", name: "", docType: "", paper: "A4", orientation: "PORTRAIT" });
 const versions = computed(() => template.value?.versions ?? []);
+function clearPreview(): void {
+  previewRequest?.abort();
+  previewRequest = undefined;
+  previewLoading.value = false;
+  preview.value = "";
+}
+watch(version, clearPreview, { flush: "sync" });
+onBeforeUnmount(clearPreview);
 async function execute(action: () => Promise<void>): Promise<void> {
+  if (busy.value) return;
+  clearPreview();
   busy.value = true;
   error.value = "";
   try {
@@ -39,7 +51,6 @@ async function execute(action: () => Promise<void>): Promise<void> {
 async function select(id: string, versionId?: string): Promise<void> {
   template.value = await printTemplate(id);
   version.value = versions.value.find((v) => v.id === versionId) ?? versions.value[0];
-  preview.value = "";
 }
 function open(id?: string): void {
   if (id) void execute(() => select(id));
@@ -62,7 +73,10 @@ function draft(): void {
 }
 function save(body: components["schemas"]["PrintVersionSaveRequest"]): void {
   void execute(async () => {
-    if (version.value?.id) version.value = await savePrintVersion(version.value.id, body);
+    if (!version.value?.id || !template.value) return;
+    const updated = await savePrintVersion(version.value.id, body);
+    template.value = { ...template.value, versions: versions.value.map((v) => v.id === updated.id ? updated : v) };
+    version.value = updated;
   });
 }
 function publish(): void {
@@ -74,13 +88,36 @@ function publish(): void {
     }
   });
 }
-function showPreview(): void {
-  void execute(async () => {
-    if (version.value?.id) {
-      const value = await previewPrintVersion(version.value.id);
-      preview.value = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><style>${version.value.css ?? ""}</style></head><body>${value.html ?? ""}</body></html>`;
+async function showPreview(): Promise<void> {
+  const selected = version.value;
+  const templateId = template.value?.id;
+  if (busy.value || !selected?.id || !templateId) return;
+  clearPreview();
+  const request = new AbortController();
+  previewRequest = request;
+  previewLoading.value = true;
+  error.value = "";
+  try {
+    const value = await previewPrintVersion(selected.id, request.signal);
+    if (request.signal.aborted) return;
+    // 已发布版不可变。草稿 HTML 接口只返回票面，需复核保存修订，不能把另一会话的新 HTML 与旧 CSS 拼在一起。
+    if (selected.status !== "PUBLISHED") {
+      const current = await printTemplate(templateId, request.signal);
+      const saved = current.versions?.find((v) => v.id === selected.id);
+      if (request.signal.aborted) return;
+      if (selected.version === undefined || saved?.version !== selected.version) {
+        throw new Error("预览期间版本已更新，请重新打开模板再预览。");
+      }
     }
-  });
+    preview.value = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><style>${selected.css ?? ""}</style></head><body>${value.html ?? ""}</body></html>`;
+  } catch (failure) {
+    if (!request.signal.aborted) error.value = errorMessage(failure);
+  } finally {
+    if (previewRequest === request) {
+      previewRequest = undefined;
+      previewLoading.value = false;
+    }
+  }
 }
 </script>
 <template>
@@ -98,7 +135,10 @@ function showPreview(): void {
           @click="list.refetch()"
         >
           刷新
-        </el-button><el-button @click="creating = true">
+        </el-button><el-button
+          :disabled="busy"
+          @click="creating = true"
+        >
           新建模板
         </el-button>
       </div>
@@ -135,6 +175,7 @@ function showPreview(): void {
             <el-select
               :model-value="version?.id"
               aria-label="打印版本"
+              :disabled="busy"
               @update:model-value="(id: string) => (version = versions.find((v) => v.id === id))"
             >
               <el-option
@@ -154,7 +195,7 @@ function showPreview(): void {
           <PrintVersionEditor
             v-if="version"
             :version="version"
-            :busy="busy"
+            :busy="busy || previewLoading"
             @save="save"
             @publish="publish"
             @preview="showPreview"

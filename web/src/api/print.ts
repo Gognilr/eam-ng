@@ -13,8 +13,8 @@ export const createPrintPdf = (template: string, docIds: string[]) =>
 export const getPrintJob = (id: string) =>
   client.GET("/api/v1/print/jobs/{id}", { params: { path: { id } } }).then(unwrap);
 export const printTemplates = () => client.GET("/api/v1/print/admin/templates").then(unwrap);
-export const printTemplate = (id: string) =>
-  client.GET("/api/v1/print/admin/templates/{id}", { params: { path: { id } } }).then(unwrap);
+export const printTemplate = (id: string, signal?: AbortSignal) =>
+  client.GET("/api/v1/print/admin/templates/{id}", { signal, params: { path: { id } } }).then(unwrap);
 export const createPrintTemplate = (body: components["schemas"]["PrintTemplateCreateRequest"]) =>
   client.POST("/api/v1/print/admin/templates", { body }).then(unwrap);
 export const createPrintDraft = (id: string) =>
@@ -33,7 +33,7 @@ export const publishPrintVersion = (id: string, version: number) =>
       body: { version },
     })
     .then(unwrap);
-export const previewPrintVersion = (id: string) =>
+export const previewPrintVersion = (id: string, signal?: AbortSignal) =>
   client
-    .GET("/api/v1/print/admin/versions/{id}/preview", { params: { path: { id } } })
+    .GET("/api/v1/print/admin/versions/{id}/preview", { signal, params: { path: { id } } })
     .then(unwrap);
