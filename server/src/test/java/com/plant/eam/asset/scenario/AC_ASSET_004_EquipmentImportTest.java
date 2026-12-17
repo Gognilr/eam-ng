@@ -316,6 +316,67 @@ class AC_ASSET_004_EquipmentImportTest extends AuthzScenarioSupport {
                 .isEqualTo("首建泵");
     }
 
+    @Test
+    @DisplayName("AC-ASSET-004 预校验识别按写入规则去掉首尾空白后的重复出厂编号")
+    void initialPreviewDetectsDuplicateNormalizedSerial() throws Exception {
+        String alternateTag = tag + "-B";
+        UUID alternateLocation = UUID.randomUUID();
+        authzJdbc.update(
+                """
+                insert into asset.location(id,parent_id,path,depth,node_type,code,tag_no,name,effective_owner_org_id,unit_id)
+                select ?,parent_id,replace(path,cast(id as text),cast(? as text)),
+                    depth,node_type,?,?,'第二个导入位号',effective_owner_org_id,unit_id
+                from asset.location where id=?
+                """,
+                alternateLocation,
+                alternateLocation,
+                "LOC-" + alternateTag,
+                alternateTag,
+                location);
+        var firstRow = new HashMap<>(newRow());
+        firstRow.put("serialNo", "SAMPLE-001");
+        var otherRow = new HashMap<>(newRow());
+        otherRow.put("tagNo", alternateTag);
+        otherRow.put("serialNo", " SAMPLE-001 ");
+
+        var job = preview(initial, book(initial, List.of(firstRow, otherRow)));
+        assertThat(job.totalRows()).isEqualTo(2);
+        assertThat(job.errorRows()).isEqualTo(2);
+        assertThat(job.predictedCreated()).isZero();
+        assertThat(job.rowIssues())
+                .extracting(ImportJobView.RowIssue::rowNumber)
+                .containsExactly(3, 4);
+        assertThat(job.availableActions()).isEmpty();
+        assertThatThrownBy(() -> confirm(job)).isInstanceOf(BizException.class);
+        try (var xlsx =
+                new XSSFWorkbook(
+                        new ByteArrayInputStream(
+                                files.content(job.errorFileId(), false).content()))) {
+            var sheet = xlsx.getSheetAt(0);
+            int reason = sheet.getRow(0).getLastCellNum() - 1;
+            assertThat(sheet.getRow(0).getCell(reason).getStringCellValue()).isEqualTo("errorReason");
+            assertThat(sheet.getRow(2).getCell(reason).getStringCellValue()).contains("重复业务标识");
+            assertThat(sheet.getRow(3).getCell(reason).getStringCellValue()).contains("重复业务标识");
+        }
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from asset.equipment where class_id=?",
+                                Integer.class,
+                                leaf))
+                .isZero();
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from asset.equipment_import_receipt where job_id=?",
+                                Integer.class,
+                                job.id()))
+                .isZero();
+
+        otherRow.put("serialNo", "sample-001");
+        var distinct = preview(initial, book(initial, List.of(firstRow, otherRow)));
+        assertThat(distinct.errorRows()).isZero();
+        assertThat(distinct.predictedCreated()).isEqualTo(2);
+    }
+
     private Map<String, String> newRow() {
         return Map.of(
                 "tagNo",
