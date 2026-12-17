@@ -436,9 +436,17 @@ function selectPeriod(): void {
   periodError.value = from === undefined || to === undefined ? "请选择完整的开始和结束日期。"
     : to <= from ? "结束日期必须晚于开始日期。"
     : to - from > maxUsageSpanMs ? "统计区间不能超过 366 天。" : "";
-  interval.value = !periodError.value && from !== undefined && to !== undefined
-    ? { from: new Date(from).toISOString(), to: new Date(to).toISOString() }
-    : { from: "", to: "" };
+  if (periodError.value || from === undefined || to === undefined) {
+    interval.value = { from: "", to: "" };
+    return;
+  }
+  const next = { from: new Date(from).toISOString(), to: new Date(to).toISOString() };
+  if (next.from === interval.value.from && next.to === interval.value.to) {
+    // Q-201：统计使用当前有效账号；同日区间再次主动查询也要重新取数。
+    if (tab.value === "usage" && allowed("ops:usage:view")) void usage.refetch({ cancelRefetch: false });
+    return;
+  }
+  interval.value = next;
 }
 function downloadScreenshot(id: string): void {
   void execute(() => downloadFile(`/api/v1/file/files/${id}/content`, "feedback-screenshot"));
@@ -1091,6 +1099,12 @@ function downloadScreenshot(id: string): void {
           class="tool-error"
         >
           {{ periodError }}
+        </p>
+        <p
+          v-else-if="usage.isFetching.value"
+          role="status"
+        >
+          正在读取使用统计…
         </p>
         <template v-else-if="usageSummary">
           <p role="status">

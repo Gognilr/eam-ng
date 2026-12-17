@@ -7,7 +7,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { useAuthStore } from "@/app/stores/auth";
 import OpsConsoleView from "@/modules/ops/views/OpsConsoleView.vue";
 
-it("Q-201：北京时间左闭右开，允许恰好 366 天而拒绝空区间和 367 天", async () => {
+it("Q-201：北京时间左闭右开，允许恰好 366 天而拒绝非法区间，相同日期主动查询重新取数", async () => {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/ops", component: OpsConsoleView }] });
   await router.push("/ops");
@@ -19,7 +19,7 @@ it("Q-201：北京时间左闭右开，允许恰好 366 天而拒绝空区间和
     expect(req.method + " " + url.pathname).toBe("GET /api/v1/ops/usage");
     const from = url.searchParams.get("from"), to = url.searchParams.get("to");
     reads.push({ from, to });
-    return Response.json({ from, to, login: { activeUsers: 5, loggedInUsers: 3, loginRate: 0.6 }, operations: [] });
+    return Response.json({ from, to, login: { activeUsers: reads.length === 1 ? 5 : 6, loggedInUsers: 3, loginRate: reads.length === 1 ? 0.6 : 0.5 }, operations: [] });
   }));
   const app = mount(OpsConsoleView, { global: { plugins: [router, pinia, ElementPlus, [VueQueryPlugin, { queryClient: cache }]] } });
   try {
@@ -34,12 +34,18 @@ it("Q-201：北京时间左闭右开，允许恰好 366 天而拒绝空区间和
     await vi.waitFor(() => expect(pane.text()).toContain("2024-01-01 00:00"));
     expect(pane.text()).toContain("2025-01-01 00:00");
     expect(pane.text()).toContain("不含结束");
+    expect(pane.text()).toContain("60.0%");
+    await request("2024-01-01", "2025-01-01");
+    await vi.waitFor(() => expect(reads).toHaveLength(2));
+    expect(reads[1]).toEqual(reads[0]);
+    await vi.waitFor(() => expect(pane.text()).toContain("50.0%"));
+    expect(pane.text()).not.toContain("60.0%");
     await request("2024-01-01", "2025-01-02");
     await vi.waitFor(() => expect(pane.text()).toContain("不能超过 366 天"));
     await request("2024-01-01", "2024-01-01");
     await vi.waitFor(() => expect(pane.text()).toContain("结束日期必须晚于开始日期"));
     await flushPromises();
-    expect(reads).toHaveLength(1);
+    expect(reads).toHaveLength(2);
   } finally {
     app.unmount();
     cache.clear();
