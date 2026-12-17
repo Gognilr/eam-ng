@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useQuery } from "@tanstack/vue-query";
 import { assetPageSize, getEquipmentTimeline } from "@/api/asset";
 import { getEquipmentInstallations } from "@/api/equipment-history";
@@ -20,19 +21,59 @@ const props = defineProps<{
 }>();
 const allowed = useAssetAccess("equipment");
 const allowChange = useAssetAccess("change");
-const installationPage = ref(1);
-const eventCriteria = ref<{ page: number; eventType?: string }>({ page: 1 });
+const route = useRoute();
+const router = useRouter();
+type EventCriteria = { page: number; eventType?: string };
+type HistoryCursor = { installationPage: number; events: EventCriteria };
+const initialCursor: HistoryCursor = { installationPage: 1, events: { page: 1 } };
+function historyPage(value: unknown): number | undefined {
+  if (value === undefined) return 1;
+  // 与设备台账的页码参数约束一致。
+  return typeof value === "string" && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : undefined;
+}
+const cursor = computed<HistoryCursor>(() => {
+  const query = route.query;
+  if (assetUuid(query.historyEquipment) !== props.equipmentId) return initialCursor;
+  const installationPage = historyPage(query.historyInstallPage);
+  const page = historyPage(query.historyEventPage);
+  const eventType = query.historyEventType;
+  if (!installationPage || !page || (eventType !== undefined
+    && (typeof eventType !== "string" || !eventLabels.has(eventType)))) return initialCursor;
+  return { installationPage, events: { page, eventType } };
+});
+const installationPage = computed(() => cursor.value.installationPage);
+const eventCriteria = computed(() => cursor.value.events);
 const eventPage = computed(() => eventCriteria.value.page);
 const voidNotice = ref("");
-watch(eventCriteria, () => { voidNotice.value = ""; });
+watch([eventPage, () => eventCriteria.value.eventType], () => { voidNotice.value = ""; });
+// B01 §3.4 / 18 跨页面返回：只记同一实物的浏览位置，AssetBack 回到原 URL 后重读服务端。
+function replaceCursor(installation: number, events: EventCriteria): void {
+  const id = assetUuid(props.equipmentId);
+  if (!id) return;
+  const keep = installation !== 1 || events.page !== 1 || !!events.eventType;
+  void router.replace({
+    path: route.path,
+    hash: route.hash,
+    query: {
+      ...route.query,
+      historyEquipment: keep ? id : undefined,
+      historyInstallPage: installation === 1 ? undefined : String(installation),
+      historyEventPage: events.page === 1 ? undefined : String(events.page),
+      historyEventType: events.eventType,
+    },
+  });
+}
+function changeInstallationPage(page: number): void {
+  if (allowed.value && props.allowLocation) replaceCursor(page, eventCriteria.value);
+}
 function changeEventType(event: Event): void {
   const eventType = (event.target as HTMLSelectElement).value;
   if (!allowed.value || (eventType && !eventLabels.has(eventType))) return;
-  // B01 §3.4：类型和页码一次提交，不先按旧页或旧类型请求。
-  eventCriteria.value = { page: 1, eventType: eventType || undefined };
+  // 类型和页码一次更新，不先按旧页或旧类型请求。
+  replaceCursor(installationPage.value, { page: 1, eventType: eventType || undefined });
 }
 function changeEventPage(page: number): void {
-  eventCriteria.value = { ...eventCriteria.value, page };
+  if (allowed.value) replaceCursor(installationPage.value, { ...eventCriteria.value, page });
 }
 const installations = useQuery({
   queryKey: computed(() => ["asset", "equipment", props.equipmentId, "installations", installationPage.value] as const),
@@ -100,7 +141,7 @@ const timeline = computed(() => events.value?.items?.map((event) => ({
       :page="installationPage"
       :page-size="assetPageSize"
       :total="rows?.total ?? 0"
-      @page-change="installationPage = $event"
+      @page-change="changeInstallationPage"
     >
       <p
         v-if="!allowLocation"
@@ -154,7 +195,7 @@ const timeline = computed(() => events.value?.items?.map((event) => ({
           本页暂无可查看的安装记录，请返回台账核对设备。
           <el-button
             v-if="installationPage > 1"
-            @click="installationPage = 1"
+            @click="changeInstallationPage(1)"
           >
             返回第一页
           </el-button>
