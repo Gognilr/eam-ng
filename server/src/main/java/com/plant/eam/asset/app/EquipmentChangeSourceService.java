@@ -75,9 +75,10 @@ public class EquipmentChangeSourceService implements EquipmentBusinessSourceProv
         UUID equipment = UUID.fromString(change.path("equipment_id").asText());
         access.requireWrite("EQUIPMENT", equipment);
         boolean installation = installation(change);
+        // Q-577：执行记载实际发生时刻；未来时刻只能属于计划，不能先改变设备状态。
+        if (executedAt.toInstant().isAfter(clock.instant())) throw invalid();
         if (installation) {
-            // 规格：Q-582。先核完整输入时刻，再统一PG微秒精度，避免列舍入与来源载荷截断不一致。
-            if (executedAt.toInstant().isAfter(clock.instant())) throw invalid();
+            // Q-582：先核完整输入时刻，再统一PG微秒精度，避免列与来源载荷不一致。
             executedAt = executedAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         }
         String target = installation ? null : target(change);
