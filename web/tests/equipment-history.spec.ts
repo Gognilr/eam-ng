@@ -1,6 +1,7 @@
 import { mount, type VueWrapper } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { createPinia, setActivePinia } from "pinia";
+import { h } from "vue";
 import ElementPlus from "element-plus";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CurrentUser } from "@/api/auth";
@@ -9,6 +10,7 @@ import { registerMenuRoutes, router } from "@/app/router";
 import { useAuthStore } from "@/app/stores/auth";
 import { eventLabel, statusChange } from "@/modules/asset/history-display";
 import EquipmentDetailView from "@/modules/asset/views/EquipmentDetailView.vue";
+import ChangeDetailView from "@/modules/asset/views/ChangeDetailView.vue";
 
 const pump = "00000000-0000-4000-8000-000000000101";
 const former = "00000000-0000-4000-8000-000000000102";
@@ -54,6 +56,7 @@ function page(items: unknown[], currentPage = 1, total = items.length) {
 async function open(
   path: string, grants = permissions, exact: () => Response = () => page([position]),
   currentArchive: () => Response = () => json(archive),
+  timeline: (url: URL) => Response = () => page(events), routeViews = false,
 ) {
   const pinia = createPinia();
   setActivePinia(pinia);
@@ -68,14 +71,20 @@ async function open(
     calls.push(url);
     const endpoint = url.pathname.replace(/^\/api\/v1/, "");
     if (endpoint === detail) return currentArchive();
-    if (endpoint === detail + "/timeline") return page(events);
+    if (endpoint === detail + "/timeline") return timeline(url);
+    if (routeViews && endpoint === "/asset/changes/" + change) return json({
+      id: change, docNo: "DEMO-CHANGE-1", changeType: "TRANSFER", equipmentId: pump, version: 1,
+      status: "DONE", availableActions: [],
+    });
     if (endpoint === detail + "/installations") {
       if (url.searchParams.has("installationId")) return exact();
       return url.searchParams.get("page") === "2" ? page([position], 2, 21) : page([current], 1, 21);
     }
     throw new Error("不应从位置反查其他实物：" + endpoint);
   }));
-  view = mount(EquipmentDetailView, {
+  const screen = routeViews ? { setup: () => () => h(router.currentRoute.value.name === "asset-change-detail"
+    ? ChangeDetailView : EquipmentDetailView) } : EquipmentDetailView;
+  view = mount(screen, {
     global: { plugins: [pinia, router, registerAuthDirective, ElementPlus, [VueQueryPlugin, { queryClient: cache }]] },
   });
   return view;
@@ -117,6 +126,73 @@ describe("W03 实物档案与安装位置", () => {
     expect(calls.every((url) => url.pathname.startsWith("/api/v1" + detail))).toBe(true);
     await app.get("[data-return]").trigger("click");
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(origin));
+  });
+
+  it("从履历回到原实物时恢复两栏页码和类型，并重新读取有权的记录", async () => {
+    let revision = "原有";
+    let accessible = true;
+    const app = await open(selected, permissions, undefined, undefined, (url) => {
+      if (!accessible) return json({ detail: "履历范围已撤销" }, 403);
+      const type = url.searchParams.get("eventType"), currentPage = Number(url.searchParams.get("page"));
+      const relevant = type ? events.filter((event) => event.eventType === type) : events;
+      return page(relevant.map((event) => ({ ...event, title: revision + type + currentPage })), currentPage, 21);
+    }, true);
+    const line = () => app.get("[data-equipment-events]");
+    const installations = () => app.get("[data-installations]");
+    const historyPage2 = () => calls.filter((url) => url.pathname.endsWith("/timeline")
+      && url.searchParams.get("eventType") === "REMOVE" && url.searchParams.get("page") === "2").length;
+
+    await vi.waitFor(() => expect(installations().text()).toContain("P-203"));
+    await installations().get('[aria-label="下一页"]').trigger("click");
+    await vi.waitFor(() => expect(installations().text()).toContain("P-101"));
+    await line().get("select").setValue("REMOVE");
+    await vi.waitFor(() => expect(line().text()).toContain("原有REMOVE1"));
+    await line().get('[aria-label="下一页"]').trigger("click");
+    await vi.waitFor(() => expect(line().text()).toContain("原有REMOVE2"));
+    expect(historyPage2()).toBe(1);
+
+    await line().get("a").trigger("click");
+    await vi.waitFor(() => expect(app.text()).toContain("DEMO-CHANGE-1"));
+    expect(router.currentRoute.value.fullPath).toBe("/asset/changes/" + change);
+    revision = "重读";
+    const beforeInstall = calls.filter((url) => url.pathname.endsWith("/installations")
+      && url.searchParams.get("page") === "2").length;
+    await app.get("[data-return]").trigger("click");
+    await vi.waitFor(() => expect(line().text()).toContain("重读REMOVE2"));
+    await vi.waitFor(() => expect(installations().text()).toContain("P-101"));
+    expect((line().get("select").element as HTMLSelectElement).value).toBe("REMOVE");
+    expect(router.currentRoute.value.query.installationId).toBe(former);
+    expect(historyPage2()).toBe(2);
+    expect(calls.filter((url) => url.pathname.endsWith("/installations")
+      && url.searchParams.get("page") === "2")).toHaveLength(beforeInstall + 1);
+
+    await line().get("a").trigger("click");
+    await vi.waitFor(() => expect(app.text()).toContain("DEMO-CHANGE-1"));
+    accessible = false;
+    await app.get("[data-return]").trigger("click");
+    await vi.waitFor(() => expect(line().text()).toContain("当前账号没有查看权限"));
+    expect(line().text()).not.toContain("重读REMOVE2");
+    expect(line().find("a").exists()).toBe(false);
+    expect(historyPage2()).toBe(3);
+  });
+
+  it.each([
+    ["其他实物", replacement, "&historyEventPage=2&historyEventType=REMOVE"],
+    ["重复页码", pump, "&historyEventPage=2&historyEventPage=3&historyEventType=REMOVE"],
+    ["无效类型", pump, "&historyEventPage=2&historyEventType=RETIRED"],
+    ["无效页码", pump, "&historyEventPage=0&historyEventType=REMOVE"],
+  ])("履历返回参数(%s)无效时从默认范围读取", async (_, device, tail) => {
+    const app = await open(detail + "?historyEquipment=" + device + "&historyInstallPage=2" + tail);
+    await vi.waitFor(() => expect(app.get("[data-equipment-events]").text()).toContain("同一变动申请"));
+    const line = app.get("[data-equipment-events]");
+    expect((line.get("select").element as HTMLSelectElement).value).toBe("");
+    const timeline = calls.filter((url) => url.pathname.endsWith("/timeline"));
+    expect(timeline).toHaveLength(1);
+    expect(timeline[0]!.searchParams.get("page")).toBe("1");
+    expect(timeline[0]!.searchParams.has("eventType")).toBe(false);
+    await vi.waitFor(() => expect(app.get("[data-installations]").text()).toContain("P-203"));
+    expect(calls.some((url) => url.pathname.endsWith("/installations")
+      && url.searchParams.get("page") === "2")).toBe(false);
   });
 
   it("AC-ASSET-007：报废执行的同标题事件按服务端类型区分，只有状态事件展示状态变化", () => {
