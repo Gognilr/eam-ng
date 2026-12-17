@@ -45,6 +45,7 @@ class NumberRuleConfigContributor extends AbstractConfigContributor {
 
     @Override
     public com.plant.eam.config.spi.ConfigDiffResult diff(List<ConfigItem> incoming) {
+        incoming.forEach(this::checkedContent);
         Map<String, ConfigItem> current = new LinkedHashMap<>();
         for (ConfigItem item : export(new ExportScope(java.util.Set.of()))) {
             current.put(item.code(), item);
@@ -58,10 +59,7 @@ class NumberRuleConfigContributor extends AbstractConfigContributor {
             throw invalid("不支持的编码规则配置应用模式");
         }
         for (ConfigItem item : items) {
-            if (item.name() == null || item.name().isBlank()) {
-                throw invalid("编码规则名称不能为空");
-            }
-            RuleContent content = decode(item);
+            RuleContent content = checkedContent(item);
             NumberRuleView current = find(item.code());
             if (current == null) {
                 current = numberRuleService.create(item.code(), item.name(), content.segments());
@@ -87,7 +85,10 @@ class NumberRuleConfigContributor extends AbstractConfigContributor {
                 .orElse(null);
     }
 
-    private RuleContent decode(ConfigItem item) {
+    private RuleContent checkedContent(ConfigItem item) {
+        if (item.name() == null || item.name().isBlank()) {
+            throw invalid("编码规则名称不能为空");
+        }
         try {
             RuleContent content =
                     objectMapper.readValue(
