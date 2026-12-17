@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.util.*;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddressList;
+import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Component;
 
@@ -16,6 +17,9 @@ public class ImportWorkbook {
     private static final int DATA_START = 2;
     private static final int MAX_ROWS = 100000; // hardcode-ok: 工作簿内存与解析资源上限，不是业务容量策略
     private static final int MAX_COLUMNS = 512; // hardcode-ok: 工作簿解析资源上限
+
+    // hardcode-ok: 有界十进制文本，覆盖常规 XLSX 数字跨度；不是业务精度。
+    private static final int MAX_ATTRIBUTE_NUMBER_TEXT = 350;
 
     public byte[] template(List<ImportColumn> columns, Map<String, List<String>> dictionaries) {
         try (var book = new XSSFWorkbook();
@@ -117,11 +121,7 @@ public class ImportWorkbook {
                     Map<String, Object> values = new LinkedHashMap<>();
                     boolean nonempty = false;
                     for (var entry : mapping.entrySet()) {
-                        var value =
-                                value(
-                                        row.getCell(entry.getKey()),
-                                        entry.getValue().type(),
-                                        versioned);
+                        var value = value(row.getCell(entry.getKey()), entry.getValue(), versioned);
                         if (entry.getValue().code().startsWith("template_")
                                 && value != null
                                 && !value.toString().isBlank()) throw invalid();
@@ -142,7 +142,7 @@ public class ImportWorkbook {
         }
     }
 
-    private Object value(Cell cell, ImportValueType type, boolean preserveText) {
+    private Object value(Cell cell, ImportColumn column, boolean preserveText) {
         if (cell == null || cell.getCellType() == CellType.BLANK) return null;
         return switch (cell.getCellType()) {
             case STRING ->
@@ -151,9 +151,16 @@ public class ImportWorkbook {
             case NUMERIC -> {
                 if (DateUtil.isCellDateFormatted(cell)) {
                     var date = cell.getLocalDateTimeCellValue();
-                    yield type == ImportValueType.DATE
+                    yield column.type() == ImportValueType.DATE
                             ? date.toLocalDate().toString()
                             : date.toString();
+                }
+                if (preserveText
+                        && column.code().startsWith("attr.")
+                        && (column.type() == ImportValueType.DECIMAL
+                                || column.type() == ImportValueType.INTEGER)) {
+                    // Q-091：参数的原值必须先进入模板校验，不能先经 double 舍入。
+                    yield originalAttributeNumber((XSSFCell) cell);
                 }
                 yield BigDecimal.valueOf(cell.getNumericCellValue())
                         .stripTrailingZeros()
@@ -161,6 +168,17 @@ public class ImportWorkbook {
             }
             default -> throw invalid();
         };
+    }
+
+    private String originalAttributeNumber(XSSFCell cell) {
+        String raw = cell.getRawValue();
+        if (raw == null || raw.length() > MAX_ATTRIBUTE_NUMBER_TEXT) throw invalid();
+        BigDecimal number = new BigDecimal(raw);
+        if (Math.abs((long) number.scale()) > MAX_ATTRIBUTE_NUMBER_TEXT) throw invalid();
+        // 原文长度与指数已受限；规范化只去掉末尾零，不改变数值。
+        String plain = number.stripTrailingZeros().toPlainString();
+        if (plain.length() > MAX_ATTRIBUTE_NUMBER_TEXT) throw invalid();
+        return plain;
     }
 
     public byte[] errors(byte[] source, Map<ImportRowKey, List<ImportFieldError>> errors) {
