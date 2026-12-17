@@ -37,6 +37,11 @@ final class EquipmentImportInputs {
 
     record Command(EquipmentCreateRequest create, EquipmentUpdateRequest update, String serial) {}
 
+    static String normalizedText(ImportRow row, String key) {
+        var text = value(row, key);
+        return text == null ? null : text.strip();
+    }
+
     Command build(
             ImportRow row,
             Sheet sheet,
@@ -55,8 +60,8 @@ final class EquipmentImportInputs {
                         "assetCategoryCode",
                         "finAssetNo",
                         "remark")) {
-            var text = value(row, key);
-            if (text != null) data.put(key, text.strip());
+            var text = normalizedText(row, key);
+            if (text != null) data.put(key, text);
         }
         for (String key : List.of("manufactureDate", "commissionDate")) {
             var text = value(row, key);

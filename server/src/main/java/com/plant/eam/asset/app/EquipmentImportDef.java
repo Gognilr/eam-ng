@@ -242,7 +242,7 @@ public class EquipmentImportDef implements ImportDef {
         var keys = new ArrayList<String>();
         String tag = value(row, "tagNo"),
                 equipment = value(row, "equipCode"),
-                serial = value(row, "serialNo");
+                serial = EquipmentImportInputs.normalizedText(row, "serialNo");
         if (tag != null) keys.add("tag:" + tag);
         if (equipment != null) keys.add("equipment:" + equipment);
         if (serial != null
