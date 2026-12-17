@@ -19,6 +19,8 @@ const queryClient = useQueryClient();
 const list = useQuery({ queryKey: ["print", "templates"], queryFn: printTemplates });
 const template = ref<PrintTemplate>();
 const version = ref<PrintVersion>();
+const requestedTemplateId = ref("");
+const templateLoading = ref(false);
 const error = ref("");
 const busy = ref(false);
 const preview = ref("");
@@ -49,11 +51,25 @@ async function execute(action: () => Promise<void>): Promise<void> {
   }
 }
 async function select(id: string, versionId?: string): Promise<void> {
-  template.value = await printTemplate(id);
+  const loaded = await printTemplate(id);
+  if (loaded.id !== id) throw new Error("未取得与当前选择一致的打印模板，请重新读取。");
+  template.value = loaded;
   version.value = versions.value.find((v) => v.id === versionId) ?? versions.value[0];
 }
 function open(id?: string): void {
-  if (id) void execute(() => select(id));
+  if (!id || busy.value) return;
+  void execute(async () => {
+    requestedTemplateId.value = id;
+    // 详情还未确认或读取失败时，不能把上一个模板的预览、版本或按钮留在当前选择下。
+    template.value = undefined;
+    version.value = undefined;
+    templateLoading.value = true;
+    try {
+      await select(id);
+    } finally {
+      templateLoading.value = false;
+    }
+  });
 }
 function create(): void {
   void execute(async () => {
@@ -152,6 +168,7 @@ async function showPreview(): Promise<void> {
     <div class="tool-split">
       <aside>
         <el-table
+          v-loading="busy"
           :data="list.data.value ?? []"
           highlight-current-row
           @row-click="(row: PrintTemplate) => open(row.id)"
@@ -206,7 +223,25 @@ async function showPreview(): Promise<void> {
             title="打印票面预览"
             class="print-preview"
           />
-        </template><el-empty
+        </template>
+        <p
+          v-else-if="templateLoading"
+          role="status"
+        >
+          正在读取打印模板…
+        </p>
+        <el-empty
+          v-else-if="requestedTemplateId"
+          description="未能读取所选打印模板"
+        >
+          <el-button
+            :disabled="busy"
+            @click="open(requestedTemplateId)"
+          >
+            重试读取
+          </el-button>
+        </el-empty>
+        <el-empty
           v-else
           description="选择打印模板"
         />
