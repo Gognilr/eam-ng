@@ -93,7 +93,9 @@ public class ImportWorkbook {
             boolean versioned = columns.stream().anyMatch(c -> c.code().startsWith("template_"));
             for (int s = 0; s < book.getNumberOfSheets(); s++) {
                 var sheet = book.getSheetAt(s);
-                if (book.isSheetHidden(s) || "instructions".equals(sheet.getSheetName())) continue;
+                // Q-202：所有页都已经过 requirePassive，只有可见业务页才参与预检和确认。
+                if (book.getSheetVisibility(s) != SheetVisibility.VISIBLE
+                        || "instructions".equals(sheet.getSheetName())) continue;
                 if (sheet.getLastRowNum() > MAX_ROWS || sheet.getRow(0) == null) throw invalid();
                 var header = sheet.getRow(0);
                 if (header.getLastCellNum() > MAX_COLUMNS) throw invalid();

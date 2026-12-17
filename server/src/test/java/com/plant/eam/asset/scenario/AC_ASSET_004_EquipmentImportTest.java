@@ -10,6 +10,7 @@ import com.plant.eam.imports.app.ImportService;
 import com.plant.eam.support.DemoIntegrationTest;
 import java.io.*;
 import java.util.*;
+import org.apache.poi.ss.usermodel.SheetVisibility;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -146,6 +147,53 @@ class AC_ASSET_004_EquipmentImportTest extends AuthzScenarioSupport {
     @AfterEach
     void logout() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-004 只对可见数据页建账；隐藏与深度隐藏的归档页仍受全工作簿内容检查")
+    void importsOnlyVisibleSheetsWithoutSkippingWholeWorkbookChecks() throws Exception {
+        var source = book(initial, List.of(newRow()));
+        byte[] safeArchive;
+        byte[] archiveWithFormula;
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(source));
+                var bytes = new ByteArrayOutputStream()) {
+            for (var visibility : List.of(SheetVisibility.HIDDEN, SheetVisibility.VERY_HIDDEN)) {
+                var archived = wb.cloneSheet(0);
+                int index = wb.getSheetIndex(archived);
+                wb.setSheetName(index, "归档-" + visibility.name());
+                wb.setSheetVisibility(index, visibility);
+            }
+            wb.write(bytes);
+            safeArchive = bytes.toByteArray();
+            bytes.reset();
+            // 公式只是普通加法，占用归档页一个单元格，不执行。不能用隐藏规避原整簿检查。
+            wb.getSheet("归档-VERY_HIDDEN").getRow(2).getCell(0).setCellFormula("1+1");
+            wb.write(bytes);
+            archiveWithFormula = bytes.toByteArray();
+        }
+        var checked = preview(initial, safeArchive);
+        assertThat(checked.errorRows()).isZero();
+        assertThat(checked.totalRows()).isOne();
+        assertThat(checked.predictedCreated()).isOne();
+        assertThat(checked.preview())
+                .singleElement()
+                .satisfies(
+                        row -> {
+                            assertThat(row.sheetName()).isEqualTo("data");
+                            assertThat(row.rowNumber()).isEqualTo(3);
+                        });
+        var receipt = confirm(checked);
+        assertThat(receipt.status()).isEqualTo("DONE");
+        assertThat(receipt.createdRows()).isOne();
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from asset.equipment where class_id=?",
+                                Long.class,
+                                leaf))
+                .isOne();
+        assertThatThrownBy(() -> preview(initial, archiveWithFormula))
+                .isInstanceOf(BizException.class)
+                .hasMessageContaining("工作簿");
     }
 
     @Test

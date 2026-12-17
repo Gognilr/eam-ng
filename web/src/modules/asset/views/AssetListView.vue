@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, toRef } from "vue";
+import { computed, ref, toRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useQuery } from "@tanstack/vue-query";
 import { assetPageSize, listAssets, type AssetListKind } from "@/api/asset";
@@ -13,6 +13,7 @@ import EquipmentState from "../components/EquipmentState.vue";
 import LedgerTree from "../components/LedgerTree.vue";
 import { assetLists, changeStates, changeTypes, currentTag, describeCode, useAssetAccess } from "../presentation";
 import { isAssetId, useLedgerFilters } from "../use-ledger-filters";
+import { useLedgerReturn } from "../use-ledger-return";
 
 const props = defineProps<{ kind: AssetListKind }>();
 const route = useRoute();
@@ -41,6 +42,8 @@ const list = useQuery({
 });
 const data = computed(() => readable.value && list.isSuccess.value && !list.isPaused.value && !list.isFetching.value
   && list.data.value?.kind === props.kind && list.data.value.page === page.value ? list.data.value : undefined);
+const root = ref<HTMLElement>();
+const { remember: rememberLedgerReturn } = useLedgerReturn(root, computed(() => data.value?.kind === "equipment"));
 const rows = computed(() => {
   const source = data.value;
   if (source?.kind === "equipment") {
@@ -92,6 +95,7 @@ function destination(id?: string, installationId?: string): string | undefined {
 
 <template>
   <section
+    ref="root"
     class="tool-page"
     :class="{ ledger: equipment, 'with-trees': showTrees }"
     :data-page-code="equipment ? 'asset.equipment.list' : 'asset.change.list'"
@@ -211,6 +215,8 @@ function destination(id?: string, installationId?: string): string | undefined {
               v-if="row.target"
               :to="String(row.target)"
               class="font-mono"
+              :data-ledger-return-link="equipment ? '' : undefined"
+              @click.capture="rememberLedgerReturn($event, String(row.target))"
             >
               {{ row.number || '查看详情' }}
             </router-link>
