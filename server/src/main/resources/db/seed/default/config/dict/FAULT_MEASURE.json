@@ -1,0 +1,12 @@
+[
+  {"code":"FAULT_MEASURE/REPLACE","name":"更换","content":{"typeCode":"FAULT_MEASURE","code":"REPLACE","name":"更换","parentCode":null,"sort":0,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MEASURE/REPAIR","name":"修复","content":{"typeCode":"FAULT_MEASURE","code":"REPAIR","name":"修复","parentCode":null,"sort":1,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MEASURE/ADJUST","name":"调整","content":{"typeCode":"FAULT_MEASURE","code":"ADJUST","name":"调整","parentCode":null,"sort":2,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MEASURE/CLEAN","name":"清洗疏通","content":{"typeCode":"FAULT_MEASURE","code":"CLEAN","name":"清洗疏通","parentCode":null,"sort":3,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MEASURE/TIGHTEN","name":"紧固","content":{"typeCode":"FAULT_MEASURE","code":"TIGHTEN","name":"紧固","parentCode":null,"sort":4,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MEASURE/LUBRICATE","name":"润滑","content":{"typeCode":"FAULT_MEASURE","code":"LUBRICATE","name":"润滑","parentCode":null,"sort":5,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MEASURE/WELD","name":"补焊","content":{"typeCode":"FAULT_MEASURE","code":"WELD","name":"补焊","parentCode":null,"sort":6,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MEASURE/CALIBRATE","name":"校准","content":{"typeCode":"FAULT_MEASURE","code":"CALIBRATE","name":"校准","parentCode":null,"sort":7,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MEASURE/TEMP_FIX","name":"临时处理","content":{"typeCode":"FAULT_MEASURE","code":"TEMP_FIX","name":"临时处理","parentCode":null,"sort":8,"color":null,"extra":{"followUp":true},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MEASURE/OTHER","name":"其他","content":{"typeCode":"FAULT_MEASURE","code":"OTHER","name":"其他","parentCode":null,"sort":9,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}}
+]

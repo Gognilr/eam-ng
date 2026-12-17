@@ -65,6 +65,45 @@ class AC_CFG_001_DictionaryNaturalKeysTest extends DemoScenarioSupport {
     }
 
     @Test
+    @WithMockUser
+    @DisplayName("WP-3.7 维修原因和措施由原字典入口提供，不把企业默认项误作内置")
+    void maintenanceDictionariesExposeOnlySpecifiedBuiltinCauses() throws Exception {
+        var body =
+                mockMvc.perform(get("/api/v1/config/dicts"))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsByteArray();
+        var dictionaries = objectMapper.readValue(body, DictionaryTypeView[].class);
+        assertThat(dictionaries)
+                .filteredOn(d -> "FAULT_CAUSE".equals(d.code()))
+                .singleElement()
+                .satisfies(
+                        d -> {
+                            assertThat(d.moduleCode()).isEqualTo("maint");
+                            assertThat(d.hierarchical()).isTrue();
+                            assertThat(d.itemsEditable()).isTrue();
+                            assertThat(d.items())
+                                    .filteredOn(i -> i.builtin())
+                                    .allSatisfy(i -> assertThat(i.parentCode()).isNull())
+                                    .extracting(i -> i.code())
+                                    .containsExactly(
+                                            "DESIGN", "MANUFACTURE", "INSTALL", "OPERATION",
+                                            "MAINTENANCE", "WEAR", "EXTERNAL");
+                        });
+        assertThat(dictionaries)
+                .filteredOn(d -> "FAULT_MEASURE".equals(d.code()))
+                .singleElement()
+                .satisfies(
+                        d -> {
+                            assertThat(d.moduleCode()).isEqualTo("maint");
+                            assertThat(d.hierarchical()).isFalse();
+                            assertThat(d.itemsEditable()).isTrue();
+                            assertThat(d.items()).noneMatch(i -> i.builtin());
+                        });
+    }
+
+    @Test
     @WithMockUser(authorities = "sys:dict:edit")
     void renamingKeepsCodeAndBuiltInItemsCannotBeDeleted() throws Exception {
         String typeCode = "TEST_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);

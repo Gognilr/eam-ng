@@ -1,0 +1,4 @@
+[
+  {"code":"FAULT_CAUSE/OVERLOAD","name":"超负荷运行","content":{"typeCode":"FAULT_CAUSE","code":"OVERLOAD","name":"超负荷运行","parentCode":"OPERATION","sort":0,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_CAUSE/MISOPERATION","name":"误操作","content":{"typeCode":"FAULT_CAUSE","code":"MISOPERATION","name":"误操作","parentCode":"OPERATION","sort":1,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}}
+]
