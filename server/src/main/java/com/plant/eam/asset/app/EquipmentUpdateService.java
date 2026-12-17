@@ -139,7 +139,7 @@ public class EquipmentUpdateService {
                         desired,
                         () -> {
                             try {
-                                write(id, desired);
+                                write(id, desired, parameters);
                             } catch (DataIntegrityViolationException failure) {
                                 for (Throwable cause = failure;
                                         cause != null;
@@ -195,14 +195,16 @@ public class EquipmentUpdateService {
         return new EquipmentUpdatedRef(id, next);
     }
 
-    private void write(UUID id, ObjectNode n) {
+    private void write(UUID id, ObjectNode n, boolean replaceParameters) {
+        // Q-542：省略参数时保留数据库原值，不能让仅改名称或备注经过 JSON 浮点往返。
         var parameters = n.get("parameters");
         if (jdbc.update(
                         """
             update asset.equipment set name=?,class_id=?,specialty_code=?,domain_code=?,manufacturer_id=?,model_id=?,
                 serial_no=?,manufacture_date=?,commission_date=?,special_equipment=?,se_kind_code=?,se_catalog_code=?,
                 asset_category_code=?,fin_asset_no=?,design_tag_no=?,dynamic_seal_count=?,static_seal_count=?,remark=?,
-                attrs=cast(? as jsonb),attr_version_id=? where id=?
+                attrs=case when ? then cast(? as jsonb) else attrs end,
+                attr_version_id=case when ? then cast(? as uuid) else attr_version_id end where id=?
             """,
                         text(n, "name"),
                         uuid(n, "class_id"),
@@ -222,10 +224,12 @@ public class EquipmentUpdateService {
                         count(n, "dynamic_seal_count"),
                         count(n, "static_seal_count"),
                         text(n, "remark"),
-                        parameters.get("attrs").isNull()
+                        replaceParameters,
+                        !replaceParameters || parameters.get("attrs").isNull()
                                 ? null
                                 : parameters.get("attrs").toString(),
-                        uuid(parameters, "attr_version_id"),
+                        replaceParameters,
+                        replaceParameters ? uuid(parameters, "attr_version_id") : null,
                         id)
                 != 1) throw conflict();
     }

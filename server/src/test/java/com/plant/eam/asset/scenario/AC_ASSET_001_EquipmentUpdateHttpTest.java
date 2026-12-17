@@ -228,6 +228,16 @@ class AC_ASSET_001_EquipmentUpdateHttpTest extends AuthzScenarioSupport {
     @DisplayName("AC-ASSET-001 仅设备edit的名称/备注PUT真实提交，保留原参数版本及系统字段和历史")
     void updatesMasterFieldsWithoutDirectoryOrViewPermission() throws Exception {
         fixture();
+        // 历史模板记录数值以 PostgreSQL 的原始小数及标度保存，不能经浮点序列化再落库。
+        authzJdbc.update(
+                "update asset.equipment set attrs=attrs || cast(? as jsonb) where id=?",
+                "{\"pressure\":12.3456789012345678900,\"factor\":12.3400}",
+                equipment);
+        String originalParameters =
+                authzJdbc.queryForObject(
+                        "select attrs::text from asset.equipment where id=?",
+                        String.class,
+                        equipment);
         var response =
                 mockMvc.perform(
                                 put("/api/v1/asset/equipments/{id}", equipment)
@@ -253,6 +263,13 @@ class AC_ASSET_001_EquipmentUpdateHttpTest extends AuthzScenarioSupport {
         assertThat(row.get("usage_blocked")).isEqualTo(true);
         assertThat(row.get("usage_block_reason")).isEqualTo("原监管禁用");
         assertThat(row.get("attr_version_id")).isEqualTo(oldVersion);
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select attrs::text from asset.equipment where id=?",
+                                String.class,
+                                equipment))
+                .isEqualTo(originalParameters)
+                .contains("12.3456789012345678900", "12.3400");
         assertThat(
                         authzJdbc.queryForObject(
                                 "select count(*) from sys.aud_change_log where entity_type='EQUIPMENT' and entity_id=?",

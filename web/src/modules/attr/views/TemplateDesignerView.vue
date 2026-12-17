@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { useQuery, useQueryClient } from "@tanstack/vue-query";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { onlineManager, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { ElMessage } from "element-plus";
 import { errorMessage } from "@/api/problem";
 import {
@@ -28,18 +28,33 @@ type SaveEvent = {
 const auth = useAuthStore();
 const queryClient = useQueryClient();
 const selectedId = ref("");
+const creating = ref(false);
+const online = ref(onlineManager.isOnline() && navigator.onLine);
+const stopOnline = onlineManager.subscribe((value) => { online.value = value; });
+onBeforeUnmount(stopOnline);
+
 const pending = ref(false);
 const templatesQuery = useQuery({ queryKey: ["attr", "templates"], queryFn: listAttrTemplates });
 const detailQuery = useQuery({
-  queryKey: computed(() => ["attr", "template", selectedId.value]),
-  queryFn: () => getAttrTemplate(selectedId.value),
+  queryKey: computed(() => ["attr", "template", selectedId.value] as const),
+  queryFn: async ({ queryKey: [, , id], signal }) => {
+    const result = await getAttrTemplate(id, signal);
+    if (result.id !== id) throw new Error("模板编号与请求不一致，请重新读取。");
+    return result;
+  },
   enabled: computed(() => selectedId.value.length > 0),
 });
 const dictionariesQuery = useQuery({ queryKey: ["config", "dictionaries"], queryFn: listDictionaries });
 const templates = computed(() => templatesQuery.data.value ?? []);
-const detail = computed<AttrTemplateDetail | undefined>(() => detailQuery.data.value);
+const detail = computed<AttrTemplateDetail | undefined>(() => {
+  const value = detailQuery.data.value;
+  return selectedId.value && value?.id === selectedId.value ? value : undefined;
+});
+const detailReady = computed(() => online.value && !detailQuery.isFetching.value
+  && !detailQuery.isPaused.value && detailQuery.isSuccess.value && !!detail.value);
+const allowWrite = computed(() => online.value && (creating.value || detailReady.value));
 const activeVersion = computed<AttrVersionView | undefined>(() => {
-  const versions = detail.value?.versions ?? [];
+  const versions = detail.value?.versions?.filter((version) => version.templateId === detail.value?.id) ?? [];
   return versions.find((version) => version.status === "DRAFT")
     ?? versions.find((version) => version.id === detail.value?.currentVersionId);
 });
@@ -50,16 +65,20 @@ const dictionaries = computed(() => dictionariesQuery.data.value ?? []);
 watch(
   templates,
   (items: AttrTemplateSummary[]) => {
-    if (!selectedId.value && items[0]?.id) selectedId.value = items[0].id;
+    if (!creating.value && !selectedId.value && items[0]?.id) selectedId.value = items[0].id;
   },
   { immediate: true },
 );
 
 function selectTemplate(id: string): void {
+  if (pending.value) return;
+  creating.value = false;
   selectedId.value = id;
 }
 
 function newTemplate(): void {
+  if (pending.value || !canEdit.value) return;
+  creating.value = true;
   selectedId.value = "";
 }
 
@@ -68,24 +87,25 @@ async function refreshSelected(): Promise<void> {
     queryClient.invalidateQueries({ queryKey: ["attr", "templates"] }),
     queryClient.invalidateQueries({ queryKey: ["attr", "template", selectedId.value] }),
   ]);
-  if (selectedId.value) await detailQuery.refetch();
 }
 
 async function saveTemplate(value: SaveEvent): Promise<void> {
+  if (pending.value || !allowWrite.value || !canEdit.value) return;
+  const version = activeVersion.value;
+  if (!creating.value && (!version?.id || version.status !== "DRAFT" || version.version === undefined)) return;
   pending.value = true;
   try {
-    if (!detail.value?.id) {
+    if (creating.value) {
       const created = await createAttrTemplate({ ...value.metadata, definition: value.definition });
       if (!created.id) throw new Error("服务器未返回模板编号。");
       selectedId.value = created.id;
+      creating.value = false;
       ElMessage.success("首个草稿已保存。");
-    } else {
-      const version = activeVersion.value;
-      if (!version?.id || version.status !== "DRAFT") throw new Error("当前版本不是可编辑草稿。");
+    } else if (version?.id && version.version !== undefined) {
       await updateAttrDraft(version.id, {
         definition: value.definition,
         changeNote: "编辑模板草稿",
-        version: version.version ?? 0,
+        version: version.version,
       });
       ElMessage.success("草稿已保存。");
     }
@@ -99,7 +119,7 @@ async function saveTemplate(value: SaveEvent): Promise<void> {
 
 async function createDraft(): Promise<void> {
   const id = detail.value?.id;
-  if (!id) return;
+  if (!id || pending.value || !detailReady.value || !canEdit.value) return;
   pending.value = true;
   try {
     await createAttrDraft(id, "创建后续草稿");
@@ -114,10 +134,11 @@ async function createDraft(): Promise<void> {
 
 async function publishDraft(): Promise<void> {
   const version = activeVersion.value;
-  if (!version?.id || version.status !== "DRAFT") return;
+  if (!version?.id || version.status !== "DRAFT" || version.version === undefined
+    || pending.value || !detailReady.value || !canPublish.value) return;
   pending.value = true;
   try {
-    await publishAttrVersion(version.id, version.version ?? 0);
+    await publishAttrVersion(version.id, version.version);
     await refreshSelected();
     ElMessage.success("模板版本已发布。");
   } catch (error) {
@@ -142,6 +163,7 @@ async function publishDraft(): Promise<void> {
           v-if="canEdit"
           type="button"
           class="new-button"
+          :disabled="pending"
           @click="newTemplate"
         >
           新建
@@ -164,6 +186,7 @@ async function publishDraft(): Promise<void> {
         :key="template.id"
         type="button"
         class="template-row"
+        :disabled="pending"
         :class="{ selected: template.id === selectedId }"
         @click="template.id && selectTemplate(template.id)"
       >
@@ -175,29 +198,51 @@ async function publishDraft(): Promise<void> {
 
     <main class="template-editor-area">
       <p
-        v-if="detailQuery.isError.value"
-        class="error-note panel"
-      >
-        模板详情读取失败，请重新选择模板。
-      </p>
-      <div
-        v-else-if="detailQuery.isLoading.value && selectedId"
+        v-if="!online || detailQuery.isPaused.value"
         class="loading-state panel"
+        role="status"
+      >
+        网络已断开，暂不能保存或发布模板。
+      </p>
+      <p
+        v-else-if="selectedId && detailQuery.isFetching.value"
+        class="loading-state panel"
+        role="status"
       >
         正在读取模板…
+      </p>
+      <div
+        v-else-if="selectedId && detailQuery.isError.value"
+        class="error-note panel"
+        role="alert"
+      >
+        模板详情读取失败：{{ errorMessage(detailQuery.error.value) }}
+        <button
+          type="button"
+          @click="detailQuery.refetch()"
+        >
+          重新读取
+        </button>
       </div>
       <AttrTemplateEditor
-        v-else
+        v-if="creating || detail"
+        :key="creating ? 'create' : selectedId"
         :detail="detail"
         :version="activeVersion"
         :dictionaries="dictionaries"
-        :can-edit="canEdit"
-        :can-publish="canPublish"
+        :can-edit="canEdit && allowWrite"
+        :can-publish="canPublish && detailReady"
         :saving="pending"
         @save="saveTemplate"
         @publish="publishDraft"
         @create-draft="createDraft"
       />
+      <p
+        v-else-if="!selectedId && online"
+        class="empty-list panel"
+      >
+        请选择已有模板，或点击「新建」。
+      </p>
     </main>
   </section>
 </template>
