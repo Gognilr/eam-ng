@@ -88,7 +88,7 @@ function display(key: string, value: unknown) {
       v-if="job.errorFileId"
       class="page-note"
     >
-      全部原因见错误工作簿。修改后请用原模板重新预校验，不要保留“错误原因”列。
+      全部原因见系统生成的错误工作簿。修正后可直接重新预校验，无需删除「错误原因」列。若原表已有 512 个业务列，请用原模板重新预校验。
     </p>
   </section>
   <section v-if="job.preview?.length">

@@ -4,6 +4,7 @@ import ElementPlus, { ElSelect } from "element-plus";
 import { createPinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/problem";
+import { useAuthStore } from "@/app/stores/auth";
 import { downloadFile, uploadFile } from "@/api/client";
 import {
   confirmImport, createImport, importClasses, importDefinitions, importJob, type ImportJob,
@@ -88,8 +89,10 @@ beforeEach(async () => {
   vi.mocked(uploadFile).mockResolvedValue({ id: "source" });
   vi.mocked(createImport).mockResolvedValue(preview);
   cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const pinia = createPinia();
+  useAuthStore(pinia).setUser({ id: "00000000-0000-4000-8000-000000000401", username: "虚构导入人" });
   app = mount(ImportWizardView, {
-    global: { plugins: [createPinia(), ElementPlus, [VueQueryPlugin, { queryClient: cache }]] },
+    global: { plugins: [pinia, ElementPlus, [VueQueryPlugin, { queryClient: cache }]] },
   });
   await flushPromises();
   await vi.waitFor(() => expect(app.findComponent(ElSelect).exists()).toBe(true));
@@ -149,7 +152,8 @@ describe("设备导入向导", () => {
     expect(app.text()).toContain("位号");
     expect(app.text()).toContain("安装已变化");
     await click("下载错误行");
-    expect(downloadFile).toHaveBeenCalledWith("/api/v1/imports/jobs/job-a/errors", expect.any(String));
+    expect(downloadFile).toHaveBeenCalledWith("/api/v1/imports/jobs/job-a/errors", expect.any(String),
+      expect.objectContaining({ signal: expect.any(AbortSignal), stillCurrent: expect.any(Function), validate: expect.any(Function) }));
     await file("修正.xlsx");
     vi.mocked(createImport).mockResolvedValueOnce({ ...preview, id: "job-b", availableActions: [] });
     await click("预校验");
@@ -194,7 +198,8 @@ describe("设备导入向导", () => {
     await click("确认导入");
     await click("确认写入");
     await click("下载结果");
-    expect(downloadFile).toHaveBeenCalledWith("/api/v1/file/files/out/content", expect.any(String));
+    expect(downloadFile).toHaveBeenCalledWith("/api/v1/file/files/out/content", expect.any(String),
+      expect.objectContaining({ signal: expect.any(AbortSignal), stillCurrent: expect.any(Function), validate: expect.any(Function) }));
     vi.mocked(importJob).mockRejectedValueOnce(new ApiError(403, { detail: "没有操作权限" }));
     await click("刷新任务");
     expect(app.text()).toContain("没有操作权限");

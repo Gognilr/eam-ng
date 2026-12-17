@@ -60,12 +60,27 @@ export async function rawRequest<T>(path: string, init: RequestInit): Promise<T>
   return (await response.json()) as T;
 }
 
-export async function downloadFile(path: string, name: string): Promise<void> {
-  const response = await sessionFetch(new Request(new URL(path, window.location.origin)));
+type DownloadOptions = {
+  signal: AbortSignal;
+  stillCurrent: () => boolean;
+  validate: (file: Blob) => Promise<void>;
+};
+
+export async function downloadFile(path: string, name: string, options?: DownloadOptions): Promise<void> {
+  const maySave = () => !options || (!options.signal.aborted && options.stillCurrent());
+  if (!maySave()) return;
+  const request = new Request(new URL(path, window.location.origin),
+    options ? { signal: options.signal, cache: "no-store" } : undefined);
+  const response = await sessionFetch(request);
+  if (!maySave()) return;
   if (!response.ok) {
     throw new ApiError(response.status, problemFrom(await response.json().catch(() => undefined)));
   }
-  const url = URL.createObjectURL(await response.blob());
+  const file = await response.blob();
+  if (!maySave()) return;
+  await options?.validate(file);
+  if (!maySave()) return;
+  const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;

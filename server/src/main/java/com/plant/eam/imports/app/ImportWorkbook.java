@@ -15,6 +15,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class ImportWorkbook {
     private static final int DATA_START = 2;
+    private static final String ERROR_REASON_CODE = "errorReason";
+    private static final String ERROR_REASON_LABEL = "错误原因";
     private static final int MAX_ROWS = 100000; // hardcode-ok: 工作簿内存与解析资源上限，不是业务容量策略
     private static final int MAX_COLUMNS = 512; // hardcode-ok: 工作簿解析资源上限
 
@@ -24,7 +26,10 @@ public class ImportWorkbook {
     public byte[] template(List<ImportColumn> columns, Map<String, List<String>> dictionaries) {
         try (var book = new XSSFWorkbook();
                 var out = new ByteArrayOutputStream()) {
-            if (columns.isEmpty() || columns.size() > MAX_COLUMNS) throw invalid();
+            if (columns.isEmpty()
+                    || columns.size() > MAX_COLUMNS
+                    || columns.stream().anyMatch(c -> ERROR_REASON_CODE.equals(c.code())))
+                throw invalid();
             var sheet = book.createSheet("data");
             var keys = sheet.createRow(0);
             var labels = sheet.createRow(1);
@@ -93,7 +98,8 @@ public class ImportWorkbook {
             var result = new ArrayList<ImportRow>();
             var definitions = new HashMap<String, ImportColumn>();
             for (var column : columns)
-                if (definitions.put(column.code(), column) != null) throw invalid();
+                if (ERROR_REASON_CODE.equals(column.code())
+                        || definitions.put(column.code(), column) != null) throw invalid();
             boolean versioned = columns.stream().anyMatch(c -> c.code().startsWith("template_"));
             for (int s = 0; s < book.getNumberOfSheets(); s++) {
                 var sheet = book.getSheetAt(s);
@@ -103,11 +109,13 @@ public class ImportWorkbook {
                 if (sheet.getLastRowNum() > MAX_ROWS || sheet.getRow(0) == null) throw invalid();
                 var header = sheet.getRow(0);
                 if (header.getLastCellNum() > MAX_COLUMNS) throw invalid();
+                int reasonColumn = errorReasonColumn(sheet);
                 Map<Integer, ImportColumn> mapping = new LinkedHashMap<>();
                 Set<String> seen = new HashSet<>();
                 for (int c = 0; c < header.getLastCellNum(); c++) {
                     var cell = header.getCell(c);
                     if (cell == null || cell.getCellType() != CellType.STRING) throw invalid();
+                    if (c == reasonColumn) continue;
                     var key = cell.getStringCellValue().trim();
                     if (!seen.add(key) || !definitions.containsKey(key)) throw invalid();
                     mapping.put(c, definitions.get(key));
@@ -130,9 +138,12 @@ public class ImportWorkbook {
                         nonempty |= value != null && !value.toString().isBlank();
                         values.put(entry.getValue().code(), value);
                     }
-                    for (var cell : row)
-                        if (cell.getCellType() != CellType.BLANK
-                                && !mapping.containsKey(cell.getColumnIndex())) throw invalid();
+                    for (var cell : row) {
+                        if (cell.getCellType() == CellType.BLANK) continue;
+                        if (cell.getColumnIndex() == reasonColumn) {
+                            if (cell.getCellType() != CellType.STRING) throw invalid();
+                        } else if (!mapping.containsKey(cell.getColumnIndex())) throw invalid();
+                    }
                     if (nonempty) result.add(new ImportRow(s, sheet.getSheetName(), r + 1, values));
                     if (result.size() > MAX_ROWS) throw invalid();
                 }
@@ -188,6 +199,19 @@ public class ImportWorkbook {
                 var out = new ByteArrayOutputStream()) {
             requirePassive(book);
             Map<Integer, Integer> errorColumns = new HashMap<>();
+            for (int index = 0; index < book.getNumberOfSheets(); index++) {
+                var sheet = book.getSheetAt(index);
+                if (book.getSheetVisibility(index) != SheetVisibility.VISIBLE
+                        || "instructions".equals(sheet.getSheetName())) continue;
+                int column = errorReasonColumn(sheet);
+                if (column < 0) continue;
+                errorColumns.put(index, column);
+                for (var row : sheet) {
+                    if (row.getRowNum() < DATA_START) continue;
+                    var previous = row.getCell(column);
+                    if (previous != null) row.removeCell(previous);
+                }
+            }
             for (var entry : errors.entrySet()) {
                 var key = entry.getKey();
                 var sheet = book.getSheetAt(key.sheetIndex());
@@ -196,10 +220,12 @@ public class ImportWorkbook {
                                 key.sheetIndex(),
                                 index -> {
                                     int next = sheet.getRow(0).getLastCellNum();
-                                    sheet.getRow(0).createCell(next).setCellValue("errorReason");
+                                    sheet.getRow(0)
+                                            .createCell(next)
+                                            .setCellValue(ERROR_REASON_CODE);
                                     var labels = sheet.getRow(1);
                                     if (labels == null) labels = sheet.createRow(1);
-                                    labels.createCell(next).setCellValue("错误原因");
+                                    labels.createCell(next).setCellValue(ERROR_REASON_LABEL);
                                     return next;
                                 });
                 String reason =
@@ -216,6 +242,25 @@ public class ImportWorkbook {
         } catch (IOException | RuntimeException e) {
             throw invalid();
         }
+    }
+
+    // Q-189：只认系统错误表的末列编码和标签，不以备注绕过整簿校验。
+    private int errorReasonColumn(Sheet sheet) {
+        var header = sheet.getRow(0);
+        var labels = sheet.getRow(1);
+        if (header == null || labels == null) return -1;
+        int column = header.getLastCellNum() - 1;
+        if (column < 1) return -1;
+        var code = header.getCell(column);
+        var label = labels.getCell(column);
+        return code != null
+                        && code.getCellType() == CellType.STRING
+                        && ERROR_REASON_CODE.equals(code.getStringCellValue())
+                        && label != null
+                        && label.getCellType() == CellType.STRING
+                        && ERROR_REASON_LABEL.equals(label.getStringCellValue())
+                ? column
+                : -1;
     }
 
     private void requirePassive(XSSFWorkbook book) {
