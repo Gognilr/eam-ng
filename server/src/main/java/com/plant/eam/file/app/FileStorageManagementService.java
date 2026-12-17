@@ -334,14 +334,15 @@ public class FileStorageManagementService implements com.plant.eam.file.api.File
         YearMonth startMonth = currentMonth.minusMonths(12);
         Map<YearMonth, Long> values = new HashMap<>();
         jdbcTemplate.query(
-                "select date_trunc('month', created_at)::date as month, sum(size_bytes) as added_bytes from sys.file_blob where volume_code = ? and status <> 'PURGED' and created_at >= ? and created_at < ? group by 1 order by 1",
+                "select date_trunc('month', created_at at time zone ?)::date as month, sum(size_bytes) as added_bytes from sys.file_blob where volume_code = ? and status <> 'PURGED' and created_at >= ? and created_at < ? group by 1 order by 1",
                 rs -> {
                     LocalDate monthDate = rs.getObject("month", LocalDate.class);
                     values.put(YearMonth.from(monthDate), rs.getLong("added_bytes"));
                 },
+                BUSINESS_ZONE.getId(),
                 volumeCode,
-                startMonth.atDay(1),
-                currentMonth.atDay(1));
+                startMonth.atDay(1).atStartOfDay(BUSINESS_ZONE).toOffsetDateTime(),
+                currentMonth.atDay(1).atStartOfDay(BUSINESS_ZONE).toOffsetDateTime());
         List<MonthGrowth> result = new ArrayList<>(12);
         for (int index = 0; index < 12; index++) { // hardcode-ok: P3 第 3.4 节规定返回最近 12 个完整月份。
             YearMonth month = startMonth.plusMonths(index);
