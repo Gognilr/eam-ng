@@ -358,15 +358,24 @@ const feedback = useQuery({
 });
 const period = ref<string[]>([]);
 const interval = ref({ from: "", to: "" });
+const periodError = ref("");
+// hardcode-ok: Q-201 366 天是后端查询资源上限，不是业务周期。
+const maxUsageSpanMs = 366 * 24 * 60 * 60 * 1000;
 const usage = useQuery({
-  queryKey: computed(() => ["ops", "usage", interval.value]),
-  queryFn: () => opsUsage(interval.value.from, interval.value.to),
+  queryKey: computed(() => ["ops", "usage", interval.value] as const),
+  queryFn: ({ queryKey: [, , window] }) => opsUsage(window.from, window.to),
   enabled: computed(
     () =>
       tab.value === "usage" &&
       allowed("ops:usage:view") &&
       Boolean(interval.value.from && interval.value.to),
   ),
+});
+const usageSummary = computed(() => {
+  const value = usage.data.value;
+  return usage.isSuccess.value && !usage.isFetching.value && !usage.isPaused.value && value
+    && value.from && value.to && Date.parse(value.from) === Date.parse(interval.value.from)
+    && Date.parse(value.to) === Date.parse(interval.value.to) ? value : undefined;
 });
 const queryError = computed(
   () =>
@@ -425,12 +434,22 @@ function send(): void {
 function inspect(value: components["schemas"]["FeedbackView"]): void {
   if (value.id && allowed("ops:feedback:handle")) selectedFeedbackId.value = value.id;
 }
+function beijingBoundary(day?: string): number | undefined {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+  const check = new Date(`${day}T00:00:00Z`);
+  if (!Number.isFinite(check.getTime()) || check.toISOString().slice(0, 10) !== day) return undefined;
+  // 平台技术方案第 6 节：统计日界按北京时间，不跟随 Windows/浏览器所在时区。
+  return Date.parse(`${day}T00:00:00+08:00`);
+}
 function selectPeriod(): void {
-  if (period.value?.[0] && period.value?.[1])
-    interval.value = {
-      from: new Date(`${period.value[0]}T00:00:00`).toISOString(),
-      to: new Date(`${period.value[1]}T00:00:00`).toISOString(),
-    };
+  const from = beijingBoundary(period.value?.[0]);
+  const to = beijingBoundary(period.value?.[1]);
+  periodError.value = from === undefined || to === undefined ? "请选择完整的开始和结束日期。"
+    : to <= from ? "结束日期必须晚于开始日期。"
+    : to - from > maxUsageSpanMs ? "统计区间不能超过 366 天。" : "";
+  interval.value = !periodError.value && from !== undefined && to !== undefined
+    ? { from: new Date(from).toISOString(), to: new Date(to).toISOString() }
+    : { from: "", to: "" };
 }
 function downloadScreenshot(id: string): void {
   void execute(() => downloadFile(`/api/v1/file/files/${id}/content`, "feedback-screenshot"));
@@ -1120,28 +1139,41 @@ function downloadScreenshot(id: string): void {
             查询
           </el-button>
         </div>
-        <template v-if="usage.data.value">
+        <p class="page-note">
+          以北京时间 00:00 为日界，含开始日期，不含结束日期。
+        </p>
+        <p
+          v-if="periodError"
+          role="alert"
+          class="tool-error"
+        >
+          {{ periodError }}
+        </p>
+        <template v-else-if="usageSummary">
+          <p role="status">
+            本次查询：{{ formatDateTime(usageSummary.from) }} 至 {{ formatDateTime(usageSummary.to) }}（不含结束）
+          </p>
           <dl class="tool-summary">
             <div>
               <dt>当前有效账号</dt>
-              <dd>{{ usage.data.value.login?.activeUsers }}</dd>
+              <dd>{{ usageSummary.login?.activeUsers }}</dd>
             </div>
             <div>
               <dt>窗口内登录账号</dt>
-              <dd>{{ usage.data.value.login?.loggedInUsers }}</dd>
+              <dd>{{ usageSummary.login?.loggedInUsers }}</dd>
             </div>
             <div>
               <dt>登录率</dt>
               <dd>
                 {{
-                  usage.data.value.login?.loginRate == null
+                  usageSummary.login?.loginRate == null
                     ? "—"
-                    : `${(usage.data.value.login.loginRate * 100).toFixed(1)}%`
+                    : `${(usageSummary.login.loginRate * 100).toFixed(1)}%`
                 }}
               </dd>
             </div>
           </dl>
-          <el-table :data="usage.data.value.operations ?? []">
+          <el-table :data="usageSummary.operations ?? []">
             <el-table-column
               prop="moduleCode"
               label="模块"
@@ -1153,7 +1185,7 @@ function downloadScreenshot(id: string): void {
               label="次数"
               align="right"
             />
-          </el-table><el-table :data="usage.data.value.businessMetrics ?? []">
+          </el-table><el-table :data="usageSummary.businessMetrics ?? []">
             <el-table-column
               prop="code"
               label="业务指标"
