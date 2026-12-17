@@ -2,6 +2,11 @@ package com.plant.eam.file.app;
 
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.file.domain.FileErrors;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Service;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,12 +15,20 @@ import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Service;
 
 @Service
 public class FileMaintenanceService {
 
+    private static final int UPLOAD_BATCH_SIZE = 100;
+    private static final RowMapper<ExpiredUpload> UPLOAD_PATH =
+            (rs, rowNum) ->
+                    new ExpiredUpload(
+                            rs.getObject("file_id", UUID.class),
+                            rs.getString("volume_code"),
+                            rs.getString("temp_path"));
+
+    // 仅影响历史目录重试的起点；重启可安全从头扫描。
+    private volatile UUID retryAfterFileId;
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
 
@@ -26,22 +39,42 @@ public class FileMaintenanceService {
 
     public void expireUploads() {
         OffsetDateTime now = OffsetDateTime.now(clock);
-        List<ExpiredUpload> uploads =
+        UUID after = retryAfterFileId;
+        List<ExpiredUpload> retries =
                 jdbcTemplate.query(
-                        "select file_id, volume_code, temp_path from sys.file_upload where status in ('UPLOADING', 'EXPIRED') and expires_at <= ? order by expires_at limit 100",
-                        (rs, rowNum) ->
-                                new ExpiredUpload(
-                                        rs.getObject("file_id", UUID.class),
-                                        rs.getString("volume_code"),
-                                        rs.getString("temp_path")),
+                        "select file_id, volume_code, temp_path from sys.file_upload where status ="
+                            + " 'EXPIRED' and expires_at <= ? and (cast(? as uuid) is null or"
+                            + " file_id > ?) order by file_id limit ?",
+                        UPLOAD_PATH,
+                        now,
+                        after,
+                        after,
+                        UPLOAD_BATCH_SIZE);
+        // 先原子认领新到期的会话，再清理分片；并发完成的会话不会出现在返回集中。
+        List<ExpiredUpload> expired =
+                jdbcTemplate.query(
+                        """
+                        with due as (
+                            select file_id from sys.file_upload
+                            where status = 'UPLOADING' and expires_at <= ?
+                            order by expires_at, file_id limit ? for update skip locked
+                        )
+                        update sys.file_upload u set status = 'EXPIRED', updated_at = ?,
+                            updated_by = null, version = u.version + 1
+                        from due where u.file_id = due.file_id
+                        returning u.file_id, u.volume_code, u.temp_path
+                        """,
+                        UPLOAD_PATH,
+                        now,
+                        UPLOAD_BATCH_SIZE,
                         now);
-        for (ExpiredUpload upload : uploads) {
-            jdbcTemplate.update(
-                    "update sys.file_upload set status = 'EXPIRED', updated_at = ?, updated_by = null, version = version + 1 where file_id = ? and status = 'UPLOADING'",
-                    now,
-                    upload.fileId());
+        for (ExpiredUpload upload : expired) {
             deleteVolumePath(upload.volumeCode(), upload.tempPath());
         }
+        for (ExpiredUpload retry : retries) {
+            deleteVolumePath(retry.volumeCode(), retry.tempPath());
+        }
+        retryAfterFileId = retries.size() == UPLOAD_BATCH_SIZE ? retries.getLast().fileId() : null;
     }
 
     public void expireTemporaryFiles() {

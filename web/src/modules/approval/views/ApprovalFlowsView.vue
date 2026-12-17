@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { errorMessage } from "@/api/problem";
@@ -26,6 +26,7 @@ const applicantUserId = ref("");
 const factsText = ref("{}");
 const savePending = ref(false);
 const simulationPending = ref(false);
+const publishPending = ref(false);
 const simulation = ref<Awaited<ReturnType<typeof simulateFlow>>>();
 const simulationError = ref("");
 let simulationGeneration = 0;
@@ -65,12 +66,23 @@ watch(selectedFlow, (flow) => {
 
 const savedDefinitionText = computed(() => selectedFlow.value?.definition
   ? JSON.stringify(selectedFlow.value.definition, null, 2) : "");
-const simulationDirty = computed(() => definitionText.value !== savedDefinitionText.value);
+const definitionDirty = computed(() => definitionText.value !== savedDefinitionText.value);
+// 发布请求只携带已保存的版本号，不携带编辑框中的 JSON。
+const canPublishSaved = computed(() => {
+  const flow = selectedFlow.value;
+  return publishable.value && flowQuery.isSuccess.value && !flowQuery.isFetching.value && !flowQuery.isPaused.value
+    && flow?.status === "DRAFT" && !!flow.versionId && Number.isSafeInteger(flow.version)
+    && flow.definition?.flowCode === selectedFlowCode.value && !definitionDirty.value && !savePending.value;
+});
+let publishContext = 0;
+watch([selectedFlowCode, definitionText, () => auth.user], () => { publishContext++; }, { flush: "sync" });
+onBeforeUnmount(() => { publishContext++; });
+
 const canSimulate = computed(() => {
   const flow = selectedFlow.value;
   return editable.value && flowQuery.isSuccess.value && !flowQuery.isFetching.value && !flowQuery.isPaused.value
     && !!flow?.versionId && Number.isSafeInteger(flow.version) && !!flow.definition?.docType
-    && flow.definition.flowCode === selectedFlowCode.value && !simulationDirty.value && !savePending.value
+    && flow.definition.flowCode === selectedFlowCode.value && !definitionDirty.value && !savePending.value
     && isUuid(applicantUserId.value) === true;
 });
 watch([selectedFlowCode, selectedFlow, definitionText, applicantUserId, factsText, () => auth.user], () => {
@@ -79,7 +91,7 @@ watch([selectedFlowCode, selectedFlow, definitionText, applicantUserId, factsTex
   simulationError.value = "";
 }, { deep: true, flush: "sync" });
 
-function sameSimulationVersion(a: ApprovalFlow, b: ApprovalFlow): boolean {
+function sameFlowVersion(a: ApprovalFlow, b: ApprovalFlow): boolean {
   return a.versionId === b.versionId && a.version === b.version && a.status === b.status
     && a.definition?.flowCode === b.definition?.flowCode;
 }
@@ -109,7 +121,7 @@ function parseDefinition(): ApprovalFlowDefinition {
 }
 
 async function saveDraft(): Promise<void> {
-  if (!editable.value || !selectedFlow.value || savePending.value) return;
+  if (!editable.value || !selectedFlow.value || savePending.value || publishPending.value) return;
   savePending.value = true;
   try {
     const definition = parseDefinition();
@@ -131,7 +143,10 @@ async function saveDraft(): Promise<void> {
 
 async function publishDraft(): Promise<void> {
   const flow = selectedFlow.value;
-  if (!publishable.value || !flow || flow.status !== "DRAFT" || !flow.versionId || flow.version === undefined) return;
+  if (publishPending.value || !canPublishSaved.value || !flow?.versionId || flow.version === undefined) return;
+  const code = selectedFlowCode.value;
+  const context = publishContext;
+  publishPending.value = true;
   try {
     const { value } = await ElMessageBox.prompt("填写本次发布说明。", "发布审批流", {
       inputType: "textarea",
@@ -139,17 +154,21 @@ async function publishDraft(): Promise<void> {
       confirmButtonText: "发布",
       cancelButtonText: "取消",
     });
-    await publishFlow(selectedFlowCode.value, {
+    if (publishContext !== context || !canPublishSaved.value || !selectedFlow.value
+        || !sameFlowVersion(flow, selectedFlow.value)) return;
+    await publishFlow(code, {
       versionId: flow.versionId,
       version: flow.version,
       changeNote: value,
     });
     await queryClient.invalidateQueries({ queryKey: ["approval", "flows"] });
-    await queryClient.invalidateQueries({ queryKey: ["approval", "flow", selectedFlowCode.value] });
+    await queryClient.invalidateQueries({ queryKey: ["approval", "flow", code] });
     ElMessage.success("审批流已发布。");
   } catch (error) {
     if (error === "cancel" || error === "close") return;
     ElMessage.error(errorMessage(error));
+  } finally {
+    publishPending.value = false;
   }
 }
 
@@ -173,7 +192,7 @@ async function runSimulation(): Promise<void> {
     // 现有接口只接受事实、始终试算服务器当前草稿/发布版；前后核对版本，不声称可锁定版本。
     const before = await getFlow(code);
     if (!current()) return;
-    if (!sameSimulationVersion(flow, before)) throw new Error(changed);
+    if (!sameFlowVersion(flow, before)) throw new Error(changed);
     const result = await simulateFlow(code, {
       docType: input.docType,
       applicantUserId: input.applicantUserId,
@@ -182,7 +201,7 @@ async function runSimulation(): Promise<void> {
     if (!current()) return;
     const after = await getFlow(code);
     if (!current()) return;
-    if (!sameSimulationVersion(flow, after) || result.flowCode !== code) throw new Error(changed);
+    if (!sameFlowVersion(flow, after) || result.flowCode !== code) throw new Error(changed);
     simulation.value = result;
   } catch (error) {
     if (current()) simulationError.value = errorMessage(error);
@@ -283,14 +302,14 @@ function formatDate(value: string | undefined): string {
               <div class="editor-actions">
                 <el-button
                   type="primary"
-                  :disabled="!editable"
+                  :disabled="!editable || publishPending"
                   :loading="savePending"
                   @click="saveDraft"
                 >
                   保存草稿
                 </el-button>
                 <el-button
-                  :disabled="!publishable || selectedFlow.status !== 'DRAFT'"
+                  :disabled="!canPublishSaved || publishPending"
                   @click="publishDraft"
                 >
                   发布版本
@@ -298,6 +317,12 @@ function formatDate(value: string | undefined): string {
               </div>
             </div>
 
+            <el-alert
+              v-if="definitionDirty && publishable && selectedFlow.status === 'DRAFT'"
+              title="流程定义尚未保存。请先保存草稿，再发布。"
+              type="info"
+              :closable="false"
+            />
             <el-alert
               v-if="selectedFlow.status !== 'DRAFT'"
               title="当前显示已发布版本。保存时会创建新的流程草稿。"
@@ -417,7 +442,7 @@ function formatDate(value: string | undefined): string {
                 </el-button>
               </el-form>
               <p
-                v-if="simulationDirty"
+                v-if="definitionDirty"
                 role="status"
               >
                 流程定义尚未保存。请先保存，再试算。
@@ -430,7 +455,7 @@ function formatDate(value: string | undefined): string {
               >
                 <el-button
                   link
-                  :disabled="simulationDirty || flowQuery.isFetching.value"
+                  :disabled="definitionDirty || flowQuery.isFetching.value"
                   @click="flowQuery.refetch()"
                 >
                   重新读取流程
