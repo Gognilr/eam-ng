@@ -372,4 +372,67 @@ class AC_ASSET_004_EquipmentImportTest extends AuthzScenarioSupport {
     private ImportJobView confirm(ImportJobView job) {
         return imports.confirm(job.id(), job.version());
     }
+
+    @Test
+    @DisplayName("AC-ASSET-004 Excel 数字参数先按原始数值校验，不能无声舍入后入库")
+    void originalNumericCellMustReachTemplatePrecisionValidation() throws Exception {
+        authzJdbc.update(
+                """
+                update sys.attr_template_version v
+                set definition = jsonb_set(v.definition, '{fields}',
+                    (v.definition->'fields') || cast(? as jsonb))
+                from sys.attr_template t
+                where v.id=t.current_version_id and t.target_ref=?
+                """,
+                """
+                [{"code":"capacity","name":"试验容量","type":"NUMBER","precision":2,"importable":true}]
+                """,
+                leaf.toString());
+
+        var overPrecision = preview(initial, bookWithNumericCapacity("12.3400000000000001"));
+        assertThat(overPrecision.errorRows()).isOne();
+        assertThat(overPrecision.rowIssues())
+                .singleElement()
+                .satisfies(
+                        issue -> {
+                            assertThat(issue.columnKey()).isEqualTo("attr.capacity");
+                            assertThat(issue.rowNumber()).isEqualTo(3);
+                        });
+        assertThat(overPrecision.availableActions()).isEmpty();
+        assertThatThrownBy(() -> confirm(overPrecision)).isInstanceOf(BizException.class);
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from asset.equipment where location_id=?",
+                                Integer.class,
+                                location))
+                .isZero();
+
+        var valid = preview(initial, bookWithNumericCapacity("12.3400"));
+        assertThat(valid.rowIssues()).isEmpty();
+        assertThat(confirm(valid).createdRows()).isOne();
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select cast(attrs->>'capacity' as numeric) from asset.equipment where location_id=?",
+                                java.math.BigDecimal.class,
+                                location))
+                .isEqualByComparingTo("12.34");
+    }
+
+    private byte[] bookWithNumericCapacity(String originalValue) throws Exception {
+        byte[] standard = book(initial, List.of(newRow()));
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(standard));
+                var out = new ByteArrayOutputStream()) {
+            var sheet = workbook.getSheetAt(0);
+            for (var header : sheet.getRow(0)) {
+                if (!"attr.capacity".equals(header.getStringCellValue())) continue;
+                var cell = sheet.getRow(2).createCell(header.getColumnIndex());
+                // 模拟系统按十进制数值导出的合法 XLSX 单元格，不用 Java double 创建夹具。
+                cell.setCellValue(12.34);
+                cell.getCTCell().setV(originalValue);
+                workbook.write(out);
+                return out.toByteArray();
+            }
+            throw new AssertionError("设备模板未生成容量列");
+        }
+    }
 }
