@@ -11,7 +11,11 @@ export type ApprovalStuckTask = components["schemas"]["ApprovalStuckTaskView"];
 export type ApprovalUserOption = components["schemas"]["UserOptionRef"];
 
 export function listTodos(): Promise<components["schemas"]["TodoPage"]> {
-  return client.GET("/api/v1/approval/todo").then(unwrap);
+  return listCurrentTodos();
+}
+
+export function listCurrentTodos(options?: { signal: AbortSignal; cache: RequestCache }): Promise<components["schemas"]["TodoPage"]> {
+  return client.GET("/api/v1/approval/todo", options).then(unwrap);
 }
 
 export function listDone(): Promise<components["schemas"]["TodoPage"]> {

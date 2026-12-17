@@ -10,8 +10,8 @@ export function listMessages(page = 1, size = 20, signal?: AbortSignal): Promise
     .then((result) => unwrap(result));
 }
 
-export function listLifecycleTodos(limit = 20): Promise<LifecycleTodo[]> {
+export function listLifecycleTodos(limit = 20, signal?: AbortSignal): Promise<LifecycleTodo[]> {
   return client
-    .GET("/api/v1/lifecycle/todos", { params: { query: { limit } } })
+    .GET("/api/v1/lifecycle/todos", { signal, cache: "no-store", params: { query: { limit } } })
     .then((result) => unwrap(result));
 }

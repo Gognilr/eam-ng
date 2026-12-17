@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useRouter } from "vue-router";
-import { listTodos } from "@/api/approval";
+import { listCurrentTodos } from "@/api/approval";
 import { errorMessage } from "@/api/problem";
 import { listLifecycleTodos, listMessages } from "@/api/workbench";
 import { localRegisteredRoute } from "@/app/router";
@@ -11,25 +11,15 @@ import { formatDateTime } from "@/utils/date-time";
 import { mergeWorkbenchTodos } from "./todo-list";
 
 const router = useRouter();
-const approvalTodos = useQuery({
-  queryKey: ["approval", "todo"],
-  queryFn: listTodos,
-  refetchOnMount: "always",
-});
-const lifecycleTodos = useQuery({
-  queryKey: ["lifecycle", "todos", 20],
-  queryFn: () => listLifecycleTodos(20),
-  refetchOnMount: "always",
-});
 const cache = useQueryClient();
 const pageKey = ["workbench-ui", "message-page"];
 const messagePage = ref(cache.getQueryData<number>(pageKey) ?? 1);
 const messagePageSize = 10;
-// 即使当前没有请求，断网也使本轮回执失效。恢复连接后新请求不能接受中断前的迟到响应。
+// 断网令本轮待办及消息回执失效，恢复连接不接受中断前的迟到响应。
 const connected = ref(navigator.onLine);
-const messageEpoch = ref(0);
+const connectionEpoch = ref(0);
 function disconnected(): void {
-  if (connected.value) messageEpoch.value++;
+  if (connected.value) connectionEpoch.value++;
   connected.value = false;
 }
 function reconnected(): void { connected.value = true; }
@@ -42,8 +32,22 @@ onBeforeUnmount(() => {
   window.removeEventListener("offline", disconnected);
   window.removeEventListener("online", reconnected);
 });
+const approvalTodos = useQuery({
+  queryKey: computed(() => ["approval", "todo", "workbench", connectionEpoch.value] as const),
+  queryFn: ({ signal }) => listCurrentTodos({ signal, cache: "no-store" }),
+  enabled: connected,
+  refetchOnMount: "always",
+  refetchOnReconnect: false,
+});
+const lifecycleTodos = useQuery({
+  queryKey: computed(() => ["lifecycle", "todos", 20, "workbench", connectionEpoch.value] as const),
+  queryFn: ({ signal }) => listLifecycleTodos(20, signal),
+  enabled: connected,
+  refetchOnMount: "always",
+  refetchOnReconnect: false,
+});
 const messages = useQuery({
-  queryKey: computed(() => ["notify", "messages", "workbench", messagePage.value, messagePageSize, messageEpoch.value] as const),
+  queryKey: computed(() => ["notify", "messages", "workbench", messagePage.value, messagePageSize, connectionEpoch.value] as const),
   queryFn: ({ queryKey: [, , , page, size], signal }) => listMessages(page, size, signal),
   enabled: connected,
   staleTime: 0,
@@ -58,15 +62,15 @@ function changeMessagePage(page: number): void {
 }
 // 两个来源单独判定：重取失败或失去权限时，不继续展示上一次返回的待办。
 const loading = computed(() => approvalTodos.isFetching.value || lifecycleTodos.isFetching.value);
-const paused = computed(() => approvalTodos.isPaused.value || lifecycleTodos.isPaused.value);
+const paused = computed(() => !connected.value || approvalTodos.isPaused.value || lifecycleTodos.isPaused.value);
 const complete = computed(() => !loading.value && !paused.value
   && approvalTodos.isSuccess.value && lifecycleTodos.isSuccess.value);
-const todos = computed(() => mergeWorkbenchTodos(
+const todos = computed(() => connected.value ? mergeWorkbenchTodos(
   approvalTodos.isSuccess.value && !approvalTodos.isPaused.value && !approvalTodos.isFetching.value
     ? approvalTodos.data.value?.items ?? [] : [],
   lifecycleTodos.isSuccess.value && !lifecycleTodos.isPaused.value && !lifecycleTodos.isFetching.value
     ? lifecycleTodos.data.value ?? [] : [],
-));
+) : []);
 
 function openTodo(route: string | null): void {
   const safeRoute = localRegisteredRoute(route);
@@ -109,7 +113,7 @@ function openTodo(route: string | null): void {
           </span>
         </template>
         <el-alert
-          v-if="approvalTodos.error.value"
+          v-if="connected && approvalTodos.error.value"
           type="error"
           :closable="false"
           :title="`审批待办：${errorMessage(approvalTodos.error.value)}`"
@@ -125,7 +129,7 @@ function openTodo(route: string | null): void {
           </template>
         </el-alert>
         <el-alert
-          v-if="lifecycleTodos.error.value"
+          v-if="connected && lifecycleTodos.error.value"
           type="error"
           :closable="false"
           :title="`生命周期待办：${errorMessage(lifecycleTodos.error.value)}`"
@@ -145,7 +149,7 @@ function openTodo(route: string | null): void {
           class="loading-state"
           role="status"
         >
-          网络已断开，部分待办尚未读取。
+          网络已断开，尚未核对当前待办。
         </p>
         <p
           v-else-if="loading"
