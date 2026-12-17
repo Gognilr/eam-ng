@@ -1,19 +1,112 @@
 package com.plant.eam.asset.scenario;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.plant.eam.asset.api.EquipmentApi;
+import com.plant.eam.asset.app.EquipmentEventActions;
+import com.plant.eam.asset.app.EquipmentHistoryQueryService;
 import com.plant.eam.authz.support.AuthzScenarioSupport;
+import com.plant.eam.common.CommonErrors;
+import com.plant.eam.common.api.BizException;
 import com.plant.eam.support.DemoIntegrationTest;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
 @DemoIntegrationTest
 @Transactional
 @DisplayName("AC-ASSET-009 设备履历读取范围与原始摘要；工单关闭联调另验")
 class AC_ASSET_009_EquipmentTimelineHttpScopeTest extends AuthzScenarioSupport {
+    @Autowired EquipmentApi equipmentApi;
+    @Autowired EquipmentEventActions eventActions;
+
+    // 真实 PostgreSQL 和身份；在行读出后确定性变更夹具，不依赖线程调度。
+    private EquipmentHistoryQueryService afterPageRead(Runnable change) {
+        var intercepted =
+                new JdbcTemplate(authzJdbc.getDataSource()) {
+                    boolean pending = true;
+
+                    @Override
+                    public <T> List<T> query(String sql, RowMapper<T> mapper, Object... args) {
+                        var rows = super.query(sql, mapper, args);
+                        if (pending) {
+                            pending = false;
+                            change.run();
+                        }
+                        return rows;
+                    }
+                };
+        return new EquipmentHistoryQueryService(
+                intercepted, equipmentApi, objectMapper, eventActions);
+    }
+
+    @Test
+    void doesNotReturnThePreVoidRowWhenVersionChangesAfterHydration() throws Exception {
+        var user = createDemoUsers();
+        authorize(user, true);
+        var own = equipment("EQ0000001", "D-A");
+        var row = UUID.randomUUID();
+        event(row, own, "CUSTOM", false);
+        var session = login(user.authorUsername(), user.authorPassword());
+        var previous = SecurityContextHolder.getContext();
+        SecurityContextHolder.setContext(
+                (SecurityContext) session.getAttribute("SPRING_SECURITY_CONTEXT"));
+        try {
+            var query =
+                    afterPageRead(
+                            () ->
+                                    assertThat(
+                                                    authzJdbc.update(
+                                                            "update asset.equipment_event set voided=true,void_reason='测试作废',version=version+1 where id=? and equipment_id=?",
+                                                            row,
+                                                            own))
+                                            .isEqualTo(1));
+            assertThatThrownBy(() -> query.timeline(own, "CUSTOM", 1, 20))
+                    .isInstanceOfSatisfying(
+                            BizException.class,
+                            ex ->
+                                    assertThat(ex.code())
+                                            .isEqualTo(CommonErrors.VERSION_CONFLICT.code()));
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
+    }
+
+    @Test
+    void unchangedWindowUsesCurrentTotalWhenAnotherMatchingRowIsAppended() throws Exception {
+        var user = createDemoUsers();
+        authorize(user, true);
+        var own = equipment("EQ0000001", "D-A");
+        var newest = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        var older = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        event(newest, own, "CUSTOM", false);
+        var session = login(user.authorUsername(), user.authorPassword());
+        var previous = SecurityContextHolder.getContext();
+        SecurityContextHolder.setContext(
+                (SecurityContext) session.getAttribute("SPRING_SECURITY_CONTEXT"));
+        try {
+            var page =
+                    afterPageRead(() -> event(older, own, "CUSTOM", false))
+                            .timeline(own, "CUSTOM", 1, 1);
+            assertThat(page.total()).isEqualTo(2);
+            assertThat(page.items())
+                    .singleElement()
+                    .satisfies(row -> assertThat(row.id()).isEqualTo(newest));
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
+    }
+
     void authorize(DemoUsers user, boolean permission) {
         if (permission)
             authzJdbc.update(

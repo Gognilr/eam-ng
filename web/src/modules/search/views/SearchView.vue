@@ -19,25 +19,40 @@ type SearchState = {
   request: { q: string; types: string[]; page: number };
 };
 // 返回时分别恢复输入稿和已提交条件。仅使用当前会话内存；不把检索词写入地址或本地存储。
-const initialType = route.query.types === "EQUIPMENT" ? "EQUIPMENT" : "";
-const stateKey = ["search-ui", initialType];
-const saved = cache.getQueryData<SearchState>(stateKey);
-const filters = ref(saved?.filters ?? { query: "", types: initialType });
-const request = ref(saved?.request ?? { q: "", types: [] as string[], page: 0 });
+const entryType = () => route.query.types === "EQUIPMENT" ? "EQUIPMENT" : "";
+const scope = ref(entryType());
+const stateKey = () => ["search-ui", scope.value] as const;
+const fresh = (): SearchState => ({
+  filters: { query: "", types: scope.value }, request: { q: "", types: [], page: 0 },
+});
+const initial = cache.getQueryData<SearchState>(stateKey()) ?? fresh();
+const filters = ref(initial.filters);
+const request = ref(initial.request);
 let sameSession = true;
-watch(() => auth.user, () => {
-  sameSession = false;
-  filters.value = { query: "", types: initialType };
-  request.value = { q: "", types: [], page: 0 };
-}, { deep: true, flush: "sync" });
-onBeforeUnmount(() => {
-  if (sameSession) cache.setQueryData<SearchState>(stateKey, {
+function saveEntry(): void {
+  if (sameSession) cache.setQueryData<SearchState>(stateKey(), {
     filters: { ...filters.value }, request: { ...request.value, types: [...request.value.types] },
   });
-});
+}
+function restore(state: SearchState): void {
+  filters.value = { ...state.filters };
+  request.value = { ...state.request, types: [...state.request.types] };
+}
+watch(() => auth.user, () => {
+  sameSession = false;
+  restore(fresh());
+}, { deep: true, flush: "sync" });
+// 两个入口共用路由组件。离开检索页时由卸载钩子保存，不误切范围。
+watch(() => route.name === "search" ? entryType() : undefined, (next) => {
+  if (next === undefined || next === scope.value) return;
+  saveEntry();
+  scope.value = next;
+  restore((sameSession && cache.getQueryData<SearchState>(stateKey())) || fresh());
+}, { flush: "sync" });
+onBeforeUnmount(saveEntry);
 const result = useQuery({
-  queryKey: computed(() => ["search", request.value] as const),
-  queryFn: ({ queryKey: [, criteria] }) => searchDocuments(criteria.q, criteria.types, criteria.page),
+  queryKey: computed(() => ["search", scope.value, request.value] as const),
+  queryFn: ({ queryKey: [, , criteria], signal }) => searchDocuments(criteria.q, criteria.types, criteria.page, signal),
   enabled: computed(() => Boolean(request.value.q.trim())),
   staleTime: 0,
 });
