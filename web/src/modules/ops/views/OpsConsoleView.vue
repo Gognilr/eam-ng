@@ -8,7 +8,6 @@ import {
   opsHealth,
   opsHealthMonitor,
   opsTerminals,
-  opsBackups,
   opsReleases,
   opsUsage,
   feedbackList,
@@ -21,6 +20,7 @@ import { errorMessage } from "@/api/problem";
 import { formatDateTime } from "@/utils/date-time";
 import FeedbackHandlerDialog from "../components/FeedbackHandlerDialog.vue";
 import ScheduledJobsPanel from "../components/ScheduledJobsPanel.vue";
+import BackupEvidencePanel from "../components/BackupEvidencePanel.vue";
 const auth = useAuthStore();
 const route = useRoute();
 const cache = useQueryClient();
@@ -340,12 +340,6 @@ const terminalStatus = (status?: string) =>
   )[status ?? ""] ??
   status ??
   "未知状态";
-const backups = useQuery({
-  queryKey: ["ops", "backups"],
-  queryFn: opsBackups,
-  enabled: enabled("backups", "ops:backup:view"),
-  refetchInterval: 30000,
-});
 const releases = useQuery({
   queryKey: ["ops", "releases"],
   queryFn: opsReleases,
@@ -381,7 +375,6 @@ const queryError = computed(
   () =>
     ({
       health: health.error.value,
-      backups: backups.error.value,
       releases: releases.error.value,
       feedback: feedback.error.value,
       usage: usage.error.value,
@@ -1050,43 +1043,11 @@ function downloadScreenshot(id: string): void {
         label="备份"
         name="backups"
       >
-        <template v-if="backups.data.value">
-          <el-alert
-            v-if="backups.data.value.state?.overdue"
-            type="warning"
-            :closable="false"
-            title="数据库成功备份超过配置时限"
-          />
-          <dl class="tool-summary">
-            <div>
-              <dt>最近数据库成功状态</dt>
-              <dd>{{ backups.data.value.state?.lastSuccess ?? "未记录成功" }}</dd>
-            </div>
-            <div>
-              <dt>最长间隔（分钟）</dt>
-              <dd>{{ backups.data.value.state?.thresholdMinutes }}</dd>
-            </div>
-          </dl>
-          <el-table :data="backups.data.value.runs ?? []">
-            <el-table-column
-              prop="kind"
-              label="类型"
-            /><el-table-column
-              prop="finishedAt"
-              label="完成时间"
-            /><el-table-column
-              prop="status"
-              label="状态"
-            /><el-table-column
-              prop="sizeBytes"
-              label="字节"
-              align="right"
-            /><el-table-column
-              prop="message"
-              label="结果摘要"
-            />
-          </el-table>
-        </template>
+        <BackupEvidencePanel
+          v-if="tab === 'backups' && auth.user?.id"
+          :key="auth.user.id"
+          :actor-id="auth.user.id"
+        />
       </el-tab-pane>
       <el-tab-pane
         v-if="allowed('ops:job:view')"

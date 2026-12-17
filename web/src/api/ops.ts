@@ -47,7 +47,14 @@ export const opsTerminals = () =>
         throw new ApiError(200, { detail: "终端列表响应格式不符，请重新读取。" });
       return value;
     });
-export const opsBackups = () => client.GET("/api/v1/ops/backups").then(unwrap);
+export const opsBackups = (signal?: AbortSignal) =>
+  client.GET("/api/v1/ops/backups", { signal, cache: "no-store" })
+    .then(unwrap).then((value) => {
+      if (!Array.isArray(value?.runs) || typeof value.state?.overdue !== "boolean") {
+        throw new ApiError(200, { detail: "备份状态响应不完整，无法确认最新记录。" });
+      }
+      return value;
+    });
 export const opsJobs = (signal?: AbortSignal) => client.GET("/api/v1/ops/jobs", { signal }).then(unwrap);
 export const opsReleases = () => client.GET("/api/v1/ops/releases").then(unwrap);
 export const currentMaintenanceNotice = () =>
