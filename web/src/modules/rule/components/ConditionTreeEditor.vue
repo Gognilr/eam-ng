@@ -22,6 +22,7 @@ const kind = computed(() => {
 const factKey = computed(() => String(props.modelValue.fact ?? props.facts[0]?.key ?? ""));
 const selectedFact = computed(() => props.facts.find((fact) => fact.key === factKey.value));
 const operator = computed(() => String(props.modelValue.op ?? operatorsFor(selectedFact.value?.type)[0]?.code ?? "eq"));
+const relativeDays = computed(() => ["within_last_days", "within_next_days"].includes(operator.value));
 const children = computed(() => {
   const group = kind.value === "all" ? props.modelValue.all : props.modelValue.any;
   return Array.isArray(group) ? (group as ConditionNode[]) : [];
@@ -107,6 +108,12 @@ function valueType(): string {
 }
 
 function convertValue(text: string): unknown {
+  // P2 §1.1：相对日期的比较值是天数，而不是 ISO 日期或时间。
+  if (relativeDays.value) {
+    const trimmed = text.trim();
+    const days = Number(trimmed);
+    return /^\d+$/.test(trimmed) && Number.isSafeInteger(days) ? days : text;
+  }
   const type = selectedFact.value?.type;
   if (type === "INTEGER") return Number.parseInt(text, 10);
   if (type === "NUMBER" || type === "MONEY") return Number(text);
@@ -238,9 +245,9 @@ function updateNot(value: ConditionNode): void {
           v-if="!noValueOperators.has(operator)"
           :model-value="valueText()"
           :type="arrayOperators.has(operator) ? 'textarea' : 'text'"
-          :inputmode="valueType() === 'number' ? 'decimal' : undefined"
+          :inputmode="relativeDays ? 'numeric' : valueType() === 'number' ? 'decimal' : undefined"
           :disabled="disabled"
-          :placeholder="arrayOperators.has(operator) ? '多个值以英文逗号分隔' : '条件值'"
+          :placeholder="relativeDays ? '非负整数天数' : arrayOperators.has(operator) ? '多个值以英文逗号分隔' : '条件值'"
           aria-label="条件值"
           class="condition-value"
           @update:model-value="updateValue"
