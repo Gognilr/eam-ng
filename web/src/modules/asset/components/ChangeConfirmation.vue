@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import type { components } from "@/api/generated/schema";
 import { installationExecution } from "../installation-execution";
-import { actionLabels, type ChangeAction } from "../presentation";
+import { changeActionLabel, describeCode, sealTarget, useStates, type ChangeAction } from "../presentation";
 
 const props = defineProps<{
   action: ChangeAction;
@@ -14,7 +14,8 @@ const emit = defineEmits<{ apply: [reason: string, executedAt: string]; dismiss:
 const time = ref("");
 const reason = ref("");
 const installation = computed(() => props.action === "execute" ? installationExecution(props.record) : undefined);
-const actionLabel = computed(() => installation.value?.label ?? actionLabels[props.action]);
+const actionLabel = computed(() => installation.value?.label ?? changeActionLabel(props.action, props.record.changeType));
+const target = computed(() => sealTarget(props.record.changeType, props.record.statusAfter));
 const reasonRequired = computed(() => props.action === "cancel" || (props.action === "execute" && !installation.value));
 const reasonLabel = computed(() => installation.value ? "执行备注（选填）"
   : props.action === "execute" ? "执行原因" : "撤销原因");
@@ -58,6 +59,10 @@ function confirm(): void {
         执行后设备将正式报废，不能再撤销此申请。如仍有安装记录，将结束本次安装并释放位号。
       </p>
     </template>
+    <template v-if="action === 'execute' && target">
+      <p>申请设备：<span class="font-mono">{{ record.equipmentCode }}</span> {{ record.equipmentName }}</p>
+      <p>使用状态将设置为：{{ describeCode(useStates, target) }}。</p>
+    </template>
     <template v-if="installation">
       <p>设备：<span class="font-mono">{{ record.equipmentCode }}</span> {{ record.equipmentName }}</p>
       <p v-if="installation.from">
@@ -87,7 +92,8 @@ function confirm(): void {
         @input="missingTime = false"
       >
       <small v-if="installation">不得晚于服务器当前时间；有原安装的，须核对实际拆下时间。</small>
-      <small v-else>不得早于本次申请提交或当前安装开始时间，也不得晚于服务器当前时间。</small>
+      <small v-else-if="record.changeType === 'SCRAP'">不得早于本次申请提交或当前安装开始时间，也不得晚于服务器当前时间。</small>
+      <small v-else>填写实际已发生的时间，以服务器校验为准。</small>
       <span
         v-if="missingTime || fields.executedAt"
         role="alert"

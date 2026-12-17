@@ -33,6 +33,19 @@ export const useStates = new Map([
   ["OUTSOURCED", "外修中"], ["IDLE", "停用"], ["SEALED", "封存"],
   ["PENDING_SCRAP", "待报废"], ["SCRAPPED", "已报废"],
 ]);
+// Q-581：只约束启封目标参数，不从设备当前状态推导操作权限。
+export const unsealTargets = ["RUNNING", "STANDBY", "UNDER_REPAIR", "OUTSOURCED", "IDLE"] as const;
+
+export function sealTarget(type?: string, after?: string) {
+  if (type === "SEAL") return "SEALED";
+  if (type === "UNSEAL" && unsealTargets.some((target) => target === after)) return after;
+}
+
+export function changeActionLabel(action: ChangeAction, type?: string) {
+  return action === "execute" && (type === "SEAL" || type === "UNSEAL")
+    ? "执行" + describeCode(changeTypes, type) : actionLabels[action];
+}
+
 export const techStates = new Map([
   ["GOOD", "完好"], ["DEFECTIVE", "带缺陷运行"], ["BAD", "不完好"],
 ]);

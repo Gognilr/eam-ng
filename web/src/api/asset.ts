@@ -15,8 +15,11 @@ export function getEquipmentTimeline(id: string, page: number, eventType?: strin
   }).then(unwrap);
 }
 
-export function getChange(id: string) {
-  return client.GET("/api/v1/asset/changes/{id}", { params: { path: { id } } }).then(unwrap);
+export function getChange(id: string, signal?: AbortSignal) {
+  return client.GET("/api/v1/asset/changes/{id}", {
+    params: { path: { id } },
+    ...(signal ? { signal, cache: "no-store" } : {}),
+  }).then(unwrap);
 }
 
 type LedgerQuery = NonNullable<paths["/api/v1/asset/equipments/ledger"]["get"]["parameters"]["query"]>;
