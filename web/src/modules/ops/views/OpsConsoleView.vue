@@ -9,10 +9,8 @@ import {
   opsHealthMonitor,
   opsTerminals,
   opsBackups,
-  opsJobs,
   opsReleases,
   opsUsage,
-  runOpsJob,
   feedbackList,
   submitFeedback,
 } from "@/api/ops";
@@ -22,6 +20,7 @@ import type { components } from "@/api/generated/schema";
 import { errorMessage } from "@/api/problem";
 import { formatDateTime } from "@/utils/date-time";
 import FeedbackHandlerDialog from "../components/FeedbackHandlerDialog.vue";
+import ScheduledJobsPanel from "../components/ScheduledJobsPanel.vue";
 const auth = useAuthStore();
 const route = useRoute();
 const cache = useQueryClient();
@@ -347,11 +346,6 @@ const backups = useQuery({
   enabled: enabled("backups", "ops:backup:view"),
   refetchInterval: 30000,
 });
-const jobs = useQuery({
-  queryKey: ["ops", "jobs"],
-  queryFn: opsJobs,
-  enabled: enabled("jobs", "ops:job:view"),
-});
 const releases = useQuery({
   queryKey: ["ops", "releases"],
   queryFn: opsReleases,
@@ -379,7 +373,6 @@ const queryError = computed(
     ({
       health: health.error.value,
       backups: backups.error.value,
-      jobs: jobs.error.value,
       releases: releases.error.value,
       feedback: feedback.error.value,
       usage: usage.error.value,
@@ -428,13 +421,6 @@ function send(): void {
     clearFeedbackContext();
     refresh();
   });
-}
-function run(code?: string): void {
-  if (code)
-    void execute(async () => {
-      await runOpsJob(code);
-      await cache.invalidateQueries({ queryKey: ["ops", "jobs"] });
-    });
 }
 function inspect(value: components["schemas"]["FeedbackView"]): void {
   if (value.id && allowed("ops:feedback:handle")) selectedFeedbackId.value = value.id;
@@ -1088,35 +1074,11 @@ function downloadScreenshot(id: string): void {
         label="定时任务"
         name="jobs"
       >
-        <el-table :data="jobs.data.value ?? []">
-          <el-table-column
-            prop="code"
-            label="任务"
-            min-width="220"
-          /><el-table-column
-            prop="ownerModule"
-            label="模块"
-            width="100"
-          /><el-table-column label="最近执行">
-            <template #default="scope">
-              {{ scope.row.recentExecutions?.[0]?.status ?? "—" }} ·
-              {{ scope.row.recentExecutions?.[0]?.startedAt ?? "—" }}
-            </template>
-          </el-table-column><el-table-column
-            label="操作"
-            width="130"
-          >
-            <template #default="scope">
-              <el-button
-                v-if="scope.row.availableActions?.includes('run')"
-                :disabled="busy"
-                @click="run(scope.row.code)"
-              >
-                手动执行
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+        <ScheduledJobsPanel
+          v-if="tab === 'jobs'"
+          :key="auth.user?.id"
+          :can-run="allowed('ops:job:run')"
+        />
       </el-tab-pane>
       <el-tab-pane
         v-if="allowed('ops:health:view')"
