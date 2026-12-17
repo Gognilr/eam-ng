@@ -74,7 +74,9 @@ function confirm(): void {
       <p v-else-if="installation.toOwner">
         目标保管单位标识：<span class="font-mono">{{ installation.toOwner }}</span>
       </p>
-      <p v-if="record.changeType === 'REMOVE'">只登记拆下入库，不安装到其他位号。</p>
+      <p v-if="record.changeType === 'REMOVE'">
+        只登记拆下入库，不安装到其他位号。
+      </p>
       <p>请确认该变动已经实际发生。此操作只登记记录，不控制现场设备。</p>
     </template>
     <label v-if="action === 'execute'">
