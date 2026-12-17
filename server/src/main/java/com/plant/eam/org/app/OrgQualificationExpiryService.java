@@ -72,13 +72,14 @@ public class OrgQualificationExpiryService {
 
         List<OrgQualificationExpiring> reminders =
                 jdbcTemplate.query(
-                        "select q.id, q.person_id, q.qual_type_code, q.valid_to from sys.org_person_qualification q join sys.org_qualification_type t on t.code = q.qual_type_code where q.status = 'VALID' and q.valid_to >= ? and q.valid_to <= (? + t.remind_days) order by q.valid_to, q.id",
+                        "select q.id, q.person_id, q.qual_type_code, q.valid_to from sys.org_person_qualification q join sys.org_qualification_type t on t.code = q.qual_type_code where q.status = 'VALID' and q.valid_from <= ? and q.valid_to >= ? and q.valid_to <= (? + t.remind_days) order by q.valid_to, q.id",
                         (rs, rowNum) ->
                                 new OrgQualificationExpiring(
                                         rs.getObject("id", UUID.class),
                                         rs.getObject("person_id", UUID.class),
                                         rs.getString("qual_type_code"),
                                         rs.getObject("valid_to", LocalDate.class)),
+                        today,
                         today,
                         today);
         publishAfterCommit(reminders);

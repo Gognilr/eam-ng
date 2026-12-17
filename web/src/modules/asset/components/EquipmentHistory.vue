@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { assetPageSize, getEquipmentTimeline } from "@/api/asset";
 import { getEquipmentInstallations } from "@/api/equipment-history";
@@ -10,6 +10,7 @@ import { formatDateTime } from "@/utils/date-time";
 import { assetUuid, belongsTo, eventLabel, installationState, statusChange, type Installation } from "../history-display";
 import { assetLists, useAssetAccess } from "../presentation";
 import AssetReadState from "./AssetReadState.vue";
+import EquipmentEventVoid from "./EquipmentEventVoid.vue";
 
 const props = defineProps<{
   equipmentId: string;
@@ -21,6 +22,8 @@ const allowed = useAssetAccess("equipment");
 const allowChange = useAssetAccess("change");
 const installationPage = ref(1);
 const eventPage = ref(1);
+const voidNotice = ref("");
+watch(eventPage, () => { voidNotice.value = ""; });
 const installations = useQuery({
   queryKey: computed(() => ["asset", "equipment", props.equipmentId, "installations", installationPage.value] as const),
   queryFn: async ({ queryKey: [, , key, , page] }) => {
@@ -48,6 +51,10 @@ const history = useQuery({
   enabled: allowed,
   staleTime: 0,
 });
+function rereadVoidedEvent(message: string): void {
+  voidNotice.value = message;
+  void history.refetch();
+}
 const events = computed(() => allowed.value && history.isSuccess.value && !history.isPaused.value
   && !history.isFetching.value && history.data.value?.page === eventPage.value ? history.data.value : undefined);
 
@@ -152,6 +159,12 @@ const timeline = computed(() => events.value?.items?.map((event) => ({
       :total="events?.total ?? 0"
       @page-change="eventPage = $event"
     >
+      <p
+        v-if="voidNotice"
+        role="status"
+      >
+        {{ voidNotice }}
+      </p>
       <AssetReadState
         :allowed="allowed"
         :loading="history.isFetching.value"
@@ -197,6 +210,11 @@ const timeline = computed(() => events.value?.items?.map((event) => ({
               >
                 已作废：{{ event.voidReason || '原因未提供' }}
               </p>
+              <EquipmentEventVoid
+                :equipment-id="equipmentId"
+                :event="event"
+                @readback="rereadVoidedEvent"
+              />
             </li>
           </ol>
         </template>

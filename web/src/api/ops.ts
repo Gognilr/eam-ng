@@ -48,7 +48,7 @@ export const opsTerminals = () =>
       return value;
     });
 export const opsBackups = () => client.GET("/api/v1/ops/backups").then(unwrap);
-export const opsJobs = () => client.GET("/api/v1/ops/jobs").then(unwrap);
+export const opsJobs = (signal?: AbortSignal) => client.GET("/api/v1/ops/jobs", { signal }).then(unwrap);
 export const opsReleases = () => client.GET("/api/v1/ops/releases").then(unwrap);
 export const currentMaintenanceNotice = () =>
   client
