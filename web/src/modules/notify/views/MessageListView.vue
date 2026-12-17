@@ -5,19 +5,20 @@ import { useRouter } from "vue-router";
 import {
   acknowledgeMessage,
   listMessages,
-  listNotifyPreferences,
   markAllMessagesRead,
   markMessageRead,
-  saveNotifyPreferences,
   type NotifyMessage,
 } from "@/api/notify";
 
+import { useAuthStore } from "@/app/stores/auth";
+import NotifyPreferencesDialog from "../components/NotifyPreferencesDialog.vue";
+
+const auth = useAuthStore();
 const page = ref(1);
 const unreadOnly = ref(false);
 const category = ref("");
 const settingsOpen = ref(false);
-const dueAppEnabled = ref(true);
-const resultAppEnabled = ref(true);
+watch(() => auth.user?.id, () => { settingsOpen.value = false; }, { flush: "sync" });
 const notificationPermission = ref(
   typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported",
 );
@@ -38,10 +39,6 @@ const query = useQuery({
     category: category.value || undefined,
   }),
 });
-const preferencesQuery = useQuery({
-  queryKey: ["notify", "preferences"],
-  queryFn: listNotifyPreferences,
-});
 const messages = computed(() => query.data.value?.items ?? []);
 
 const refreshMessages = async (): Promise<void> => {
@@ -50,25 +47,8 @@ const refreshMessages = async (): Promise<void> => {
 const readMutation = useMutation({ mutationFn: markMessageRead, onSuccess: refreshMessages });
 const ackMutation = useMutation({ mutationFn: acknowledgeMessage, onSuccess: refreshMessages });
 const readAllMutation = useMutation({ mutationFn: markAllMessagesRead, onSuccess: refreshMessages });
-const preferencesMutation = useMutation({
-  mutationFn: () => saveNotifyPreferences([
-    { category: "DUE", channels: dueAppEnabled.value ? ["APP"] : [] },
-    { category: "RESULT", channels: resultAppEnabled.value ? ["APP"] : [] },
-  ]),
-  onSuccess: async () => {
-    await queryClient.invalidateQueries({ queryKey: ["notify", "preferences"] });
-    settingsOpen.value = false;
-  },
-});
-
 watch([unreadOnly, category], () => {
   page.value = 1;
-});
-
-watch(preferencesQuery.data, (preferences) => {
-  if (!preferences) return;
-  dueAppEnabled.value = preferences.find((item) => item.category === "DUE")?.channels?.includes("APP") ?? true;
-  resultAppEnabled.value = preferences.find((item) => item.category === "RESULT")?.channels?.includes("APP") ?? true;
 });
 
 function formatDate(value: string | undefined): string {
@@ -293,42 +273,17 @@ function acknowledge(message: NotifyMessage): void {
         description="暂无消息"
       />
       <el-alert
-        v-if="query.isError.value || preferencesQuery.isError.value || readMutation.isError.value || ackMutation.isError.value || readAllMutation.isError.value || preferencesMutation.isError.value"
+        v-if="query.isError.value || readMutation.isError.value || ackMutation.isError.value || readAllMutation.isError.value"
         title="通知操作失败，请重试。"
         type="error"
         :closable="false"
       />
     </div>
 
-    <el-dialog
-      v-model="settingsOpen"
-      title="通知设置"
-      width="430px"
-    >
-      <p class="dialog-note">
-        紧急和待办通知不能关闭。可选择是否接收到期提醒和结果通知的 App 推送。
-      </p>
-      <div class="preference-list">
-        <el-checkbox v-model="dueAppEnabled">
-          到期提醒 App 推送
-        </el-checkbox>
-        <el-checkbox v-model="resultAppEnabled">
-          结果通知 App 推送
-        </el-checkbox>
-      </div>
-      <template #footer>
-        <el-button @click="settingsOpen = false">
-          取消
-        </el-button>
-        <el-button
-          type="primary"
-          :loading="preferencesMutation.isPending.value"
-          @click="preferencesMutation.mutate()"
-        >
-          保存
-        </el-button>
-      </template>
-    </el-dialog>
+    <NotifyPreferencesDialog
+      v-if="settingsOpen"
+      @close="settingsOpen = false"
+    />
   </section>
 </template>
 
@@ -373,17 +328,6 @@ function acknowledge(message: NotifyMessage): void {
 
 .category-filter {
   width: 170px;
-}
-
-.dialog-note {
-  margin: 0 0 16px;
-  color: var(--c-text-2);
-  line-height: 1.7;
-}
-
-.preference-list {
-  display: grid;
-  gap: 12px;
 }
 
 .table-panel {
