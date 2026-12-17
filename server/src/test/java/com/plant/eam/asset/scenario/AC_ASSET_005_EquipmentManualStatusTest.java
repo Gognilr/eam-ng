@@ -167,6 +167,49 @@ class AC_ASSET_005_EquipmentManualStatusTest extends AuthzScenarioSupport {
     }
 
     @Test
+    void authorizedCurrentArchiveOffersManualUseActionWithoutChangingTechnicalCondition()
+            throws Exception {
+        var user = createDemoUsers();
+        authorize(user, "WRITE", true);
+        UUID id = equipment();
+        var session = login(user.authorUsername(), user.authorPassword());
+        mockMvc.perform(get("/api/v1/asset/equipments/{id}", id).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.useStatus").value("RUNNING"))
+                .andExpect(
+                        jsonPath("$.availableActions[*].code")
+                                .value(org.hamcrest.Matchers.hasItem("set-use-status")));
+        submit(id, session, "use", "{\"version\":0,\"status\":\"STANDBY\",\"reason\":\"合成转备用\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.useStatus").value("STANDBY"))
+                .andExpect(jsonPath("$.techStatus").value("GOOD"));
+        mockMvc.perform(get("/api/v1/asset/equipments/{id}", id).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.useStatus").value("STANDBY"))
+                .andExpect(jsonPath("$.techStatus").value("GOOD"));
+        mockMvc.perform(
+                        get("/api/v1/asset/equipments/{id}/timeline", id)
+                                .param("eventType", "USE_STATUS")
+                                .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].description").value("合成转备用"));
+        authzJdbc.update("update asset.equipment set use_status='SEALED' where id=?", id);
+        mockMvc.perform(get("/api/v1/asset/equipments/{id}", id).session(session))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.availableActions[*].code")
+                                .value(
+                                        org.hamcrest.Matchers.not(
+                                                org.hamcrest.Matchers.hasItem("set-use-status"))))
+                .andExpect(
+                        jsonPath("$.availableActions[*].code")
+                                .value(org.hamcrest.Matchers.hasItem("set-tech-status")));
+    }
+
+    @Test
     void authorizedCurrentArchiveOffersTechnicalAssessment() throws Exception {
         var user = createDemoUsers();
         authorize(user, "WRITE", true);

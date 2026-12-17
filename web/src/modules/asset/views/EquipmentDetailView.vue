@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { getEquipment } from "@/api/asset";
 import type { components } from "@/api/generated/schema";
 import type { AssessmentResult } from "@/api/equipment-technical-assessment";
+import EquipmentManualUseStatus from "../components/EquipmentManualUseStatus.vue";
 import EquipmentTechnicalAssessment from "../components/EquipmentTechnicalAssessment.vue";
 import EquipmentBasicsEdit from "../components/EquipmentBasicsEdit.vue";
 import { getEquipmentInstallations } from "@/api/equipment-history";
@@ -83,12 +84,12 @@ const shownAssessment = computed(() => {
   return !installationId.value && record.value?.id === note?.id && assetUuid(auth.user?.id) === note?.actor
     ? note : undefined;
 });
-function assessmentSettled(result: AssessmentResult): void {
+function assessmentSettled(result: AssessmentResult, kind: "technical" | "use" = "technical"): void {
   const before = record.value;
   const actor = assetUuid(auth.user?.id);
   if (!before?.id || !actor || installationId.value || before.useStatus === "SCRAPPED") return;
   if (result.state === "verified" && result.archive.id === before.id) {
-    assessmentNotice.value = { id: before.id, actor, state: "verified", text: "已评定并核对设备档案，使用状态未改变。" };
+    assessmentNotice.value = { id: before.id, actor, state: "verified", text: kind === "use" ? "已调整并核对使用状态，技术状况未改变。": "已评定并核对设备档案，使用状态未改变。" };
     cache.setQueryData(["asset", "equipment", before.id], result.archive);
     void cache.invalidateQueries({ queryKey: ["asset", "list", "equipment"], refetchType: "none" });
   } else if (result.state === "unverified") {
@@ -183,6 +184,12 @@ function retry() {
               <EquipmentState
                 :usage="record.useStatus"
                 :technical="record.techStatus"
+              />
+              <EquipmentManualUseStatus
+                :key="record.id + ':manual-use-status'"
+                :equipment="record"
+                :historical="Boolean(installationId)"
+                @settled="assessmentSettled($event, 'use')"
               />
               <EquipmentTechnicalAssessment
                 :key="record.id + ':technical-assessment'"

@@ -15,3 +15,9 @@ export function readAssessmentArchive(id: string, signal: AbortSignal) {
     params: { path: { id } }, signal, cache: "no-store",
   }).then(unwrap);
 }
+
+export function setEquipmentUseStatus(id: string, body: components["schemas"]["EquipmentStatusChangeRequest"], signal: AbortSignal) {
+  return client.POST("/api/v1/asset/equipments/{id}/actions/set-use-status", {
+    params: { path: { id } }, body, signal,
+  }).then(unwrap);
+}
