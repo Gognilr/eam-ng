@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ApiError, errorMessage } from "@/api/problem";
+import { useAuthStore } from "@/app/stores/auth";
 import {
   addSigners, approveTask, getInstance, listTodos, rejectTask,
   returnTask, transferTask, type ApprovalTask,
@@ -17,6 +18,12 @@ const props = defineProps<{ active: boolean }>();
 const emit = defineEmits<{ count: [value: number | undefined] }>();
 const queryClient = useQueryClient();
 const route = useRoute();
+const auth = useAuthStore();
+let approvalContext = 0;
+watch([() => route.fullPath, () => props.active, () => auth.user], () => {
+  approvalContext++;
+}, { deep: true, flush: "sync" });
+onBeforeUnmount(() => { approvalContext++; });
 const targeted = computed(() => route.query.taskId !== undefined);
 const acting = ref(false);
 const todoQuery = useQuery({
@@ -52,11 +59,25 @@ async function handleTaskAction(task: ApprovalTask, action: TaskAction): Promise
   acting.value = true;
   try {
     if (action === "APPROVE") {
+      const actor = auth.user?.id;
+      const generation = approvalContext;
+      const id = task.id;
+      const version = task.version;
+      const stillApproving = () => {
+        // 对话框可在路由切换后仍返回。回到同一路由也不复用上一次按钮意图。
+        const current = actor && actor === auth.user?.id && generation === approvalContext
+          && props.active && ready.value && tasks.value.some((row) => row.id === id
+            && row.version === version && availableTaskActions(row).includes("APPROVE"));
+        if (!current) ElMessage.error("审批页面或待办已变化，未提交本次操作。");
+        return current;
+      };
       const opinion = await promptOpinion("审批通过");
+      if (!stillApproving()) return;
       try {
-        await approveTask(task.id, { version: task.version, opinion });
+        await approveTask(id, { version, opinion });
       } catch (error) {
         if (!(error instanceof ApiError) || error.problem?.code !== "APV-011") throw error;
+        if (!stillApproving()) return;
         const { value: credential } = await ElMessageBox.prompt(
           "此审批节点要求再次验证当前账号口令。凭据不会写入审批意见。",
           "身份确认",
@@ -67,7 +88,8 @@ async function handleTaskAction(task: ApprovalTask, action: TaskAction): Promise
             cancelButtonText: "取消",
           },
         );
-        await approveTask(task.id, { version: task.version, opinion, credential });
+        if (!stillApproving()) return;
+        await approveTask(id, { version, opinion, credential });
       }
       ElMessage.success("审批已完成。");
     } else if (action === "REJECT") {
