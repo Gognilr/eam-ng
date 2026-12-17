@@ -12,6 +12,7 @@ import com.plant.eam.search.spi.BatchSearchSourceProvider;
 import com.plant.eam.search.spi.SearchSourceProvider;
 import java.time.*;
 import java.util.*;
+import java.util.regex.Pattern;
 import org.jsoup.nodes.Entities;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -151,8 +152,12 @@ public class SearchService implements SearchIndexApi {
                                 .map(SearchSourceProvider::docType)
                                 .distinct()
                                 .toList());
+        String phrase = query.strip();
+        Pattern equipmentPhrase =
+                Pattern.compile(
+                        phrase, Pattern.LITERAL | Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         String literal =
-                "%" + query.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+                "%" + phrase.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
         Map<String, ScopeFilter> filters = new HashMap<>();
         List<SearchPage.Hit> hits = new ArrayList<>();
         long total = 0, skip = (long) page * size;
@@ -241,7 +246,12 @@ public class SearchService implements SearchIndexApi {
                                     candidate.id(),
                                     candidate.title(),
                                     candidate.snippet(),
-                                    highlight(candidate.snippet(), words),
+                                    highlight(
+                                            candidate.snippet(),
+                                            words,
+                                            source.group() == SearchGroup.EQUIPMENT
+                                                    ? equipmentPhrase
+                                                    : null),
                                     detailRoute.get(),
                                     candidate.updated()));
                 total++;
@@ -307,9 +317,25 @@ public class SearchService implements SearchIndexApi {
                 .toList();
     }
 
-    private String highlight(String value, List<String> words) {
+    private String highlight(String value, List<String> words, Pattern literal) {
         String text = value == null ? "" : value;
         StringBuilder out = new StringBuilder();
+        // P3 §6 / WP-2.8：设备按字面检索时完整标出位号、编码或名称，
+        // 原始文字（包括命中的部分）均转义；没有整段命中才使用既有分词。
+        if (literal != null) {
+            var matches = literal.matcher(text);
+            if (matches.find()) {
+                int end = 0;
+                do {
+                    out.append(Entities.escape(text.substring(end, matches.start())))
+                            .append("<mark>")
+                            .append(Entities.escape(matches.group()))
+                            .append("</mark>");
+                    end = matches.end();
+                } while (matches.find());
+                return out.append(Entities.escape(text.substring(end))).toString();
+            }
+        }
         List<String> sorted =
                 words.stream().sorted(Comparator.comparingInt(String::length).reversed()).toList();
         for (int i = 0; i < text.length(); ) {

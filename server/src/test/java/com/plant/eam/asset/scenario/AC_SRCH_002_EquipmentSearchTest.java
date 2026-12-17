@@ -111,6 +111,54 @@ class AC_SRCH_002_EquipmentSearchTest extends AuthzScenarioSupport {
     }
 
     @Test
+    void highlightsLiteralEquipmentIdentifiersAndEscapesTheOriginalText() throws Exception {
+        var users = createDemoUsers();
+        grantUserPermission(users.authorUserId(), "asset:equipment:view");
+        scope(users, "S-A", "D-A");
+        var c = classification("S-A", "D-A");
+        var equipment = equipment(c, users.authorOrgId(), 1);
+        var location =
+                authzJdbc.queryForObject(
+                        "insert into asset.location(code,name,node_type,path,depth) values('SRCH-L','检索位置','SITE','/srch-l/',1) returning id",
+                        UUID.class);
+        authzJdbc.update(
+                "update asset.equipment set name=?,location_id=?,tag_no=? where id=?",
+                "P-615-A 备用 R&D <A组>",
+                location,
+                "P-615-A",
+                equipment);
+        var session = rebuild(users);
+        var tagHit = query(session, "p-615-a", 0);
+        assertThat(tagHit.total()).isEqualTo(1);
+        assertThat(tagHit.items())
+                .singleElement()
+                .satisfies(
+                        hit -> {
+                            assertThat(hit.docId()).isEqualTo(equipment);
+                            assertThat(hit.snippet())
+                                    .isEqualTo("EQ8300001 P-615-A P-615-A 备用 R&D <A组>");
+                            assertThat(hit.highlightedSnippet())
+                                    .isEqualTo(
+                                            "EQ8300001 <mark>P-615-A</mark> <mark>P-615-A</mark> 备用 R&amp;D &lt;A组&gt;");
+                        });
+        assertThat(query(session, "R&D <A组>", 0).items())
+                .singleElement()
+                .satisfies(
+                        hit ->
+                                assertThat(hit.highlightedSnippet())
+                                        .isEqualTo(
+                                                "EQ8300001 P-615-A P-615-A 备用 <mark>R&amp;D &lt;A组&gt;</mark>"));
+        // 不连续的词仍沿用原来的全文分词命中和高亮，不能把零散词伪装成连续命中。
+        assertThat(query(session, "备用 P-615-A", 0).items())
+                .singleElement()
+                .satisfies(
+                        hit ->
+                                assertThat(hit.highlightedSnippet())
+                                        .contains("<mark>")
+                                        .doesNotContain("<mark>备用 P-615-A</mark>"));
+    }
+
+    @Test
     void rechecksScopeAndContentInsteadOfTrustingAnOldOrPublicIndex() throws Exception {
         var users = createDemoUsers();
         grantUserPermission(users.authorUserId(), "asset:equipment:view");
