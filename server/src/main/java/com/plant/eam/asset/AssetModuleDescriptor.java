@@ -216,7 +216,9 @@ class AssetModuleDescriptor implements EamModule {
     }
 
     public List<ModuleDictionaryTypeDef> dictionaryTypes() {
-        return List.of();
+        return List.of(
+                new ModuleDictionaryTypeDef(
+                        "ASSET_CATEGORY", "资产分类", false, true, null, List.of()));
     }
 
     public List<ModuleNotifyEventDef> notifyEvents() {

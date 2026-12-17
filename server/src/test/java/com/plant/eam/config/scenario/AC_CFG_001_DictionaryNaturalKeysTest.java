@@ -1,12 +1,14 @@
 package com.plant.eam.config.scenario;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.plant.eam.config.api.DictionaryTypeView;
 import com.plant.eam.support.DemoProductionTest;
 import com.plant.eam.support.DemoScenarioSupport;
 import java.util.UUID;
@@ -36,6 +38,30 @@ class AC_CFG_001_DictionaryNaturalKeysTest extends DemoScenarioSupport {
                 .extracting(row -> row.get("code"))
                 .containsExactly("MECH", "STATIC", "ELEC", "INST");
         assertThat(items).allSatisfy(row -> assertThat(row.get("builtin")).isEqualTo(true));
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("AC-CFG-001 T07/T09 字典类型按所属模块登记，分类与目录项由企业维护")
+    void assetImportDictionariesHaveDistinctOwnersAndNoBuiltinItems() throws Exception {
+        var body =
+                mockMvc.perform(get("/api/v1/config/dicts"))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsByteArray();
+        var dictionaries = objectMapper.readValue(body, DictionaryTypeView[].class);
+        assertThat(dictionaries)
+                .filteredOn(d -> "ASSET_CATEGORY".equals(d.code()) || "SE_CATALOG".equals(d.code()))
+                .allSatisfy(d -> assertThat(d.items()).noneMatch(item -> item.builtin()))
+                .extracting(
+                        DictionaryTypeView::code,
+                        DictionaryTypeView::moduleCode,
+                        DictionaryTypeView::hierarchical,
+                        DictionaryTypeView::itemsEditable)
+                .containsExactlyInAnyOrder(
+                        tuple("ASSET_CATEGORY", "asset", false, true),
+                        tuple("SE_CATALOG", "specialty", true, true));
     }
 
     @Test

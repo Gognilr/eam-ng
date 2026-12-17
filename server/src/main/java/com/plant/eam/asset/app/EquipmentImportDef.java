@@ -15,6 +15,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** B01 §10 / Q-593：建库位号只在原批次内有意义，维护必须回到设备编码。 */
 @Component
 public class EquipmentImportDef implements ImportDef {
+    // 主数据标准 §5：T07 只接受第三级设备子类，模板绑定在该层。
+    private static final int LEAF_CLASS_LEVEL = 3;
+
     private final ClassificationApi classifications;
     private final AttrTemplateApi templates;
     private final ClassScopedValuesApi currentTemplate;
@@ -113,7 +116,7 @@ public class EquipmentImportDef implements ImportDef {
                 ? (batch == null || !batch.matches("[A-Za-z0-9_.\\p{IsHan}-]{1,64}"))
                 : (batch != null && !batch.isBlank())) throw bad();
         var leaf = classifications.get(classId);
-        if (!leaf.enabled() || leaf.level() != 3)
+        if (!leaf.enabled() || leaf.level() != LEAF_CLASS_LEVEL)
             throw new BizException(AssetErrors.CLASSIFICATION_ACTION_INVALID);
         var template =
                 templates

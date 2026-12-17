@@ -166,7 +166,7 @@ class AC_ASSET_003_EquipmentLedgerReadHttpTest extends AuthzScenarioSupport {
         hiddenPump = pump(hiddenClass, own, null, "EQ0000003");
         authzJdbc.update(
                 "insert into sys.auth_doc_participant(doc_type,doc_id,user_id,part_role)"
-                    + " values('EQUIPMENT',?,?,'AUTHOR')",
+                        + " values('EQUIPMENT',?,?,'AUTHOR')",
                 hiddenPump,
                 users.authorUserId());
         install(oldPump, hiddenTag, "2026-01-01", "2026-02-01");

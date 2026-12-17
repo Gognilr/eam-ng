@@ -13,6 +13,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** B01 §10 / Q-593：特种设备登记必须先绑定原实物、原安装及独立的登记版本。 */
 @Component
 final class SpecialRegistrationImportDef implements ImportDef {
+    // B01 设备台账：T09 核对的种类编码受 asset.equipment.se_kind_code 的 varchar(32) 限制。
+    private static final int MAX_KIND_CODE_LENGTH = 32;
+
     static final List<String> PERMISSIONS =
             List.of("asset:equipment:edit", "asset:equipment:view", "asset:location:view");
     private final AttrTemplateApi templates;
@@ -84,7 +87,7 @@ final class SpecialRegistrationImportDef implements ImportDef {
         if (!(params.get("kindCode") instanceof String kind)
                 || kind.isBlank()
                 || !kind.equals(kind.strip())
-                || kind.length() > 32
+                || kind.length() > MAX_KIND_CODE_LENGTH
                 || !(params.get("mode") instanceof String mode)
                 || !Set.of("INITIAL", "UPDATE").contains(mode)) {
             throw new BizException(CommonErrors.BAD_REQUEST);

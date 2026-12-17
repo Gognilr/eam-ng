@@ -21,8 +21,8 @@ public class EquipmentLedgerController {
     @GetMapping("/ledger")
     @PreAuthorize(
             "hasAuthority('asset:equipment:view') and ((not #history and #locationId == null) or"
-                + " hasAuthority('asset:location:view')) and (#classId == null or"
-                + " hasAuthority('asset:class:view'))")
+                    + " hasAuthority('asset:location:view')) and (#classId == null or"
+                    + " hasAuthority('asset:class:view'))")
     @Operation(operationId = "asset_equipment_ledger", summary = "按编码、名称、位号和可见位置/分类子树查询实物，或展开原安装区间")
     public PageResult<EquipmentLedgerRef> ledger(
             @RequestParam(required = false) String q,
