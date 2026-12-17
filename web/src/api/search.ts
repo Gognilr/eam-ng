@@ -7,5 +7,5 @@ export const searchDocuments = (q: string, types: string[], page: number, signal
     })
     .then(unwrap);
 export const rebuildSearch = () => client.POST("/api/v1/search/admin/rebuild").then(unwrap);
-export const searchRebuild = (id: string) =>
-  client.GET("/api/v1/search/admin/rebuilds/{id}", { params: { path: { id } } }).then(unwrap);
+export const searchRebuild = (id: string, signal?: AbortSignal) =>
+  client.GET("/api/v1/search/admin/rebuilds/{id}", { signal, cache: "no-store", params: { path: { id } } }).then(unwrap);

@@ -4,7 +4,7 @@ import { useRoute } from "vue-router";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useAuthStore } from "@/app/stores/auth";
 import { searchDocuments, rebuildSearch, searchRebuild } from "@/api/search";
-import { errorMessage } from "@/api/problem";
+import { ApiError, errorMessage } from "@/api/problem";
 import PageList from "@/components/PageList/PageList.vue";
 import SearchForm from "@/components/SearchForm/SearchForm.vue";
 import DataTable from "@/components/DataTable/DataTable.vue";
@@ -58,15 +58,46 @@ const result = useQuery({
   enabled: computed(() => Boolean(request.value.q.trim())),
   staleTime: 0,
 });
+const rebuildActor = computed(() => auth.can("sys:search:admin") ? auth.user?.id : undefined);
 const rebuildId = ref("");
 const actionError = ref("");
 const busy = ref(false);
+const unsureAcceptance = ref(false);
+let rebuildEpoch = 0;
+watch(rebuildActor, () => {
+  rebuildEpoch++;
+  rebuildId.value = "";
+  actionError.value = "";
+  busy.value = false;
+  unsureAcceptance.value = false;
+}, { flush: "sync" });
+onBeforeUnmount(() => { rebuildEpoch++; });
 const rebuild = useQuery({
-  queryKey: computed(() => ["search-rebuild", rebuildId.value]),
-  queryFn: () => searchRebuild(rebuildId.value),
-  enabled: computed(() => Boolean(rebuildId.value)),
-  refetchInterval: (query) => (query.state.data?.status === "RUNNING" ? 2000 : false),
+  queryKey: computed(() => ["search-rebuild", rebuildActor.value, rebuildId.value] as const),
+  queryFn: async ({ queryKey: [, actor, id], signal }) => {
+    if (!actor || !id) throw new Error("请先核对重建任务。");
+    const row = await searchRebuild(id, signal);
+    if (row?.id !== id || !row.status || !["RUNNING", "DONE", "FAILED"].includes(row.status)) {
+      throw new Error("重建状态与当前任务不符。");
+    }
+    return row;
+  },
+  enabled: computed(() => Boolean(rebuildActor.value && rebuildId.value)),
+  refetchInterval: (query) => (query.state.status === "success" && query.state.data?.status === "RUNNING" ? 2000 : false),
+  staleTime: 0,
+  gcTime: 0,
 });
+const rebuildResult = computed(() =>
+  rebuildActor.value && rebuildId.value && rebuild.isSuccess.value && !rebuild.isPaused.value && !rebuild.isFetching.value
+    && rebuild.data.value?.id === rebuildId.value ? rebuild.data.value : undefined,
+);
+const mayStartRebuild = computed(() => Boolean(rebuildActor.value && !busy.value && !unsureAcceptance.value
+  && (!rebuildId.value || rebuildResult.value?.status === "DONE" || rebuildResult.value?.status === "FAILED")));
+function rereadRebuild(): void {
+  if (rebuildActor.value && rebuildId.value && rebuild.isError.value && !rebuild.isFetching.value && !rebuild.isPaused.value) {
+    void rebuild.refetch();
+  }
+}
 function submitSearch(value: Record<string, string>): void {
   filters.value = { query: value.query ?? "", types: value.types ?? "" };
   const next = {
@@ -125,14 +156,27 @@ const columns = [
   { key: "snippet", label: "摘要" },
 ];
 async function startRebuild(): Promise<void> {
+  if (!mayStartRebuild.value) return;
+  const intent = rebuildEpoch;
   busy.value = true;
+  rebuildId.value = "";
   actionError.value = "";
   try {
-    rebuildId.value = (await rebuildSearch()).id ?? "";
+    const receipt = await rebuildSearch();
+    if (intent !== rebuildEpoch) return;
+    if (!receipt.id?.trim()) throw new Error("未收到重建编号。");
+    rebuildId.value = receipt.id;
   } catch (error) {
-    actionError.value = errorMessage(error);
+    if (intent !== rebuildEpoch) return;
+    // POST 响应丢失可能已经入队。没有任务号不能可靠读回，本页不再重发。
+    if (error instanceof ApiError && [400, 401, 403, 404, 409, 422].includes(error.status)) {
+      actionError.value = errorMessage(error);
+    } else {
+      unsureAcceptance.value = true;
+      actionError.value = "未能确认重建是否受理，此页不会重复发起，请先核对。";
+    }
   } finally {
-    busy.value = false;
+    if (intent === rebuildEpoch) busy.value = false;
   }
 }
 </script>
@@ -146,8 +190,9 @@ async function startRebuild(): Promise<void> {
         全文检索
       </h1>
       <el-button
-        v-if="auth.user?.permissions?.includes('sys:search:admin')"
+        v-if="rebuildActor"
         :loading="busy"
+        :disabled="!mayStartRebuild"
         @click="startRebuild"
       >
         重建索引
@@ -173,10 +218,10 @@ async function startRebuild(): Promise<void> {
         />
       </template>
       <el-alert
-        v-if="result.error.value || actionError || rebuild.error.value"
+        v-if="result.error.value"
         type="error"
         :closable="false"
-        :title="actionError || errorMessage(result.error.value || rebuild.error.value)"
+        :title="errorMessage(result.error.value)"
       />
       <el-button
         v-if="request.q && result.isError.value && !result.isFetching.value && !result.isPaused.value"
@@ -185,12 +230,50 @@ async function startRebuild(): Promise<void> {
       >
         重试当前检索
       </el-button>
-      <p
-        v-if="rebuild.data.value"
-        class="font-mono"
+      <section
+        v-if="rebuildActor && (rebuildId || actionError)"
+        aria-label="索引重建回执"
       >
-        重建 {{ rebuild.data.value.status }} · {{ rebuild.data.value.indexedCount ?? "—" }}
-      </p>
+        <p
+          v-if="actionError"
+          role="alert"
+        >
+          {{ actionError }}
+        </p>
+        <template v-else-if="rebuildId">
+          <p
+            v-if="rebuild.isError.value || rebuild.isPaused.value"
+            role="status"
+          >
+            重建状态暂未确认，请先核对原任务，不要重复发起。
+          </p>
+          <p
+            v-else-if="rebuildResult?.status === 'DONE'"
+            role="status"
+          >
+            {{ rebuildResult.indexedCount == null ? "重建完成，未提供索引条数。" : "重建完成：" + rebuildResult.indexedCount + " 条索引记录" }}
+          </p>
+          <p
+            v-else-if="rebuildResult?.status === 'FAILED'"
+            role="alert"
+          >
+            服务器报告本次重建失败。
+          </p>
+          <p
+            v-else
+            role="status"
+          >
+            {{ rebuildResult?.status === "RUNNING" ? "索引正在重建。" : "已受理，正在核对执行状态。" }}
+          </p>
+          <el-button
+            v-if="rebuild.isError.value && !rebuild.isFetching.value && !rebuild.isPaused.value"
+            text
+            @click="rereadRebuild"
+          >
+            重读本次重建状态
+          </el-button>
+        </template>
+      </section>
       <p
         v-if="data"
         role="status"
