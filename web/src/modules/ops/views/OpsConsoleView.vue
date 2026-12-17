@@ -8,7 +8,6 @@ import {
   opsHealth,
   opsHealthMonitor,
   opsTerminals,
-  opsReleases,
   opsUsage,
   feedbackList,
   submitFeedback,
@@ -23,6 +22,7 @@ import ScheduledJobsPanel from "../components/ScheduledJobsPanel.vue";
 import BackupEvidencePanel from "../components/BackupEvidencePanel.vue";
 import AuditEventsPanel from "../components/AuditEventsPanel.vue";
 import ModuleStatesPanel from "../components/ModuleStatesPanel.vue";
+import ReleaseEvidencePanel from "../components/ReleaseEvidencePanel.vue";
 const auth = useAuthStore();
 const route = useRoute();
 const cache = useQueryClient();
@@ -342,11 +342,6 @@ const terminalStatus = (status?: string) =>
   )[status ?? ""] ??
   status ??
   "未知状态";
-const releases = useQuery({
-  queryKey: ["ops", "releases"],
-  queryFn: opsReleases,
-  enabled: enabled("releases", "ops:health:view"),
-});
 const feedback = useQuery({
   queryKey: ["ops", "feedback"],
   queryFn: feedbackList,
@@ -377,7 +372,6 @@ const queryError = computed(
   () =>
     ({
       health: health.error.value,
-      releases: releases.error.value,
       feedback: feedback.error.value,
       usage: usage.error.value,
     })[tab.value as "health"],
@@ -1063,28 +1057,14 @@ function downloadScreenshot(id: string): void {
         />
       </el-tab-pane>
       <el-tab-pane
-        v-if="allowed('ops:health:view')"
+        v-if="allowed('ops:health:view') || allowed('ops:migration:view')"
         label="版本"
         name="releases"
       >
-        <el-table :data="releases.data.value ?? []">
-          <el-table-column
-            prop="releaseVersion"
-            label="发布版本"
-          /><el-table-column
-            prop="previousVersion"
-            label="上次版本"
-          /><el-table-column
-            prop="buildTime"
-            label="构建时间"
-          /><el-table-column
-            prop="firstStartedAt"
-            label="首次启动"
-          /><el-table-column
-            prop="gitCommit"
-            label="提交"
-          />
-        </el-table>
+        <ReleaseEvidencePanel
+          v-if="tab === 'releases'"
+          :key="auth.user?.id"
+        />
       </el-tab-pane>
       <el-tab-pane
         v-if="allowed('ops:usage:view')"
