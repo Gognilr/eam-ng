@@ -6,6 +6,7 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import { errorMessage } from "@/api/problem";
 import { createDelegation, listDelegations, updateDelegation, type ApprovalDelegation } from "@/api/approval";
 import { formatDateTime } from "@/utils/date-time";
+import { delegationTimeFormat, delegationTimeForSave, showBeijingDelegationTime } from "../delegation-time";
 import { isCancel, isUuid } from "../input";
 import PendingApprovals from "../components/PendingApprovals.vue";
 import ApprovalHistoryTable from "../components/ApprovalHistoryTable.vue";
@@ -23,8 +24,8 @@ const delegationSaving = ref(false);
 const delegationForm = reactive({
   toUserId: "",
   docTypes: "",
-  startAt: new Date(Date.now() + 60_000),
-  endAt: new Date(Date.now() + 86_400_000),
+  startAt: showBeijingDelegationTime(new Date(Date.now() + 60_000)),
+  endAt: showBeijingDelegationTime(new Date(Date.now() + 86_400_000)),
   reason: "",
 });
 
@@ -45,8 +46,8 @@ function openNewDelegation(): void {
   Object.assign(delegationForm, {
     toUserId: "",
     docTypes: "",
-    startAt: new Date(Date.now() + 60_000),
-    endAt: new Date(Date.now() + 86_400_000),
+    startAt: showBeijingDelegationTime(new Date(Date.now() + 60_000)),
+    endAt: showBeijingDelegationTime(new Date(Date.now() + 86_400_000)),
     reason: "",
   });
   delegationDialogVisible.value = true;
@@ -57,8 +58,8 @@ function openEditDelegation(delegation: ApprovalDelegation): void {
   Object.assign(delegationForm, {
     toUserId: delegation.toUserId ?? "",
     docTypes: delegation.docTypes?.join(", ") ?? "",
-    startAt: delegation.startAt ? new Date(delegation.startAt) : new Date(),
-    endAt: delegation.endAt ? new Date(delegation.endAt) : new Date(Date.now() + 86_400_000),
+    startAt: showBeijingDelegationTime(delegation.startAt),
+    endAt: showBeijingDelegationTime(delegation.endAt),
     reason: delegation.reason ?? "",
   });
   delegationDialogVisible.value = true;
@@ -70,8 +71,9 @@ async function saveDelegation(): Promise<void> {
     ElMessage.error("请输入有效的被委托人用户编号。");
     return;
   }
-  if (!(delegationForm.startAt instanceof Date) || !(delegationForm.endAt instanceof Date)
-    || delegationForm.startAt >= delegationForm.endAt) {
+  const startAt = delegationTimeForSave(delegationForm.startAt, editingDelegation.value?.startAt);
+  const endAt = delegationTimeForSave(delegationForm.endAt, editingDelegation.value?.endAt);
+  if (!startAt || !endAt || Date.parse(startAt) >= Date.parse(endAt)) {
     ElMessage.error("委托开始时间必须早于结束时间。");
     return;
   }
@@ -85,8 +87,8 @@ async function saveDelegation(): Promise<void> {
     const body = {
       toUserId: delegationForm.toUserId,
       docTypes: docTypes.length > 0 ? docTypes : undefined,
-      startAt: delegationForm.startAt.toISOString(),
-      endAt: delegationForm.endAt.toISOString(),
+      startAt,
+      endAt,
       reason: delegationForm.reason.trim(),
     };
     if (editingDelegation.value?.id) {
@@ -255,7 +257,7 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
             </template>
           </el-table-column>
           <el-table-column
-            label="有效期间"
+            label="有效期间（北京时间）"
             min-width="330"
           >
             <template #default="scope">
@@ -315,17 +317,21 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
             placeholder="例如 WO, DEMO_REQ；留空表示全部"
           />
         </el-form-item>
-        <el-form-item label="开始时间">
+        <el-form-item label="开始时间（北京时间）">
           <el-date-picker
             v-model="delegationForm.startAt"
             type="datetime"
+            :format="delegationTimeFormat"
+            :value-format="delegationTimeFormat"
             style="width: 100%"
           />
         </el-form-item>
-        <el-form-item label="结束时间">
+        <el-form-item label="结束时间（北京时间）">
           <el-date-picker
             v-model="delegationForm.endAt"
             type="datetime"
+            :format="delegationTimeFormat"
+            :value-format="delegationTimeFormat"
             style="width: 100%"
           />
         </el-form-item>
