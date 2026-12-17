@@ -1,7 +1,8 @@
 import { client, unwrap } from "./client";
-export const searchDocuments = (q: string, types: string[], page: number) =>
+export const searchDocuments = (q: string, types: string[], page: number, signal?: AbortSignal) =>
   client
     .GET("/api/v1/search", {
+      signal,
       params: { query: { q, types: types.length ? types : undefined, page, size: 20 } },
     })
     .then(unwrap);
