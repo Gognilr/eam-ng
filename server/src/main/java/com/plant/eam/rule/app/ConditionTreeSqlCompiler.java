@@ -49,8 +49,10 @@ public class ConditionTreeSqlCompiler implements ConditionSqlCompiler {
 
     private String compileNode(JsonNode node, FieldWhitelist fields, List<Object> parameters) {
         if (node.has("always")) return "true";
-        if (node.has("not"))
-            return "not (" + compileNode(node.get("not"), fields, parameters) + ")";
+        if (node.has("not")) {
+            // 空事实的比较不命中；SQL UNKNOWN 与 FALSE 在规则取反时都应变为 TRUE。
+            return "(" + compileNode(node.get("not"), fields, parameters) + " is not true)";
+        }
         if (node.has("all") || node.has("any")) {
             String group = node.has("all") ? "all" : "any";
             List<String> children = new ArrayList<>();
