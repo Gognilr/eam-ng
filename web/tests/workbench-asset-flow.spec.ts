@@ -346,6 +346,59 @@ describe("工作台真实入口与设备查询契约", () => {
     }
   });
 
+  const installFrom = "00000000-0000-4000-8000-000000000004";
+  const installTo = "00000000-0000-4000-8000-000000000005";
+  const custodian = "00000000-0000-4000-8000-000000000006";
+  it.each([
+    ["INSTALL", "执行安装", undefined, installTo, undefined],
+    ["REMOVE", "执行拆下入库", installFrom, undefined, undefined],
+    ["TRANSFER", "执行调拨", installFrom, installTo, undefined],
+    ["TRANSFER", "执行调拨", undefined, undefined, custodian],
+  ] as const)("Q-582：%s 既有批准单 %s 按原对象登记", async (type, button, from, to, owner) => {
+    useAuthStore(pinia).setUser({ ...user, permissions: [...user.permissions!, "asset:change:execute"] });
+    snapshot = { ...snapshot, status: "APPROVED", changeType: type, equipmentId: equipment,
+      equipmentCode: "EQ-X", fromLocationId: from, toLocationId: to, toOwnerOrgId: owner };
+    await router.push(changes + "/" + change);
+    const detail = render(ChangeDetailView);
+    await vi.waitFor(() => expect(detail.text()).toContain("已批准"));
+    expect(detail.find('[data-action="execute"]').exists()).toBe(false);
+    actions = ["execute"];
+    await cache.invalidateQueries({ queryKey: ["asset", "change", change] });
+    await vi.waitFor(() => expect(detail.get('[data-action="execute"]').text()).toBe(button));
+    await detail.get('[data-action="execute"]').trigger("click");
+    expect(detail.get("form").text()).toContain("EQ-X");
+    expect(detail.get("form").text()).toContain((to ?? from ?? owner)!);
+    expect(detail.get("form").text()).not.toContain("执行报废");
+    await detail.get("form").trigger("submit");
+    expect(requests.filter(r => r.method === "POST")).toHaveLength(0);
+    await detail.get('input[type="datetime-local"]').setValue("2026-12-01T09:02:31");
+    await detail.get("form").trigger("submit");
+    await vi.waitFor(() => expect(detail.text()).toContain("已" + button));
+    const posts = requests.filter(r => r.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(new URL(posts[0]!.url).pathname).toBe("/api/v1" + changes + "/" + change + "/actions/execute");
+    expect(await posts[0]!.json()).toEqual({ version: 7, executedAt: "2026-12-01T09:02:31+08:00" });
+    expect(detail.find('[data-action="execute"]').exists()).toBe(false);
+  });
+
+  it("Q-582：没有现成执行权限，或重核发现批准单目标改变时，不发送登记", async () => {
+    actions = ["execute"];
+    snapshot = { ...snapshot, status: "APPROVED", changeType: "INSTALL", equipmentId: equipment,
+      equipmentCode: "EQ-X", toLocationId: installTo };
+    await router.push(changes + "/" + change);
+    const detail = render(ChangeDetailView);
+    await vi.waitFor(() => expect(detail.text()).toContain("已批准"));
+    expect(detail.find('[data-action="execute"]').exists()).toBe(false);
+    useAuthStore(pinia).setUser({ ...user, permissions: [...user.permissions!, "asset:change:execute"] });
+    await vi.waitFor(() => expect(detail.get('[data-action="execute"]').text()).toBe("执行安装"));
+    await detail.get('[data-action="execute"]').trigger("click");
+    await detail.get('input[type="datetime-local"]').setValue("2026-12-01T09:02:31");
+    snapshot = { ...snapshot, toLocationId: "00000000-0000-4000-8000-000000000008" };
+    await detail.get("form").trigger("submit");
+    await vi.waitFor(() => expect(detail.text()).toContain("当前申请或可用操作已变化"));
+    expect(requests.filter(r => r.method === "POST")).toHaveLength(0);
+  });
+
   it("AC-ASSET-007：其他变动不复用报废执行，确认途中版本变化收回旧入口，业务冲突不谎报版本冲突", async () => {
     actions = ["execute"];
     snapshot = { ...snapshot, status: "APPROVED", changeType: "INSTALL", equipmentId: equipment, equipmentCode: "EQ-X" };

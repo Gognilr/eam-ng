@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { ApiError, errorMessage } from "@/api/problem";
-import { cancelChange, executeScrap, getChange, submitChange } from "@/api/asset";
+import { cancelChange, executeChange, getChange, submitChange } from "@/api/asset";
 import { localRegisteredRoute } from "@/app/router";
 import { useAuthStore } from "@/app/stores/auth";
 import { hasAvailableAction } from "@/utils/actions";
@@ -12,9 +12,10 @@ import AssetBack from "../components/AssetBack.vue";
 import AssetReadState from "../components/AssetReadState.vue";
 import ChangeConfirmation from "../components/ChangeConfirmation.vue";
 import ScrapHistory from "../components/ScrapHistory.vue";
+import { installationExecution } from "../installation-execution";
 import { actionLabels, changeStates, changeTypes, describeCode, useAssetAccess, useStates, type ChangeAction } from "../presentation";
 
-type Choice = { code: ChangeAction; version: number; id: string; equipmentId?: string; changeType?: string };
+type Choice = { code: ChangeAction; version: number; id: string; equipmentId?: string; changeType?: string; installationKey?: string };
 const supported: ChangeAction[] = ["submit", "execute", "cancel"];
 const auth = useAuthStore();
 const cache = useQueryClient();
@@ -54,13 +55,16 @@ watch([id, () => auth.user], () => {
   reloadRequired.value = false;
 }, { deep: true, flush: "sync" });
 
-// B01 §4：只接入报废执行，授权和可流转性来自当前详情，不从状态推导。
+onBeforeUnmount(() => { generation++; });
+
+// B01 §4/Q-582：授权和可流转性来自实际可用动作；批准状态和完整快照只是交叉校验。
 function offered(code: ChangeAction): boolean {
   const current = record.value;
   return !reloadRequired.value && !!current?.id && current.version !== undefined
     && Number.isInteger(current.version) && current.version >= 0
-    && (code !== "execute" || (current.changeType === "SCRAP" && !!current.docNo
-      && !!current.equipmentId && !!current.equipmentCode))
+    && (code !== "execute" || (current.status === "APPROVED" && !!current.docNo
+      && !!current.equipmentId && !!current.equipmentCode && (current.changeType === "SCRAP"
+        || (auth.can("asset:change:execute") && !!installationExecution(current)))))
     && hasAvailableAction(current.availableActions, code);
 }
 const actions = computed(() => supported.filter(offered));
@@ -71,17 +75,23 @@ function confirmAction(code: ChangeAction): void {
   actionError.value = "";
   outcome.value = "";
   choice.value = { code, id: current.id, version: current.version,
-    equipmentId: current.equipmentId, changeType: current.changeType };
+    equipmentId: current.equipmentId, changeType: current.changeType,
+    installationKey: code === "execute" ? installationExecution(current)?.key : undefined };
 }
 
 function stillOffered(action: Choice): boolean {
   const current = record.value;
   if (offered(action.code) && action.id === current?.id && action.version === current.version
-    && action.equipmentId === current.equipmentId && action.changeType === current.changeType) return true;
+    && action.equipmentId === current.equipmentId && action.changeType === current.changeType
+    && (action.code !== "execute" || action.installationKey === installationExecution(current)?.key)) return true;
+  changed();
+  return false;
+}
+
+function changed(): void {
   dismiss();
   reloadRequired.value = true;
   actionError.value = "当前申请或可用操作已变化，请刷新后核对。";
-  return false;
 }
 watch(record, (current) => {
   if (current && choice.value && !busy.value) stillOffered(choice.value);
@@ -90,7 +100,7 @@ watch(record, (current) => {
 async function apply(note: string, executedAt: string): Promise<void> {
   const action = choice.value;
   if (!action || busy.value || !stillOffered(action)) return;
-  if (action.code !== "submit" && !note.trim()) return;
+  if ((action.code === "cancel" || (action.code === "execute" && !action.installationKey)) && !note.trim()) return;
   if (action.code === "execute" && !executedAt) return;
   const started = generation;
   const actor = auth.user;
@@ -98,18 +108,36 @@ async function apply(note: string, executedAt: string): Promise<void> {
   fieldErrors.value = {};
   actionError.value = "";
   try {
+    if (action.installationKey) {
+      const fresh = await getChange(action.id);
+      if (started !== generation || actor !== auth.user || choice.value !== action) return;
+      if (!stillOffered(action)) return;
+      if (fresh.id !== action.id || fresh.version !== action.version || fresh.status !== "APPROVED"
+          || fresh.docNo !== record.value?.docNo || fresh.equipmentCode !== record.value?.equipmentCode
+          || fresh.equipmentId !== action.equipmentId || fresh.changeType !== action.changeType
+          || installationExecution(fresh)?.key !== action.installationKey
+          || !hasAvailableAction(fresh.availableActions, "execute")) {
+        changed();
+        return;
+      }
+    }
     const saved = action.code === "submit" ? await submitChange(action.id, action.version)
       : action.code === "cancel" ? await cancelChange(action.id, action.version, note)
-        : await executeScrap(action.id, action.version, executedAt, note);
+        : await executeChange(action.id, action.version, executedAt, note);
     if (actor !== auth.user) return;
     if (started === generation) {
       dismiss();
-      if (saved.id !== action.id || (action.code === "execute" && (saved.changeType !== "SCRAP"
-        || saved.equipmentId !== action.equipmentId || !saved.executedAt || saved.status !== "DONE"))) {
+      const finishedInstallation = installationExecution(saved);
+      if (saved.id !== action.id || (action.code === "execute" && (saved.changeType !== action.changeType
+        || saved.equipmentId !== action.equipmentId || !saved.executedAt || saved.status !== "DONE"
+        || (action.installationKey && (finishedInstallation?.key !== action.installationKey
+          || saved.version !== action.version + 1 || Date.parse(saved.executedAt) !== Date.parse(executedAt)))))) {
         reloadRequired.value = true;
         actionError.value = "未能核对办理结果，请刷新申请后查看，勿重复操作。";
       } else {
-        outcome.value = action.code === "execute" ? "已执行报废。" : "申请已" + actionLabels[action.code] + "。";
+        outcome.value = action.code === "execute"
+          ? "已" + (finishedInstallation?.label ?? actionLabels.execute) + "。"
+          : "申请已" + actionLabels[action.code] + "。";
       }
     }
     await Promise.all([
@@ -308,7 +336,7 @@ async function reload(): Promise<void> {
             :disabled="busy"
             @click="confirmAction(action)"
           >
-            {{ actionLabels[action] }}
+            {{ action === 'execute' ? installationExecution(record)?.label ?? actionLabels.execute : actionLabels[action] }}
           </button>
         </div>
         <p
@@ -318,7 +346,7 @@ async function reload(): Promise<void> {
           当前没有可办理的操作。若审批进度已变化，请刷新申请。
         </p>
         <ScrapHistory
-          v-if="record.changeType === 'SCRAP' && record.id"
+          v-if="(record.changeType === 'SCRAP' || installationExecution(record)) && record.id"
           :id="record.id"
           :key="record.id"
         />
