@@ -9,9 +9,13 @@ import com.plant.eam.authz.support.AuthzScenarioSupport;
 import com.plant.eam.support.DemoIntegrationTest;
 import com.plant.eam.support.DemoScenarioSupport.DemoUsers;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -486,5 +490,87 @@ class AC_ASSET_007_EquipmentChangeSealTest extends AuthzScenarioSupport {
                                 String.class,
                                 id))
                 .isEqualTo(reason);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SEAL", "UNSEAL"})
+    @DisplayName("AC-ASSET-007 封存或启封只记录实际发生的执行时间，未来时间不留下部分写入")
+    void sealOrUnsealRejectsFutureActualTimeAndAllowsRealTime(String type) throws Exception {
+        authorize(true);
+        UUID id = change("APPROVED");
+        UUID deviceId = device(id);
+        String original = "SEAL".equals(type) ? "STANDBY" : "SEALED";
+        String target = "SEAL".equals(type) ? "SEALED" : "STANDBY";
+        if ("UNSEAL".equals(type)) {
+            authzJdbc.update(
+                    "update asset.equipment_change set change_type=?,status_before=?,status_after=? where id=?",
+                    type,
+                    original,
+                    target,
+                    id);
+            authzJdbc.update(
+                    "update asset.equipment set use_status=? where id=?", original, deviceId);
+        }
+
+        var future = OffsetDateTime.now(clock).plusDays(1).withOffsetSameInstant(ZoneOffset.UTC);
+        action(
+                        id,
+                        "execute",
+                        objectMapper.writeValueAsString(
+                                Map.of("version", 0, "executedAt", future.toString())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ASSET-029"));
+
+        assertThat(statusOf(id)).isEqualTo("APPROVED");
+        assertThat(versionOf(id)).isZero();
+        assertThat(executedAtOf(id)).isNull();
+        assertThat(deviceStatus(id)).isEqualTo(original);
+        assertThat(transitionsOf(id)).isEmpty();
+        assertThat(count("select version from asset.equipment where id=?", deviceId)).isZero();
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_change_action where change_id=?",
+                                id))
+                .isZero();
+        assertThat(
+                        count(
+                                "select count(*) from asset.business_write_receipt where source_doc_id=?",
+                                id))
+                .isZero();
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_event where equipment_id=?",
+                                deviceId))
+                .isZero();
+        assertThat(
+                        count(
+                                "select count(*) from sys.aud_log where doc_id=? and action='asset.change.execute'",
+                                id))
+                .isZero();
+
+        var actual =
+                OffsetDateTime.now(clock)
+                        .truncatedTo(ChronoUnit.MICROS)
+                        .withOffsetSameInstant(ZoneOffset.ofHours(-4));
+        action(
+                        id,
+                        "execute",
+                        objectMapper.writeValueAsString(
+                                Map.of("version", 0, "executedAt", actual.toString())))
+                .andExpect(status().isOk());
+        assertThat(statusOf(id)).isEqualTo("DONE");
+        assertThat(deviceStatus(id)).isEqualTo(target);
+        assertThat(executedAtOf(id).toInstant()).isEqualTo(actual.toInstant());
+        assertThat(transitionsOf(id)).containsExactly("APPROVED>DONE");
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_change_action where change_id=?",
+                                id))
+                .isOne();
+        assertThat(
+                        count(
+                                "select count(*) from asset.business_write_receipt where source_doc_id=?",
+                                id))
+                .isOne();
     }
 }
