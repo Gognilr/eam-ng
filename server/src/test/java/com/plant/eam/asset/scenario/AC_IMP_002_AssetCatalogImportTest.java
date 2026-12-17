@@ -2,6 +2,7 @@ package com.plant.eam.asset.scenario;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -195,6 +196,104 @@ class AC_IMP_002_AssetCatalogImportTest extends AuthzScenarioSupport {
     }
 
     @Test
+    @DisplayName("AC-IMP-002 实际下载错误表后原表修正重传，无重复列或陈旧错误")
+    void generatedErrorWorkbookCanBeCorrectedAndUploadedAgain() throws Exception {
+        var session = signIn("WRITE");
+        var bad =
+                upload(
+                        MAKERS,
+                        Map.of(),
+                        Map.of("name", maker, "country", "错误".repeat(51)),
+                        Map.of("name", maker + "二", "shortName", "错误".repeat(51)));
+        assertThat(bad.errorRows()).isEqualTo(2);
+        byte[] firstFile = downloadErrors(bad.id(), session);
+        ImportJobView stillOneError;
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(firstFile))) {
+            var sheet = workbook.getSheetAt(0);
+            int note = column(workbook, "errorReason");
+            assertThat(sheet.getRow(2).getCell(note).getStringCellValue()).contains("country");
+            assertThat(sheet.getRow(3).getCell(note).getStringCellValue()).contains("shortName");
+            sheet.getRow(2).getCell(column(workbook, "country")).setCellValue("甲");
+            stillOneError = resubmit(workbook);
+        }
+        assertThat(stillOneError.errorRows()).isOne();
+        assertThat(stillOneError.preview())
+                .allSatisfy(row -> assertThat(row.values()).doesNotContainKey("errorReason"));
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from asset.manufacturer where name in (?,?)",
+                                Integer.class,
+                                maker,
+                                maker + "二"))
+                .isZero();
+        byte[] regenerated = downloadErrors(stillOneError.id(), session);
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(regenerated))) {
+            var sheet = workbook.getSheetAt(0);
+            int note = column(workbook, "errorReason");
+            assertThat((int) sheet.getRow(0).getLastCellNum()).isEqualTo(note + 1);
+            assertThat(sheet.getRow(2).getCell(note)).isNull();
+            assertThat(sheet.getRow(3).getCell(note).getStringCellValue()).contains("shortName");
+            sheet.getRow(3).getCell(column(workbook, "shortName")).setCellValue("第二厂");
+            var repaired = resubmit(workbook);
+            assertThat(repaired.errorRows()).isZero();
+            assertThat(commit(repaired).createdRows()).isEqualTo(2);
+        }
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select country from asset.manufacturer where name=?",
+                                String.class,
+                                maker))
+                .isEqualTo("甲");
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select short_name from asset.manufacturer where name=?",
+                                String.class,
+                                maker + "二"))
+                .isEqualTo("第二厂");
+    }
+
+    private byte[] downloadErrors(UUID id, MockHttpSession importer) throws Exception {
+        var context = SecurityContextHolder.getContext();
+        try {
+            return mockMvc.perform(get("/api/v1/imports/jobs/{id}/errors", id).session(importer))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsByteArray();
+        } finally {
+            SecurityContextHolder.setContext(context);
+        }
+    }
+
+    private int column(XSSFWorkbook workbook, String key) {
+        var header = workbook.getSheetAt(0).getRow(0);
+        int found = -1;
+        for (var cell : header) {
+            if (key.equals(cell.getStringCellValue())) {
+                assertThat(found).isEqualTo(-1);
+                found = cell.getColumnIndex();
+            }
+        }
+        assertThat(found).isNotNegative();
+        return found;
+    }
+
+    private ImportJobView resubmit(XSSFWorkbook workbook) throws Exception {
+        try (var buffer = new ByteArrayOutputStream()) {
+            workbook.write(buffer);
+            var file =
+                    files.upload(
+                            new MockMultipartFile(
+                                    "file",
+                                    "修正表.xlsx",
+                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                    buffer.toByteArray()),
+                            "IMPORT");
+            return imports.create(MAKERS, Map.of(), file.id(), List.of());
+        }
+    }
+
+    @Test
     void classReadAloneCannotDownloadAnEditableModelTemplate() throws Exception {
         signIn("READ");
         assertThatThrownBy(() -> imports.template(MODELS, params)).isInstanceOf(BizException.class);
@@ -246,7 +345,7 @@ class AC_IMP_002_AssetCatalogImportTest extends AuthzScenarioSupport {
         }
     }
 
-    private void signIn(String access) throws Exception {
+    private MockHttpSession signIn(String access) throws Exception {
         var users = createDemoUsers();
         var role = authorRoleId(users);
         for (var code :
@@ -285,6 +384,7 @@ class AC_IMP_002_AssetCatalogImportTest extends AuthzScenarioSupport {
         if ("WRITE".equals(access)) publish(session);
         SecurityContextHolder.setContext(
                 (SecurityContext) session.getAttribute("SPRING_SECURITY_CONTEXT"));
+        return session;
     }
 
     private void publish(MockHttpSession session) throws Exception {

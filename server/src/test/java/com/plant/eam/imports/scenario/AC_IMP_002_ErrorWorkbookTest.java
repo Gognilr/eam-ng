@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 import com.plant.eam.common.imports.*;
 import com.plant.eam.imports.app.ImportWorkbook;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.util.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.*;
@@ -52,6 +53,40 @@ class AC_IMP_002_ErrorWorkbookTest {
             book.write(out);
             assertThatThrownBy(() -> codec.read(out.toByteArray(), columns))
                     .hasMessageContaining("工作簿");
+        }
+    }
+
+    @Test
+    @DisplayName("AC-IMP-002 只排除规范末列，不允许陌生表头、活性内容或伪装标签")
+    void onlyTheCanonicalTextNoteIsExcluded() throws Exception {
+        byte[] good = source(false);
+        var originalRows = codec.read(good, columns);
+        byte[] annotated =
+                codec.errors(
+                        good,
+                        Map.of(
+                                ImportRowKey.of(originalRows.getFirst()),
+                                List.of(new ImportFieldError("power", "示例错误"))));
+        assertThat(codec.read(annotated, columns)).isEqualTo(originalRows);
+        try (var book = new XSSFWorkbook(new ByteArrayInputStream(annotated))) {
+            var sheet = book.getSheetAt(0);
+            var label = sheet.getRow(1).getCell(2);
+            label.setCellValue("其他标签");
+            assertThatThrownBy(() -> codec.read(bytes(book), columns)).hasMessageContaining("工作簿");
+            label.setCellValue("错误原因");
+            var extra = sheet.getRow(0).createCell(3);
+            extra.setCellValue("errorReason");
+            assertThatThrownBy(() -> codec.read(bytes(book), columns)).hasMessageContaining("工作簿");
+            sheet.getRow(0).removeCell(extra);
+            sheet.getRow(2).getCell(2).setCellFormula("1+1");
+            assertThatThrownBy(() -> codec.read(bytes(book), columns)).hasMessageContaining("工作簿");
+        }
+    }
+
+    private byte[] bytes(XSSFWorkbook workbook) throws Exception {
+        try (var out = new ByteArrayOutputStream()) {
+            workbook.write(out);
+            return out.toByteArray();
         }
     }
 
