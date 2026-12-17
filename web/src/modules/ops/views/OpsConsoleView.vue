@@ -21,6 +21,7 @@ import { formatDateTime } from "@/utils/date-time";
 import FeedbackHandlerDialog from "../components/FeedbackHandlerDialog.vue";
 import ScheduledJobsPanel from "../components/ScheduledJobsPanel.vue";
 import BackupEvidencePanel from "../components/BackupEvidencePanel.vue";
+import AuditEventsPanel from "../components/AuditEventsPanel.vue";
 const auth = useAuthStore();
 const route = useRoute();
 const cache = useQueryClient();
@@ -1157,6 +1158,16 @@ function downloadScreenshot(id: string): void {
             </el-table-column>
           </el-table>
         </template>
+      </el-tab-pane>
+      <el-tab-pane
+        v-if="allowed('sys:audit:view')"
+        label="审计事件"
+        name="audit"
+      >
+        <AuditEventsPanel
+          v-if="tab === 'audit'"
+          :key="auth.user?.id"
+        />
       </el-tab-pane>
       <el-tab-pane
         label="问题反馈"
