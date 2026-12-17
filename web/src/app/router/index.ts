@@ -102,6 +102,17 @@ export function localRegisteredRoute(routePath: string | null | undefined): stri
   return resolved.name && resolved.name !== "not-available" ? routePath : undefined;
 }
 
+export function localWorkspaceRedirect(target: unknown): string | undefined {
+  if (typeof target !== "string") return undefined;
+  // 当前工作区路由的路径段为固定英文或 UUID，不需要百分号编码；原单的查询保留原样。
+  const path = target.split(/[?#]/, 1)[0];
+  if (!path || path.includes("%")) return undefined;
+  const local = localRegisteredRoute(target);
+  if (local && router.resolve(local).matched.some((record) => record.name === "app-shell")) {
+    return local;
+  }
+}
+
 export function registerMenuRoutes(menus: AuthMenuItem[] | undefined): void {
   const flattened = flattenMenuTree(menus);
   const menuKey = JSON.stringify(flattened.map((menu) => [menu.code, menu.routePath]));
@@ -137,12 +148,16 @@ router.beforeEach(async (to) => {
   if (!user) return { name: "login" };
   registerMenuRoutes(user.menus);
 
-  if (to.name === "not-available" && router.resolve(to.fullPath).name !== "not-available") {
-    return to.fullPath;
+  if (user.mustChangePassword && to.name !== "change-password") {
+    const destination = localWorkspaceRedirect(to.fullPath);
+    return {
+      name: "change-password",
+      query: destination && destination !== "/" ? { redirect: destination } : undefined,
+    };
   }
 
-  if (user.mustChangePassword && to.name !== "change-password") {
-    return { name: "change-password" };
+  if (to.name === "not-available" && router.resolve(to.fullPath).name !== "not-available") {
+    return to.fullPath;
   }
   if (!user.mustChangePassword && to.name === "change-password") {
     return { name: "workbench" };

@@ -1,17 +1,23 @@
 <script setup lang="ts">
 import { reactive, ref } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { changePassword } from "@/api/auth";
 import { errorMessage } from "@/api/problem";
 import { useAuthStore } from "@/app/stores/auth";
+import { localWorkspaceRedirect, registerMenuRoutes } from "@/app/router";
 
 const form = reactive({ currentPassword: "", newPassword: "", confirmPassword: "" });
 const pending = ref(false);
 const auth = useAuthStore();
+const route = useRoute();
 const router = useRouter();
 
 async function submit(): Promise<void> {
+  const origin = auth.user;
+  if (!origin?.id || pending.value) return;
+  const passwordRoute = route.fullPath;
+  const requested = route.query.redirect;
   if (form.newPassword !== form.confirmPassword) {
     ElMessage.warning("两次输入的新口令不一致。");
     return;
@@ -19,9 +25,17 @@ async function submit(): Promise<void> {
   pending.value = true;
   try {
     await changePassword(form.currentPassword, form.newPassword);
+    if (auth.user !== origin || route.fullPath !== passwordRoute) return;
     const user = await auth.loadCurrentUser();
+    if (route.fullPath !== passwordRoute || auth.user?.id !== user.id) return;
+    if (user.mustChangePassword !== false) {
+      throw new Error("当前会话尚未确认已解除改密要求，请重新登录后核对。");
+    }
+    registerMenuRoutes(user.menus);
+    const destination = user.id === origin.id ? localWorkspaceRedirect(requested) : undefined;
+    const fallback = localWorkspaceRedirect(user.menus?.[0]?.routePath) ?? "/";
     ElMessage.success("口令已更新。");
-    await router.replace(user.menus?.[0]?.routePath ?? "/");
+    await router.replace(destination ?? fallback);
   } catch (error) {
     ElMessage.error(errorMessage(error));
   } finally {
