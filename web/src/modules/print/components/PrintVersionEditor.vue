@@ -15,6 +15,16 @@ const sample = ref("{}");
 const sections = ref<Section[]>([]);
 const error = ref("");
 const editable = computed(() => props.version.availableActions?.includes("save") ?? false);
+const publishOffered = computed(() => props.version.availableActions?.includes("publish") ?? false);
+function draftSnapshot() {
+  return { html: html.value, css: css.value, sample: sample.value, layout: JSON.stringify(sections.value) };
+}
+const savedDraft = ref(draftSnapshot());
+const hasUnsavedChanges = computed(() => {
+  const draft = draftSnapshot();
+  const saved = savedDraft.value;
+  return draft.html !== saved.html || draft.css !== saved.css || draft.sample !== saved.sample || draft.layout !== saved.layout;
+});
 watch(
   () => props.version,
   (v) => {
@@ -26,6 +36,8 @@ watch(
       title: section.title,
       fields: section.fields.map((field) => ({ ...field })),
     }));
+    // Q-190：只有服务器回传草稿才能更新对照底稿；发出保存请求不等于保存成功。
+    savedDraft.value = draftSnapshot();
     error.value = "";
   },
   { immediate: true },
@@ -46,6 +58,9 @@ function save(): void {
     error.value = "示例模型 JSON 格式无效";
   }
 }
+function publish(): void {
+  if (publishOffered.value && !props.busy && !hasUnsavedChanges.value) emit("publish");
+}
 function move(index: number, offset: number): void {
   const target = index + offset;
   if (target < 0 || target >= sections.value.length) return;
@@ -65,11 +80,11 @@ function move(index: number, offset: number): void {
       >
         保存
       </button><button
-        v-if="version.availableActions?.includes('publish')"
+        v-if="publishOffered"
         type="button"
         data-action="publish"
-        :disabled="busy"
-        @click="emit('publish')"
+        :disabled="busy || hasUnsavedChanges"
+        @click="publish"
       >
         发布
       </button><button
@@ -80,6 +95,12 @@ function move(index: number, offset: number): void {
         预览已保存版本
       </button>
     </div>
+    <p
+      v-if="publishOffered && hasUnsavedChanges"
+      role="status"
+    >
+      请先保存修改，再发布。
+    </p>
     <p
       v-if="error"
       role="alert"
