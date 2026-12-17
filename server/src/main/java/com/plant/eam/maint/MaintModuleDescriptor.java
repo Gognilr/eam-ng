@@ -8,12 +8,15 @@ import org.springframework.stereotype.Component;
 /** 09 §7、P3 §1.1：仅声明故障字典，不注册未交付的工单办理功能。 */
 @Component
 class MaintModuleDescriptor implements EamModule {
+    // hardcode-ok: 02 §3 模块显示名是总规格指定的固定名称，不是岗位、人员或授权规则。
+    static final String DISPLAY_NAME = "维修工单";
+
     public String code() {
         return "maint";
     }
 
     public String name() {
-        return "维修工单";
+        return DISPLAY_NAME;
     }
 
     public Set<String> dependsOn() {
@@ -83,6 +86,6 @@ class MaintModuleDescriptor implements EamModule {
     }
 
     public String degradationNote() {
-        return "维修工单模块不可关闭，当前仅提供故障原因与处理措施字典。";
+        return "本模块不可关闭，当前仅提供故障原因与处理措施字典。";
     }
 }

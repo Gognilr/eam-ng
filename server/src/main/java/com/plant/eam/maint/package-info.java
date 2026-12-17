@@ -1,4 +1,4 @@
 @org.springframework.modulith.ApplicationModule(
-        displayName = "维修工单",
+        displayName = com.plant.eam.maint.MaintModuleDescriptor.DISPLAY_NAME,
         allowedDependencies = {"common::module"})
 package com.plant.eam.maint;

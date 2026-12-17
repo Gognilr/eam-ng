@@ -192,13 +192,13 @@ class AC_CFG_004_ConfigPackageDraftImportTest extends DemoScenarioSupport {
         UUID role =
                 jdbcTemplate.queryForObject(
                         "select apr.role_id from sys.auth_post_role apr join sys.org_person_post a"
-                            + " on a.post_id=apr.post_id where a.person_id=(select person_id from"
-                            + " sys.iam_user where id=?) limit 1",
+                                + " on a.post_id=apr.post_id where a.person_id=(select person_id from"
+                                + " sys.iam_user where id=?) limit 1",
                         UUID.class,
                         users.authorUserId());
         jdbcTemplate.update(
                 "insert into sys.auth_role_permission (role_id, permission_code) values (?,"
-                    + " 'sys:package:import') on conflict do nothing",
+                        + " 'sys:package:import') on conflict do nothing",
                 role);
         var session = login(users.authorUsername(), users.authorPassword());
         var rows = new ArrayList<JsonNode>();
