@@ -11,6 +11,8 @@ import {
   saveNotifyPreferences,
   type NotifyMessage,
 } from "@/api/notify";
+import { errorMessage } from "@/api/problem";
+import { messageListState } from "../message-list-state";
 
 const page = ref(1);
 const unreadOnly = ref(false);
@@ -42,7 +44,9 @@ const preferencesQuery = useQuery({
   queryKey: ["notify", "preferences"],
   queryFn: listNotifyPreferences,
 });
-const messages = computed(() => query.data.value?.items ?? []);
+const listState = computed(() => messageListState(query.status.value, query.fetchStatus.value));
+const visiblePage = computed(() => listState.value === "ready" ? query.data.value : undefined);
+const messages = computed(() => visiblePage.value?.items ?? []);
 
 const refreshMessages = async (): Promise<void> => {
   await queryClient.invalidateQueries({ queryKey: ["notify", "messages"] });
@@ -125,7 +129,10 @@ function acknowledge(message: NotifyMessage): void {
         </p>
       </div>
       <div class="header-actions">
-        <span class="count">共 {{ query.data.value?.total ?? 0 }} 条</span>
+        <span
+          v-if="visiblePage"
+          class="count"
+        >共 {{ visiblePage.total ?? 0 }} 条</span>
         <el-button @click="settingsOpen = true">
           通知设置
         </el-button>
@@ -180,9 +187,39 @@ function acknowledge(message: NotifyMessage): void {
     </div>
 
     <div class="panel table-panel">
+      <el-alert
+        v-if="listState === 'failed'"
+        :title="`读取消息失败：${errorMessage(query.error.value)}`"
+        type="error"
+        :closable="false"
+        show-icon
+      >
+        <el-button
+          text
+          :loading="query.isFetching.value"
+          @click="query.refetch()"
+        >
+          重新读取消息
+        </el-button>
+      </el-alert>
+      <p
+        v-else-if="listState === 'offline'"
+        class="page-note"
+        role="status"
+      >
+        网络已断开，当前消息尚未读取。
+      </p>
+      <p
+        v-else-if="listState === 'loading'"
+        class="page-note"
+        role="status"
+      >
+        正在读取消息…
+      </p>
       <el-table
-        v-loading="query.isLoading.value"
+        v-else
         :data="messages"
+        empty-text="暂无消息"
         size="small"
         row-key="id"
       >
@@ -279,21 +316,20 @@ function acknowledge(message: NotifyMessage): void {
           </template>
         </el-table-column>
       </el-table>
-      <div class="table-footer">
+      <div
+        v-if="visiblePage"
+        class="table-footer"
+      >
         <el-pagination
           v-model:current-page="page"
-          :page-size="query.data.value?.size ?? 20"
-          :total="query.data.value?.total ?? 0"
+          :page-size="visiblePage.size ?? 20"
+          :total="visiblePage.total ?? 0"
           layout="prev, pager, next"
           small
         />
       </div>
-      <el-empty
-        v-if="!query.isLoading.value && messages.length === 0"
-        description="暂无消息"
-      />
       <el-alert
-        v-if="query.isError.value || preferencesQuery.isError.value || readMutation.isError.value || ackMutation.isError.value || readAllMutation.isError.value || preferencesMutation.isError.value"
+        v-if="preferencesQuery.isError.value || readMutation.isError.value || ackMutation.isError.value || readAllMutation.isError.value || preferencesMutation.isError.value"
         title="通知操作失败，请重试。"
         type="error"
         :closable="false"

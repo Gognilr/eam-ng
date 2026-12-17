@@ -1,0 +1,51 @@
+import { mount } from "@vue/test-utils";
+import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
+import ElementPlus from "element-plus";
+import { expect, it, vi } from "vitest";
+import { createMemoryHistory, createRouter } from "vue-router";
+import MessageListView from "@/modules/notify/views/MessageListView.vue";
+
+it("消息读取失败有原位重试，只有成功空页才显示暂无消息", async () => {
+  let messageRequests = 0;
+  const fetcher = vi.fn(async (request: Request) => {
+    const { pathname, searchParams } = new URL(request.url);
+    const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {
+      status, headers: { "Content-Type": "application/json" },
+    });
+    if (pathname === "/api/v1/notify/prefs") return json([]);
+    if (pathname === "/api/v1/notify/messages") {
+      expect(request.method).toBe("GET");
+      expect(searchParams.get("page")).toBe("1");
+      expect(searchParams.get("size")).toBe("20");
+      messageRequests++;
+      return messageRequests === 1
+        ? json({ detail: "消息服务暂不可用" }, 503)
+        : json({ items: [], total: 0, page: 1, size: 20 });
+    }
+    throw new Error(`未预期请求：${pathname}`);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const router = createRouter({ history: createMemoryHistory(),
+    routes: [{ path: "/", component: { render: () => null } }] });
+  await router.push("/");
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = mount(MessageListView, {
+    global: { plugins: [router, ElementPlus, [VueQueryPlugin, { queryClient: cache }]] },
+  });
+  try {
+    await vi.waitFor(() => expect(view.text()).toContain("读取消息失败：消息服务暂不可用"));
+    expect(view.text()).not.toContain("暂无消息");
+    expect(view.text()).not.toContain("共 0 条");
+    const retry = view.findAll("button").find((button) => button.text() === "重新读取消息");
+    expect(retry).toBeDefined();
+    await retry?.trigger("click");
+    await vi.waitFor(() => expect(view.text()).toContain("暂无消息"));
+    expect(view.text()).toContain("共 0 条");
+    expect(view.text()).not.toContain("读取消息失败");
+    expect(messageRequests).toBe(2);
+  } finally {
+    view.unmount();
+    cache.clear();
+    vi.unstubAllGlobals();
+  }
+});
