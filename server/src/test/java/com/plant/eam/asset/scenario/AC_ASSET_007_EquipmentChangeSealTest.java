@@ -406,6 +406,36 @@ class AC_ASSET_007_EquipmentChangeSealTest extends AuthzScenarioSupport {
                         "select id from asset.equipment_change_action where change_id=?",
                         UUID.class,
                         id);
+        UUID equipment = device(id);
+        var events = replayEvents(equipment);
+        // B01 §3.4：状态变化和封存执行是同一来源下的两种不同事实。
+        assertThat(events)
+                .extracting(ReplayEvent::type, ReplayEvent::docType, ReplayEvent::docId)
+                .containsExactlyInAnyOrder(
+                        tuple("USE_STATUS", "EQUIP_CHANGE", id), tuple("SEAL", "EQUIP_CHANGE", id));
+        assertThat(events).extracting(ReplayEvent::id).doesNotHaveDuplicates();
+        var audits = replayAudits(id, equipment);
+        assertThat(audits)
+                .extracting(ReplayAudit::docId, ReplayAudit::action)
+                .containsExactlyInAnyOrder(
+                        tuple(id, "asset.change.execute"),
+                        tuple(equipment, "asset.equipment.business-use-status"));
+        var receipts = replayReceipts(id);
+        assertThat(receipts)
+                .singleElement()
+                .satisfies(
+                        row ->
+                                assertThat(row)
+                                        .containsEntry("source_doc_type", "EQUIP_CHANGE")
+                                        .containsEntry("action_instance_id", actionId)
+                                        .containsEntry("equipment_id", equipment)
+                                        .containsEntry("write_kind", "USE_STATUS"));
+        assertThat(deviceStatus(id)).isEqualTo("SEALED");
+        assertThat(count("select version from asset.equipment where id=?", equipment)).isOne();
+        assertThat(statusOf(id)).isEqualTo("DONE");
+        assertThat(versionOf(id)).isOne();
+        assertThat(transitionsOf(id)).containsExactly("APPROVED>DONE");
+        var executedAt = executedAtOf(id);
         var payload =
                 objectMapper.readTree(
                         authzJdbc.queryForObject(
@@ -466,16 +496,60 @@ class AC_ASSET_007_EquipmentChangeSealTest extends AuthzScenarioSupport {
                                 assertThat(((com.plant.eam.common.api.BizException) e).code())
                                         .isEqualTo("COMMON-403"));
         assertThat(
-                        count(
-                                "select count(*) from asset.equipment_change_action where"
-                                        + " change_id=?",
+                        authzJdbc.queryForList(
+                                "select id from asset.equipment_change_action where change_id=?",
+                                UUID.class,
                                 id))
-                .isEqualTo(1);
-        assertThat(
-                        count(
-                                "select count(*) from asset.equipment_event where equipment_id=?",
-                                device(id)))
-                .isEqualTo(1);
+                .containsExactly(actionId);
+        assertThat(replayEvents(equipment)).containsExactlyInAnyOrderElementsOf(events);
+        assertThat(replayAudits(id, equipment)).containsExactlyInAnyOrderElementsOf(audits);
+        assertThat(replayReceipts(id)).containsExactlyElementsOf(receipts);
+        assertThat(deviceStatus(id)).isEqualTo("SEALED");
+        assertThat(count("select version from asset.equipment where id=?", equipment)).isOne();
+        assertThat(statusOf(id)).isEqualTo("DONE");
+        assertThat(versionOf(id)).isOne();
+        assertThat(executedAtOf(id)).isEqualTo(executedAt);
+        assertThat(transitionsOf(id)).containsExactly("APPROVED>DONE");
+    }
+
+    private record ReplayEvent(
+            UUID id, String type, String docType, UUID docId, OffsetDateTime occurredAt) {}
+
+    private List<ReplayEvent> replayEvents(UUID equipment) {
+        // 仅按设备取证，不按事件类型或来源筛掉意外多写。
+        return authzJdbc.query(
+                "select id,event_type,source_doc_type,source_doc_id,occurred_at"
+                        + " from asset.equipment_event where equipment_id=?",
+                (rs, n) ->
+                        new ReplayEvent(
+                                rs.getObject("id", UUID.class),
+                                rs.getString("event_type"),
+                                rs.getString("source_doc_type"),
+                                rs.getObject("source_doc_id", UUID.class),
+                                rs.getObject("occurred_at", OffsetDateTime.class)),
+                equipment);
+    }
+
+    private record ReplayAudit(UUID id, OffsetDateTime loggedAt, UUID docId, String action) {}
+
+    private List<ReplayAudit> replayAudits(UUID id, UUID equipment) {
+        return authzJdbc.query(
+                "select id,logged_at,doc_id,action from sys.aud_log where doc_id in (?,?)",
+                (rs, n) ->
+                        new ReplayAudit(
+                                rs.getObject("id", UUID.class),
+                                rs.getObject("logged_at", OffsetDateTime.class),
+                                rs.getObject("doc_id", UUID.class),
+                                rs.getString("action")),
+                id,
+                equipment);
+    }
+
+    private List<Map<String, Object>> replayReceipts(UUID id) {
+        return authzJdbc.queryForList(
+                "select id,source_doc_type,action_instance_id,equipment_id,write_kind,payload::text,result::text"
+                        + " from asset.business_write_receipt where source_doc_id=?",
+                id);
     }
 
     @Test

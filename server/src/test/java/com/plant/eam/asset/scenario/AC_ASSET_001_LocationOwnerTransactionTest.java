@@ -279,7 +279,8 @@ class AC_ASSET_001_LocationOwnerTransactionTest extends DemoScenarioSupport {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class ControlledConfiguration {
-        @Bean
+        // 只供本夹具显式注入；T04和正常控制器继续装配生产Facade。
+        @Bean(defaultCandidate = false)
         LocationCommandFacade controlledLocationCommandFacade(
                 @Qualifier("controlledLocationOwnerService") LocationOwnerService owner,
                 LocationMaintenanceService maintenance,
@@ -296,7 +297,7 @@ class AC_ASSET_001_LocationOwnerTransactionTest extends DemoScenarioSupport {
                     mock(AuditApi.class));
         }
 
-        @Bean
+        @Bean(defaultCandidate = false)
         LocationOwnerService controlledLocationOwnerService(
                 JdbcTemplate jdbc,
                 ControlledPorts ports,
