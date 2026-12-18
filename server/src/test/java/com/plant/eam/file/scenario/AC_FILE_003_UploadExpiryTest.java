@@ -5,17 +5,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.plant.eam.file.app.FileMaintenanceService;
 import com.plant.eam.support.DemoIntegrationTest;
 import com.plant.eam.support.PostgresTestSupport;
-
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.UUID;
 
 @DemoIntegrationTest
 class AC_FILE_003_UploadExpiryTest extends PostgresTestSupport {
@@ -61,9 +59,9 @@ class AC_FILE_003_UploadExpiryTest extends PostgresTestSupport {
     private void insertSession(String volume, UUID fileId, String status, int days) {
         jdbc.update(
                 "insert into"
-                    + " sys.file_upload(file_id,category,original_name,total_size,chunk_size,expected_sha256,volume_code,temp_path,status,expires_at)"
-                    + " values(?,'DOCUMENT','test.txt',1,1,repeat('0',64),?,?,?,current_timestamp +"
-                    + " ? * interval '1 day')",
+                        + " sys.file_upload(file_id,category,original_name,total_size,chunk_size,expected_sha256,volume_code,temp_path,status,expires_at)"
+                        + " values(?,'DOCUMENT','test.txt',1,1,repeat('0',64),?,?,?,current_timestamp +"
+                        + " ? * interval '1 day')",
                 fileId,
                 volume,
                 ".uploads/" + fileId,

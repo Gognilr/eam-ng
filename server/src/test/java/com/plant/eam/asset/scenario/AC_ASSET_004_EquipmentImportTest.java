@@ -354,7 +354,8 @@ class AC_ASSET_004_EquipmentImportTest extends AuthzScenarioSupport {
                                 files.content(job.errorFileId(), false).content()))) {
             var sheet = xlsx.getSheetAt(0);
             int reason = sheet.getRow(0).getLastCellNum() - 1;
-            assertThat(sheet.getRow(0).getCell(reason).getStringCellValue()).isEqualTo("errorReason");
+            assertThat(sheet.getRow(0).getCell(reason).getStringCellValue())
+                    .isEqualTo("errorReason");
             assertThat(sheet.getRow(2).getCell(reason).getStringCellValue()).contains("重复业务标识");
             assertThat(sheet.getRow(3).getCell(reason).getStringCellValue()).contains("重复业务标识");
         }

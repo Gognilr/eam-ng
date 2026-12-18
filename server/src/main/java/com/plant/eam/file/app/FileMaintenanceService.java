@@ -2,11 +2,6 @@ package com.plant.eam.file.app;
 
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.file.domain.FileErrors;
-
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +10,9 @@ import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Service;
 
 @Service
 public class FileMaintenanceService {
@@ -43,8 +41,8 @@ public class FileMaintenanceService {
         List<ExpiredUpload> retries =
                 jdbcTemplate.query(
                         "select file_id, volume_code, temp_path from sys.file_upload where status ="
-                            + " 'EXPIRED' and expires_at <= ? and (cast(? as uuid) is null or"
-                            + " file_id > ?) order by file_id limit ?",
+                                + " 'EXPIRED' and expires_at <= ? and (cast(? as uuid) is null or"
+                                + " file_id > ?) order by file_id limit ?",
                         UPLOAD_PATH,
                         now,
                         after,

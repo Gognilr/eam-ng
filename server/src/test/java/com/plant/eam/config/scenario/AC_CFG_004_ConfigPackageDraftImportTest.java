@@ -318,14 +318,14 @@ class AC_CFG_004_ConfigPackageDraftImportTest extends DemoScenarioSupport {
         UUID roleId =
                 jdbcTemplate.queryForObject(
                         "select apr.role_id from sys.auth_post_role apr join sys.org_person_post"
-                            + " assignment on assignment.post_id = apr.post_id where"
-                            + " assignment.person_id = (select person_id from sys.iam_user where id"
-                            + " = ?) limit 1",
+                                + " assignment on assignment.post_id = apr.post_id where"
+                                + " assignment.person_id = (select person_id from sys.iam_user where id"
+                                + " = ?) limit 1",
                         UUID.class,
                         users.authorUserId());
         jdbcTemplate.update(
                 "insert into sys.auth_role_permission (role_id, permission_code) values (?, ?) on"
-                    + " conflict do nothing",
+                        + " conflict do nothing",
                 roleId,
                 "sys:package:import");
         MockHttpSession session = login(users.authorUsername(), users.authorPassword());
@@ -333,7 +333,7 @@ class AC_CFG_004_ConfigPackageDraftImportTest extends DemoScenarioSupport {
         Integer previewsBefore =
                 jdbcTemplate.queryForObject(
                         "select count(*) from sys.cfg_package_log where created_by=? and"
-                            + " direction='IMPORT'",
+                                + " direction='IMPORT'",
                         Integer.class,
                         users.authorUserId());
 
@@ -361,7 +361,7 @@ class AC_CFG_004_ConfigPackageDraftImportTest extends DemoScenarioSupport {
         assertThat(
                         jdbcTemplate.queryForObject(
                                 "select count(*) from sys.cfg_package_log where created_by=? and"
-                                    + " direction='IMPORT'",
+                                        + " direction='IMPORT'",
                                 Integer.class,
                                 users.authorUserId()))
                 .isEqualTo(previewsBefore);

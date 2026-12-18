@@ -33,9 +33,11 @@ class AC_RULE_004_NegatedSqlNullTest {
         var fact = new ModuleRuleFactDef("due", "到期日", RuleFactType.DATE, null, "测试", null, null);
         var fields = new FieldWhitelist(Map.of("due", new SqlField(RuleFactType.DATE, "r.due")));
         var dates = Arrays.asList(null, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 2));
-        String before = """
+        String before =
+                """
                 {"fact":"due","op":"before","value":"2026-06-02"}""";
-        String after = """
+        String after =
+                """
                 {"fact":"due","op":"after","value":"2026-06-02"}""";
         String negated = "{\"not\":" + before + "}";
         try (var db =
