@@ -256,14 +256,16 @@ class AC_IAM_005_DeviceDisableWipeTest extends PostgresTestSupport {
                                 String.class,
                                 device.id()))
                 .isEqualTo("WIPE_PENDING");
-        terminals.confirmWiped();
+        org.assertj.core.api.Assertions.assertThatThrownBy(terminals::confirmWiped)
+                .isInstanceOf(com.plant.eam.common.api.BizException.class);
+        assertThat(wipeRequest(renewed.fingerprint(), "/mapi/v1/iam/devices/wiped")).isEqualTo(401);
 
         assertThat(
                         jdbc.queryForObject(
                                 "select status from sys.iam_device where id = ?",
                                 String.class,
                                 device.id()))
-                .isEqualTo("WIPED");
+                .isEqualTo("WIPE_PENDING");
         assertThat(
                         jdbc.queryForObject(
                                 "select count(*) from sys.iam_device_cert where device_id = ?",
@@ -275,7 +277,8 @@ class AC_IAM_005_DeviceDisableWipeTest extends PostgresTestSupport {
                                 "select count(*) from sys.aud_log where doc_id = ? and action in ('iam.device.register', 'iam.device.enroll-code', 'iam.device.enroll', 'iam.device.renew', 'iam.device.disable', 'iam.device.wipe', 'iam.device.wiped')",
                                 Integer.class,
                                 device.id()))
-                .isEqualTo(7);
+                .isEqualTo(6);
+        assertThat(wipeConfirmations(device.id())).isZero();
     }
 
     @Test
@@ -360,12 +363,83 @@ class AC_IAM_005_DeviceDisableWipeTest extends PostgresTestSupport {
                                     Integer.class,
                                     device.id()))
                     .isEqualTo(1);
+            authenticate(admin);
+            long version =
+                    jdbc.queryForObject(
+                            "select version from sys.iam_device where id=?",
+                            Long.class,
+                            device.id());
+            terminals.requestWipe(device.id(), new VersionCommand(Math.toIntExact(version)));
+            String path = "/mapi/v1/iam/devices/wiped";
+            assertThat(wipeRequest(renewed.fingerprint(), "/mapi/v1/sync/status")).isEqualTo(403);
+            assertThat(wipeRequest(issued.fingerprint(), path)).isEqualTo(401);
+            assertThat(wipeRequest(renewed.fingerprint(), path)).isEqualTo(204);
+            assertThat(
+                            jdbc.queryForObject(
+                                    "select status from sys.iam_device where id=?",
+                                    String.class,
+                                    device.id()))
+                    .isEqualTo("WIPED");
+            // A08：撤证后不能仅凭旧证再次进入。模拟同时到达且已过过滤器的第二个请求。
+            assertThat(wipeRequest(renewed.fingerprint(), path)).isEqualTo(403);
+            var duplicate =
+                    UsernamePasswordAuthenticationToken.authenticated(
+                            currentPrincipal(admin),
+                            null,
+                            currentPrincipal(admin).getAuthorities());
+            duplicate.setDetails(
+                    new TerminalContext(
+                            device.id(),
+                            device.deviceNo(),
+                            device.deviceKind(),
+                            device.mode(),
+                            device.ownerOrgId(),
+                            device.ownerUserId(),
+                            "WIPE_PENDING",
+                            renewed.fingerprint()));
+            SecurityContextHolder.getContext().setAuthentication(duplicate);
+            terminals.confirmWiped();
+            assertThat(wipeRequest(renewed.fingerprint(), "/mapi/v1/sync/status")).isEqualTo(403);
+            assertThat(wipeRequest(issued.fingerprint(), path)).isNotEqualTo(204);
+            assertThat(wipeConfirmations(device.id())).isOne();
+            assertThat(
+                            jdbc.queryForObject(
+                                    "select version from sys.iam_device where id=?",
+                                    Long.class,
+                                    device.id()))
+                    .isEqualTo(version + 2);
         } finally {
             jdbc.update(
                     "update sys.cfg_param set value = ? where code = ?",
                     prior,
                     "iam.device.cert-renew-before-days");
         }
+    }
+
+    private int wipeRequest(String fingerprint, String path) throws Exception {
+        var context = SecurityContextHolder.getContext();
+        try {
+            return mockMvc.perform(
+                            post(path)
+                                    .with(
+                                            request -> {
+                                                request.setRemoteAddr("127.0.0.1");
+                                                return request;
+                                            })
+                                    .header("X-Client-Cert-Fingerprint", fingerprint))
+                    .andReturn()
+                    .getResponse()
+                    .getStatus();
+        } finally {
+            SecurityContextHolder.setContext(context);
+        }
+    }
+
+    private int wipeConfirmations(UUID device) {
+        return jdbc.queryForObject(
+                "select count(*) from sys.aud_log where doc_id=? and action='iam.device.wiped'",
+                Integer.class,
+                device);
     }
 
     private EnrollmentResponse enrollThroughApi(String rawCode) throws Exception {

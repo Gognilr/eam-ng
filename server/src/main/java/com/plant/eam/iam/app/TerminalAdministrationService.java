@@ -267,10 +267,33 @@ public class TerminalAdministrationService {
     public void confirmWiped() {
         TerminalContext terminal = TerminalContextAccess.current();
         DeviceRow device = lockDevice(terminal.deviceId());
-        if (!"WIPE_PENDING".equals(device.status())) {
-            throw new BizException(IamErrors.DEVICE_STATE_CONFLICT);
+        if (!"WIPE_PENDING".equals(terminal.status())) {
+            throw new BizException(IamErrors.DEVICE_CERT_INVALID);
         }
         OffsetDateTime now = OffsetDateTime.now(clock);
+        // Q-633：只有撤证前已通过过滤器的同一次确认能在等待设备锁后读到既有结果。
+        if ("WIPED".equals(device.status())
+                && Boolean.TRUE.equals(
+                        jdbc.queryForObject(
+                                "select exists (select 1 from sys.iam_device_cert c join sys.iam_device d on d.id=c.device_id where c.device_id=? and c.fingerprint=? and c.status='REVOKED' and c.revoke_reason='DEVICE_WIPED' and c.revoked_at=d.wiped_at and c.not_before<=? and c.not_after>?)",
+                                Boolean.class,
+                                terminal.deviceId(),
+                                terminal.fingerprint(),
+                                now,
+                                now))) return;
+        if (!"WIPE_PENDING".equals(device.status()))
+            throw new BizException(IamErrors.DEVICE_STATE_CONFLICT);
+        if (jdbc.query(
+                                "select id from sys.iam_device_cert where device_id=? and fingerprint=? and status='VALID' and revoked_at is null and not_before<=? and not_after>? for update",
+                                (rs, n) -> rs.getObject(1, UUID.class),
+                                terminal.deviceId(),
+                                terminal.fingerprint(),
+                                now,
+                                now)
+                        .size()
+                != 1) {
+            throw new BizException(IamErrors.DEVICE_CERT_INVALID);
+        }
         int updated =
                 jdbc.update(
                         "update sys.iam_device set status = 'WIPED', wiped_at = ?, updated_at = ?, version = version + 1 where id = ? and status = 'WIPE_PENDING' and version = ?",

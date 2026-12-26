@@ -36,9 +36,10 @@ class SyncOperationLogRepository {
     Optional<ExistingOperation> existing(UUID opId) {
         return jdbc
                 .query(
-                        "select device_id, request_sha256, status, code, message from sys.syn_op_log where op_id = ?",
+                        "select device_id, user_id, request_sha256, status, code, message from sys.syn_op_log where op_id = ?",
                         (rs, rowNum) ->
                                 new ExistingOperation(
+                                        rs.getObject("user_id", UUID.class),
                                         rs.getObject("device_id", UUID.class),
                                         rs.getString("request_sha256"),
                                         rs.getString("status"),
@@ -47,6 +48,78 @@ class SyncOperationLogRepository {
                         opId)
                 .stream()
                 .findFirst();
+    }
+
+    // Q-637 外层操作事务持有 opId 锁。内层先独立持久化尝试，不与业务写入共同回滚。
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public UUID reserve(
+            OperationCommand cmd,
+            UUID user,
+            UUID device,
+            String kind,
+            String digest,
+            String auth,
+            OffsetDateTime received,
+            boolean suspect) {
+        UUID id = ids.newId();
+        jdbc.update(
+                """
+            insert into sys.syn_op_attempt (id,op_id,attempt_no,user_id,device_id,device_kind,request_sha256,op_type,entity_id,device_seq,auth_method,device_time,received_at,time_suspect)
+            values(?,?,(select coalesce(max(attempt_no),0)+1 from sys.syn_op_attempt where op_id=?),?,?,?,?,?,?,?,?,?,?,?)
+            """,
+                id,
+                cmd.opId(),
+                cmd.opId(),
+                user,
+                device,
+                kind,
+                digest,
+                cmd.operationCode(),
+                cmd.entityId(),
+                cmd.sequence(),
+                auth,
+                cmd.deviceTime(),
+                received,
+                suspect);
+        return id;
+    }
+
+    record Attempt(UUID actor, UUID device, String digest, boolean retry) {}
+
+    Optional<Attempt> attempted(UUID op) {
+        return jdbc
+                .query(
+                        """
+            select a.user_id,a.device_id,a.request_sha256,exists(
+               select 1 from sys.syn_op_review r where r.attempt_id=a.id and r.stage in ('ROLLBACK','CONFIRM') and r.decision='RETRY') as retry
+            from sys.syn_op_attempt a where a.op_id=? order by attempt_no desc limit 1
+            """,
+                        (rs, n) ->
+                                new Attempt(
+                                        rs.getObject(1, UUID.class),
+                                        rs.getObject(2, UUID.class),
+                                        rs.getString(3),
+                                        rs.getBoolean(4)),
+                        op)
+                .stream()
+                .findFirst();
+    }
+
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public void rolledBack(UUID op, UUID id, UUID user, OffsetDateTime at) {
+        lock(op);
+        jdbc.update(
+                """
+            insert into sys.syn_op_review(attempt_id,stage,actor_id,decision,evidence,recorded_at)
+            select ?,'ROLLBACK',?,'RETRY','处理器明确重试且事务已回滚',?
+            where not exists(select 1 from sys.syn_op_review where attempt_id=?)
+            """,
+                id,
+                user,
+                at,
+                id);
     }
 
     void insertFinal(
@@ -196,5 +269,10 @@ class SyncOperationLogRepository {
     }
 
     record ExistingOperation(
-            UUID deviceId, String requestSha256, String status, String code, String message) {}
+            UUID userId,
+            UUID deviceId,
+            String requestSha256,
+            String status,
+            String code,
+            String message) {}
 }

@@ -39,6 +39,27 @@ public class IamUserQueryService implements UserQueryApi, CurrentUserApi {
     }
 
     @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public boolean lockAccount(UUID userId) {
+        return !jdbcTemplate
+                .query(
+                        "select id from sys.iam_user where id = ? for update",
+                        (rs, n) -> rs.getObject(1, UUID.class),
+                        userId)
+                .isEmpty();
+    }
+
+    @Override
+    public java.util.Set<UUID> activeAccountIds(java.util.Set<UUID> candidates) {
+        if (candidates.isEmpty()) return java.util.Set.of();
+        return java.util.Set.copyOf(
+                jdbcTemplate.query(
+                        "select id from sys.iam_user where status='ACTIVE' and id = any (?::uuid[])",
+                        (rs, n) -> rs.getObject(1, UUID.class),
+                        (Object) candidates.toArray(UUID[]::new)));
+    }
+
+    @Override
     public Optional<UserRef> user(UUID userId) {
         return jdbcTemplate
                 .query(

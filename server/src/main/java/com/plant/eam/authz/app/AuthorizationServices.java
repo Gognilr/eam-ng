@@ -49,6 +49,8 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 class AuthorizationServices
@@ -259,13 +261,43 @@ class AuthorizationServices
         }
         UserRef user = optionalUser.get();
         long version = authorizationVersion();
-        ScopeCacheKey key = new ScopeCacheKey(userId, docType, writeAccess, version);
-        return scopeCache.get(
-                key,
-                ignored ->
-                        user.active()
-                                ? computeScope(user, docType, writeAccess)
-                                : new ScopeFilter(userId, docType, List.of(), Set.of()));
+        if (!user.active()) return new ScopeFilter(userId, docType, List.of(), Set.of());
+        ScopeCacheKey key =
+                new ScopeCacheKey(userId, docType, writeAccess, version, effectiveDate());
+        ScopeFilter result =
+                scopeCache.get(key, ignored -> computeScope(user, docType, writeAccess));
+        if (writeAccess
+                && !result.grants().isEmpty()
+                && TransactionSynchronizationManager.isSynchronizationActive()
+                && TransactionSynchronizationManager.isActualTransactionActive()
+                && !TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+            guardCommit(key, result);
+        }
+        return result;
+    }
+
+    // Q-634：日界或授权变动发生在本次办理中时，按原范围复核。锁保持至事务结束。
+    private void guardCommit(ScopeCacheKey key, ScopeFilter initial) {
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void beforeCommit(boolean readOnly) {
+                        Long latest =
+                                jdbcTemplate.queryForObject(
+                                        "select version from sys.auth_version where id = 1 for share",
+                                        Long.class);
+                        if (latest == null) throw notFound();
+                        if (latest == key.version() && effectiveDate().equals(key.date())) return;
+                        var current =
+                                userQueryApi
+                                        .user(key.userId())
+                                        .filter(UserRef::active)
+                                        .orElseThrow(AuthorizationServices::notFound);
+                        if (!computeScope(current, key.docType(), true)
+                                .grants()
+                                .containsAll(initial.grants())) throw notFound();
+                    }
+                });
     }
 
     @Override
@@ -459,7 +491,9 @@ class AuthorizationServices
         }
     }
 
-    private boolean isParticipant(String docType, UUID docId, UUID userId) {
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isParticipant(String docType, UUID docId, UUID userId) {
         Boolean found =
                 jdbcTemplate.queryForObject(
                         "select exists (select 1 from sys.auth_doc_participant where doc_type = ? and doc_id = ? and user_id = ?)",
@@ -476,7 +510,7 @@ class AuthorizationServices
             return List.of();
         }
         UserRef user = optionalUser.get();
-        LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.of("Asia/Shanghai"));
+        LocalDate today = effectiveDate();
         List<UUID> roles = new ArrayList<>();
         if (user.personId() != null)
             roles.addAll(
@@ -564,7 +598,12 @@ class AuthorizationServices
         return new BizException(CommonErrors.NOT_FOUND);
     }
 
-    private record ScopeCacheKey(UUID userId, String docType, boolean writeAccess, long version) {}
+    private LocalDate effectiveDate() {
+        return LocalDate.ofInstant(clock.instant(), ZoneId.of("Asia/Shanghai"));
+    }
+
+    private record ScopeCacheKey(
+            UUID userId, String docType, boolean writeAccess, long version, LocalDate date) {}
 
     private record ScopeRule(
             String orgScope,

@@ -82,21 +82,24 @@ public class ApproverResolver {
             boolean excludeApplicant,
             Map<String, Object> facts,
             UUID applicantUserId) {
+        UUID excluded = excludeApplicant ? applicantUserId : null;
         List<UserRef> primary = resolveStrategies(approvers, facts);
         primary = eligible(primary, excludeApplicant ? applicantUserId : null);
-        ApproverResolution primaryResolution = applyDelegation(primary, false, false, docType);
+        ApproverResolution primaryResolution =
+                applyDelegation(primary, false, false, docType, excluded);
         if (!primaryResolution.users().isEmpty()) return primaryResolution;
 
         List<UserRef> backup = resolveStrategies(fallback, facts);
         backup = eligible(backup, excludeApplicant ? applicantUserId : null);
-        ApproverResolution backupResolution = applyDelegation(backup, true, false, docType);
+        ApproverResolution backupResolution =
+                applyDelegation(backup, true, false, docType, excluded);
         if (!backupResolution.users().isEmpty()) return backupResolution;
 
         List<UserRef> administrators =
                 eligible(
                         permissionApi.usersWithPermission(FLOW_ADMIN_PERMISSION, null),
                         excludeApplicant ? applicantUserId : null);
-        return applyDelegation(administrators, true, true, docType);
+        return applyDelegation(administrators, true, true, docType, excluded);
     }
 
     /** Resolves configured recipients without applicant exclusion, fallback, or task delegation. */
@@ -108,12 +111,23 @@ public class ApproverResolver {
             List<UserRef> users,
             boolean nodeFallbackUsed,
             boolean administratorFallbackUsed,
-            String docType) {
+            String docType,
+            UUID excluded) {
         if (docType == null || delegationResolver == null) {
             return new ApproverResolution(users, nodeFallbackUsed, administratorFallbackUsed);
         }
-        return delegationResolver.apply(
-                users, nodeFallbackUsed, administratorFallbackUsed, docType);
+        var result =
+                delegationResolver.apply(
+                        users, nodeFallbackUsed, administratorFallbackUsed, docType);
+        if (excluded == null) return result;
+        // Q-634：每一级先完成委托和回避，再决定是否进入下一层后备。
+        var sources = new LinkedHashMap<>(result.delegatedFromUserIds());
+        sources.remove(excluded);
+        return new ApproverResolution(
+                eligible(result.users(), excluded),
+                nodeFallbackUsed,
+                administratorFallbackUsed,
+                sources);
     }
 
     private List<UserRef> resolveStrategies(JsonNode strategies, Map<String, Object> facts) {

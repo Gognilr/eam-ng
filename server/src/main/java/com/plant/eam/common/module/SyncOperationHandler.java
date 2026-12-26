@@ -19,6 +19,16 @@ public interface SyncOperationHandler {
 
     Decision apply(SyncExecutionContext context, Operation operation, boolean timeSuspect);
 
+    /** 由业务处理方从已校验的操作中提取必须先成功的同人同端操作。 */
+    default Set<UUID> prerequisiteOperationIds(Operation operation) {
+        return Set.of();
+    }
+
+    /** Q-637 由业务模块按当前操作人和原对象复核核销范围。缺提供者不能核销。 */
+    default boolean mayReview(UUID actorId, UUID entityId, UUID opId) {
+        return false;
+    }
+
     record Operation(
             UUID opId,
             long sequence,

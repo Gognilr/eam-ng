@@ -59,6 +59,27 @@ class AC_ORG_005_PersonAttachmentBindingTest extends OrgApiScenarioSupport {
         assertFalse(hasLiveReference(personId, signature, "SIGNATURE"));
         assertTrue(hasRemovedReference(personId, photo, "PHOTO"));
         assertTrue(hasRemovedReference(personId, signature, "SIGNATURE"));
+        for (UUID old : List.of(photo, signature)) {
+            assertEquals("ACTIVE", fileStatus(old));
+            for (String part : List.of("content", "thumbnail")) {
+                mockMvc.perform(
+                                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                        .get("/api/v1/file/files/{id}/" + part, old)
+                                        .session(operator.session()))
+                        .andExpect(status().isNotFound());
+            }
+            mockMvc.perform(
+                            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                                            "/api/v1/file/files/{id}/content", old)
+                                    .header("Range", "bytes=0-9")
+                                    .session(operator.session()))
+                    .andExpect(status().isNotFound());
+        }
+        mockMvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                                        "/api/v1/file/files/{id}/content", replacementPhoto)
+                                .session(operator.session()))
+                .andExpect(status().isOk());
         assertEquals(
                 replacementPhoto,
                 jdbcTemplate.queryForObject(

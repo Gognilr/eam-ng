@@ -39,7 +39,11 @@ class SyncModuleDescriptor implements EamModule {
 
     @Override
     public List<ModulePermissionDef> permissions() {
-        return List.of();
+        return List.of(
+                new ModulePermissionDef(
+                        "sync:review:propose", "sync", "提出同步核实意见", "ACTION", null, 0),
+                new ModulePermissionDef(
+                        "sync:review:confirm", "sync", "复核同步结果", "ACTION", null, 1));
     }
 
     @Override

@@ -69,7 +69,7 @@ class AC_SYNC_001_IdempotentRedeliveryTest extends PostgresTestSupport {
                         OffsetDateTime.class,
                         operationId);
 
-        MvcResult response =
+        MvcResult legacy =
                 mockMvc.perform(
                                 post("/mapi/v1/sync/push")
                                         .with(
@@ -81,6 +81,53 @@ class AC_SYNC_001_IdempotentRedeliveryTest extends PostgresTestSupport {
                                         .contentType("application/json")
                                         .content(
                                                 "{\"ops\":[{\"opId\":\""
+                                                        + operationId
+                                                        + "\",\"seq\":1,\"opType\":\""
+                                                        + operationCode
+                                                        + "\",\"entityId\":\""
+                                                        + entityId
+                                                        + "\",\"payload\":{},\"fileIds\":[],\"deviceTime\":\""
+                                                        + deviceTime
+                                                        + "\"}]}"))
+                        .andReturn();
+
+        assertThat(legacy.getResponse().getStatus()).isEqualTo(426);
+        for (int unsupported : java.util.List.of(1, 2, 4)) {
+            String body =
+                    new String(
+                                    legacy.getRequest().getContentAsByteArray(),
+                                    java.nio.charset.StandardCharsets.UTF_8)
+                            .replace(
+                                    "{\"ops\":",
+                                    "{\"receiptVersion\":" + unsupported + ",\"ops\":");
+            assertThat(body).contains("\"receiptVersion\":" + unsupported);
+            var rejected =
+                    mockMvc.perform(
+                                    post("/mapi/v1/sync/push")
+                                            .with(
+                                                    request -> {
+                                                        request.setRemoteAddr("127.0.0.1");
+                                                        return request;
+                                                    })
+                                            .header("X-Client-Cert-Fingerprint", fingerprint)
+                                            .contentType("application/json")
+                                            .content(body))
+                            .andReturn();
+            assertThat(rejected.getResponse().getStatus()).isEqualTo(426);
+            assertThat(rejected.getResponse().getContentAsString()).contains("SYNC-006");
+        }
+        MvcResult response =
+                mockMvc.perform(
+                                post("/mapi/v1/sync/push")
+                                        .with(
+                                                request -> {
+                                                    request.setRemoteAddr("127.0.0.1");
+                                                    return request;
+                                                })
+                                        .header("X-Client-Cert-Fingerprint", fingerprint)
+                                        .contentType("application/json")
+                                        .content(
+                                                "{\"receiptVersion\":3,\"ops\":[{\"opId\":\""
                                                         + operationId
                                                         + "\",\"seq\":1,\"opType\":\""
                                                         + operationCode

@@ -131,6 +131,10 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
     @Override
     @Transactional
     public void publish(NotifyCommand command) {
+        publishFrom(command, null);
+    }
+
+    void publishFrom(NotifyCommand command, UUID source) {
         if (command == null
                 || command.recipientId() == null
                 || blank(command.eventCode())
@@ -151,6 +155,12 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
                         1,
                         false,
                         null);
+        if (source != null) {
+            jdbc.update(
+                    "insert into sys.ntf_message_doc (message_id,doc_type,doc_id) select ?,doc_type,doc_id from sys.ntf_message_doc where message_id=? on conflict do nothing",
+                    created.id(),
+                    source);
+        }
         registerMessageEvent(
                 command.recipientId(),
                 created.id(),
@@ -775,6 +785,7 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
     }
 
     private void dispatch(DeliveryRow row, OffsetDateTime now) {
+        var access = visibility(row.messageId(), row.recipientId(), row.docType(), row.docId());
         NotifyStreamEvent event =
                 streamEvent(
                         row.messageId(),
@@ -785,13 +796,15 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
                                 "category",
                                 row.category(),
                                 "title",
-                                row.title(),
+                                access.all() ? row.title() : HIDDEN_TITLE,
                                 "body",
-                                row.body() == null ? "" : row.body(),
+                                access.all() ? (row.body() == null ? "" : row.body()) : HIDDEN_BODY,
                                 "docType",
-                                row.docType() == null ? "" : row.docType(),
+                                !access.primary() || row.docType() == null ? "" : row.docType(),
                                 "docId",
-                                row.docId() == null ? "" : row.docId().toString(),
+                                !access.primary() || row.docId() == null
+                                        ? ""
+                                        : row.docId().toString(),
                                 "mergedCount",
                                 row.mergedCount()),
                         now);
@@ -1001,27 +1014,12 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
         UUID id = rs.getObject("id", UUID.class);
         String docType = rs.getString("doc_type");
         UUID docId = rs.getObject("doc_id", UUID.class);
-        if (docId != null && !canReadDocument(userId, docType, docId)) {
+        var access = visibility(id, userId, docType, docId);
+        if (!access.primary()) {
             docType = null;
             docId = null;
         }
-        List<NotifyDocumentRef> documents =
-                jdbc
-                        .query(
-                                "select doc_type, doc_id from sys.ntf_message_doc where message_id = ? order by doc_type, doc_id",
-                                (docRs, row) ->
-                                        new NotifyDocumentRef(
-                                                docRs.getString("doc_type"),
-                                                docRs.getObject("doc_id", UUID.class),
-                                                null),
-                                id)
-                        .stream()
-                        .filter(
-                                document ->
-                                        canReadDocument(
-                                                userId, document.docType(), document.docId()))
-                        .map(this::withRoute)
-                        .toList();
+        List<NotifyDocumentRef> documents = access.visible().stream().map(this::withRoute).toList();
         OffsetDateTime readAt = rs.getObject("read_at", OffsetDateTime.class);
         OffsetDateTime ackedAt = rs.getObject("acked_at", OffsetDateTime.class);
         OffsetDateTime handledAt = rs.getObject("handled_at", OffsetDateTime.class);
@@ -1034,8 +1032,8 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
                 id,
                 rs.getString("event_code"),
                 rs.getString("category"),
-                rs.getString("title"),
-                rs.getString("body"),
+                access.all() ? rs.getString("title") : HIDDEN_TITLE,
+                access.all() ? rs.getString("body") : HIDDEN_BODY,
                 docType,
                 docId,
                 rs.getObject("created_at", OffsetDateTime.class),
@@ -1046,6 +1044,35 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
                 handledAt,
                 documents,
                 actions);
+    }
+
+    private static final String HIDDEN_TITLE = "业务通知";
+    private static final String HIDDEN_BODY = "相关内容当前不可查看";
+
+    private record Visibility(boolean primary, boolean all, List<NotifyDocumentRef> visible) {}
+
+    // Q-634：合并题文可能来自任意来源。不能分离时仅保留仍可见的单据入口。
+    private Visibility visibility(UUID messageId, UUID userId, String type, UUID id) {
+        boolean primary = (id == null && type == null) || canReadDocument(userId, type, id);
+        var refs =
+                jdbc.query(
+                        "select doc_type, doc_id from sys.ntf_message_doc where message_id = ? order by doc_type, doc_id",
+                        (rs, n) ->
+                                new NotifyDocumentRef(
+                                        rs.getString("doc_type"),
+                                        rs.getObject("doc_id", UUID.class),
+                                        null),
+                        messageId);
+        var visible =
+                refs.stream()
+                        .filter(
+                                doc ->
+                                        doc.docId().equals(id) && doc.docType().equals(type)
+                                                ? primary
+                                                : canReadDocument(
+                                                        userId, doc.docType(), doc.docId()))
+                        .toList();
+        return new Visibility(primary, primary && visible.size() == refs.size(), visible);
     }
 
     private NotifyDocumentRef withRoute(NotifyDocumentRef document) {
@@ -1104,8 +1131,18 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
         payload.put("docType", docType);
         payload.put("docId", docId);
         payload.put("mergedCount", mergedCount);
-        NotifyStreamEvent event = streamEvent(messageId, "notify.message", payload, timing.now());
-        afterCommit(() -> send(recipientId, event));
+        afterCommit(
+                () -> {
+                    var access = visibility(messageId, recipientId, docType, docId);
+                    if (!access.all()) payload.put("title", HIDDEN_TITLE);
+                    if (!access.primary()) {
+                        payload.put("docType", null);
+                        payload.put("docId", null);
+                    }
+                    send(
+                            recipientId,
+                            streamEvent(messageId, "notify.message", payload, timing.now()));
+                });
     }
 
     private NotifyStreamEvent streamEvent(

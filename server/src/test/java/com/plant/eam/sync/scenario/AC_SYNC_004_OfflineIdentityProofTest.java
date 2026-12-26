@@ -56,7 +56,7 @@ class AC_SYNC_004_OfflineIdentityProofTest extends PostgresTestSupport {
                                         .header("X-Client-Cert-Fingerprint", fingerprint)
                                         .contentType("application/json")
                                         .content(
-                                                "{\"ops\":[{\"opId\":\""
+                                                "{\"receiptVersion\":3,\"ops\":[{\"opId\":\""
                                                         + operationId
                                                         + "\",\"seq\":1,\"opType\":\"permit.issue.submit\","
                                                         + "\"entityId\":\""

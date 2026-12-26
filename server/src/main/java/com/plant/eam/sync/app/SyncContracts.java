@@ -77,7 +77,21 @@ public final class SyncContracts {
         }
     }
 
-    public record OperationResult(String opId, String status, String code, String message) {}
+    public record OperationResult(
+            String opId,
+            @io.swagger.v3.oas.annotations.media.Schema(
+                            description =
+                                    "APPLIED、REJECTED、RETRY、DUPLICATE 或 PENDING_REVIEW（保留资料，禁止自动重发）")
+                    String status,
+            String code,
+            String message,
+            @io.swagger.v3.oas.annotations.media.Schema(
+                            description = "重复操作的可核实原终态 APPLIED 或 REJECTED，其他值和缺失均保留待核对记录")
+                    String originalStatus) {
+        public OperationResult(String opId, String status, String code, String message) {
+            this(opId, status, code, message, null);
+        }
+    }
 
     public record PushResult(List<OperationResult> results) {
         public PushResult {

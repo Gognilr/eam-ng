@@ -62,6 +62,7 @@ public class MobileSyncController {
     @PostMapping("/push")
     public com.plant.eam.sync.app.SyncContracts.PushResult push(
             @Valid @RequestBody PushRequest request) {
+        SyncService.requireReceiptVersion(request.receiptVersion());
         return sync.push(
                 new PushCommand(
                         request.ops().stream().map(SyncOperationRequestParser::parse).toList()));
@@ -95,7 +96,12 @@ public class MobileSyncController {
     public record LocalItemRequest(@NotNull UUID id, @Min(0) long version) {}
 
     @Schema(name = "SyncPushRequest")
-    public record PushRequest(@NotNull @Size(max = 50) List<@NotNull JsonNode> ops) {}
+    public record PushRequest(
+            @NotNull @Size(max = 50) List<@NotNull JsonNode> ops,
+            @Schema(
+                            description = "回执协议版本，3 表示识别原终态及 PENDING_REVIEW。旧客户端升级后再提交",
+                            requiredMode = Schema.RequiredMode.REQUIRED)
+                    Integer receiptVersion) {}
 
     @Schema(name = "SyncDeviceStatusRequest")
     public record DeviceStatusRequest(

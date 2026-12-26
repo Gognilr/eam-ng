@@ -180,12 +180,8 @@ public class ApprovalDelegationService implements ApprovalDelegationApi {
     }
 
     private void lockOwner(UUID fromUserId) {
-        List<UUID> lockedUsers =
-                jdbcTemplate.query(
-                        "select id from sys.iam_user where id = ? for update",
-                        (rs, rowNum) -> rs.getObject("id", UUID.class),
-                        fromUserId);
-        if (lockedUsers.isEmpty()) throw new BizException(ApprovalErrors.DELEGATION_INVALID);
+        if (!userQueryApi.lockAccount(fromUserId))
+            throw new BizException(ApprovalErrors.DELEGATION_INVALID);
     }
 
     private void assertNoOverlap(

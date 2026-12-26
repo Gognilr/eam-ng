@@ -5,7 +5,6 @@ import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.iam.api.MobileIdentityApi.MobileTerminal;
 import com.plant.eam.sync.app.SyncContracts.OperationCommand;
 import com.plant.eam.sync.app.SyncContracts.OperationResult;
-import com.plant.eam.sync.domain.SyncErrors;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import org.springframework.security.core.Authentication;
@@ -20,8 +19,11 @@ public class SyncOperationFailureRecorder {
 
     private final SyncOperationLogRepository logs;
     private final Clock clock;
+    private final SyncOperationProcessor processor;
 
-    public SyncOperationFailureRecorder(SyncOperationLogRepository logs, Clock clock) {
+    public SyncOperationFailureRecorder(
+            SyncOperationLogRepository logs, Clock clock, SyncOperationProcessor processor) {
+        this.processor = processor;
         this.logs = logs;
         this.clock = clock;
     }
@@ -34,20 +36,8 @@ public class SyncOperationFailureRecorder {
             int maxClockSkewMinutes,
             BizException failure) {
         logs.lock(command.opId());
-        SyncOperationLogRepository.ExistingOperation existing =
-                logs.existing(command.opId()).orElse(null);
-        if (existing != null) {
-            if (terminal.deviceId().equals(existing.deviceId())
-                    && requestSha256.equals(existing.requestSha256())) {
-                return new OperationResult(command.opId().toString(), "DUPLICATE", null, null);
-            }
-            return new OperationResult(
-                    command.opId().toString(),
-                    "REJECTED",
-                    SyncErrors.OPERATION_ID_REUSED.code(),
-                    SyncErrors.OPERATION_ID_REUSED.message());
-        }
-
+        OperationResult existing = processor.existingResult(command, terminal, requestSha256);
+        if (existing != null) return existing;
         OffsetDateTime receivedAt = OffsetDateTime.now(clock);
         UserPrincipal user = authenticatedUser();
         String authMethod =

@@ -65,6 +65,50 @@ class AC_FILE_003_ResumableUploadTest extends FileScenarioSupport {
                         photo.length,
                         "expectedSha256",
                         sha256);
+        var mobileRequest = new java.util.HashMap<>(request);
+        UUID mobileFile = UUID.randomUUID();
+        mobileRequest.put("fileId", mobileFile);
+        mockMvc.perform(
+                        post("/mapi/v1/file/uploads")
+                                .with(trustedProxyRequest())
+                                .header(
+                                        "X-Client-Cert-Fingerprint",
+                                        mobile.certificateFingerprint())
+                                .header("Authorization", "Bearer " + mobile.accessToken())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(mobileRequest)))
+                .andExpect(status().isOk());
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select device_id from sys.file_upload where file_id=?",
+                                UUID.class,
+                                mobileFile))
+                .isEqualTo(mobile.deviceId());
+        mockMvc.perform(
+                        post("/api/v1/file/uploads/{fileId}/complete", mobileFile)
+                                .session(author)
+                                .with(
+                                        org.springframework.security.test.web.servlet.request
+                                                .SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isNotFound());
+        mobileRequest.put("deviceId", UUID.randomUUID());
+        mobileRequest.put("fileId", UUID.randomUUID());
+        mockMvc.perform(
+                        post("/mapi/v1/file/uploads")
+                                .with(trustedProxyRequest())
+                                .header(
+                                        "X-Client-Cert-Fingerprint",
+                                        mobile.certificateFingerprint())
+                                .header("Authorization", "Bearer " + mobile.accessToken())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(mobileRequest)))
+                .andExpect(status().isNotFound());
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select count(*) from sys.file_upload where file_id=?",
+                                Integer.class,
+                                mobileRequest.get("fileId")))
+                .isZero();
         MvcResult initialized = initializeUpload(author, request);
         var initBody = objectMapper.readTree(initialized.getResponse().getContentAsString());
         int chunkSize = initBody.get("chunkSize").asInt();
@@ -306,7 +350,7 @@ class AC_FILE_003_ResumableUploadTest extends FileScenarioSupport {
                         .readTree(login.getResponse().getContentAsString())
                         .get("accessToken")
                         .asString();
-        return new MobileSession(fingerprint, accessToken);
+        return new MobileSession(fingerprint, accessToken, deviceId);
     }
 
     private static org.springframework.test.web.servlet.request.RequestPostProcessor
@@ -317,7 +361,8 @@ class AC_FILE_003_ResumableUploadTest extends FileScenarioSupport {
         };
     }
 
-    private record MobileSession(String certificateFingerprint, String accessToken) {}
+    private record MobileSession(
+            String certificateFingerprint, String accessToken, UUID deviceId) {}
 
     private void uploadChunk(
             MockHttpSession session, UUID fileId, byte[] content, int chunkSize, int index)

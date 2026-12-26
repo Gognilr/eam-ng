@@ -23,7 +23,11 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class FileUploadService {
@@ -33,6 +37,7 @@ public class FileUploadService {
     private final JdbcTemplate jdbcTemplate;
     private final FileService fileService;
     private final FileUploadStatusService statusService;
+    private final TransactionTemplate completion;
     private final CurrentUserApi currentUserApi;
     private final Ids ids;
     private final Clock clock;
@@ -41,12 +46,14 @@ public class FileUploadService {
             JdbcTemplate jdbcTemplate,
             FileService fileService,
             FileUploadStatusService statusService,
+            PlatformTransactionManager transactionManager,
             CurrentUserApi currentUserApi,
             Ids ids,
             Clock clock) {
         this.jdbcTemplate = jdbcTemplate;
         this.fileService = fileService;
         this.statusService = statusService;
+        this.completion = new TransactionTemplate(transactionManager);
         this.currentUserApi = currentUserApi;
         this.ids = ids;
         this.clock = clock;
@@ -56,6 +63,9 @@ public class FileUploadService {
     public FileUploadSessionView initialize(FileUploadInitRequest request) {
         validateRequest(request);
         CurrentUser current = currentUserApi.current();
+        if (request.deviceId() != null && !request.deviceId().equals(current.deviceId())) {
+            throw new BizException(FileErrors.UPLOAD_SESSION_NOT_FOUND);
+        }
         List<UploadSession> existing =
                 jdbcTemplate.query(
                         "select file_id, created_by, category, original_name, total_size, chunk_size, expected_sha256, volume_code, received, temp_path, status, expires_at, device_id from sys.file_upload where file_id = ? for update",
@@ -63,7 +73,9 @@ public class FileUploadService {
                         request.fileId());
         if (!existing.isEmpty()) {
             UploadSession session = existing.getFirst();
-            if (!current.id().equals(session.ownerId())) {
+            if (!current.id().equals(session.ownerId())
+                    || (session.deviceId() != null
+                            && !session.deviceId().equals(current.deviceId()))) {
                 throw new BizException(FileErrors.UPLOAD_SESSION_NOT_FOUND);
             }
             if (!sameRequest(session, request) || !"UPLOADING".equals(session.status())) {
@@ -109,14 +121,14 @@ public class FileUploadService {
                 category.volumeCode(),
                 relativeDirectory,
                 expiresAt,
-                request.deviceId());
+                current.deviceId());
         return new FileUploadSessionView(request.fileId(), CHUNK_SIZE, List.of(), expiresAt);
     }
 
     @Transactional
     public void putChunk(UUID fileId, int number, byte[] content) {
         CurrentUser current = currentUserApi.current();
-        UploadSession session = requiredSession(fileId, current.id(), true);
+        UploadSession session = requiredSession(fileId, current);
         int count = chunkCount(session.totalSize(), session.chunkSize());
         if (number < 0 || number >= count || content.length == 0) {
             throw new BizException(FileErrors.CHUNK_INVALID);
@@ -159,8 +171,15 @@ public class FileUploadService {
     }
 
     public FileInfo complete(UUID fileId) {
+        // Q-634：校验失败须先提交 FAILED，再将原错误返回调用方。
+        FileInfo result = completion.execute(tx -> completeLocked(fileId));
+        if (result == null) throw new BizException(FileErrors.UPLOAD_CHECKSUM_MISMATCH);
+        return result;
+    }
+
+    private FileInfo completeLocked(UUID fileId) {
         CurrentUser current = currentUserApi.current();
-        UploadSession session = requiredSession(fileId, current.id(), false);
+        UploadSession session = requiredSession(fileId, current);
         if ("COMPLETE".equals(session.status())) {
             return completedFileInfo(fileId, current.id());
         }
@@ -192,7 +211,7 @@ public class FileUploadService {
                         .formatHex(digest.digest())
                         .equalsIgnoreCase(session.expectedSha256())) {
             statusService.markFailed(fileId, current.id());
-            throw new BizException(FileErrors.UPLOAD_CHECKSUM_MISMATCH);
+            return null;
         }
 
         FileInfo info =
@@ -203,12 +222,20 @@ public class FileUploadService {
                         fileId,
                         session.deviceId(),
                         session.volumeCode());
-        jdbcTemplate.update(
-                "update sys.file_upload set status = 'COMPLETE', updated_at = ?, updated_by = ?, version = version + 1 where file_id = ? and status = 'UPLOADING'",
-                OffsetDateTime.now(clock),
-                current.id(),
-                fileId);
-        deleteDirectory(directory);
+        int changed =
+                jdbcTemplate.update(
+                        "update sys.file_upload set status = 'COMPLETE', updated_at = ?, updated_by = ?, version = version + 1 where file_id = ? and status = 'UPLOADING'",
+                        OffsetDateTime.now(clock),
+                        current.id(),
+                        fileId);
+        if (changed != 1) throw new BizException(FileErrors.UPLOAD_SESSION_NOT_FOUND);
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        deleteDirectory(directory);
+                    }
+                });
         return info;
     }
 
@@ -239,12 +266,16 @@ public class FileUploadService {
                 .orElseThrow(() -> new BizException(FileErrors.CATEGORY_NOT_CONFIGURED));
     }
 
-    private UploadSession requiredSession(UUID fileId, UUID ownerId, boolean lock) {
-        String sql =
-                lock
-                        ? "select file_id, created_by, category, original_name, total_size, chunk_size, expected_sha256, volume_code, received, temp_path, status, expires_at, device_id from sys.file_upload where file_id = ? and created_by = ? for update"
-                        : "select file_id, created_by, category, original_name, total_size, chunk_size, expected_sha256, volume_code, received, temp_path, status, expires_at, device_id from sys.file_upload where file_id = ? and created_by = ?";
-        return jdbcTemplate.query(sql, (rs, rowNum) -> uploadSession(rs), fileId, ownerId).stream()
+    private UploadSession requiredSession(UUID fileId, CurrentUser current) {
+        // Q-633：写分片和完成均校验服务端身份，空终端仅适用于 Web。
+        return jdbcTemplate
+                .query(
+                        "select file_id, created_by, category, original_name, total_size, chunk_size, expected_sha256, volume_code, received, temp_path, status, expires_at, device_id from sys.file_upload where file_id = ? and created_by = ? and device_id is not distinct from ? for update",
+                        (rs, rowNum) -> uploadSession(rs),
+                        fileId,
+                        current.id(),
+                        current.deviceId())
+                .stream()
                 .findFirst()
                 .filter(session -> session.expiresAt().isAfter(OffsetDateTime.now(clock)))
                 .orElseThrow(() -> new BizException(FileErrors.UPLOAD_SESSION_NOT_FOUND));
@@ -285,7 +316,7 @@ public class FileUploadService {
                 && session.originalName().equals(safeName(request.originalName()))
                 && session.totalSize() == request.totalSize()
                 && session.expectedSha256().equalsIgnoreCase(request.expectedSha256())
-                && java.util.Objects.equals(session.deviceId(), request.deviceId());
+                && (request.deviceId() == null || request.deviceId().equals(session.deviceId()));
     }
 
     private FileInfo completedFileInfo(UUID fileId, UUID uploaderId) {

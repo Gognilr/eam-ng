@@ -40,9 +40,12 @@ public class FileMaintenanceService {
         UUID after = retryAfterFileId;
         List<ExpiredUpload> retries =
                 jdbcTemplate.query(
-                        "select file_id, volume_code, temp_path from sys.file_upload where status ="
-                                + " 'EXPIRED' and expires_at <= ? and (cast(? as uuid) is null or"
-                                + " file_id > ?) order by file_id limit ?",
+                        """
+                        select file_id, volume_code, temp_path from sys.file_upload
+                        where status = 'EXPIRED' and expires_at <= ?
+                          and (cast(? as uuid) is null or file_id > ?)
+                        order by file_id limit ?
+                        """,
                         UPLOAD_PATH,
                         now,
                         after,

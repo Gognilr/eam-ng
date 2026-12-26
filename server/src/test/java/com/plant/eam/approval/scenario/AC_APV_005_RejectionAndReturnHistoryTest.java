@@ -84,6 +84,75 @@ class AC_APV_005_RejectionAndReturnHistoryTest extends DemoScenarioSupport {
                 .isTrue();
     }
 
+    @Test
+    @DisplayName("AC-APV-005 仅第一实例办理人不得凭该资格读到同单其他实例")
+    void singleInstanceHistory() throws Exception {
+        var main = createDemoUsers();
+        var other = createDemoUsers();
+        var firstAuthor = login(main.authorUsername(), main.authorPassword());
+        var secondAuthor = login(other.authorUsername(), other.authorPassword());
+        var reader = login(main.approverUsername(), main.approverPassword());
+        var first = createRequest(main, firstAuthor);
+        var second = createRequest(other, secondAuthor);
+        submit(firstAuthor, first);
+        submit(secondAuthor, second);
+        // 构造一份已结束历史及一份新实例。历史办理人未取得第二张单据的参与授权。
+        var historical =
+                jdbcTemplate.queryForObject(
+                        "select id from wf.apv_instance where doc_id=?", UUID.class, first);
+        jdbcTemplate.update(
+                "update wf.apv_instance set status='RETURNED',ended_at=started_at,doc_id=? where id=?",
+                second,
+                historical);
+        jdbcTemplate.update(
+                "update wf.apv_task set status='DONE',action='RETURN',done_at=created_at where instance_id=?",
+                historical);
+        grantUserPermission(other.authorUserId(), "sys:flow:edit");
+        var admin = login(other.authorUsername(), other.authorPassword());
+        jdbcTemplate.update(
+                "update wf.apv_task set due_at=created_at where id=?",
+                pendingTaskIdForDocument(second));
+        var stuck =
+                mockMvc.perform(
+                                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                        .get("/api/v1/approval/admin/stuck")
+                                        .session(admin))
+                        .andExpect(
+                                org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                                        .status()
+                                        .isOk())
+                        .andReturn();
+        assertThat(stuck.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .contains(second.toString(), "超过处理时限");
+        var firstOnly = readHistory(reader, second);
+        assertThat(firstOnly.size()).isOne();
+        assertThat(firstOnly.get(0).get("instanceId").asString()).isEqualTo(historical.toString());
+        assertThat(readHistory(secondAuthor, second).size()).isEqualTo(2);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select count(*) from wf.apv_action_log a join wf.apv_instance i on i.id=a.instance_id where i.doc_id=?",
+                                Integer.class,
+                                second))
+                .isEqualTo(2);
+    }
+
+    private tools.jackson.databind.JsonNode readHistory(MockHttpSession session, UUID id)
+            throws Exception {
+        var received =
+                mockMvc.perform(
+                                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                        .get("/api/v1/approval/history")
+                                        .session(session)
+                                        .param("docType", "DEMO_REQ")
+                                        .param("docId", id.toString()))
+                        .andExpect(
+                                org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                                        .status()
+                                        .isOk())
+                        .andReturn();
+        return objectMapper.readTree(received.getResponse().getContentAsByteArray());
+    }
+
     private UUID pendingTaskIdForDocument(UUID docId) {
         return jdbcTemplate.queryForObject(
                 "select t.id from wf.apv_task t join wf.apv_instance i on i.id = t.instance_id where i.doc_type = 'DEMO_REQ' and i.doc_id = ? and t.status = 'PENDING'",

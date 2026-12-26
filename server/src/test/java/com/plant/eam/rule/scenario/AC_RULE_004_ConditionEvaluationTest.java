@@ -171,4 +171,71 @@ class AC_RULE_004_ConditionEvaluationTest {
                                                         .code())
                                         .isEqualTo("RULE-005"));
     }
+
+    @Test
+    @DisplayName("AC-RULE-004 Q-594 缺失不等于零，否定比较不能单独证明评估事实齐全")
+    void explicitEvidenceBeforeEvaluation() throws Exception {
+        // Q-635 隔离试算，未确认的事实不传入。样本不注册为业务规则。
+        var fields =
+                List.of(
+                        new ModuleRuleFactDef(
+                                "wo.estCostTotal",
+                                "费用",
+                                RuleFactType.MONEY,
+                                null,
+                                "工单",
+                                null,
+                                null),
+                        new ModuleRuleFactDef(
+                                "wo.repairMode", "方式", RuleFactType.STRING, null, "工单", null, null),
+                        new ModuleRuleFactDef(
+                                "wo.needShutdown",
+                                "停机",
+                                RuleFactType.BOOLEAN,
+                                null,
+                                "工单",
+                                null,
+                                null));
+        var negated =
+                objectMapper.readTree(
+                        """
+            {"not":{"fact":"wo.estCostTotal","op":"gt","value":0}}
+            """);
+        assertThat(evaluator.evaluate(negated, new Facts(Map.of()), fields).matched()).isTrue();
+        var explicit =
+                objectMapper.readTree(
+                        """
+            {"all":[{"fact":"wo.estCostTotal","op":"eq","value":0},
+                {"fact":"wo.repairMode","op":"eq","value":"SELF"},
+                {"any":[{"fact":"wo.needShutdown","op":"is_true"},{"fact":"wo.needShutdown","op":"is_false"}]}]}
+            """);
+        Map<String, Object> confirmed =
+                Map.of(
+                        "wo.estCostTotal",
+                        BigDecimal.ZERO,
+                        "wo.repairMode",
+                        "SELF",
+                        "wo.needShutdown",
+                        false);
+        for (String key : confirmed.keySet()) {
+            var facts = new java.util.LinkedHashMap<>(confirmed);
+            facts.remove(key);
+            assertThat(evaluator.evaluate(explicit, new Facts(facts), fields).matched())
+                    .as(key)
+                    .isFalse();
+            facts.put(key, null);
+            assertThat(evaluator.evaluate(explicit, new Facts(facts), fields).matched())
+                    .as(key)
+                    .isFalse();
+        }
+        var match = evaluator.evaluate(explicit, new Facts(confirmed), fields);
+        assertThat(match.matched()).isTrue();
+        assertThat(match.factsUsed()).containsAllEntriesOf(confirmed);
+        var stopped = new java.util.LinkedHashMap<>(confirmed);
+        stopped.put("wo.needShutdown", true);
+        assertThat(evaluator.evaluate(explicit, new Facts(stopped), fields).matched()).isTrue();
+        var paid = new java.util.LinkedHashMap<>(confirmed);
+        paid.put("wo.estCostTotal", new BigDecimal("0.01"));
+        assertThat(evaluator.evaluate(explicit, new Facts(paid), fields).matched()).isFalse();
+    }
 }

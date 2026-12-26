@@ -63,6 +63,9 @@ class AC_NTF_006_AppDeliveryTest extends NotifyScenarioSupport {
                 .singleElement()
                 .extracting(event -> event.type())
                 .isEqualTo("notify.app");
+        assertThat(appPush.sentEvents().getFirst().payload().toString())
+                .doesNotContain("TODO-NTF-006", documentId.toString())
+                .contains("业务通知");
     }
 
     private void assertPending(UUID messageId) {

@@ -19,7 +19,7 @@ class FileUploadStatusService {
         this.clock = clock;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.MANDATORY)
     void markFailed(UUID fileId, UUID operatorId) {
         jdbcTemplate.update(
                 "update sys.file_upload set status = 'FAILED', updated_at = ?, updated_by = ?, version = version + 1 where file_id = ? and status = 'UPLOADING'",

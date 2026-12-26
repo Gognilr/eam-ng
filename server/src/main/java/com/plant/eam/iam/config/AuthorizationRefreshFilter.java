@@ -15,7 +15,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Refreshes persisted session permissions whenever the global authorization version changes. */
+/** Refreshes persisted session permissions when the version or the effective grants change. */
 final class AuthorizationRefreshFilter extends OncePerRequestFilter {
 
     private final AuthorityProvider authorityProvider;
@@ -38,7 +38,11 @@ final class AuthorizationRefreshFilter extends OncePerRequestFilter {
                 && authentication.getPrincipal() instanceof UserPrincipal principal
                 && principal.deviceId() == null) {
             AuthorizationSnapshot snapshot = authorityProvider.snapshot(principal.userId());
-            if (principal.authorizationVersion() != snapshot.version()) {
+            if (principal.authorizationVersion() != snapshot.version()
+                    || !principal.getAuthorities().stream()
+                            .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+                            .toList()
+                            .equals(snapshot.permissions())) {
                 UserPrincipal refreshed =
                         new UserPrincipal(
                                 principal.userId(),

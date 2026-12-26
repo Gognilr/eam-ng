@@ -5,7 +5,6 @@ import com.plant.eam.audit.api.AuditCommand;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.iam.api.UserQueryApi;
 import com.plant.eam.iam.api.UserRef;
-import com.plant.eam.notify.api.NotifyApi;
 import com.plant.eam.notify.api.NotifyCommand;
 import com.plant.eam.notify.domain.NotifyErrors;
 import java.time.Clock;
@@ -24,7 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 public class NotifyEscalationService {
 
     private final JdbcTemplate jdbc;
-    private final NotifyApi notify;
+    private final NotifyService notify;
     private final NotifyRecipientResolver recipients;
     private final UserQueryApi users;
     private final ObjectMapper mapper;
@@ -33,7 +32,7 @@ public class NotifyEscalationService {
 
     NotifyEscalationService(
             JdbcTemplate jdbc,
-            NotifyApi notify,
+            NotifyService notify,
             NotifyRecipientResolver recipients,
             UserQueryApi users,
             ObjectMapper mapper,
@@ -113,7 +112,7 @@ public class NotifyEscalationService {
         for (UUID recipientId : targetIds) {
             UserRef recipient = users.user(recipientId).filter(UserRef::active).orElse(null);
             if (recipient == null) continue;
-            notify.publish(
+            notify.publishFrom(
                     new NotifyCommand(
                             recipientId,
                             message.eventCode(),
@@ -121,7 +120,8 @@ public class NotifyEscalationService {
                             message.title(),
                             message.body(),
                             message.docType(),
-                            message.docId()));
+                            message.docId()),
+                    messageId);
         }
         audit.log(
                 new AuditCommand(

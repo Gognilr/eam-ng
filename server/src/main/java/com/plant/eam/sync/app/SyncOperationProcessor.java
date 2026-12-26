@@ -17,7 +17,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 @Service
 public class SyncOperationProcessor {
@@ -111,15 +110,7 @@ public class SyncOperationProcessor {
         }
 
         SyncExecutionContext context = context(user, terminal);
-        SyncOperationHandler.Operation operation =
-                new SyncOperationHandler.Operation(
-                        command.opId(),
-                        command.sequence(),
-                        command.operationCode(),
-                        command.entityId(),
-                        command.payload(),
-                        command.fileIds(),
-                        command.deviceTime());
+        SyncOperationHandler.Operation operation = operation(command);
         SyncOperationHandler.ScopeDecision scope;
         try {
             scope = binding.handler().validateScope(context, operation);
@@ -155,14 +146,67 @@ public class SyncOperationProcessor {
                             : scope.message());
         }
 
-        SyncOperationHandler.Decision decision =
-                binding.handler().apply(context, operation, timeSuspect);
-        if (decision == null) {
-            throw new BizException(SyncErrors.OPERATION_HANDLER_UNAVAILABLE);
+        var prerequisites = binding.handler().prerequisiteOperationIds(operation);
+        if (prerequisites == null
+                || prerequisites.stream()
+                        .anyMatch(
+                                id ->
+                                        id == null
+                                                || logs.existing(id)
+                                                        .filter(
+                                                                r ->
+                                                                        "APPLIED".equals(r.status())
+                                                                                && user.userId()
+                                                                                        .equals(
+                                                                                                r
+                                                                                                        .userId())
+                                                                                && terminal.deviceId()
+                                                                                        .equals(
+                                                                                                r
+                                                                                                        .deviceId()))
+                                                        .isEmpty()))
+            return result(command.opId(), "RETRY", null, "前置操作尚未确认生效");
+        UUID attempt =
+                logs.reserve(
+                        command,
+                        user.userId(),
+                        terminal.deviceId(),
+                        terminal.deviceKind(),
+                        requestSha256,
+                        user.loginType(),
+                        receivedAt,
+                        timeSuspect);
+        SyncOperationHandler.Decision decision;
+        try {
+            decision =
+                    binding.handler()
+                                    instanceof
+                                    com.plant.eam.common.module.BusinessReceiptHandler source
+                            ? source.applyBound(context, operation, timeSuspect, requestSha256)
+                            : binding.handler().apply(context, operation, timeSuspect);
+        } catch (RuntimeException failure) {
+            throw new PendingOperation(pending(command.opId()), failure);
         }
+        if (decision == null || decision.status() == null)
+            throw new PendingOperation(pending(command.opId()), null);
         if (decision.status() == SyncOperationHandler.Decision.Status.RETRY) {
-            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
-            return result(command.opId(), "RETRY", decision.code(), decision.message());
+            // 只有显式 RETRY 且回滚得到确认，才能再次使用原号。
+            org.springframework.transaction.support.TransactionSynchronizationManager
+                    .registerSynchronization(
+                            new org.springframework.transaction.support
+                                    .TransactionSynchronization() {
+                                @Override
+                                public void afterCompletion(int status) {
+                                    if (status == STATUS_ROLLED_BACK)
+                                        logs.rolledBack(
+                                                command.opId(),
+                                                attempt,
+                                                user.userId(),
+                                                OffsetDateTime.now(clock));
+                                }
+                            });
+            throw new RetryOperation(
+                    result(command.opId(), "RETRY", decision.code(), decision.message()));
         }
         String status = decision.status().name();
         logs.insertFinal(
@@ -179,20 +223,103 @@ public class SyncOperationProcessor {
         return result(command.opId(), status, decision.code(), decision.message());
     }
 
-    private OperationResult existingResult(
+    private static OperationResult pending(UUID op) {
+        return new OperationResult(op.toString(), "PENDING_REVIEW", null, "处理结果待核实，请勿重复办理");
+    }
+
+    static final class PendingOperation extends RuntimeException {
+        final OperationResult receipt;
+
+        PendingOperation(OperationResult receipt, RuntimeException failure) {
+            super(failure);
+            this.receipt = receipt;
+        }
+    }
+
+    static final class RetryOperation extends RuntimeException {
+        private final OperationResult result;
+
+        private RetryOperation(OperationResult result) {
+            this.result = result;
+        }
+
+        OperationResult result() {
+            return result;
+        }
+    }
+
+    OperationResult existingResult(
             OperationCommand command, MobileTerminal terminal, String requestSha256) {
         SyncOperationLogRepository.ExistingOperation existing =
                 logs.existing(command.opId()).orElse(null);
-        if (existing == null) return null;
+        if (existing == null) {
+            var prior = logs.attempted(command.opId()).orElse(null);
+            if (prior == null) return null;
+            if (!prior.device().equals(terminal.deviceId())
+                    || !prior.digest().equals(requestSha256))
+                return result(
+                        command.opId(),
+                        "REJECTED",
+                        SyncErrors.OPERATION_ID_REUSED.code(),
+                        SyncErrors.OPERATION_ID_REUSED.message());
+            var actor = authenticatedUser();
+            if (actor == null
+                    || !prior.actor().equals(actor.userId())
+                    || !prior.device().equals(actor.deviceId())
+                    || actor.loginType() == null
+                    || !mobileIdentity.currentUserWithinTerminalScope())
+                return result(
+                        command.opId(),
+                        "REJECTED",
+                        SyncErrors.DEVICE_SCOPE_UNAVAILABLE.code(),
+                        SyncErrors.DEVICE_SCOPE_UNAVAILABLE.message());
+            if (prior.retry()) return null;
+            return pending(command.opId());
+        }
         if (terminal.deviceId().equals(existing.deviceId())
                 && requestSha256.equals(existing.requestSha256())) {
-            return result(command.opId(), "DUPLICATE", existing.code(), existing.message());
+            // Q-633：相同终端可能已经换人。历史详情必须重新核对原操作人和当前对象范围。
+            UserPrincipal actor = authenticatedUser();
+            OperationResult hidden = result(command.opId(), "DUPLICATE", null, null);
+            if (actor == null
+                    || actor.loginType() == null
+                    || !terminal.deviceId().equals(actor.deviceId())
+                    || existing.userId() == null
+                    || !existing.userId().equals(actor.userId())
+                    || !mobileIdentity.currentUserWithinTerminalScope()) return hidden;
+            try {
+                var handler =
+                        providers
+                                .operation(command.operationCode(), terminal.deviceKind())
+                                .handler();
+                var scope = handler.validateScope(context(actor, terminal), operation(command));
+                if (scope == null || !scope.allowed()) return hidden;
+            } catch (BizException denied) {
+                return hidden;
+            }
+            return new OperationResult(
+                    command.opId().toString(),
+                    "DUPLICATE",
+                    existing.code(),
+                    existing.message(),
+                    existing.status());
         }
         return result(
                 command.opId(),
                 "REJECTED",
                 SyncErrors.OPERATION_ID_REUSED.code(),
                 SyncErrors.OPERATION_ID_REUSED.message());
+    }
+
+    private static SyncOperationHandler.Operation operation(OperationCommand command) {
+        return new SyncOperationHandler.Operation(
+                command.opId(),
+                command.sequence(),
+                command.operationCode(),
+                command.entityId(),
+                command.payload(),
+                command.fileIds(),
+                command.deviceTime());
     }
 
     private OperationResult reject(
@@ -221,7 +348,9 @@ public class SyncOperationProcessor {
 
     private static UserPrincipal authenticatedUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return authentication != null && authentication.getPrincipal() instanceof UserPrincipal user
+        return authentication != null
+                        && authentication.isAuthenticated()
+                        && authentication.getPrincipal() instanceof UserPrincipal user
                 ? user
                 : null;
     }

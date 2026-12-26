@@ -44,6 +44,8 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
@@ -491,7 +493,7 @@ public class FileService
         CurrentUser current = currentUserApi.current();
         List<FileObject> matches =
                 jdbcTemplate.query(
-                        "select o.id, o.uploader_id, o.original_name, b.mime_type, b.volume_code, b.rel_path, b.thumb_rel_path, b.thumb_volume_code, b.encrypted, b.status as blob_status, v.status as volume_status, v.name as volume_name, r.doc_type, r.doc_id from sys.file_object o join sys.file_blob b on b.id = o.blob_id join sys.file_volume v on v.code = b.volume_code left join sys.file_ref r on r.file_id = o.id and r.removed = false where o.id = ? and o.status = 'ACTIVE'",
+                        "select o.id, o.uploader_id, o.original_name, b.mime_type, b.volume_code, b.rel_path, b.thumb_rel_path, b.thumb_volume_code, b.encrypted, b.status as blob_status, v.status as volume_status, v.name as volume_name, r.doc_type, r.doc_id from sys.file_object o join sys.file_blob b on b.id = o.blob_id join sys.file_volume v on v.code = b.volume_code left join sys.file_ref r on r.file_id = o.id and r.removed = false where o.id = ? and o.status = 'ACTIVE' and (r.file_id is not null or o.category = 'PACKAGE')",
                         (rs, rowNum) ->
                                 new FileObject(
                                         rs.getObject("id", UUID.class),
@@ -525,6 +527,7 @@ public class FileService
                     break;
                 }
             } else if (current.id().equals(file.uploaderId())) {
+                // Q-634：只有查询明确允许免绑定的配置包才可进入此分支。
                 allowed = true;
                 break;
             }
@@ -547,7 +550,10 @@ public class FileService
                             : privateMatches.size() == 1
                                     && privateMatches
                                             .getFirst()
-                                            .canAccess(current.id(), file.docId());
+                                            .canAccess(current.id(), file.docId())
+                                    && !privateMatches
+                                            .getFirst()
+                                            .blocksRead(current.id(), file.docId());
         else
             allowed =
                     privateMatches.isEmpty()
@@ -631,6 +637,8 @@ public class FileService
         int width = 0;
         int height = 0;
         Path path = safePath(root, relative);
+        var writes = new BlobWrites(id);
+        TransactionSynchronizationManager.registerSynchronization(writes);
         try {
             Files.createDirectories(path.getParent());
             byte[] fileContent = content;
@@ -641,7 +649,7 @@ public class FileService
                     throw new BizException(FileErrors.FILE_CONTENT_ENCRYPTION_FAILED);
                 }
             }
-            Files.write(path, fileContent);
+            writes.create(path, fileContent);
             if (rule.thumbnail() && mimeType.startsWith("image/")) {
                 Path relativePath = Path.of(relative);
                 String baseName = relativePath.getFileName().toString();
@@ -671,7 +679,7 @@ public class FileService
                             throw new BizException(FileErrors.FILE_CONTENT_ENCRYPTION_FAILED);
                         }
                     }
-                    Files.write(thumbnail, thumbnailContent);
+                    writes.create(thumbnail, thumbnailContent);
                 }
                 java.awt.image.BufferedImage image =
                         javax.imageio.ImageIO.read(new ByteArrayInputStream(content));
@@ -684,22 +692,66 @@ public class FileService
             throw new BizException(FileErrors.FILE_SAVE_FAILED);
         }
         OffsetDateTime now = OffsetDateTime.now(clock);
-        jdbcTemplate.update(
-                "insert into sys.file_blob (id, created_at, updated_at, version, sha256, size_bytes, mime_type, volume_code, rel_path, thumb_volume_code, thumb_rel_path, width, height, encrypted, status) values (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE') on conflict (sha256, encrypted) do nothing",
-                id,
-                now,
-                now,
-                sha256,
-                content.length,
-                mimeType,
-                rule.volumeCode(),
-                relative.replace('\\', '/'),
-                thumbnailRelative == null ? null : rule.volumeCode(),
-                thumbnailRelative,
-                width == 0 ? null : width,
-                height == 0 ? null : height,
-                rule.encrypt());
-        return findBlob(sha256, rule.encrypt()).orElse(id);
+        int inserted =
+                jdbcTemplate.update(
+                        "insert into sys.file_blob (id, created_at, updated_at, version, sha256, size_bytes, mime_type, volume_code, rel_path, thumb_volume_code, thumb_rel_path, width, height, encrypted, status) values (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE') on conflict (sha256, encrypted) do nothing",
+                        id,
+                        now,
+                        now,
+                        sha256,
+                        content.length,
+                        mimeType,
+                        rule.volumeCode(),
+                        relative.replace('\\', '/'),
+                        thumbnailRelative == null ? null : rule.volumeCode(),
+                        thumbnailRelative,
+                        width == 0 ? null : width,
+                        height == 0 ? null : height,
+                        rule.encrypt());
+        writes.retained = inserted == 1;
+        return writes.retained
+                ? id
+                : findBlob(sha256, rule.encrypt())
+                        .orElseThrow(() -> new BizException(FileErrors.FILE_SAVE_FAILED));
+    }
+
+    // Q-634：只补偿本事务以 CREATE_NEW 创建的原件与缩略图，绝不清理复用的 blob。
+    private static final class BlobWrites implements TransactionSynchronization {
+        private final UUID id;
+        private final java.util.List<Path> created = new java.util.ArrayList<>();
+        private boolean retained;
+
+        BlobWrites(UUID id) {
+            this.id = id;
+        }
+
+        void create(Path path, byte[] bytes) throws IOException {
+            try (var stream =
+                    Files.newOutputStream(path, java.nio.file.StandardOpenOption.CREATE_NEW)) {
+                created.add(path);
+                stream.write(bytes);
+            }
+        }
+
+        @Override
+        public void afterCompletion(int status) {
+            if (status == STATUS_UNKNOWN) {
+                warn();
+                return;
+            }
+            if (status == STATUS_COMMITTED && retained) return;
+            for (Path path : created) {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    warn();
+                }
+            }
+        }
+
+        private void warn() {
+            org.slf4j.LoggerFactory.getLogger(FileService.class).warn("文件存储结果待核对，内容编号 {}", id);
+        }
     }
 
     private void scanUpload(CategoryRule rule, byte[] content, String extension) {

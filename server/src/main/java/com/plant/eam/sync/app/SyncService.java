@@ -164,6 +164,13 @@ public class SyncService {
         return Math.multiplyExact((long) idleMinutes, 60L);
     }
 
+    /** Q-633 先核回执能力，避免旧客户端将原拒绝误作成功。 */
+    public static void requireReceiptVersion(Integer version) {
+        if (!Integer.valueOf(3).equals(version)) {
+            throw new BizException(SyncErrors.APP_VERSION_UNSUPPORTED);
+        }
+    }
+
     public PushResult push(PushCommand command) {
         if (command.operations().size() > MAX_OPERATIONS) {
             throw new IllegalArgumentException("每批最多上传 50 项操作");
@@ -180,6 +187,10 @@ public class SyncService {
             String hash = requestHasher.sha256(operation);
             try {
                 results.add(operationProcessor.process(operation, terminal, hash, clockSkew));
+            } catch (SyncOperationProcessor.PendingOperation uncertain) {
+                results.add(uncertain.receipt);
+            } catch (SyncOperationProcessor.RetryOperation retry) {
+                results.add(retry.result());
             } catch (BizException failure) {
                 if (failure.status().is5xxServerError() && !isFinalSyncFailure(failure.code())) {
                     results.add(

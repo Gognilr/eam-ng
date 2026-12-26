@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.UUID;
 
 public interface ParticipantApi {
+    boolean isParticipant(String docType, UUID docId, UUID userId);
+
     void add(String docType, UUID docId, UUID userId, String role);
 
     void remove(String docType, UUID docId, UUID userId, String role);

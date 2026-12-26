@@ -266,6 +266,7 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
         }
         ApprovalFlowDefinition definition = flowDefinition(task.flowVersionId());
         ApprovalFlowNodeDefinition currentNode = node(definition, task.nodeCode());
+        requireEligibleActor(task, currentNode, operator.id());
         if (Boolean.TRUE.equals(currentNode.signatureRequired())) {
             if (credential == null || credential.isBlank()) {
                 throw new BizException(ApprovalErrors.SIGNATURE_CONFIRMATION_REQUIRED);
@@ -544,7 +545,8 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
         TaskRow task = pendingTask(taskId, expectedVersion, operator.id());
         ApprovalFlowDefinition definition = flowDefinition(task.flowVersionId());
         ApprovalFlowNodeDefinition node = node(definition, task.nodeCode());
-        if (!node.allowTransfer()
+        if (excluded(task, node, toUserId)
+                || !node.allowTransfer()
                 || userQueryApi.user(toUserId).filter(UserRef::active).isEmpty()) {
             throw new BizException(ApprovalErrors.TASK_ACTION_INVALID);
         }
@@ -604,7 +606,8 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
         TaskRow task = pendingTask(taskId, expectedVersion, operator.id());
         ApprovalFlowDefinition definition = flowDefinition(task.flowVersionId());
         ApprovalFlowNodeDefinition node = node(definition, task.nodeCode());
-        if (!node.allowAddSign()
+        if (userIds.stream().anyMatch(id -> excluded(task, node, id))
+                || !node.allowAddSign()
                 || userIds.stream()
                         .anyMatch(
                                 userId ->
@@ -750,7 +753,7 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
             throw notFound();
         }
         return jdbcTemplate.query(
-                "select t.id, t.instance_id, i.doc_type, i.doc_id, i.doc_title, t.node_code, t.node_name, t.created_at, t.version, t.status, t.due_at, t.done_at, t.delegated_from_user_id, v.definition::text as flow_definition from wf.apv_task t join wf.apv_instance i on i.id = t.instance_id left join wf.apv_flow_version v on v.id = i.flow_version_id where t.assignee_user_id = ? and t.status = 'PENDING' order by t.created_at desc",
+                "select t.id, t.instance_id, i.doc_type, i.doc_id, i.doc_title, t.node_code, t.node_name, t.created_at, t.version, t.status, t.due_at, t.done_at, t.delegated_from_user_id, i.applicant_user_id, t.assignee_user_id, v.definition::text as flow_definition from wf.apv_task t join wf.apv_instance i on i.id = t.instance_id left join wf.apv_flow_version v on v.id = i.flow_version_id where t.assignee_user_id = ? and t.status = 'PENDING' order by t.created_at desc",
                 this::taskView,
                 userId);
     }
@@ -761,7 +764,7 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
         CurrentUser current = currentUserApi.current();
         if (!current.id().equals(userId)) throw notFound();
         return jdbcTemplate.query(
-                "select t.id, t.instance_id, i.doc_type, i.doc_id, i.doc_title, t.node_code, t.node_name, t.created_at, t.version, t.status, t.due_at, t.done_at, t.delegated_from_user_id, v.definition::text as flow_definition from wf.apv_task t join wf.apv_instance i on i.id = t.instance_id left join wf.apv_flow_version v on v.id = i.flow_version_id where t.assignee_user_id = ? and t.status in ('DONE', 'TRANSFERRED') order by t.done_at desc nulls last, t.created_at desc",
+                "select t.id, t.instance_id, i.doc_type, i.doc_id, i.doc_title, t.node_code, t.node_name, t.created_at, t.version, t.status, t.due_at, t.done_at, t.delegated_from_user_id, i.applicant_user_id, t.assignee_user_id, v.definition::text as flow_definition from wf.apv_task t join wf.apv_instance i on i.id = t.instance_id left join wf.apv_flow_version v on v.id = i.flow_version_id where t.assignee_user_id = ? and t.status in ('DONE', 'TRANSFERRED') order by t.done_at desc nulls last, t.created_at desc",
                 this::taskView,
                 userId);
     }
@@ -803,22 +806,48 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
             throw new AccessDeniedException("缺少审批流查看权限");
         }
         OffsetDateTime now = OffsetDateTime.now(clock);
-        return jdbcTemplate.query(
-                "select t.id, t.version, t.instance_id, i.doc_type, i.doc_id, i.doc_title, t.node_name, t.assignee_user_id, case when t.assignee_user_id is null or u.id is null or u.status <> 'ACTIVE' then '办理人不存在或已停用' else '超过处理时限' end as reason, t.due_at, t.created_at from wf.apv_task t join wf.apv_instance i on i.id = t.instance_id left join sys.iam_user u on u.id = t.assignee_user_id where t.status = 'PENDING' and (t.assignee_user_id is null or u.id is null or u.status <> 'ACTIVE' or (t.due_at is not null and t.due_at <= ?)) order by t.due_at nulls first, t.created_at, t.id",
-                (rs, rowNum) ->
-                        new ApprovalStuckTaskView(
-                                rs.getObject("id", UUID.class),
-                                rs.getLong("version"),
-                                rs.getObject("instance_id", UUID.class),
-                                rs.getString("doc_type"),
-                                rs.getObject("doc_id", UUID.class),
-                                rs.getString("doc_title"),
-                                rs.getString("node_name"),
-                                rs.getObject("assignee_user_id", UUID.class),
-                                rs.getString("reason"),
-                                rs.getObject("due_at", OffsetDateTime.class),
-                                rs.getObject("created_at", OffsetDateTime.class)),
-                now);
+        var pending =
+                jdbcTemplate.query(
+                        "select t.id, t.version, t.instance_id, i.doc_type, i.doc_id, i.doc_title, t.node_name, t.assignee_user_id, t.due_at, t.created_at from wf.apv_task t join wf.apv_instance i on i.id = t.instance_id where t.status = 'PENDING' order by t.due_at nulls first, t.created_at, t.id",
+                        (rs, n) ->
+                                new ApprovalStuckTaskView(
+                                        rs.getObject("id", UUID.class),
+                                        rs.getLong("version"),
+                                        rs.getObject("instance_id", UUID.class),
+                                        rs.getString("doc_type"),
+                                        rs.getObject("doc_id", UUID.class),
+                                        rs.getString("doc_title"),
+                                        rs.getString("node_name"),
+                                        rs.getObject("assignee_user_id", UUID.class),
+                                        null,
+                                        rs.getObject("due_at", OffsetDateTime.class),
+                                        rs.getObject("created_at", OffsetDateTime.class)));
+        Set<UUID> active =
+                userQueryApi.activeAccountIds(
+                        pending.stream()
+                                .map(ApprovalStuckTaskView::assigneeUserId)
+                                .filter(java.util.Objects::nonNull)
+                                .collect(java.util.stream.Collectors.toSet()));
+        List<ApprovalStuckTaskView> result = new ArrayList<>();
+        for (var task : pending) {
+            boolean missing =
+                    task.assigneeUserId() == null || !active.contains(task.assigneeUserId());
+            if (!missing && (task.dueAt() == null || task.dueAt().isAfter(now))) continue;
+            result.add(
+                    new ApprovalStuckTaskView(
+                            task.taskId(),
+                            task.version(),
+                            task.instanceId(),
+                            task.docType(),
+                            task.docId(),
+                            task.docTitle(),
+                            task.nodeName(),
+                            task.assigneeUserId(),
+                            missing ? "办理人不存在或已停用" : "超过处理时限",
+                            task.dueAt(),
+                            task.createdAt()));
+        }
+        return List.copyOf(result);
     }
 
     @Transactional
@@ -885,6 +914,8 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
             throw new BizException(ApprovalErrors.ADMIN_REASSIGN_INVALID);
         }
         TaskRow task = pendingTaskForAdmin(taskId, expectedVersion);
+        if (excluded(task, node(flowDefinition(task.flowVersionId()), task.nodeCode()), toUserId))
+            throw new BizException(ApprovalErrors.ADMIN_REASSIGN_INVALID);
         OffsetDateTime now = OffsetDateTime.now(clock);
         enginePort.transfer(task.engineTaskId(), task.assigneeUserId(), toUserId, reason);
         int changed =
@@ -967,7 +998,7 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
                         .orElseThrow(ApprovalServiceImpl::notFound);
         List<ApprovalTaskView> tasks =
                 jdbcTemplate.query(
-                        "select t.id, t.instance_id, i.doc_type, i.doc_id, i.doc_title, t.node_code, t.node_name, t.created_at, t.version, t.status, t.due_at, t.done_at, t.delegated_from_user_id, v.definition::text as flow_definition from wf.apv_task t join wf.apv_instance i on i.id = t.instance_id left join wf.apv_flow_version v on v.id = i.flow_version_id where t.instance_id = ? order by t.created_at, t.id",
+                        "select t.id, t.instance_id, i.doc_type, i.doc_id, i.doc_title, t.node_code, t.node_name, t.created_at, t.version, t.status, t.due_at, t.done_at, t.delegated_from_user_id, i.applicant_user_id, t.assignee_user_id, v.definition::text as flow_definition from wf.apv_task t join wf.apv_instance i on i.id = t.instance_id left join wf.apv_flow_version v on v.id = i.flow_version_id where t.instance_id = ? order by t.created_at, t.id",
                         this::taskView,
                         instanceId);
         List<com.plant.eam.approval.api.ApprovalHistoryItem> history =
@@ -994,25 +1025,34 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
     public List<com.plant.eam.approval.api.ApprovalHistoryItem> history(
             String docType, UUID docId) {
         CurrentUser current = currentUserApi.current();
-        List<UUID> instances =
+        var instances =
                 jdbcTemplate.query(
-                        "select id from wf.apv_instance where doc_type = ? and doc_id = ? order by started_at, id",
-                        (rs, rowNum) -> rs.getObject(1, UUID.class),
+                        "select id from wf.apv_instance i where i.doc_type=? and i.doc_id=? and (? or i.applicant_user_id=? or exists (select 1 from wf.apv_task t where t.instance_id=i.id and t.assignee_user_id=?)) order by started_at,id",
+                        (rs, n) -> rs.getObject(1, UUID.class),
                         docType,
-                        docId);
-        if (instances.stream().noneMatch(id -> canReadInstance(id, current.id()))) throw notFound();
+                        docId,
+                        participantApi.isParticipant(docType, docId, current.id()),
+                        current.id(),
+                        current.id());
+        if (instances.isEmpty()) throw notFound();
         return instances.stream().flatMap(id -> historyForInstance(id).stream()).toList();
     }
 
     private boolean canReadInstance(UUID instanceId, UUID userId) {
-        return Boolean.TRUE.equals(
-                jdbcTemplate.queryForObject(
-                        "select exists (select 1 from wf.apv_instance i where i.id = ? and (i.applicant_user_id = ? or exists (select 1 from wf.apv_task t where t.instance_id = i.id and t.assignee_user_id = ?) or exists (select 1 from sys.auth_doc_participant p where p.doc_type = i.doc_type and p.doc_id = i.doc_id and p.user_id = ?)))",
-                        Boolean.class,
-                        instanceId,
+        return jdbcTemplate
+                .query(
+                        "select doc_type,doc_id,(i.applicant_user_id=? or exists (select 1 from wf.apv_task t where t.instance_id=i.id and t.assignee_user_id=?)) as assigned from wf.apv_instance i where i.id=?",
+                        (rs, n) ->
+                                rs.getBoolean("assigned")
+                                        || participantApi.isParticipant(
+                                                rs.getString("doc_type"),
+                                                rs.getObject("doc_id", UUID.class),
+                                                userId),
                         userId,
                         userId,
-                        userId));
+                        instanceId)
+                .stream()
+                .anyMatch(Boolean.TRUE::equals);
     }
 
     private List<com.plant.eam.approval.api.ApprovalHistoryItem> historyForInstance(
@@ -1063,7 +1103,11 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
             List<String> actions = new ArrayList<>(List.of("APPROVE", "REJECT", "RETURN"));
             if (Boolean.TRUE.equals(taskNode.allowTransfer())) actions.add("TRANSFER");
             if (Boolean.TRUE.equals(taskNode.allowAddSign())) actions.add("ADD_SIGN");
-            availableActions = List.copyOf(actions);
+            if (!(Boolean.TRUE.equals(taskNode.excludeApplicant())
+                    && rs.getObject("applicant_user_id", UUID.class)
+                            .equals(rs.getObject("assignee_user_id", UUID.class)))) {
+                availableActions = List.copyOf(actions);
+            }
         }
         return new ApprovalTaskView(
                 rs.getObject("id", UUID.class),
@@ -1111,7 +1155,18 @@ public class ApprovalServiceImpl implements ApprovalService, ApprovalQueryApi, A
         if (!task.assigneeUserId().equals(operatorId)) throw notFound();
         if (task.version() != expectedVersion)
             throw new BizException(CommonErrors.VERSION_CONFLICT);
+        requireEligibleActor(
+                task, node(flowDefinition(task.flowVersionId()), task.nodeCode()), operatorId);
         return task;
+    }
+
+    private static boolean excluded(TaskRow task, ApprovalFlowNodeDefinition node, UUID actor) {
+        return Boolean.TRUE.equals(node.excludeApplicant()) && task.applicantUserId().equals(actor);
+    }
+
+    private void requireEligibleActor(TaskRow task, ApprovalFlowNodeDefinition node, UUID actor) {
+        if (excluded(task, node, actor)
+                || userQueryApi.user(actor).filter(UserRef::active).isEmpty()) throw notFound();
     }
 
     private TaskRow pendingTaskForAdmin(UUID taskId, long expectedVersion) {

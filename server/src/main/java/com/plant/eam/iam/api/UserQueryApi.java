@@ -5,6 +5,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface UserQueryApi {
+    /** 在调用者事务内锁定用户，串行化同一用户的委托变更。 */
+    boolean lockAccount(UUID userId);
+
+    java.util.Set<UUID> activeAccountIds(java.util.Set<UUID> candidates);
+
     List<UserOptionRef> activeUserOptions();
 
     List<UserRef> activeUsers();
