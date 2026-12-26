@@ -27,7 +27,7 @@ class AC_ORG_004_PersonScopeAndMaskingTest extends OrgApiScenarioSupport {
     void personApiFiltersByOrganizationAndReturnsOnlyMaskedMobile() throws Exception {
         OrgOperator operator = createOrgOperator();
         String empNo = code();
-        String mobile = "13800001234";
+        String mobile = "TEST0041234";
         var response =
                 mockMvc.perform(
                                 post("/api/v1/org/persons")

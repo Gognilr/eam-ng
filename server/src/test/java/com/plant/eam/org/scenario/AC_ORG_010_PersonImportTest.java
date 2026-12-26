@@ -47,7 +47,7 @@ class AC_ORG_010_PersonImportTest extends OrgApiScenarioSupport {
         String empNo = "IMP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         ImportContext context = new ImportContext(Map.of(), operator.userId(), Map.of());
         ImportRow first =
-                personRow(empNo, "导入人员", unit.code(), fixture, startDate, "13800001111", false);
+                personRow(empNo, "导入人员", unit.code(), fixture, startDate, "TEST0105678", false);
 
         var validation = importDef.validate(first, context);
         assertTrue(validation.valid(), validation.errors().toString());
