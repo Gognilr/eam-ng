@@ -35,7 +35,23 @@ public class BackupStatusService {
     private static final int STATUS_BYTES = 64 * 1024; // hardcode-ok: Q-197 状态文件技术资源上限
     private static final int DIRECTORY_ENTRIES = 100000; // hardcode-ok: Q-339 一级目录盘点技术预算
     private static final Set<String> STATUS_FIELDS =
-            Set.of("kind", "startedAt", "finishedAt", "status", "sizeBytes", "target", "message");
+            Set.of(
+                    "kind",
+                    "startedAt",
+                    "finishedAt",
+                    "status",
+                    "sizeBytes",
+                    "target",
+                    "message",
+                    "plannedDay",
+                    "runId",
+                    "backupId",
+                    "verification",
+                    "backupManifestSha256");
+    private static final ZoneId PLANT_ZONE = ZoneId.of("Asia/Shanghai");
+    private static final java.time.format.DateTimeFormatter BACKUP_ID =
+            java.time.format.DateTimeFormatter.ofPattern("uuuuMMdd-HHmm'-full'", Locale.ROOT)
+                    .withResolverStyle(java.time.format.ResolverStyle.STRICT);
     private static final JsonFactory STRICT_JSON =
             JsonFactory.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
     private final JdbcTemplate jdbc;
@@ -126,7 +142,12 @@ public class BackupStatusService {
                                         rs.getObject("size_bytes", Long.class),
                                         rs.getString("target"),
                                         rs.getString("message"),
-                                        rs.getString("source_file")),
+                                        rs.getString("source_file"),
+                                        rs.getObject("planned_day", LocalDate.class),
+                                        rs.getObject("run_id", UUID.class),
+                                        rs.getString("backup_id"),
+                                        rs.getString("backup_manifest_sha256"),
+                                        rs.getString("verification")),
                         limit);
         requireSameActor(actor, "ops:backup:view");
         return result;
@@ -191,8 +212,42 @@ public class BackupStatusService {
             }
             String target = json.path("target").isString() ? json.path("target").asString() : null;
             if (target != null && !target.matches("[A-Za-z0-9_.-]{1,128}")) target = null;
+            LocalDate planned = null;
+            UUID run = null;
+            String backup = null, hash = null, verification = null;
+            if (json.has("runId")
+                    || json.has("plannedDay")
+                    || json.has("backupId")
+                    || json.has("backupManifestSha256")
+                    || json.has("verification")) {
+                if (!kind.equals("DB_FULL") || target == null || !json.has("plannedDay")) return;
+                String execution = string(json, "runId");
+                run = UUID.fromString(execution);
+                if (!run.toString().equals(execution) || run.equals(new UUID(0, 0))) return;
+                if (json.hasNonNull("plannedDay")) {
+                    String day = string(json, "plannedDay");
+                    planned = LocalDate.parse(day);
+                    if (!day.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+                            || planned.getYear() < 1
+                            || planned.isAfter(started.atZoneSameInstant(PLANT_ZONE).toLocalDate()))
+                        return;
+                }
+                if (status.equals("OK")) {
+                    backup = string(json, "backupId");
+                    hash = string(json, "backupManifestSha256");
+                    verification = string(json, "verification");
+                    if (sizeBytes == null
+                            || sizeBytes <= 0
+                            || !hash.matches("[0-9a-f]{64}")
+                            || !verification.equals("PG_VERIFYBACKUP")
+                            || !backup.matches("[0-9]{8}-[0-9]{4}-full")) return;
+                    LocalDateTime.parse(backup, BACKUP_ID);
+                } else if (json.has("backupId")
+                        || json.has("backupManifestSha256")
+                        || json.has("verification")) return;
+            }
             jdbc.update(
-                    "insert into sys.ops_backup_run(id,created_at,kind,started_at,finished_at,status,size_bytes,target,message,source_file) values(?,?,?,?,?,?,?,?,?,?) on conflict(source_file) do nothing",
+                    "insert into sys.ops_backup_run(id,created_at,kind,started_at,finished_at,status,size_bytes,target,message,source_file,planned_day,run_id,backup_id,backup_manifest_sha256,verification) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) on conflict(source_file) do nothing",
                     ids.newId(),
                     OffsetDateTime.now(clock),
                     kind,
@@ -202,7 +257,12 @@ public class BackupStatusService {
                     sizeBytes,
                     target,
                     status.equals("OK") ? "备份状态报告成功" : "备份状态报告失败",
-                    filename);
+                    filename,
+                    planned,
+                    run,
+                    backup,
+                    hash,
+                    verification);
         } catch (org.springframework.dao.DataAccessException ex) {
             throw ex;
         } catch (IOException | RuntimeException ex) {
@@ -220,11 +280,39 @@ public class BackupStatusService {
         int threshold = parameters.requiredInteger("ops.backup.max-age-min");
         if (threshold <= 0) throw new BizException(OpsErrors.INVALID_CONFIGURATION);
         OffsetDateTime now = OffsetDateTime.now(clock);
+        // Q-639：同一快照内查实际最后一次与本计划日。重复文件不增加成绩，冲突执行或制品不能择优。
+        LocalDate day = now.atZoneSameInstant(PLANT_ZONE).toLocalDate();
+        var valid =
+                jdbc.query(
+                        """
+            with verified as (
+             select b.* from sys.ops_backup_run b
+             where b.kind='DB_FULL' and b.status='OK' and b.size_bytes>0 and b.finished_at between b.started_at and ?
+               and b.verification='PG_VERIFYBACKUP' and b.run_id is not null and b.target is not null
+               and b.backup_id is not null and b.backup_manifest_sha256 is not null
+               and not exists(select 1 from sys.ops_backup_run c
+                  where (c.run_id=b.run_id or (c.target=b.target and c.backup_id=b.backup_id))
+                  and (c.run_id,c.planned_day,c.target,c.backup_id,c.backup_manifest_sha256,c.started_at,c.finished_at,c.status,c.size_bytes)
+                    is distinct from (b.run_id,b.planned_day,b.target,b.backup_id,b.backup_manifest_sha256,b.started_at,b.finished_at,b.status,b.size_bytes))
+            )
+            (select * from verified order by finished_at desc,id desc limit 1)
+            union all (select * from verified where planned_day=? order by finished_at desc,id desc limit 1)
+            """,
+                        (rs, n) ->
+                                new BackupState.DailyFull(
+                                        rs.getObject("planned_day", LocalDate.class),
+                                        rs.getObject("run_id", UUID.class),
+                                        rs.getString("backup_id"),
+                                        rs.getString("backup_manifest_sha256"),
+                                        rs.getObject("finished_at", OffsetDateTime.class)),
+                        now,
+                        day);
         OffsetDateTime last =
-                jdbc.queryForObject(
-                        "select max(finished_at) from sys.ops_backup_run where kind in ('DB_FULL','DB_INCR') and status='OK' and finished_at<=?",
-                        (rs, row) -> rs.getObject(1, OffsetDateTime.class),
-                        now);
+                valid.stream()
+                        .map(BackupState.DailyFull::finishedAt)
+                        .max(Comparator.naturalOrder())
+                        .orElse(null);
+        var daily = valid.stream().filter(r -> day.equals(r.plannedDay())).findFirst().orElse(null);
         boolean overdue =
                 last == null
                         || Duration.between(last, now).compareTo(Duration.ofMinutes(threshold)) > 0;
@@ -234,7 +322,9 @@ public class BackupStatusService {
                 threshold,
                 last == null
                         ? "NO_DATABASE_SUCCESS"
-                        : overdue ? "DATABASE_BACKUP_OVERDUE" : "CURRENT");
+                        : overdue ? "DATABASE_BACKUP_OVERDUE" : "CURRENT",
+                day,
+                daily);
     }
 
     private void updateAlarm() {

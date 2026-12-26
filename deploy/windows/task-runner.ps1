@@ -1,31 +1,54 @@
 ﻿[CmdletBinding()]
-param([Parameter(Mandatory = $true)][string]$ConfigurationPath)
+param([Parameter(Mandatory = $true)][string]$ConfigurationPath,
+      [string]$PlannedDay,[string]$PlanRunId,
+      [string]$FullSchedule,[string]$RetryPlannedDay)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-Import-Module (Join-Path $PSScriptRoot 'metadata-json.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'ordinary-path.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'database-backup.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'restore-test.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'backup-association.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'release-manifest.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'file-backup.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'backup-retention.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'service-acl.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'database-nas.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'task-configuration.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'wal-monitor.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'health-monitor.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'host-monitor.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'nas-monitor.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'backup-lock.psm1') -Force
+# Q-641。嵌套模块的 -Force 会撤销已导出的命令。保留本次从固定路径加载的句柄，最后在入口作用域重新绑定。
+$taskModules = @(
+    Import-Module (Join-Path $PSScriptRoot 'metadata-json.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'ordinary-path.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'database-backup.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'common.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'restore-test.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'backup-association.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'release-manifest.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'file-backup.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'backup-retention.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'service-acl.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'database-nas.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'task-configuration.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'wal-monitor.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'health-monitor.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'host-monitor.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'nas-monitor.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'backup-lock.psm1') -Force -PassThru
+)
+foreach($taskModule in $taskModules){Import-Module -ModuleInfo $taskModule -Scope Local -ErrorAction Stop}
 $priorPgpass = [Environment]::GetEnvironmentVariable('PGPASSFILE','Process')
 $taskArchiveMutex = $null
+$scheduleRun = $null
 try {
     $validated = Read-EamTaskConfiguration -Path $ConfigurationPath
     $configuration = $validated.Configuration
     $sid = [string]$configuration.expectedIdentitySid
     Assert-EamBackupTaskIdentity -ExpectedTaskIdentitySid $sid
     $parameters = $validated.Parameters
+    $scheduled=$PSBoundParameters.ContainsKey('FullSchedule')
+    if($scheduled -or $PSBoundParameters.ContainsKey('RetryPlannedDay')){
+        if($configuration.job -cne 'DB_FULL' -or -not $FullSchedule -or $PSBoundParameters.ContainsKey('PlannedDay') -or $PSBoundParameters.ContainsKey('PlanRunId')){
+            throw '周期调度不可混用显式原日和执行号。'
+        }
+        if([TimeZoneInfo]::Local.GetUtcOffset([DateTimeOffset]::UtcNow) -ne [TimeSpan]::FromHours(8)){throw '全备计划时区已改变。'}
+    }elseif($configuration.job -ceq 'DB_FULL'){
+        $journal=Join-Path $parameters['StatusDirectory'] ('DB_FULL-'+$parameters['TargetId']+'.schedule')
+        if($null -ne (Assert-EamOrdinaryPath -Path $journal -AllowMissingTail)){throw '已登记周期计划，不得无绑定执行。'}
+    }
+    if ($PSBoundParameters.ContainsKey('PlannedDay') -or $PSBoundParameters.ContainsKey('PlanRunId')) {
+        if ($configuration.job -cne 'DB_FULL' -or -not $PlannedDay -or -not $PlanRunId) { throw '全备调度绑定不完整。' }
+        $parameters['PlannedDay']=$PlannedDay
+        $parameters['PlanRunId']=$PlanRunId
+    }
     if ($configuration.job -in @('DB_FULL','DB_INCR')) {
         $taskArchiveMutex = Enter-EamBackupArchiveMutex -BackupArchiveRoot $configuration.backupArchiveRoot
     } elseif ($configuration.job -in @('RESTORE_TEST','PREPARE_ROLLBACK')) {
@@ -40,6 +63,16 @@ try {
                 $chain = @(Get-EamRestoreChain -BackupArchiveRoot $configuration.backupArchiveRoot)
                 $parameters['ReferenceManifestPath'] = Join-Path $chain[$chain.Count - 1].Path 'backup_manifest'
             }
+            if($scheduled){
+                $plan=@{
+                    FullSchedule=$FullSchedule; ExpectedSid=$sid; TargetId=$parameters['TargetId']
+                    StatusDirectory=$parameters['StatusDirectory']; ObservedAt=[DateTimeOffset]::UtcNow
+                }
+                if($PSBoundParameters.ContainsKey('RetryPlannedDay')){$plan['RetryPlannedDay']=$RetryPlannedDay}
+                $scheduleRun=Open-EamFullRun @plan
+                if($null -eq $scheduleRun){exit 0}
+                $parameters['ScheduleRun']=$scheduleRun
+            }
             $null = New-EamDatabaseBackup @parameters
         }
         { $_ -in @('RESTORE_TEST','PREPARE_ROLLBACK') } {
@@ -53,8 +86,13 @@ try {
                 Assert-EamRestorePreparationRequest -Request $request -ObservedAt ([DateTimeOffset]::UtcNow)
                 $parameters['TargetBackupId'] = $request.targetBackupId
             }
-            $targetBackupId = if ($parameters.ContainsKey('TargetBackupId')) { $parameters['TargetBackupId'] } else { $null }
-            $chain = @(Get-EamRestoreChain -BackupArchiveRoot $parameters['BackupArchiveRoot'] -TargetBackupId $targetBackupId)
+            $chain = @(
+                if ($parameters.ContainsKey('TargetBackupId')) {
+                    Get-EamRestoreChain -BackupArchiveRoot $parameters['BackupArchiveRoot'] -TargetBackupId $parameters['TargetBackupId']
+                } else {
+                    Get-EamRestoreChain -BackupArchiveRoot $parameters['BackupArchiveRoot']
+                }
+            )
             $record = $chain[$chain.Count - 1].Record
             $parameters['TargetBackupId'] = $record.backupId
             if ($configuration.job -eq 'PREPARE_ROLLBACK' -and $record.releasePackageSha256 -cne $request.expectedPackageSha256) {
@@ -103,6 +141,7 @@ try {
     exit 0
 } catch { [Console]::Error.WriteLine('低权运维任务失败，请检查受控状态与保留现场。'); exit 1 }
 finally {
+    if ($null -ne $scheduleRun) { $scheduleRun.Stream.Dispose() }
     [Environment]::SetEnvironmentVariable('PGPASSFILE',$priorPgpass,'Process')
     if ($null -ne $taskArchiveMutex) { $taskArchiveMutex.ReleaseMutex(); $taskArchiveMutex.Dispose() }
 }

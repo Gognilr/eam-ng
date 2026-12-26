@@ -258,7 +258,13 @@ function Invoke-EamIsolatedRestoreTest {
             if ($version -notmatch '\(PostgreSQL\) 18\.') { throw '恢复仅支持锁定 PostgreSQL 18 工具。' }
         }
         $archiveMutex = Enter-EamBackupArchiveMutex -BackupArchiveRoot $BackupArchiveRoot
-        $chain = @(Get-EamRestoreChain -BackupArchiveRoot $BackupArchiveRoot -TargetBackupId $TargetBackupId)
+        $chain = @(
+            if ($PSBoundParameters.ContainsKey('TargetBackupId')) {
+                Get-EamRestoreChain -BackupArchiveRoot $BackupArchiveRoot -TargetBackupId $TargetBackupId
+            } else {
+                Get-EamRestoreChain -BackupArchiveRoot $BackupArchiveRoot
+            }
+        )
         $package = Expand-EamVerifiedReleasePackage -PackagePath $ReleasePackagePath -ExpectedSha256 $ExpectedReleaseSha256 -StagingDirectory $StagingDirectory
         $release = Get-EamVerifiedReleaseManifest -ReleaseRoot $package.RootPath
         $targetRecord = $chain[$chain.Count - 1].Record
@@ -298,8 +304,8 @@ function Invoke-EamIsolatedRestoreTest {
         $configPath = Join-Path $runRoot 'isolated.conf'
         $hbaPath = Join-Path $runRoot 'isolated-hba.conf'
         $config = @(
-            "data_directory = '" + $dataPath.Replace('\', '/') + "'",
-            "hba_file = '" + $hbaPath.Replace('\', '/') + "'",
+            ("data_directory = '" + $dataPath.Replace('\', '/') + "'"),
+            ("hba_file = '" + $hbaPath.Replace('\', '/') + "'"),
             "listen_addresses = '127.0.0.1'", "port = $Port", "ssl = off",
             "archive_mode = off", "archive_command = ''", "restore_command = ''",
             "primary_conninfo = ''", "primary_slot_name = ''", "shared_preload_libraries = ''",

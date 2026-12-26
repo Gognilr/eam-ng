@@ -12,4 +12,9 @@ public record BackupRunView(
         Long sizeBytes,
         String target,
         String message,
-        String sourceFile) {}
+        String sourceFile,
+        java.time.LocalDate plannedDay,
+        UUID runId,
+        String backupId,
+        String backupManifestSha256,
+        String verification) {}

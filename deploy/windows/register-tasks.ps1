@@ -3,16 +3,22 @@ param([Parameter(Mandatory = $true)][string]$InstallRoot,
       [Parameter(Mandatory = $true)][string]$TaskConfigurationsDirectory)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-Import-Module (Join-Path $PSScriptRoot 'service-registration.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'release-manifest.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'database-backup.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'service-acl.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'task-configuration.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'health-monitor.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'health-reminder.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'health-status-acl.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'host-monitor.psm1') -Force
-Import-Module (Join-Path $PSScriptRoot 'nas-monitor.psm1') -Force
+# Q-641。嵌套模块的 -Force 会撤销已导出的命令。保留本次从固定路径加载的句柄，最后在入口作用域重新绑定。
+$taskModules = @(
+    Import-Module (Join-Path $PSScriptRoot 'ordinary-path.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'service-registration.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'release-manifest.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'database-backup.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'common.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'service-acl.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'task-configuration.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'health-monitor.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'health-reminder.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'health-status-acl.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'host-monitor.psm1') -Force -PassThru
+    Import-Module (Join-Path $PSScriptRoot 'nas-monitor.psm1') -Force -PassThru
+)
+foreach($taskModule in $taskModules){Import-Module -ModuleInfo $taskModule -Scope Local -ErrorAction Stop}
 # Q-323：仅读取CIM原生字段并冻结标量；不在回读阶段重新构造时间。
 function Get-EamScheduleFields {
     param([Parameter(Mandatory=$true)]$Instance,[Parameter(Mandatory=$true)][string[]]$Names)
@@ -215,10 +221,18 @@ try {
         }
         $name = $map[[string]$config.job]
         if (Get-ScheduledTask -TaskPath '\EAM\' -TaskName $name -ErrorAction SilentlyContinue) { throw '同名任务已经存在，拒绝覆盖。' }
+        $scheduleArgument=''
+        if($config.job -ceq 'DB_FULL'){
+            # 现有触发器使用主机本地日历。偏移或夏令时不能保证北京时间时拒绝登记。
+            if([TimeZoneInfo]::Local.BaseUtcOffset -ne [TimeSpan]::FromHours(8) -or [TimeZoneInfo]::Local.SupportsDaylightSavingTime -and [TimeZoneInfo]::Local.Id -ne 'China Standard Time'){throw '请核对全备触发器时区。'}
+            $fullSchedule=New-EamFullScheduleToken -ObservedAt ([DateTimeOffset]::UtcNow)
+            $first=[datetime]::ParseExact($fullSchedule.Substring(37),'yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture).AddHours(1)
+            $scheduleArgument=' -FullSchedule '+$fullSchedule
+        }
         $action = New-ScheduledTaskAction -Execute (Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe') `
-            -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $runner.FullName + '" -ConfigurationPath "' + $file.FullName + '"')
+            -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $runner.FullName + '" -ConfigurationPath "' + $file.FullName + '"' + $scheduleArgument)
         $trigger = switch ($config.job) {
-            'DB_FULL' { New-ScheduledTaskTrigger -Daily -At '01:00' }
+            'DB_FULL' { New-ScheduledTaskTrigger -Daily -At $first }
             'FILES' { New-ScheduledTaskTrigger -Daily -At '03:00' }
             'DB_NAS' { New-ScheduledTaskTrigger -Daily -At '03:00' }
             'CLEANUP' { New-ScheduledTaskTrigger -Daily -At '04:00' }
@@ -259,6 +273,9 @@ try {
             [string]$actualAction.WorkingDirectory -cne [string]$action.WorkingDirectory) { throw '注册后实际任务动作与固定入口不符。' }
         $null=Read-EamTaskConfiguration -Path $validated.Path -ExpectedJob $config.job `
             -ExpectedIdentitySid $identity.Sid -ExpectedSnapshotSha256 $validated.SnapshotSha256
+        if($config.job -ceq 'DB_FULL'){
+            Initialize-EamFullSchedule -StatusDirectory $validated.Parameters['StatusDirectory'] -TargetId $validated.Parameters['TargetId'] -ExpectedSid $identity.Sid -FullSchedule $fullSchedule
+        }
     }
     Write-Output '低权任务已注册为禁用；只有 Server 2022 真实身份、无人登录和 NAS ACL 验收通过后才可启用。'
 } catch { [Console]::Error.WriteLine('任务注册未完成；不回退到高权/S4U/交互登录，不覆盖既有任务。'); exit 1 }

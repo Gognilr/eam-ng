@@ -85,7 +85,7 @@ function Assert-EamFileBackupMatchesSource {
             $sourceHash = Get-FileHash -LiteralPath $sourceFile.FullName -Algorithm SHA256 -ErrorAction Stop
             $destinationHash = Get-FileHash -LiteralPath $targetFile.FullName -Algorithm SHA256 -ErrorAction Stop
             if (-not [string]::Equals($sourceHash.Hash, $destinationHash.Hash, [StringComparison]::OrdinalIgnoreCase)) {
-                throw '归档文件副本 SHA-256 与源文件不一致。'
+                throw '文件副本 SHA-256 与源文件不一致。'
             }
         }
     }
@@ -195,15 +195,18 @@ function Invoke-EamOnlineFileBackup {
                 continue
             }
             Assert-EamFileBackupNoReparse -Path $categoryPath
+            # 08 §5.1 只复制“分类/当年”。不能把直接按年存放的文件静默漏掉并报成功。
+            if ($categoryName -ceq $year -and (Invoke-EamOrdinaryTreeScan -Path $categoryPath).FileCount -gt 0) {
+                throw '发现不符合日备份目录约定的当年文件。'
+            }
 
             $sourceYear = Join-Path $categoryPath $year
-            if (-not [IO.Directory]::Exists($sourceYear)) {
+            $category = Assert-EamOrdinaryPath -Path $sourceYear -AllowMissingTail
+            if ($null -eq $category) {
                 continue
             }
-            Assert-EamFileBackupNoReparse -Path $sourceYear
-            $category = Get-Item -LiteralPath $sourceYear -Force -ErrorAction Stop
-            if (($category.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
-                throw '当前年份文件目录包含重解析点。'
+            if (-not $category.PSIsContainer) {
+                throw '当前年份路径不是目录。'
             }
 
             $sizeBytes = Get-EamFileBackupTreeBytes -Root $sourceYear
@@ -234,7 +237,8 @@ function Invoke-EamOnlineFileBackup {
             if (-not [IO.Directory]::Exists($job.Destination)) {
                 throw 'Robocopy 未创建当前年份目标目录。'
             }
-            Assert-EamFileBackupMatchesSource -Source $job.Source -Destination $job.Destination
+            # Q-631：复制工具可能跳过同长同时间的不同内容，必须回读核对。
+            Assert-EamFileBackupMatchesSource -Source $job.Source -Destination $job.Destination -VerifySha256
         }
 
         $finishedAt = [DateTimeOffset]::Now

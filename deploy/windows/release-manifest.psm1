@@ -1,5 +1,6 @@
 ﻿Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot 'metadata-json.psm1') -Force
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Import-Module (Join-Path $PSScriptRoot 'ops-session.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'ordinary-path.psm1') -Force
@@ -54,7 +55,11 @@ namespace Eam.Deployment {
         $preflightCount=[Eam.Deployment.ZipDirectoryPreflight]::Validate($jarStream)
         $archive=New-Object IO.Compression.ZipArchive($jarStream,[IO.Compression.ZipArchiveMode]::Read,$true)
         if($archive.Entries.Count -ne $preflightCount) { throw 'JAR框架条目数与原始预检不符。' }
-        $buildEntries = @($archive.Entries | Where-Object { $_.FullName -ceq 'BOOT-INF/classes/META-INF/build-info.properties' })
+        # Q-269、Q-590：两种打包布局合计只能有一个精确匹配，不按优先级消解歧义。
+        $buildEntries = @($archive.Entries | Where-Object {
+            [string]::Equals($_.FullName, 'META-INF/build-info.properties', [StringComparison]::Ordinal) -or
+            [string]::Equals($_.FullName, 'BOOT-INF/classes/META-INF/build-info.properties', [StringComparison]::Ordinal)
+        })
         if ($buildEntries.Count -ne 1 -or $buildEntries[0].Length -gt 65536) { throw 'JAR 构建元数据缺失、重复或超限。' }
         $stream = $buildEntries[0].Open()
         try { $text = [Eam.Deployment.ReleaseArtifactReader]::ReadBuildText($stream,[long]$buildEntries[0].Length) }

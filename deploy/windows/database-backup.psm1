@@ -155,7 +155,8 @@ function New-EamDatabaseBackupCore {
         [string]$PgVerifyBackupPath,
         [string]$ReferenceManifestPath,
         [object]$ReleaseManifest,
-        [string]$ReleasePackageSha256
+        [string]$ReleasePackageSha256,
+        [hashtable]$RunContext=@{}
     )
 
     $startedAt = [DateTimeOffset]::Now
@@ -226,16 +227,21 @@ function New-EamDatabaseBackupCore {
 
         $backupBytes = Get-EamBackupByteCount -Root $destinationPath
         $finishedAt = [DateTimeOffset]::Now
+        $evidence=@{}
         if ($null -ne $ReleaseManifest) {
-            $null = New-EamBackupAssociation -BackupDirectory $destinationPath -Kind $Kind `
+            $association = New-EamBackupAssociation -BackupDirectory $destinationPath -Kind $Kind `
                 -ReleaseManifest $ReleaseManifest -ReleasePackageSha256 $ReleasePackageSha256 `
                 -StartedAt $startedAt -FinishedAt $finishedAt -ParentManifestPath $ReferenceManifestPath
         }
-        $null = Write-EamBackupStatus -StatusDirectory $StatusDirectory -Kind $Kind -StartedAt $startedAt -FinishedAt $finishedAt -Succeeded $true -SizeBytes $backupBytes -TargetId $TargetId
+        if($Kind -eq 'DB_FULL' -and $RunContext.Count -gt 0){
+            if($null -eq $ReleaseManifest){throw '缺少全备关联。'}
+            $evidence['VerifiedAssociation']=$association
+        }
+        $null = Write-EamBackupStatus @RunContext @evidence -StatusDirectory $StatusDirectory -Kind $Kind -StartedAt $startedAt -FinishedAt $finishedAt -Succeeded $true -SizeBytes $backupBytes -TargetId $TargetId
         return $true
     } catch {
         try {
-            $null = Write-EamBackupStatus -StatusDirectory $StatusDirectory -Kind $Kind -StartedAt $startedAt -Succeeded $false -SizeBytes $null -TargetId $TargetId
+            $null = Write-EamBackupStatus @RunContext -StatusDirectory $StatusDirectory -Kind $Kind -StartedAt $startedAt -Succeeded $false -SizeBytes $null -TargetId $TargetId
         } catch {
             # 状态目录不可用时不泄露异常正文，调用方仍通过非零结果识别失败。
         }
@@ -266,10 +272,25 @@ function New-EamDatabaseBackup {
         [string]$ReleasePackagePath,
         [string]$ExpectedReleaseSha256,
         [string]$StagingDirectory,
-        [string]$InstalledJarPath
+        [string]$InstalledJarPath,
+        [string]$PlannedDay,
+        [object]$ScheduleRun,
+        [string]$PlanRunId
     )
 
     $startedAt = [DateTimeOffset]::Now
+    $RunContext=@{}
+    if($null -ne $ScheduleRun){
+        if($Kind -cne 'DB_FULL' -or $PlannedDay -or $PlanRunId -or $ScheduleRun.TargetId -cne $TargetId){throw '调度上下文与任务不符。'}
+        $PlannedDay=$ScheduleRun.Day
+        $PlanRunId=$ScheduleRun.RunId
+    }
+    if($Kind -eq 'DB_FULL'){
+        if(-not $PlanRunId -and -not $PlannedDay){$PlanRunId=[guid]::NewGuid().ToString('D')}
+        Assert-EamFullBackupPlan -PlannedDay $PlannedDay -PlanRunId $PlanRunId -StartedAt $startedAt
+        $RunContext=@{PlannedDay=$PlannedDay;PlanRunId=$PlanRunId}
+        if($null -ne $ScheduleRun){$RunContext['ScheduleRun']=$ScheduleRun}
+    }elseif($PlannedDay -or $PlanRunId){throw '增量不得声明全备计划。'}
     $coreStarted = $false
     $archiveMutex = $null
     try {
@@ -306,12 +327,13 @@ function New-EamDatabaseBackup {
             ReferenceManifestPath = $ReferenceManifestPath
             ReleaseManifest = $release
             ReleasePackageSha256 = $package.Sha256
+            RunContext = $RunContext
         }
         return New-EamDatabaseBackupCore @coreArguments
     } catch {
         if ($coreStarted) { throw }
         try {
-            $null = Write-EamBackupStatus -StatusDirectory $StatusDirectory -Kind $Kind -StartedAt $startedAt -Succeeded $false -SizeBytes $null -TargetId $TargetId
+            $null = Write-EamBackupStatus @RunContext -StatusDirectory $StatusDirectory -Kind $Kind -StartedAt $startedAt -Succeeded $false -SizeBytes $null -TargetId $TargetId
         } catch {
             # 状态目录不可用时不泄露异常正文；调用方仍通过非零结果识别失败。
         }
