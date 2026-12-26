@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.1</version>
+        <version>4.1.3</version>
         <relativePath />
     </parent>
 
@@ -19,6 +19,15 @@
     <properties>
         <java.version>25</java.version>
         <maven.compiler.release>25</maven.compiler.release>
+        <!-- Q-675：按同系列最低修复版本统一管理 Tomcat 和两条 Jackson 依赖线。 -->
+        <tomcat.version>11.0.29</tomcat.version>
+        <jackson-2-bom.version>2.21.7</jackson-2-bom.version>
+        <jackson-bom.version>3.1.7</jackson-bom.version>
+        <!-- 保留本次安全升级范围外的原有版本。 -->
+        <spring-session.version>4.1.1</spring-session.version>
+        <postgresql.version>42.7.13</postgresql.version>
+        <webjars-locator-lite.version>1.1.4</webjars-locator-lite.version>
+        <byte-buddy.version>1.18.11</byte-buddy.version>
         <spring-modulith.version>2.1.1</spring-modulith.version>
         <mybatis-plus.version>3.5.17</mybatis-plus.version>
         <warm-flow.version>1.8.9</warm-flow.version>
@@ -30,7 +39,7 @@
         <playwright.version>1.63.0</playwright.version>
         <zxing.version>3.5.4</zxing.version>
         <hanlp.version>portable-1.8.6</hanlp.version>
-        <jsoup.version>1.22.2</jsoup.version>
+        <jsoup.version>1.23.2</jsoup.version>
         <archunit.version>1.5.1</archunit.version>
         <embedded-postgres.version>2.2.2</embedded-postgres.version>
         <embedded-postgres-binaries.version>18.6.0</embedded-postgres-binaries.version>

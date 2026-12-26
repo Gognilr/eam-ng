@@ -3,7 +3,7 @@
 > 状态：**草稿，spike 1 后锁定**（01-项目开发计划 WP-0.7；02-架构与工程规范第 1 节）。
 > 查证：2026-09-27，逐项在 Maven Central（`repo1.maven.org/maven2/.../maven-metadata.xml`）、Google Maven（`dl.google.com/android/maven2`）、npm（`registry.npmjs.org`）、Adoptium API 上确认该版本已发布。
 > 规则：锁定后升级大版本要登记决策；各模块的构建文件只引用本表的版本（Maven 在 `server/pom.xml` 的 `<properties>`，App 在 `gradle/libs.versions.toml`，Web 在 `web/package.json`）。
-> “由 Boot 管理”表示版本由 `spring-boot-dependencies` 决定，括号内为 Boot 4.1.1 管理的版本，不单独写版本号。
+> “由 Boot 管理”表示版本由 `spring-boot-dependencies` 决定，括号内为 Boot 4.1.3 管理的版本。第 2 节单列通过父 POM 属性锁定的例外。
 
 ## 1. 运行时与构建工具
 
@@ -22,13 +22,17 @@
 
 | 组件 | 坐标 | 版本 | 状态 |
 |---|---|---|---|
-| Spring Boot | `org.springframework.boot:spring-boot-dependencies` | 4.1.1 | spike 1 后锁定 |
+| Spring Boot | `org.springframework.boot:spring-boot-starter-parent`、`spring-boot-dependencies` | 4.1.3 | Q-675，含 Spring Boot Security |
 | Spring Modulith | `org.springframework.modulith:spring-modulith-bom` | 2.1.1 | spike 1 后锁定 |
-| Spring Security、Spring Session JDBC | 由 Boot 管理 | （Spring Session 4.1.1） | spike 1 后锁定 |
-| Spring WebSocket、Messaging | 由 Boot 管理 | Spring Boot 4.1.1 管理 | WP-1.11 App 通知 WebSocket |
+| Spring Security | 由 Boot 管理 | （7.1.3） | Q-675，含 spring-security-web |
+| Spring Session JDBC | `spring-session.version` | 4.1.1 | 保留原版本 |
+| Spring WebSocket、Messaging | 由 Boot 管理 | （Spring Framework 7.0.11） | WP-1.11 App 通知 WebSocket |
+| Tomcat Embed | `tomcat.version` | 11.0.29 | Q-675，core、el、websocket 同版 |
+| Jackson 2、3 | `jackson-2-bom.version`、`jackson-bom.version` | 2.21.7、3.1.7 | Q-675，各线使用对应 BOM，annotations 仍为 2.21 |
 | MyBatis-Plus | `com.baomidou:mybatis-plus-spring-boot4-starter` | 3.5.17 | spike 1 后锁定 |
 | Flyway | 由 Boot 管理 | （12.4.0） | spike 1 后锁定 |
-| PostgreSQL JDBC | 由 Boot 管理 | （42.7.13） | spike 1 后锁定 |
+| PostgreSQL JDBC | `postgresql.version` | 42.7.13 | 保留原版本 |
+| WebJars Locator Lite、Byte Buddy | `webjars-locator-lite.version`、`byte-buddy.version` | 1.1.4、1.18.11 | 保留原版本，Byte Buddy 仅用于测试 |
 | Warm-Flow | `org.dromara.warm:warm-flow-mybatis-plus-sb4-starter` | 1.8.9（该版本按 Boot 4.0.2、MyBatis-Plus 3.5.12 构建，与 Boot 4.1 的兼容性由 spike 2 验证） | spike 2 后锁定 |
 | Warm-Flow JSON 插件 | `org.dromara.warm:warm-flow-plugin-json-jackson3` | 1.8.9 | spike 2 后锁定 |
 | db-scheduler | `com.github.kagkarlsson:db-scheduler-spring-boot-4-starter` | 16.12.0 | 项目负责人 2026-09-27 决定采用官方 Boot 4 starter；spike 1 已通过 |
@@ -40,7 +44,7 @@
 | Apache POI | `org.apache.poi:poi-ooxml` | 5.5.1 | spike 1 后锁定 |
 | poi-tl | `com.deepoove:poi-tl` | 1.12.2 | spike 1 后锁定 |
 | Handlebars.java | `com.github.jknack:handlebars` | 4.5.5 | spike 1 后锁定；受限变量及 Java 白名单函数；Q-205 排除 Nashorn 脚本引擎 |
-| jsoup | `org.jsoup:jsoup` | 1.22.2 | MIT；本机已缓存；WP-1.14 打印 HTML 结构白名单 |
+| jsoup | `org.jsoup:jsoup` | 1.23.2 | Q-675，MIT，WP-1.14 打印 HTML 结构白名单 |
 | Playwright for Java | `com.microsoft.playwright:playwright` | 1.63.0 | spike 8 后锁定 |
 | ZXing | `com.google.zxing:core` | 3.5.4 | spike 1 后锁定 |
 | Apache Tika（core） | `org.apache.tika:tika-core` | 3.3.2（02 第 1.1 节要求 3.x；4.0.0 已发布，不采用） | spike 1 后锁定 |
@@ -109,3 +113,4 @@
 | 2026-09-27 | 草稿（WP-0.1），版本逐项查证 |
 | 2026-10-01 | WP-1.18 开始前补齐 08 要求的 Caddy 与 WinSW 稳定版及许可证锁定；当日二进制缓存与 Windows Server 冒烟仍待核验 |
 | 2026-10-02 | 按官方最新稳定发布将 Caddy 更新至 2.11.6；Windows amd64 ZIP 的官方摘要已核验并保存在忽略缓存，WinSW 继续锁定稳定 2.12.0 |
+| 2026-12-26 | Q-675 按 Maven Central 发行版修复后端 8 个依赖。Boot 4.1.3 默认的 Tomcat 11.0.27 仍受影响，改锁 11.0.29。两条 Jackson 线按各自最低修复版整组锁定。 |
