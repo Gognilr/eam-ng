@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import com.plant.eam.app.database.EamDatabase
 import com.plant.eam.app.database.FileUploadEntity
 import com.plant.eam.app.database.RoomOfflineLoginAttemptStore
+import com.plant.eam.app.feature.scan.data.AssetScanRepository
 import com.plant.eam.app.generated.model.SyncDeviceStatusRequest
 import com.plant.eam.app.network.AppApiBundle
 import com.plant.eam.app.network.AppApiFactory
@@ -65,6 +66,7 @@ import com.plant.eam.app.terminal.TerminalAuthenticationRepository
 import com.plant.eam.app.terminal.TerminalEnrollmentRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody
 import java.io.File
 import java.io.FileInputStream
@@ -215,7 +217,10 @@ class EamApplication :
     fun activeOfflineSnapshot(): OfflineCredentialSnapshot? =
         RoomOfflineCredentialSnapshotStore(EamDatabase.get(this).credentialDao()).load()
 
-    internal fun offlineGuard(user: UUID, registration: TerminalRegistration): () -> Boolean {
+    internal fun offlineGuard(
+        user: UUID,
+        registration: TerminalRegistration,
+    ): () -> Boolean {
         val opened = offlineIdleTimer
         return {
             opened != null && opened === offlineIdleTimer && offlineUserId == user &&
@@ -231,6 +236,28 @@ class EamApplication :
         exampleAvailable(registration) && session.mode == TerminalMode.SHARED && exampleSession.get() === session &&
             sessions.active() === session && registrations.load() == registration && clock.instant() < registration.notAfter &&
             !isRemoteWipePending() && requiredAppVersion == null
+
+    internal fun canScanAsset(
+        session: ActiveMobileSession,
+        registration: TerminalRegistration,
+    ): Boolean =
+        session.mode == registration.mode && sessions.active() === session && registrations.load() == registration &&
+            clock.instant() < registration.notAfter && !isRemoteWipePending() && requiredAppVersion == null
+
+    internal fun assetScanRepository(
+        session: ActiveMobileSession,
+        registration: TerminalRegistration,
+    ): AssetScanRepository =
+        AssetScanRepository {
+            withContext(Dispatchers.IO) {
+                apiFactory
+                    .forRegisteredTerminal(this@EamApplication, registration) {
+                        // 不允许迟到的旧请求借用接班人的令牌或退回纯终端请求。
+                        if (!canScanAsset(session, registration)) throw IOException("扫码会话已变化")
+                        session.accessToken
+                    }.assetScan
+            }
+        }
 
     internal fun sessionRemainingMillis() = sessions.nextExpiryDelayMillis()
 

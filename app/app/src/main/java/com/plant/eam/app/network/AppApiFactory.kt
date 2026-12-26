@@ -2,6 +2,7 @@ package com.plant.eam.app.network
 
 import android.content.Context
 import com.plant.eam.app.BuildConfig
+import com.plant.eam.app.generated.api.AssetScanControllerApi
 import com.plant.eam.app.generated.api.FileUploadControllerApi
 import com.plant.eam.app.generated.api.MobileAuthControllerApi
 import com.plant.eam.app.generated.api.MobileDeviceControllerApi
@@ -16,6 +17,7 @@ data class AppApiBundle(
     val auth: MobileAuthControllerApi,
     val sync: MobileSyncControllerApi,
     val files: FileUploadControllerApi,
+    val assetScan: AssetScanControllerApi,
 )
 
 /** 所有生成客户端共用相同的 HTTPS origin、私有根和可选终端 mTLS 身份。 */
@@ -64,6 +66,7 @@ class AppApiFactory(
             auth = retrofit.create(MobileAuthControllerApi::class.java),
             sync = retrofit.create(MobileSyncControllerApi::class.java),
             files = retrofit.create(FileUploadControllerApi::class.java),
+            assetScan = retrofit.create(AssetScanControllerApi::class.java),
         )
     }
 }

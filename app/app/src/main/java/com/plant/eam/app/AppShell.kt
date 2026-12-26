@@ -27,9 +27,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.plant.eam.app.device.CameraQrScanner
+import com.plant.eam.app.feature.scan.ui.AssetScanButton
+import com.plant.eam.app.feature.scan.ui.AssetScanScreen
+import com.plant.eam.app.feature.scan.ui.OFFLINE_NOTE
 import com.plant.eam.app.login.LoginShell
 import com.plant.eam.app.login.PersonalLoginShell
 import com.plant.eam.app.login.RegistrationShell
+import com.plant.eam.app.security.ActiveMobileSession
 import com.plant.eam.app.security.TerminalMode
 import com.plant.eam.feature.login.CameraPermissionGate
 import java.time.ZoneId
@@ -54,6 +58,8 @@ fun EamAppShell(
         } else {
             registration != null && app.canOpenExample(session, registration)
         }
+    val canScan = session != null && registration != null && app.canScanAsset(session, registration)
+    var scanOwner by remember(registration, canScan) { mutableStateOf<ActiveMobileSession?>(null) }
     val login = System.identityHashCode(session)
     var showingExample by remember(offline, registration, login, allowExample) { mutableStateOf(false) }
     var showingLicenses by remember { mutableStateOf(false) }
@@ -101,6 +107,10 @@ fun EamAppShell(
                         }
                     }
 
+                    session != null && registration != null && scanOwner === session && canScan -> {
+                        AssetScanScreen(app, session, registration, onBack = { scanOwner = null })
+                    }
+
                     session != null -> {
                         DashboardShell(
                             userMode = session.mode.name,
@@ -108,6 +118,7 @@ fun EamAppShell(
                             status = app.statusMessage,
                             minimumVersion = app.requiredAppVersion,
                             onExample = if (allowExample) ({ showingExample = true }) else null,
+                            onScan = if (canScan) ({ scanOwner = session }) else null,
                             onSync = app::scheduleImmediateSync,
                             onLogout = onLogout,
                             onOpenLicenses = { showingLicenses = true },
@@ -188,6 +199,7 @@ private fun DashboardShell(
     status: String?,
     minimumVersion: String?,
     onExample: (() -> Unit)?,
+    onScan: (() -> Unit)?,
     onSync: () -> Unit,
     onLogout: () -> Unit,
     onOpenLicenses: () -> Unit,
@@ -196,9 +208,8 @@ private fun DashboardShell(
         modifier =
             Modifier
                 .fillMaxSize()
-                .then(
-                    if (onExample != null) Modifier.verticalScroll(rememberScrollState()) else Modifier,
-                ).padding(horizontal = 24.dp, vertical = 32.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("EAM 平台终端", style = MaterialTheme.typography.headlineMedium)
@@ -208,6 +219,7 @@ private fun DashboardShell(
         status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
+        if (onScan != null) AssetScanButton("扫码查设备", onScan)
         if (onExample != null) {
             Button(onClick = onExample, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("本机记录与上传") }
         }
@@ -229,6 +241,7 @@ private fun OfflineShell(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
+        Text(OFFLINE_NOTE)
         Text(if (onExample == null) "只能查看本机已下载的数据。" else "新单据和照片先保存在本机。联网后请本人确认上传。")
         status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (onExample != null) {
