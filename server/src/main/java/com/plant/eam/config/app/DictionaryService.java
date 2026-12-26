@@ -10,17 +10,21 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.util.function.SingletonSupplier;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
@@ -36,6 +40,8 @@ public class DictionaryService implements DictionaryApi {
     private final ConfigAuditWriter auditWriter;
     private final RowMapper<DictionaryItemView> dictionaryItemViewMapper;
     private final RowMapper<DictionaryItemRecord> dictionaryItemRecordMapper;
+    private final SingletonSupplier<Set<String>> defaultUnitKeys =
+            SingletonSupplier.of(this::loadDefaultUnitKeys);
     private volatile List<DictionaryTypeView> cache;
 
     public DictionaryService(
@@ -196,11 +202,23 @@ public class DictionaryService implements DictionaryApi {
 
     @Transactional
     public DictionaryItemRecord create(String typeCode, CreateDictionaryItemCommand request) {
+        return create(typeCode, request, false);
+    }
+
+    @Transactional
+    void createFromPackage(String typeCode, CreateDictionaryItemCommand request) {
+        create(typeCode, request, true);
+    }
+
+    private DictionaryItemRecord create(
+            String typeCode, CreateDictionaryItemCommand request, boolean fromPackage) {
         TypeInfo type = requireType(typeCode);
         if (!type.itemsEditable()) {
             throw new BizException(ConfigErrors.BUILTIN_CONFIGURATION_IMMUTABLE, typeCode);
         }
-        requireCode(request.code());
+        if (!fromPackage || !isDefaultUnitKey(typeCode + "/" + request.code())) {
+            requireCode(request.code());
+        }
         requireName(request.name());
         validateParent(type, request.parentCode());
         if (exists(typeCode, request.code())) {
@@ -381,6 +399,24 @@ public class DictionaryService implements DictionaryApi {
         }
         if (!exists(type.code(), parentCode)) {
             throw new BizException(ConfigErrors.CONFIGURATION_NOT_FOUND, parentCode);
+        }
+    }
+
+    boolean isDefaultUnitKey(String key) {
+        return key.startsWith("UNIT/") && defaultUnitKeys.obtain().contains(key);
+    }
+
+    // 09 §7：只从本机默认目录读原符号，上传包不能自行声明编码例外。
+    private Set<String> loadDefaultUnitKeys() {
+        var resource = new ClassPathResource("db/seed/default/config/dict/UNIT.json");
+        try (var input = resource.getInputStream()) {
+            var keys = new HashSet<String>();
+            for (var item : objectMapper.readTree(input)) {
+                keys.add(item.required("code").asString());
+            }
+            return Set.copyOf(keys);
+        } catch (Exception exception) {
+            throw new BizException(ConfigErrors.CONFIGURATION_INVALID, "默认计量单位目录读取失败");
         }
     }
 

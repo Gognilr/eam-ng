@@ -115,7 +115,7 @@ class DictionaryConfigContributor extends AbstractConfigContributor {
             throw new BizException(ConfigErrors.BUILTIN_CONFIGURATION_IMMUTABLE, value.code());
         }
         if (old == null) {
-            dictionaryService.create(
+            dictionaryService.createFromPackage(
                     value.typeCode(),
                     new DictionaryService.CreateDictionaryItemCommand(
                             value.code(),
@@ -160,7 +160,9 @@ class DictionaryConfigContributor extends AbstractConfigContributor {
     }
 
     private DictionaryValue decode(ConfigItem item) {
-        String[] parts = item.code().split("/", -1);
+        // 09 §7：仅随系统提供的 UNIT 符号可包含斜杠，后半段须原样参与内容核对。
+        int limit = dictionaryService.isDefaultUnitKey(item.code()) ? 2 : -1;
+        String[] parts = item.code().split("/", limit);
         // hardcode-ok: P3 dictionary natural keys use the fixed TYPE/ITEM shape.
         if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
             throw invalid("字典自然键必须为 字典类型/字典项编码");
