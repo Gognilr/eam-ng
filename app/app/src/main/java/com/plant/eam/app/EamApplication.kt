@@ -80,7 +80,7 @@ import java.util.UUID
 class EamApplication :
     Application(),
     MobileSyncRuntimeOwner {
-    private val clock: Clock = Clock.systemUTC()
+    internal val clock: Clock = Clock.systemUTC()
     private val monotonicClock = MonotonicClock { SystemClock.elapsedRealtime() }
     private val mainHandler = Handler(Looper.getMainLooper())
     private val apiFactory = AppApiFactory()
@@ -206,12 +206,21 @@ class EamApplication :
         scheduleIdleExpiry()
         syncQueue.cancel()
         stopMessagingService()
-        updateState("离线登录：仅显示本地已下载数据，等待联网")
+        updateState(if (exampleAvailable(registration)) "已离线登录，示例单据不会自动上传" else "离线登录：仅显示本地已下载数据，等待联网")
         return subject.userId
     }
 
     fun activeOfflineSnapshot(): OfflineCredentialSnapshot? =
         RoomOfflineCredentialSnapshotStore(EamDatabase.get(this).credentialDao()).load()
+
+    internal fun offlineGuard(user: UUID, registration: TerminalRegistration): () -> Boolean {
+        val opened = offlineIdleTimer
+        return {
+            opened != null && opened === offlineIdleTimer && offlineUserId == user &&
+                registrations.load() == registration && clock.instant() < registration.notAfter &&
+                !isRemoteWipePending() && requiredAppVersion == null && sessions.active() == null
+        }
+    }
 
     fun scheduleImmediateSync() {
         if (activeSession() != null) syncSchedule.triggerImmediately()
@@ -364,9 +373,14 @@ class EamApplication :
             ).processPending()
 
             val gateway = RetrofitMobileSyncGateway(api.sync)
+            val window =
+                exampleWindow(registration, session.userId, database, clock) {
+                    !isRemoteWipePending() && sessions.active() == session &&
+                        registrations.load()?.deviceNo == registration.deviceNo
+                }
             val pull =
                 SyncPullClient(
-                    gateway,
+                    ScopedPullGateway(gateway, window),
                     RoomDatasetPageStore(database.datasetDao(), clock),
                     RoomOfflineCredentialSnapshotStore(database.credentialDao()),
                     BuildConfig.VERSION_NAME,

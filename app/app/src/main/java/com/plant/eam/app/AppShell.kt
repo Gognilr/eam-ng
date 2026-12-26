@@ -19,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,6 +47,9 @@ fun EamAppShell(
     val revision = app.stateRevision
     val registration = app.terminalRegistration
     val session = app.activeSession()
+    val offline = app.offlineUserId
+    val allowExample = offline != null && session == null && exampleAvailable(registration)
+    var showingExample by remember(offline, registration) { mutableStateOf(false) }
     var showingLicenses by remember { mutableStateOf(false) }
     var scanTarget by remember { mutableStateOf<ScanTarget?>(null) }
     var loginQrCallback by remember { mutableStateOf<((String) -> Unit)?>(null) }
@@ -97,9 +101,16 @@ fun EamAppShell(
                         )
                     }
 
-                    app.offlineUserId != null -> {
+                    allowExample && showingExample -> {
+                        key(offline, registration) {
+                            OfflineExampleScreen(app) { showingExample = false }
+                        }
+                    }
+
+                    offline != null -> {
                         OfflineShell(
                             status = app.statusMessage,
+                            onExample = if (allowExample) ({ showingExample = true }) else null,
                             onLogout = onLogout,
                             onOpenLicenses = { showingLicenses = true },
                         )
@@ -135,7 +146,7 @@ fun EamAppShell(
                         )
                     }
                 }
-                if (!showingLicenses && scanTarget == null && registration != null) {
+                if (!showingLicenses && scanTarget == null && registration != null && session == null && offline == null) {
                     Button(
                         onClick = { showingLicenses = true },
                         modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
@@ -193,17 +204,20 @@ private fun DashboardShell(
 @Composable
 private fun OfflineShell(
     status: String?,
+    onExample: (() -> Unit)?,
     onLogout: () -> Unit,
     onOpenLicenses: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
-        Text("仅可查看本地已下载的数据；离线会话不会生成服务器身份或上传操作。")
+        Text(if (onExample == null) "只能查看本机已下载的数据。" else "示例单据和照片只保存在这台设备上。")
         status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Spacer(Modifier.weight(1f))
+        if (onExample != null) {
+            Button(onClick = onExample, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("离线填单与本机记录") }
+        }
         Button(onClick = onOpenLicenses, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("开源许可") }
         Button(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("退出离线登录") }
     }
