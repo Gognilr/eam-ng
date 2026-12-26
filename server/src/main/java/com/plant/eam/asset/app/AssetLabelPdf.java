@@ -26,33 +26,24 @@ public class AssetLabelPdf {
     public byte[] equipment(Paper paper, List<EquipmentRef> equipment) {
         checkIds(equipment, EquipmentRef::id);
         return renderer.render(
-                Template.EQUIP_LABEL,
-                paper,
-                equipment.stream()
-                        .map(
-                                item ->
-                                        new Label(
-                                                item.equipCode(),
-                                                item.name(),
-                                                item.locationId() == null ? null : item.tagNo()))
-                        .toList());
+                Template.EQUIP_LABEL, paper, equipment.stream().map(AssetLabelPdf::label).toList());
     }
 
     public byte[] locations(Paper paper, List<LocationRef> locations) {
         checkIds(locations, LocationRef::id);
         return renderer.render(
-                Template.LOC_LABEL,
-                paper,
-                locations.stream()
-                        .map(
-                                item -> {
-                                    if (("TAG".equals(item.nodeType())
-                                                    || "SUB_TAG".equals(item.nodeType()))
-                                            && item.tagNo() == null)
-                                        throw new BizException(CommonErrors.VALIDATION_FAILED);
-                                    return new Label(item.code(), item.name(), item.tagNo());
-                                })
-                        .toList());
+                Template.LOC_LABEL, paper, locations.stream().map(AssetLabelPdf::label).toList());
+    }
+
+    static Label label(EquipmentRef item) {
+        return new Label(
+                item.equipCode(), item.name(), item.locationId() == null ? null : item.tagNo());
+    }
+
+    static Label label(LocationRef item) {
+        if (("TAG".equals(item.nodeType()) || "SUB_TAG".equals(item.nodeType()))
+                && item.tagNo() == null) throw new BizException(CommonErrors.VALIDATION_FAILED);
+        return new Label(item.code(), item.name(), item.tagNo());
     }
 
     private static <T> void checkIds(List<T> items, Function<T, UUID> id) {

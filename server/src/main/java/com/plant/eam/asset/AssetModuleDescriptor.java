@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
-/** 已实现资产能力及范围归属；不预注册尚未实现的动作或同步提供方。 */
+/** 资产能力及范围归属。Q-674 的四项权限只登记，不配置角色授权。 */
 @Component
 class AssetModuleDescriptor implements EamModule {
     public String code() {
@@ -67,7 +67,15 @@ class AssetModuleDescriptor implements EamModule {
                 new ModulePermissionDef(
                         "asset:change:execute", "asset", "执行设备变动申请", "ACTION", null, 14),
                 new ModulePermissionDef(
-                        "asset:change:restore", "asset", "后台恢复报废设备", "ACTION", null, 15));
+                        "asset:change:restore", "asset", "后台恢复报废设备", "ACTION", null, 15),
+                new ModulePermissionDef(
+                        "asset:label:print", "asset", "打印设备及位置标签", "ACTION", null, 16),
+                new ModulePermissionDef(
+                        "asset:verify:submit", "asset", "提交现场核对", "ACTION", null, 17),
+                new ModulePermissionDef(
+                        "asset:verify:review", "asset", "审核现场核对", "ACTION", null, 18),
+                new ModulePermissionDef(
+                        "asset:quality:view", "asset", "查看主数据完整度", "ACTION", null, 19));
     }
 
     public List<ModuleDocTypeDef> docTypes() {

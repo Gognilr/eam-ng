@@ -2808,6 +2808,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按选择顺序异步生成同类设备或位置标签 PDF */
+        post: operations["asset_label_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset/equipments": {
         parameters: {
             query?: never;
@@ -5003,24 +5020,24 @@ export interface components {
             object?: boolean;
             float?: boolean;
             string?: boolean;
-            pojo?: boolean;
-            short?: boolean;
             double?: boolean;
+            boolean?: boolean;
+            short?: boolean;
+            pojo?: boolean;
             /** @deprecated */
             textual?: boolean;
-            boolean?: boolean;
             binary?: boolean;
-            long?: boolean;
             number?: boolean;
             int?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            integralNumber?: boolean;
-            container?: boolean;
-            floatingPointNumber?: boolean;
+            long?: boolean;
             missingNode?: boolean;
             valueNode?: boolean;
+            container?: boolean;
+            floatingPointNumber?: boolean;
             bigDecimal?: boolean;
+            integralNumber?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             bigInteger?: boolean;
             embeddedValue?: boolean;
         };
@@ -7412,6 +7429,20 @@ export interface components {
             /** Format: int32 */
             version: number;
             reason: string;
+        };
+        AssetLabelRequest: {
+            /**
+             * @description 设备本体或位置标签的发布模板
+             * @enum {string}
+             */
+            template: "EQUIP_LABEL" | "LOC_LABEL";
+            /**
+             * @description 须与发布模板纸型一致
+             * @enum {string}
+             */
+            paper: "LABEL_60X40" | "LABEL_100X70";
+            /** @description 同类设备或位置编号，按打印顺序排列，不可重复 */
+            docIds: string[];
         };
         EquipmentCreateRequest: {
             name: string;
@@ -14489,6 +14520,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LocationRef"];
+                };
+            };
+        };
+    };
+    asset_label_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetLabelRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintJobView"];
                 };
             };
         };

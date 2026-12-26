@@ -1,6 +1,7 @@
 package com.plant.eam.print.app;
 
 import com.plant.eam.common.api.BizException;
+import com.plant.eam.print.api.LabelFields;
 import com.plant.eam.print.api.LabelPdfRenderer;
 import com.plant.eam.print.domain.PrintErrors;
 import com.plant.eam.print.infra.OfflinePdfRenderer;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 /** 仅允许随包标签模板，二维码与纸面共用同一编码，调用方不能传入任意载荷。 */
 @Component
-public class TemplateLabelPdfRenderer implements LabelPdfRenderer {
+public class TemplateLabelPdfRenderer implements LabelPdfRenderer, LabelFields {
     private final PrintTemplateEngine templates;
     private final OfflinePdfRenderer pdf;
 
@@ -29,14 +30,7 @@ public class TemplateLabelPdfRenderer implements LabelPdfRenderer {
             throw new BizException(PrintErrors.INVALID_TEMPLATE);
         var codes = new HashSet<String>();
         for (var label : labels) {
-            if (label == null
-                    || label.code() == null
-                    || !codes.add(label.code())
-                    || label.name() == null
-                    || label.name().isBlank()
-                    || label.name().length() > 100 // hardcode-ok: B01 设备、位置名称列长
-                    || label.name().codePoints().anyMatch(Character::isISOControl)
-                    || (label.tagNo() != null && !label.tagNo().matches("[A-Z0-9-]{1,50}")))
+            if (label == null || !codes.add(label.code()))
                 throw new BizException(PrintErrors.INVALID_TEMPLATE);
         }
         String html = resource(template.name() + "/template.hbs");
@@ -52,7 +46,17 @@ public class TemplateLabelPdfRenderer implements LabelPdfRenderer {
         }
     }
 
-    private static Map<String, Object> model(Template template, Label label) {
+    @Override
+    public Map<String, Object> model(Template template, Label label) {
+        if (template == null
+                || label == null
+                || label.code() == null
+                || label.name() == null
+                || label.name().isBlank()
+                || label.name().length() > 100 // hardcode-ok: B01 设备、位置名称列长
+                || label.name().codePoints().anyMatch(Character::isISOControl)
+                || (label.tagNo() != null && !label.tagNo().matches("[A-Z0-9-]{1,50}")))
+            throw new BizException(PrintErrors.INVALID_TEMPLATE);
         // 主数据标准 §3.5、Q-671：只编码标识，不接受位号、网址或任意二维码正文。
         String code = label.code();
         String payload =

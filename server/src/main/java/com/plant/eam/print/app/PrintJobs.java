@@ -23,7 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
-public class PrintJobs {
+public class PrintJobs implements LabelJobApi {
     private final JdbcTemplate jdbc;
     private final PrintService print;
     private final OfflinePdfRenderer renderer;
@@ -68,6 +68,18 @@ public class PrintJobs {
     }
 
     public PrintJobView create(String templateCode, List<UUID> docIds) {
+        return create(templateCode, docIds, null);
+    }
+
+    @Override
+    public PrintJobView createLabels(
+            LabelPdfRenderer.Template template, LabelPdfRenderer.Paper paper, List<UUID> docIds) {
+        if (template == null || paper == null) throw new BizException(PrintErrors.INVALID_TEMPLATE);
+        return create(template.name(), docIds, paper);
+    }
+
+    private PrintJobView create(
+            String templateCode, List<UUID> docIds, LabelPdfRenderer.Paper paper) {
         UUID actor = actor();
         int limit = parameters.requiredInteger("print.pdf.max-batch-size");
         if (limit <= 0
@@ -79,6 +91,9 @@ public class PrintJobs {
             throw new BizException(PrintErrors.INVALID_TEMPLATE);
         List<UUID> documents = List.copyOf(docIds);
         var initialModels = documents.stream().map(doc -> print.model(templateCode, doc)).toList();
+        if (paper != null
+                && initialModels.stream().anyMatch(model -> !paper.name().equals(model.paper())))
+            throw new BizException(PrintErrors.INVALID_TEMPLATE);
         UUID frozenVersion = initialModels.getFirst().versionId();
         if (initialModels.stream().anyMatch(model -> !frozenVersion.equals(model.versionId())))
             throw new BizException(PrintErrors.STATE_CONFLICT);
@@ -184,17 +199,21 @@ public class PrintJobs {
                                         creator,
                                         id);
                         if (changed != 1) throw new BizException(PrintErrors.STATE_CONFLICT);
-                        audit.log(
-                                new AuditCommand(
-                                        "OPERATION",
-                                        "print.pdf.done",
-                                        "print",
-                                        "PRINT_JOB",
-                                        id,
-                                        creator,
-                                        null,
-                                        "批量 PDF 已生成",
-                                        Map.of("count", models.size())));
+                        UUID receipt =
+                                audit.log(
+                                        new AuditCommand(
+                                                "OPERATION",
+                                                "print.pdf.done",
+                                                "print",
+                                                "PRINT_JOB",
+                                                id,
+                                                creator,
+                                                null,
+                                                "批量 PDF 已生成",
+                                                Map.of("count", models.size())));
+                        if (LabelFields.isLabel(templateCode)
+                                && (receipt == null || !owner.canAccess(creator, id)))
+                            throw new BizException(PrintErrors.STATE_CONFLICT);
                     });
         } catch (RuntimeException ex) {
             fail(id, creator);

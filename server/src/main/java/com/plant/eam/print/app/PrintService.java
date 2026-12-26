@@ -7,6 +7,7 @@ import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.print.api.*;
 import com.plant.eam.print.domain.PrintErrors;
+import com.plant.eam.print.spi.LabelDataProvider;
 import com.plant.eam.print.spi.PrintDataProvider;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -222,7 +223,7 @@ public class PrintService implements PrintApi {
 
     @Transactional(readOnly = true)
     public PrintModelView model(String templateCode, UUID docId) {
-        actor();
+        UUID actor = actor();
         var templates =
                 jdbc.query(
                         "select * from sys.prt_template where code=? and enabled and current_version_id is not null",
@@ -230,12 +231,20 @@ public class PrintService implements PrintApi {
                         templateCode);
         if (templates.size() != 1) throw new BizException(PrintErrors.NOT_FOUND);
         var template = templates.getFirst();
+        var provider = provider(templateCode, template.docType());
+        if (provider instanceof LabelDataProvider label) label.requirePermission(actor);
         scope.requireRead(template.docType(), docId);
-        var matches =
-                providers.stream().filter(p -> template.docType().equals(p.docType())).toList();
-        if (matches.size() != 1) throw new BizException(PrintErrors.NOT_FOUND);
-        JsonNode model = matches.getFirst().model(docId);
         var version = version(template.currentVersionId(), false);
+        if (provider instanceof LabelDataProvider) {
+            if (!template.id().equals(version.templateId())
+                    || !"PUBLISHED".equals(version.status())
+                    || version.publishedAt() == null
+                    || version.html().isBlank()) throw new BizException(PrintErrors.NOT_FOUND);
+            if (Arrays.stream(LabelPdfRenderer.Paper.values())
+                    .noneMatch(p -> p.name().equals(template.paper())))
+                throw new BizException(PrintErrors.INVALID_TEMPLATE);
+        }
+        JsonNode model = provider.model(docId);
         try {
             return new PrintModelView(
                     template.code(),
@@ -251,6 +260,25 @@ public class PrintService implements PrintApi {
                     engine.render(version.html(), version.css(), data(model)));
         } catch (IllegalArgumentException ex) {
             throw new BizException(PrintErrors.INVALID_TEMPLATE);
+        }
+    }
+
+    private PrintDataProvider provider(String templateCode, String docType) {
+        var matches = providers.stream().filter(p -> docType.equals(p.docType())).toList();
+        if (matches.size() != 1) throw new BizException(PrintErrors.NOT_FOUND);
+        var provider = matches.getFirst();
+        // B01 §3.6：既不允许用同类其他模板读取标签，也不允许标签模板改绑其他提供方。
+        if (provider instanceof LabelDataProvider label
+                ? !label.template().name().equals(templateCode)
+                : LabelFields.isLabel(templateCode)) throw new BizException(PrintErrors.NOT_FOUND);
+        return provider;
+    }
+
+    boolean labelReadable(UUID owner, String templateCode, String docType, UUID docId) {
+        try {
+            return owner.equals(actor()) && provider(templateCode, docType).model(docId) != null;
+        } catch (BizException denied) {
+            return false;
         }
     }
 

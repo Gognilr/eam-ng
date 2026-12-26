@@ -2,6 +2,7 @@ package com.plant.eam.print.infra;
 
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.config.api.ParamApi;
+import com.plant.eam.print.api.LabelFields;
 import com.plant.eam.print.api.LabelPdfRenderer.Label;
 import com.plant.eam.print.api.LabelPdfRenderer.Paper;
 import com.plant.eam.print.api.PrintModelView;
@@ -62,6 +63,8 @@ public class OfflinePdfRenderer {
             body.append("<section class=\"print-sheet\">")
                     .append(model.html())
                     .append("</section>");
+        if (LabelFields.isLabel(first.templateCode()))
+            return labelPdf(Paper.valueOf(first.paper()), size, first.css(), body, seconds);
         String css =
                 "body{font-family:EamChinese,EamLatin,sans-serif;font-size:12px;} "
                         + "table{border-collapse:collapse;} th,td{padding:4px;} "
@@ -88,13 +91,17 @@ public class OfflinePdfRenderer {
                     .append(render.apply(label))
                     .append("</section>");
         }
+        return labelPdf(paper, labelSize(paper), css, body, seconds);
+    }
+
+    private byte[] labelPdf(Paper paper, String size, String css, StringBuilder body, int seconds) {
         String scale = paper == Paper.LABEL_60X40 ? "1mm" : "1.666mm";
         String style =
                 "body{font-size:"
                         + scale
                         + ";}.print-sheet:not(:last-child){break-after:page;}"
                         + css;
-        return execute(document(labelSize(paper), "0", style, body.toString()), seconds);
+        return execute(document(size, "0", style, body.toString()), seconds);
     }
 
     /** 一次性个人二维码卡片渲染；不接受任意纸张、模板或批量任务。 */
