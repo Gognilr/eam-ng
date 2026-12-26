@@ -3,11 +3,11 @@ import { onBeforeUnmount, ref } from "vue";
 import {
   availablePrintTemplates,
   createPrintPdf,
-  getPrintJob,
   renderPrintHtml,
   type PrintTemplate,
 } from "@/api/print";
 import { downloadFile } from "@/api/client";
+import { usePrintJob } from "@/composables/use-print-job";
 import { errorMessage } from "@/api/problem";
 import type { components } from "@/api/generated/schema";
 const props = defineProps<{ docType: string; docIds: string[] }>();
@@ -17,13 +17,13 @@ const opened = ref(false),
 const templates = ref<PrintTemplate[]>([]),
   selected = ref("");
 const job = ref<components["schemas"]["PrintJobView"]>();
-let timer: ReturnType<typeof setTimeout> | undefined;
+const { poll, cancel } = usePrintJob();
 let frame: HTMLIFrameElement | undefined;
 let generation = 0;
 function cleanup(): void {
   generation++;
   busy.value = false;
-  clearTimeout(timer);
+  cancel();
   frame?.remove();
   frame = undefined;
 }
@@ -51,23 +51,13 @@ function open(): void {
     selected.value = templates.value[0]?.code ?? "";
   });
 }
-async function poll(id: string, current: number): Promise<void> {
-  try {
-    const result = await getPrintJob(id);
-    if (current !== generation || !opened.value) return;
-    job.value = result;
-    if (opened.value && job.value.status === "RUNNING")
-      timer = setTimeout(() => void poll(id, current), 2000);
-  } catch (failure) {
-    if (current === generation) error.value = errorMessage(failure);
-  }
-}
 function pdf(): void {
   void execute(async (current) => {
     const result = await createPrintPdf(selected.value, props.docIds);
     if (current !== generation || !opened.value) return;
     job.value = result;
-    if (job.value.id) await poll(job.value.id, current);
+    if (job.value.id) await poll(job.value.id, (value) => { job.value = value; },
+      (failure) => { error.value = errorMessage(failure); });
   });
 }
 function browserPrint(): void {

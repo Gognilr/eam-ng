@@ -1,5 +1,10 @@
 import { client, unwrap } from "./client";
-import type { paths } from "./generated/schema";
+import type { components, paths } from "./generated/schema";
+
+export type AssetLabelRequest = components["schemas"]["AssetLabelRequest"];
+export function createAssetLabels(body: AssetLabelRequest, signal: AbortSignal) {
+  return client.POST("/api/v1/asset/labels", { body, signal }).then(unwrap);
+}
 
 export type AssetListKind = "equipment" | "change";
 export const assetPageSize = 20;

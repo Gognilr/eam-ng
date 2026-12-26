@@ -6,10 +6,13 @@ import { isAssetId } from "../use-ledger-filters";
 import AssetReadState from "./AssetReadState.vue";
 import LedgerNodes from "./LedgerNodes.vue";
 import LocationOwnership from "./LocationOwnership.vue";
+import AssetLabelButton from "./AssetLabelButton.vue";
+import { labelTarget, useLabelBatch } from "../use-label-batch";
 
-const props = defineProps<{ kind: LedgerTreeKind; selected?: string }>();
+const props = defineProps<{ kind: LedgerTreeKind; selected?: string; labelScope?: string }>();
 defineEmits<{ select: [id?: string] }>();
 const location = computed(() => props.kind === "location");
+const batch = useLabelBatch("location", computed(() => location.value ? props.labelScope : undefined));
 const title = computed(() => location.value ? "位置树" : "设备分类");
 
 // 从一页通直达也只有节点 ID。按当前权限复核名称和路径，不复用上次显示过的节点文字。
@@ -30,6 +33,7 @@ const ancestors = computed(() => {
   const path = node.value?.path?.split("/").filter(isAssetId) ?? [];
   return path.at(-1) === props.selected ? path.slice(0, -1) : [];
 });
+const label = computed(() => batch.enabled && node.value ? labelTarget("location", node.value) : undefined);
 </script>
 
 <template>
@@ -49,6 +53,15 @@ const ancestors = computed(() => {
       </button>
     </header>
     <div
+      v-if="batch.enabled"
+      class="labels"
+    >
+      <AssetLabelButton
+        kind="location"
+        :items="batch.items"
+      />
+    </div>
+    <div
       v-if="selected"
       class="chosen"
       aria-live="polite"
@@ -67,6 +80,12 @@ const ancestors = computed(() => {
             class="font-mono"
           >{{ node.tagNo }}</span>
           {{ node.name || node.code || "未提供名称" }}
+          <AssetLabelButton
+            v-if="label"
+            single
+            kind="location"
+            :items="[label]"
+          />
         </template>
       </AssetReadState>
     </div>
@@ -77,6 +96,7 @@ const ancestors = computed(() => {
     />
     <div class="branches">
       <LedgerNodes
+        :batch="batch"
         :kind="kind"
         :selected="selected"
         :ancestors="ancestors"
@@ -94,5 +114,7 @@ button { color: var(--c-ink); background: transparent; border: 0; font-size: 12p
 button[aria-pressed=true] { font-weight: 700; }
 .chosen { background: var(--c-surface-2); border-bottom: 1px solid var(--c-line); padding: 8px 12px; color: var(--c-text-2); line-height: 1.5; }
 .chosen :deep(p) { margin: 0; }
+.labels { padding: 8px 12px; border-bottom: 1px solid var(--c-line); }
+.chosen :deep(.el-button) { margin-block: 4px; }
 .branches { padding: 5px; max-height: 38vh; overflow: auto; }
 </style>

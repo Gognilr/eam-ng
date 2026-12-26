@@ -16,6 +16,8 @@ import { getEquipmentInstallations } from "@/api/equipment-history";
 import { useAuthStore } from "@/app/stores/auth";
 import { formatDateTime } from "@/utils/date-time";
 import AssetBack from "../components/AssetBack.vue";
+import AssetLabelButton from "../components/AssetLabelButton.vue";
+import { labelTarget } from "../use-label-batch";
 import AssetReadState from "../components/AssetReadState.vue";
 import EquipmentBom from "../components/EquipmentBom.vue";
 import EquipmentHistory from "../components/EquipmentHistory.vue";
@@ -49,6 +51,7 @@ const record = computed(() => allowed.value && !linkProblem.value && detail.isSu
 
 // 20 W03：按实物和安装记录精确定位。所选记录可能不在第一页；独立于下方分页，不回退到现装设备。
 const locate = computed(() => !!record.value && allowLocation.value && !!installationId.value);
+const label = computed(() => record.value && !installationId.value ? labelTarget("equipment", record.value) : undefined);
 const installation = useQuery({
   queryKey: computed(() => ["asset", "equipment", id.value, "selection", installationId.value] as const),
   queryFn: ({ queryKey: [, , key, , selected] }) => getEquipmentInstallations(key, 1, selected),
@@ -217,6 +220,12 @@ function retry() {
               <EquipmentState
                 :usage="record.useStatus"
                 :technical="record.techStatus"
+              />
+              <AssetLabelButton
+                v-if="label"
+                single
+                kind="equipment"
+                :items="[label]"
               />
               <EquipmentManualUseStatus
                 :key="record.id + ':manual-use-status'"

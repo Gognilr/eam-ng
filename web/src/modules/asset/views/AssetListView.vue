@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import EquipmentApplication from "../components/EquipmentApplication.vue";
+import AssetLabelButton from "../components/AssetLabelButton.vue";
+import { labelTarget, useLabelBatch } from "../use-label-batch";
 import { computed, ref, toRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useQuery } from "@tanstack/vue-query";
@@ -51,7 +53,7 @@ const rows = computed(() => {
     return (source.items ?? []).map((item) => ({
       ...item,
       // 同一台设备可能多次装回原位。行键不能用设备 ID，档案链接却必须用设备 ID。
-      id: item.installationId ?? item.id, number: item.equipCode,
+      id: item.installationId ?? item.id, number: item.equipCode, label: labelTarget("equipment", item),
       tag: filters.value.history ? item.tagNo || "未提供位号" : currentTag(item),
       target: destination(item.id, filters.value.history ? item.installationId : undefined),
     }));
@@ -62,6 +64,7 @@ const rows = computed(() => {
   }));
 });
 const equipmentColumns = computed(() => [
+  ...(batch.enabled ? [{ key: "label", label: "制签" }] : []),
   { key: "tag", label: filters.value.history ? "安装位号" : "当前位号" },
   { key: "name", label: "设备名称" }, { key: "number", label: "实物编码" },
   ...(filters.value.history ? [{ key: "interval", label: "安装区间（北京时间）" }] : []),
@@ -74,6 +77,9 @@ const changeColumns = [
 ];
 const searchFields = [{ key: "q", label: "位号、设备编码或名称", placeholder: "输入关键词，按回车查询" }];
 const keyword = computed(() => form.value.q.trim());
+const labelScope = computed(() => readable.value && equipment.value && keyword.value === (filters.value.q ?? "")
+  ? route.fullPath : undefined);
+const batch = useLabelBatch("equipment", computed(() => !filters.value.history && data.value ? labelScope.value : undefined));
 // hardcode-ok: 查询接口 q 参数的长度上限，与 P3 检索一致，不是业务阈值。
 const keywordLimit = 200;
 const tooLong = computed(() => keyword.value.length > keywordLimit);
@@ -108,6 +114,7 @@ function destination(id?: string, installationId?: string): string | undefined {
       <LedgerTree
         v-if="canLocate"
         kind="location"
+        :label-scope="labelScope"
         :selected="filters.locationId"
         @select="select('location', $event)"
       />
@@ -126,6 +133,11 @@ function destination(id?: string, installationId?: string): string | undefined {
       @page-change="changePage"
     >
       <template #toolbar>
+        <AssetLabelButton
+          v-if="batch.enabled"
+          kind="equipment"
+          :items="batch.items"
+        />
         <EquipmentApplication
           v-if="equipment && readable && !filters.history"
           @updated="list.refetch()"
@@ -214,7 +226,18 @@ function destination(id?: string, installationId?: string): string | undefined {
           v-if="rows.length"
           :columns="equipment ? equipmentColumns : changeColumns"
           :rows="rows"
+          :class="{ 'with-labels': batch.enabled }"
         >
+          <template #cell-label="{ value }">
+            <input
+              v-if="value && typeof value === 'object' && 'code' in value"
+              v-model="batch.items"
+              type="checkbox"
+              :value="value"
+              :aria-label="'勾选 ' + value.code"
+            >
+            <span v-else>资料不全</span>
+          </template>
           <template #cell-number="{ row }">
             <router-link
               v-if="row.target"
@@ -306,7 +329,8 @@ function destination(id?: string, installationId?: string): string | undefined {
 .scope strong { margin-left: 5px; font-size: 14px; }
 .ledger :deep(.data-table th) { background: var(--c-surface-2); }
 .ledger :deep(.data-table td) { height: 42px; padding-block: 5px; vertical-align: middle; }
-.ledger :deep(.data-table td:nth-child(3)) { white-space: nowrap; }
+.ledger :deep(.data-table-wrap:not(.with-labels) td:nth-child(3)), .ledger :deep(.with-labels td:nth-child(4)) { white-space: nowrap; }
+.with-labels input { width: 16px; height: 16px; accent-color: var(--c-ink); cursor: pointer; }
 .interval { display: grid; line-height: 1.4; font-size: 12px; white-space: nowrap; }
 .removed { color: var(--c-text-2); }
 .uncertain { color: var(--c-warn-text); }
@@ -314,5 +338,13 @@ function destination(id?: string, installationId?: string): string | undefined {
 @media (max-width: 1080px) {
   .ledger.with-trees { grid-template-columns: minmax(0, 1fr); }
   .ledger aside { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+}
+@media (max-width: 480px) {
+  .ledger :deep(.with-labels .data-table) { table-layout: fixed; }
+  .ledger :deep(.with-labels .data-table :is(th, td)) { padding-inline: 2px; white-space: normal; }
+  .ledger :deep(.with-labels th:first-child) { width: 34px; }
+  .ledger :deep(.with-labels th:nth-child(4)) { width: 82px; }
+  .ledger :deep(.with-labels th:last-child) { width: 61px; }
+  .ledger :deep(.with-labels .equipment-state) { display: grid; gap: 2px; }
 }
 </style>
