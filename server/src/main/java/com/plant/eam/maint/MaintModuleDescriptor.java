@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
-/** 09 §7、P3 §1.1：仅声明故障字典，不注册未交付的工单办理功能。 */
+/** 09 §7、P3 §1.1：Q-643 登记受理能力，不配置生产角色及默认规则。 */
 @Component
 class MaintModuleDescriptor implements EamModule {
     // hardcode-ok: 02 §3 模块显示名是总规格指定的固定名称，不是岗位、人员或授权规则。
@@ -20,7 +20,18 @@ class MaintModuleDescriptor implements EamModule {
     }
 
     public Set<String> dependsOn() {
-        return Set.of("config");
+        return Set.of(
+                "config",
+                "org",
+                "authz",
+                "asset",
+                "rule",
+                "spare",
+                "notify",
+                "approval",
+                "audit",
+                "file",
+                "lifecycle");
     }
 
     public boolean toggleable() {
@@ -28,7 +39,15 @@ class MaintModuleDescriptor implements EamModule {
     }
 
     public List<ModulePermissionDef> permissions() {
-        return List.of();
+        return List.of(
+                new ModulePermissionDef("maint:wo:view", "maint", "查看工单", "ACTION", null, 0),
+                new ModulePermissionDef("maint:wo:create", "maint", "故障报修", "ACTION", null, 1),
+                new ModulePermissionDef("maint:wo:evaluate", "maint", "维修评估", "ACTION", null, 2),
+                new ModulePermissionDef("maint:wo:territory", "maint", "属地确认", "ACTION", null, 3),
+                new ModulePermissionDef("maint:wo:dispatch", "maint", "工单派工", "ACTION", null, 4),
+                new ModulePermissionDef("maint:wo:take", "maint", "接单或拒单", "ACTION", null, 5),
+                new ModulePermissionDef("maint:wo:return", "maint", "工单退回", "ACTION", null, 6),
+                new ModulePermissionDef("maint:wo:execute", "maint", "执行工单", "ACTION", null, 7));
     }
 
     public List<ModuleMenuDef> menus() {
@@ -36,7 +55,7 @@ class MaintModuleDescriptor implements EamModule {
     }
 
     public List<ModuleRuleSetTypeDef> ruleSetTypes() {
-        return List.of();
+        return MaintRules.types();
     }
 
     public List<ModuleDictionaryTypeDef> dictionaryTypes() {
@@ -62,6 +81,23 @@ class MaintModuleDescriptor implements EamModule {
                                         "WEAR", "磨损老化", null, 5, null, null, null),
                                 new ModuleDictionaryItemDef(
                                         "EXTERNAL", "外部因素", null, 6, null, null, null))),
+                new ModuleDictionaryTypeDef(
+                        "WO_SUSPEND_REASON",
+                        "挂起原因",
+                        false,
+                        true,
+                        null,
+                        List.of(
+                                new ModuleDictionaryItemDef(
+                                        "SPARE", "等备件", null, 0, null, null, null),
+                                new ModuleDictionaryItemDef(
+                                        "SHUTDOWN_WINDOW", "等停机窗口", null, 1, null, null, null),
+                                new ModuleDictionaryItemDef(
+                                        "PERMIT", "等作业票", null, 2, null, null, null),
+                                new ModuleDictionaryItemDef(
+                                        "OUTSOURCE", "等外协", null, 3, null, null, null),
+                                new ModuleDictionaryItemDef(
+                                        "OTHER", "其他", null, 4, null, null, null))),
                 new ModuleDictionaryTypeDef("FAULT_MEASURE", "处理措施", false, true, null, List.of()));
     }
 
@@ -70,7 +106,18 @@ class MaintModuleDescriptor implements EamModule {
     }
 
     public List<ModuleDocTypeDef> docTypes() {
-        return List.of();
+        return List.of(
+                new ModuleDocTypeDef(
+                        "WO",
+                        DISPLAY_NAME,
+                        "maint",
+                        "maint.work_order",
+                        List.of("owner_org_id", "exec_org_id"),
+                        "specialty_code",
+                        "domain_code",
+                        null,
+                        List.of(),
+                        "/maint/work-orders/{id}"));
     }
 
     public List<ModuleJobDef> jobs() {
@@ -86,6 +133,6 @@ class MaintModuleDescriptor implements EamModule {
     }
 
     public String degradationNote() {
-        return "本模块不可关闭，当前仅提供故障原因与处理措施字典。";
+        return "本模块不可关闭，缺少已发布规则和编号配置时停止受理。";
     }
 }
