@@ -27,15 +27,21 @@
     "@playwright/test": "1.63.0",
     "@vitejs/plugin-vue": "6.0.9",
     "@vue/test-utils": "2.5.1",
-    "eslint": "10.11.0",
+    "eslint": "10.15.0",
     "eslint-plugin-vue": "10.11.1",
     "jsdom": "30.1.1",
     "openapi-typescript": "7.13.0",
     "prettier": "3.9.9",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.70.1",
-    "vite": "8.3.1",
-    "vitest": "5.0.2",
+    "typescript-eslint": "8.73.0",
+    "vite": "8.3.7",
+    "vitest": "5.0.3",
     "vue-tsc": "3.3.11"
+  },
+  "pnpm": {
+    "overrides": {
+      "editorconfig@3.0.2>minimatch@10": "11.0.10",
+      "js-beautify@2.0.3>glob@13": "14.0.6"
+    }
   }
 }

@@ -65,8 +65,8 @@
 | 组件 | npm 包 | 版本 | 状态 |
 |---|---|---|---|
 | Vue | `vue` | 3.5.43 | spike 1 后锁定 |
-| TypeScript | `typescript` | 5.9.3（02 第 1.2 节要求 5.x；7.0.2 已发布，不采用；typescript-eslint 8.70.1 要求 `<6.1.0`） | spike 1 后锁定 |
-| Vite | `vite` | 8.3.1 | spike 1 后锁定 |
+| TypeScript | `typescript` | 5.9.3（02 第 1.2 节要求 5.x；7.0.2 已发布，不采用；typescript-eslint 8.73.0 要求 `<6.1.0`） | spike 1 后锁定 |
+| Vite | `vite` | 8.3.7 | Q-675 |
 | Vue 插件 | `@vitejs/plugin-vue` | 6.0.9 | spike 1 后锁定 |
 | vue-tsc | `vue-tsc` | 3.3.11 | spike 1 后锁定 |
 | Element Plus | `element-plus` | 2.14.6 | spike 1 后锁定 |
@@ -78,12 +78,14 @@
 | DOMPurify | `dompurify` | 3.4.16 | spike 1 后锁定 |
 | openapi-typescript | `openapi-typescript` | 7.13.0 | spike 1 后锁定 |
 | openapi-fetch | `openapi-fetch` | 0.17.0 | spike 1 后锁定 |
-| Vitest | `vitest` | 5.0.2 | spike 1 后锁定 |
+| Vitest | `vitest` | 5.0.3 | Q-675 |
 | Vue Test Utils | `@vue/test-utils` | 2.5.1 | spike 1 后锁定 |
+| Vue 测试工具文件匹配（间接依赖） | `glob`、`path-scurry` | 14.0.6、3.0.0 | Q-679 |
 | jsdom | `jsdom` | 30.1.1 | spike 1 后锁定 |
+| jsdom 的 HTML 解析（间接依赖） | `parse5`、`entities` | 8.1.1、9.0.0 | Q-679 |
 | Playwright | `@playwright/test` | 1.63.0 | spike 1 后锁定 |
-| ESLint | `eslint` | 10.11.0 | spike 1 后锁定 |
-| typescript-eslint | `typescript-eslint` | 8.70.1 | spike 1 后锁定 |
+| ESLint | `eslint` | 10.15.0 | Q-676 |
+| typescript-eslint | `typescript-eslint` | 8.73.0 | Q-676 |
 | eslint-plugin-vue | `eslint-plugin-vue` | 10.11.1 | spike 1 后锁定 |
 | Prettier | `prettier` | 3.9.9 | spike 1 后锁定 |
 | 字体（离线打包，SIL OFL） | `@fontsource/noto-sans-sc`、`@fontsource/noto-serif-sc`、`@fontsource/ibm-plex-mono` | 5.3.0 | spike 1 后锁定 |
@@ -114,3 +116,5 @@
 | 2026-10-01 | WP-1.18 开始前补齐 08 要求的 Caddy 与 WinSW 稳定版及许可证锁定；当日二进制缓存与 Windows Server 冒烟仍待核验 |
 | 2026-10-02 | 按官方最新稳定发布将 Caddy 更新至 2.11.6；Windows amd64 ZIP 的官方摘要已核验并保存在忽略缓存，WinSW 继续锁定稳定 2.12.0 |
 | 2026-12-26 | Q-675 按 Maven Central 发行版修复后端 8 个依赖。Boot 4.1.3 默认的 Tomcat 11.0.27 仍受影响，改锁 11.0.29。两条 Jackson 线按各自最低修复版整组锁定。 |
+| 2026-12-26 | Q-675、Q-676 按 npm 官方发行版更新 Web 工具链。ESLint、typescript-eslint 与 @eslint/config-array 使用支持 minimatch 11 的首个同系列稳定版。editorconfig 3.0.2 限定使用 minimatch 11.0.10，@redocly/openapi-core 保留 5.1.9。 |
+| 2026-12-26 | Q-679 仅将 js-beautify 2.0.3 的 glob 13 依赖覆盖为 14.0.6，移除旧 glob 的 minimatch 覆盖。glob 14 原生支持已锁定的 minimatch 11.0.10。jsdom 按原声明范围锁定 parse5 8.1.1，Vue 编译器仍使用 entities 7.0.1。 |
