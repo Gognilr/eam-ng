@@ -2,6 +2,8 @@
 import path from 'node:path';
 import { cli, err, isMain, matchesAny, result } from './lib/repo.mjs';
 
+import { jvmSource } from './ac-coverage.mjs';
+
 export const name = 'layout-check';
 
 const MAX_SIZE = 5 * 1024 * 1024;
@@ -50,7 +52,21 @@ const FORBIDDEN = [
   /\.(log|db|db-journal)$/,
 ];
 
-function checkName(file) {
+// 07 §3、14 §7：仅认可真实测试源集中的同名、同号场景类。
+function kotlinScenario(ctx, file, base) {
+  const location = file.match(/^app\/(?:[A-Za-z0-9-]+\/)+src\/(?:test|androidTest)\/(?:java|kotlin)\/(com\/plant\/eam\/app\/(?:\w+\/)*scenario)\/[^/]+\.kt$/);
+  const id = base.match(/^AC_([A-Z]+)_(\d{3})_[A-Z][A-Za-z0-9]*Test\.kt$/);
+  if (!location || !id) return false;
+  const { titles, code } = jvmSource(ctx.read(file), true);
+  const source = code();
+  if (source.match(/^\s*package\s+([\w.]+)/m)?.[1] !== location[1].replaceAll('/', '.')) return false;
+  const title = titles[0];
+  if (!title || title[1] !== 'AC-' + id[1] + '-' + id[2]) return false;
+  const declaration = source.slice(title.index).match(/^@DisplayName\(\s*\)\s*class\s+(\w+)\b/);
+  return declaration?.[1] === base.slice(0, -3) && /@Test\b/.test(source.slice(title.index + declaration[0].length));
+}
+
+function checkName(file, ctx) {
   const base = path.posix.basename(file);
   const ext = path.posix.extname(base);
 
@@ -80,7 +96,9 @@ function checkName(file) {
   if (ext === '.java' && !/^([A-Z][A-Za-z0-9_]*|package-info|module-info)\.java$/.test(base)) {
     return 'Java 文件名应为类名（PascalCase）';
   }
-  if (ext === '.kt' && !/^[A-Z][A-Za-z0-9]*\.kt$/.test(base)) return 'Kotlin 文件名应为类名（PascalCase）';
+  if (ext === '.kt' && !/^[A-Z][A-Za-z0-9]*\.kt$/.test(base)) {
+    if (!kotlinScenario(ctx, file, base)) return 'Kotlin 文件名应为类名（PascalCase），验收场景须同包、同名、同号且含测试';
+  }
   if (ext === '.vue' && !/^[A-Z][A-Za-z0-9]*\.vue$/.test(base)) return 'Vue 组件文件名应为 PascalCase';
   if (/^web\/src\//.test(file) && !/^web\/src\/api\/generated\//.test(file) && ['.ts', '.css'].includes(ext)) {
     if (!KEBAB.test(base)) return '前端的非组件文件名应为小写短横线（kebab-case）';
@@ -117,7 +135,7 @@ export function run(ctx) {
     const top = file.split('/')[0];
     if (!TOP_LEVEL.has(top)) errors.push(err(file, 0, `不允许的顶层目录或文件“${top}”（14 第 2 节）`));
     if (FORBIDDEN.some((re) => re.test(file))) errors.push(err(file, 0, '禁止入库的文件（密钥、证书、本机配置或运行数据，14 第 12 节）'));
-    const nameProblem = checkName(file);
+    const nameProblem = checkName(file, ctx);
     if (nameProblem) errors.push(err(file, 0, nameProblem));
     if (file.endsWith('.java') && file.startsWith('server/src/test/')) {
       const p = checkScenario(ctx, file);

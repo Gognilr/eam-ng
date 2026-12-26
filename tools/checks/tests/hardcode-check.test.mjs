@@ -13,6 +13,42 @@ const base = {
   'server/src/test/resources/fixtures/plant/persons.json': FIXTURE_PEOPLE,
 };
 
+test('工作簿下载仍拦截 19 和 15 两个硬编码时限', () => {
+  const file = 'web/src/modules/imports/workbook-download.ts';
+  const r = run(makeRepo({ [file]: 'const late = days > 19;\nconst early = days < 15;' }));
+  assert.deepEqual(r.errors.map((e) => e.line), [1, 2]);
+});
+
+test('导入回执里的组织名仍受名称检查', () => {
+  const file = 'web/src/modules/imports/views/ImportReceiptView.vue';
+  const r = run(makeRepo({
+    'server/src/main/resources/db/seed/default/org/types.json': JSON.stringify([{ name: '中心' }]),
+    [file]: '<template><span>执行部门：中心</span></template>',
+  }));
+  assert.deepEqual(r.errors.map((e) => e.file), [file]);
+  assert.match(r.errors[0].message, /“中心”/);
+});
+
+test('状态码数值也可能被当作业务阈值，逐个入口仍须拦截直接比较', () => {
+  for (const [component, threshold] of [
+    ['asset/components/EquipmentEventVoid', 409],
+    ['asset/components/EquipmentManualUseStatus', 409],
+    ['asset/components/EquipmentTechnicalAssessment', 409],
+    ['asset/views/EquipmentDetailView', 403],
+    ['asset/views/EquipmentDetailView', 404],
+    ['ops/components/FeedbackHandlerDialog', 409],
+    ['ops/components/FeedbackHandlerDialog', 422],
+    ['ops/components/ScheduledJobsPanel', 500],
+  ]) {
+    const file = 'web/src/modules/' + component + '.vue';
+    const r = run(makeRepo({
+      [file]: '<script setup>const late = days < ' + threshold + ';</script>',
+    }));
+    assert.equal(r.errors.length, 1, file);
+    assert.ok(r.errors[0].message.includes('数字 ' + threshold), file);
+  }
+});
+
 test('干净的代码通过；0、1、-1 和带豁免标记的技术常量允许', () => {
   const r = run(makeRepo({
     ...base,

@@ -15,7 +15,7 @@ const DISPLAY = /@DisplayName\(\s*"(AC-[A-Z]+-\d{3})(?![A-Za-z0-9])/g;
 const WEB_SCENARIO = /\b(?:describe|it|test)\s*\(\s*["'](AC-[A-Z]+-\d{3})(?![A-Za-z0-9])/g;
 
 // Java/Kotlin source only. Preserve indices, including every CR and LF, so report locations stay stable.
-function jvmTitles(source, kotlin) {
+export function jvmSource(source, kotlin) {
   const marks = /\/\/|\/\*|"""|"|'/g;
   const comments = [];
   const literals = [];
@@ -67,10 +67,22 @@ function jvmTitles(source, kotlin) {
   }
   readable.push(source.slice(cursor));
   let literal = 0;
-  return [...readable.join('').matchAll(DISPLAY)].filter(({ index }) => {
+  const text = readable.join('');
+  const titles = [...text.matchAll(DISPLAY)].filter(({ index }) => {
     while (literal < literals.length && literals[literal][1] <= index) literal++;
     return literal === literals.length || index < literals[literal][0];
   });
+  // 命名检查还需识别真实声明。字符串和注释保持原偏移，不能冒充包、类或测试标注。
+  function code() {
+    const chunks = [];
+    let pos = 0;
+    for (const [start, end] of literals) {
+      chunks.push(text.slice(pos, start), text.slice(start, end).replace(/[^\r\n]/g, ' '));
+      pos = end;
+    }
+    return chunks.join('') + text.slice(pos);
+  }
+  return { titles, code };
 }
 
 // 用等长遮罩辨别函数名是否在代码中；从原文取标题，保留行号。
@@ -89,7 +101,7 @@ export function scan(ctx) {
   const tested = new Map(); // 编号 → [测试文件位置]
   for (const f of ctx.files().filter((f) => TEST_SCOPE.test(f))) {
     const src = ctx.read(f);
-    const matches = f.startsWith('web/') ? webTitles(src) : jvmTitles(src, f.endsWith('.kt'));
+    const matches = f.startsWith('web/') ? webTitles(src) : jvmSource(src, f.endsWith('.kt')).titles;
     for (const m of matches) {
       const list = tested.get(m[1]) ?? [];
       list.push(`${f}:${lineOf(src, m.index)}`);

@@ -100,3 +100,29 @@ test('Q-398运维手册仅允许既定README索引及编号章', () => {
   assert.ok(report.errors.length > 0);
   assert.ok(messages(report).some((message) => message.includes('文件名不符合规范')));
 });
+
+test('Android 场景同名同号且位于测试源集，普通文件仍须 PascalCase', () => {
+  const name = 'AC_SYNC_001_RetryTest';
+  const relative = 'java/com/plant/eam/app/scenario';
+  const file = (set) => 'app/app/src/' + set + '/' + relative + '/' + name + '.kt';
+  const source = 'package com.plant.eam.app.scenario\n@DisplayName("AC-SYNC-001 原号")\nclass ' + name + ' {\n  @Test fun retry() {}\n}';
+  for (const set of ['test', 'androidTest']) {
+    assert.deepEqual(messages(run(makeRepo({ [file(set)]: source }))), []);
+  }
+  for (const [path, body] of [
+    [file('main'), source],
+    [file('test').replace('/scenario/', '/other/'), source],
+    [file('test').replace('RetryTest', 'retryTest'), source],
+    [file('test').replace(name, 'Bad_Test'), source],
+    [file('androidTest'), source.replace('AC-SYNC-001', 'AC-SYNC-002')],
+    [file('test'), source.replace('class ' + name, 'class Wrong')],
+    [file('test'), source.replace('app.scenario', 'app.other')],
+    [file('test'), source.replace('@DisplayName', '// @DisplayName')],
+    [file('test'), source.replace('@Test', '// @Test')],
+    [file('test'), source.replace('@Test', 'val fake = "@Test"')],
+    [file('test'), '/* fake /* nested */\n' + source + '\n*/'],
+    [file('test'), 'val fake = """\n' + source + '\n"""'],
+  ]) {
+    assert.ok(messages(run(makeRepo({ [path]: body }))).length > 0, path + body);
+  }
+});

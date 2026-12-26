@@ -5,6 +5,18 @@ import { BASE_CONFIG, JAVA_MAIN, makeRepo, messages } from './helpers.mjs';
 
 const MAPPER_XML = 'server/src/main/resources/mapper/demo/DemoRequestMapper.xml';
 
+test('历史分片重试的起点和批量上限必须绑定，查询两端的动态拼接都拒绝', () => {
+  const file = JAVA_MAIN + '/file/app/FileMaintenanceService.java';
+  const r = run(makeRepo({
+    [file]: [
+      'String bound = "select file_id from sys.file_upload where file_id > ? order by file_id limit ?";',
+      'String cursor = "select file_id from sys.file_upload where file_id > " + after;',
+      'String batch = prefix + " order by file_id limit " + size;',
+    ].join('\n'),
+  }));
+  assert.deepEqual([...new Set(r.errors.map((e) => e.line))], [2, 3]);
+});
+
 test('参数绑定、白名单中的排序表达式、@Value 中的 ${} 都允许', () => {
   const config = { ...BASE_CONFIG, sqlConcat: { whitelist: [{ path: 'server/src/main/resources/mapper/**', expr: 'orderBySql' }] } };
   const r = run(makeRepo({
