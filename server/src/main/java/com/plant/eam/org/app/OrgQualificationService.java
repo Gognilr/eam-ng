@@ -2,6 +2,7 @@ package com.plant.eam.org.app;
 
 import com.plant.eam.audit.api.AuditApi;
 import com.plant.eam.audit.api.AuditCommand;
+import com.plant.eam.common.CommonErrors;
 import com.plant.eam.common.Ids;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.DataScope;
@@ -9,7 +10,7 @@ import com.plant.eam.common.security.ScopeFilter;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.org.domain.OrgErrors;
 import com.plant.eam.org.spi.OrgQualificationAttachmentPort;
-import com.plant.eam.org.spi.OrgQualificationLocationGuard;
+import com.plant.eam.org.spi.OrgQualificationLocationAccess;
 import java.sql.Array;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -22,6 +23,8 @@ import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -41,7 +44,7 @@ public class OrgQualificationService {
     private final Clock clock;
     private final AuditApi auditApi;
     private final ObjectProvider<OrgQualificationAttachmentPort> attachmentProvider;
-    private final ObjectProvider<OrgQualificationLocationGuard> locationGuardProvider;
+    private final ObjectProvider<OrgQualificationLocationAccess> locationAccess;
 
     public OrgQualificationService(
             JdbcTemplate jdbcTemplate,
@@ -49,14 +52,14 @@ public class OrgQualificationService {
             Clock clock,
             AuditApi auditApi,
             ObjectProvider<OrgQualificationAttachmentPort> attachmentProvider,
-            ObjectProvider<OrgQualificationLocationGuard> locationGuardProvider) {
+            ObjectProvider<OrgQualificationLocationAccess> locationAccess) {
         this.jdbcTemplate = jdbcTemplate;
         this.namedJdbcTemplate = new NamedParameterJdbcTemplate(jdbcTemplate);
         this.ids = ids;
         this.clock = clock;
         this.auditApi = auditApi;
         this.attachmentProvider = attachmentProvider;
-        this.locationGuardProvider = locationGuardProvider;
+        this.locationAccess = locationAccess;
     }
 
     @Transactional(readOnly = true)
@@ -178,20 +181,28 @@ public class OrgQualificationService {
         if (!scopeFilter.allOrganizations()) {
             parameters.addValue("orgIds", scopeFilter.orgIds());
         }
-        return namedJdbcTemplate.query(sql, parameters, (rs, rowNum) -> qualificationView(rs));
+        var rows = namedJdbcTemplate.query(sql, parameters, (rs, rowNum) -> qualificationView(rs));
+        var visible =
+                readable(
+                        rows.stream()
+                                .flatMap(row -> row.locationIds().stream())
+                                .distinct()
+                                .toList());
+        return rows.stream().filter(row -> visible.containsAll(row.locationIds())).toList();
     }
 
+    // Q-668：不可维护时返回空 Optional，不能把不可见的已有授权当成可新增。
     @Transactional(readOnly = true)
-    @DataScope(docType = "ORG_PERSON_QUAL")
-    public List<QualificationImportState> importMatches(
+    @DataScope(docType = "ORG_PERSON_QUAL", writeAccess = true)
+    public Optional<List<QualificationImportState>> importMatches(
             UUID personId, String typeCode, LocalDate validFrom, ScopeFilter scopeFilter) {
         if (!scopeFilter.allOrganizations() && scopeFilter.orgIds().isEmpty()) {
-            return List.of();
+            return Optional.empty();
         }
         String sql =
                 scopeFilter.allOrganizations()
-                        ? "select q.id, q.status, q.version from sys.org_person_qualification q join sys.org_person p on p.id = q.person_id where q.person_id = :personId and q.qual_type_code = :typeCode and q.valid_from = :validFrom order by q.id"
-                        : "select q.id, q.status, q.version from sys.org_person_qualification q join sys.org_person p on p.id = q.person_id where q.person_id = :personId and q.qual_type_code = :typeCode and q.valid_from = :validFrom and p.org_unit_id in (:orgIds) order by q.id";
+                        ? "select q.id, q.status, q.version, q.scope_location_ids from sys.org_person p left join sys.org_person_qualification q on p.id=q.person_id and q.qual_type_code=:typeCode and q.valid_from=:validFrom where p.id=:personId order by q.id"
+                        : "select q.id, q.status, q.version, q.scope_location_ids from sys.org_person p left join sys.org_person_qualification q on p.id=q.person_id and q.qual_type_code=:typeCode and q.valid_from=:validFrom where p.id=:personId and p.org_unit_id in (:orgIds) order by q.id";
         MapSqlParameterSource parameters =
                 new MapSqlParameterSource("personId", personId)
                         .addValue("typeCode", typeCode)
@@ -199,14 +210,22 @@ public class OrgQualificationService {
         if (!scopeFilter.allOrganizations()) {
             parameters.addValue("orgIds", scopeFilter.orgIds());
         }
-        return namedJdbcTemplate.query(
-                sql,
-                parameters,
-                (rs, rowNum) ->
-                        new QualificationImportState(
-                                rs.getObject("id", UUID.class),
-                                rs.getString("status"),
-                                rs.getLong("version")));
+        record Match(QualificationImportState state, List<UUID> locations) {}
+        var rows =
+                namedJdbcTemplate.query(
+                        sql,
+                        parameters,
+                        (rs, rowNum) ->
+                                new Match(
+                                        new QualificationImportState(
+                                                rs.getObject("id", UUID.class),
+                                                rs.getString("status"),
+                                                rs.getLong("version")),
+                                        uuidList(rs.getArray("scope_location_ids"))));
+        var ids = rows.stream().flatMap(row -> row.locations().stream()).distinct().toList();
+        if (rows.isEmpty() || !readable(ids).containsAll(ids)) return Optional.empty();
+        return Optional.of(
+                rows.stream().map(Match::state).filter(row -> row.id() != null).toList());
     }
 
     @Transactional
@@ -375,16 +394,23 @@ public class OrgQualificationService {
     }
 
     private void validateLocations(String scopeKind, List<UUID> locationIds) {
-        if (!"LOCATION".equals(scopeKind)) {
-            return;
-        }
-        OrgQualificationLocationGuard guard = locationGuardProvider.getIfAvailable();
-        if (guard == null) {
-            throw new BizException(OrgErrors.QUAL_LOCATION_CHECK_UNAVAILABLE);
-        }
-        if (!guard.allLocationsExist(locationIds)) {
-            throw new BizException(OrgErrors.QUALIFICATION_SCOPE_INVALID);
-        }
+        if (!"LOCATION".equals(scopeKind)) return;
+        var access = locationAccess.getIfAvailable();
+        if (access == null) throw new BizException(OrgErrors.QUAL_LOCATION_CHECK_UNAVAILABLE);
+        if (!access.lockReadableLocations(locationIds, true))
+            throw new BizException(CommonErrors.NOT_FOUND);
+    }
+
+    private Set<UUID> readable(List<UUID> ids) {
+        if (ids.isEmpty()) return Set.of();
+        var access = locationAccess.getIfAvailable();
+        return access == null ? Set.of() : access.readableLocations(ids);
+    }
+
+    private boolean lockExistingLocations(QualificationView row) {
+        if (row.locationIds().isEmpty()) return true;
+        var access = locationAccess.getIfAvailable();
+        return access != null && access.lockReadableLocations(row.locationIds(), false);
     }
 
     private ValidatedScope validateScope(
@@ -503,6 +529,7 @@ public class OrgQualificationService {
                         id)
                 .stream()
                 .findFirst()
+                .filter(row -> readable(row.locationIds()).containsAll(row.locationIds()))
                 .orElseThrow(() -> new BizException(OrgErrors.QUALIFICATION_NOT_FOUND));
     }
 
@@ -522,6 +549,7 @@ public class OrgQualificationService {
                 .query(sql, parameters, (rs, rowNum) -> qualificationView(rs))
                 .stream()
                 .findFirst()
+                .filter(this::lockExistingLocations)
                 .orElseThrow(() -> new BizException(OrgErrors.QUALIFICATION_NOT_FOUND));
     }
 

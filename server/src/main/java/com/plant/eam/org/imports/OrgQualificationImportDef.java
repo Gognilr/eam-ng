@@ -1,5 +1,7 @@
 package com.plant.eam.org.imports;
 
+import com.plant.eam.common.CommonErrors;
+import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.imports.ImportColumn;
 import com.plant.eam.common.imports.ImportContext;
 import com.plant.eam.common.imports.ImportDef;
@@ -12,7 +14,7 @@ import com.plant.eam.common.imports.UpsertResult;
 import com.plant.eam.org.app.OrgPersonService;
 import com.plant.eam.org.app.OrgQualificationService;
 import com.plant.eam.org.spi.OrgQualificationAttachmentPort;
-import com.plant.eam.org.spi.OrgQualificationLocationGuard;
+import com.plant.eam.org.spi.OrgQualificationLocationAccess;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -27,17 +29,17 @@ public class OrgQualificationImportDef implements ImportDef {
     private static final List<String> PERMISSIONS = List.of("sys:qual:edit");
     private final OrgPersonService personService;
     private final OrgQualificationService qualificationService;
-    private final ObjectProvider<OrgQualificationLocationGuard> locationGuardProvider;
+    private final ObjectProvider<OrgQualificationLocationAccess> locationAccess;
     private final ObjectProvider<OrgQualificationAttachmentPort> attachmentProvider;
 
     public OrgQualificationImportDef(
             OrgPersonService personService,
             OrgQualificationService qualificationService,
-            ObjectProvider<OrgQualificationLocationGuard> locationGuardProvider,
+            ObjectProvider<OrgQualificationLocationAccess> locationAccess,
             ObjectProvider<OrgQualificationAttachmentPort> attachmentProvider) {
         this.personService = personService;
         this.qualificationService = qualificationService;
-        this.locationGuardProvider = locationGuardProvider;
+        this.locationAccess = locationAccess;
         this.attachmentProvider = attachmentProvider;
     }
 
@@ -106,20 +108,26 @@ public class OrgQualificationImportDef implements ImportDef {
     }
 
     @Override
+    public Map<String, Object> prepareReferences(List<ImportRow> rows, ImportContext context) {
+        if (context.confirming()) {
+            OrgImportSupport.requireOperator(context, requiredPermissions());
+            // Q-668：每批独立提交，开写前须覆盖后续批次的失权。已绑定的附件不作临时文件重验。
+            for (var row : rows) {
+                var errors = OrgImportSupport.errors();
+                validateTargets(row, errors);
+                if (!errors.isEmpty()) throw new BizException(CommonErrors.NOT_FOUND);
+            }
+        }
+        return Map.of();
+    }
+
+    @Override
     public RowResult validate(ImportRow row, ImportContext context) {
         OrgImportSupport.requireOperator(context, requiredPermissions());
         List<ImportFieldError> errors = OrgImportSupport.errors();
-        String empNo = OrgImportSupport.requiredText(row, "empNo", "工号", errors);
-        String typeCode = OrgImportSupport.requiredText(row, "qualTypeCode", "资格类型编码", errors);
-        List<String> locationCodes = OrgImportSupport.codes(row, "locationCodes", errors);
-        List<String> specialtyCodes = OrgImportSupport.codes(row, "specialtyCodes", errors);
-        LocalDate validFrom = OrgImportSupport.date(row, "validFrom", "生效日期", true, errors);
-        LocalDate validTo = OrgImportSupport.date(row, "validTo", "失效日期", false, errors);
+        var type = validateTargets(row, errors);
         String fileName = OrgImportSupport.text(row, "attachmentFileName");
         List<UUID> fileIds = context.fileIds(row);
-        if (validFrom != null && validTo != null && validTo.isBefore(validFrom)) {
-            errors.add(new ImportFieldError("validTo", "失效日期不能早于生效日期"));
-        }
         if (fileIds.size() > 1) {
             errors.add(new ImportFieldError("attachmentFileName", "每行只能关联一个授权文件附件"));
         }
@@ -129,7 +137,31 @@ public class OrgQualificationImportDef implements ImportDef {
         if (fileName == null && !fileIds.isEmpty()) {
             errors.add(new ImportFieldError("attachmentFileName", "已关联附件时必须填写文件名"));
         }
+        if (type != null && type.requiresAttachment() && fileIds.isEmpty()) {
+            errors.add(new ImportFieldError("attachmentFileName", "该资格类型必须提供实际授权文件附件"));
+        }
+        if (!fileIds.isEmpty()) {
+            OrgQualificationAttachmentPort attachmentPort = attachmentProvider.getIfAvailable();
+            if (attachmentPort == null) {
+                errors.add(new ImportFieldError("attachmentFileName", "附件校验服务暂不可用"));
+            } else if (!attachmentPort.allTemporaryFilesOwnedByCurrentUser(fileIds)) {
+                errors.add(new ImportFieldError("attachmentFileName", "附件不存在、非当前用户上传或已不处于临时状态"));
+            }
+        }
+        return OrgImportSupport.result(errors);
+    }
 
+    private OrgQualificationService.QualificationTypeView validateTargets(
+            ImportRow row, List<ImportFieldError> errors) {
+        String empNo = OrgImportSupport.requiredText(row, "empNo", "工号", errors);
+        String typeCode = OrgImportSupport.requiredText(row, "qualTypeCode", "资格类型编码", errors);
+        List<String> locationCodes = OrgImportSupport.codes(row, "locationCodes", errors);
+        List<String> specialtyCodes = OrgImportSupport.codes(row, "specialtyCodes", errors);
+        LocalDate validFrom = OrgImportSupport.date(row, "validFrom", "生效日期", true, errors);
+        LocalDate validTo = OrgImportSupport.date(row, "validTo", "失效日期", false, errors);
+        if (validFrom != null && validTo != null && validTo.isBefore(validFrom)) {
+            errors.add(new ImportFieldError("validTo", "失效日期不能早于生效日期"));
+        }
         OrgPersonService.PersonView person = null;
         if (empNo != null) {
             person = personService.findByEmployeeNo(empNo, null).orElse(null);
@@ -151,28 +183,20 @@ public class OrgQualificationImportDef implements ImportDef {
         }
         if (type != null) {
             validateScope(type.scopeKind(), locationCodes, specialtyCodes, errors);
-            if (type.requiresAttachment() && fileIds.isEmpty()) {
-                errors.add(new ImportFieldError("attachmentFileName", "该资格类型必须提供实际授权文件附件"));
-            }
-        }
-        if (!fileIds.isEmpty()) {
-            OrgQualificationAttachmentPort attachmentPort = attachmentProvider.getIfAvailable();
-            if (attachmentPort == null) {
-                errors.add(new ImportFieldError("attachmentFileName", "附件校验服务暂不可用"));
-            } else if (!attachmentPort.allTemporaryFilesOwnedByCurrentUser(fileIds)) {
-                errors.add(new ImportFieldError("attachmentFileName", "附件不存在、非当前用户上传或已不处于临时状态"));
-            }
         }
         if (person != null && type != null && validFrom != null) {
-            List<OrgQualificationService.QualificationImportState> matches =
+            var target =
                     qualificationService.importMatches(person.id(), type.code(), validFrom, null);
-            if (matches.size() > 1) {
+            if (target.isEmpty()) {
+                errors.add(new ImportFieldError("empNo", "人员工号不存在或不在当前数据范围内"));
+            } else if (target.get().size() > 1) {
                 errors.add(new ImportFieldError("validFrom", "同一人员、资格类型和生效日期存在重复授权"));
-            } else if (!matches.isEmpty() && "REVOKED".equals(matches.getFirst().status())) {
+            } else if (!target.get().isEmpty()
+                    && "REVOKED".equals(target.get().getFirst().status())) {
                 errors.add(new ImportFieldError("validFrom", "已撤销授权不能通过导入恢复"));
             }
         }
-        return OrgImportSupport.result(errors);
+        return type;
     }
 
     @Override
@@ -202,7 +226,9 @@ public class OrgQualificationImportDef implements ImportDef {
         List<UUID> locationIds = resolveLocations(type.scopeKind(), locationCodes);
         String certNo = OrgImportSupport.text(row, "certNo");
         List<OrgQualificationService.QualificationImportState> matches =
-                qualificationService.importMatches(person.id(), typeCode, validFrom, null);
+                qualificationService
+                        .importMatches(person.id(), typeCode, validFrom, null)
+                        .orElseThrow(() -> new BizException(CommonErrors.NOT_FOUND));
         OrgQualificationService.QualificationCommand command =
                 new OrgQualificationService.QualificationCommand(
                         person.id(),
@@ -261,12 +287,12 @@ public class OrgQualificationImportDef implements ImportDef {
                             new ImportFieldError("locationCodes", "LOCATION 类型须填写装置编码且不能填写专业范围"));
                     return;
                 }
-                OrgQualificationLocationGuard guard = locationGuardProvider.getIfAvailable();
+                OrgQualificationLocationAccess guard = locationAccess.getIfAvailable();
                 if (guard == null) {
                     errors.add(new ImportFieldError("locationCodes", "位置编码校验服务暂不可用"));
                     return;
                 }
-                List<UUID> resolved = guard.resolveActiveLocationCodes(locationCodes);
+                List<UUID> resolved = guard.resolveReadableActiveCodes(locationCodes);
                 if (resolved.size() != locationCodes.size()
                         || resolved.stream().distinct().count() != resolved.size()) {
                     errors.add(new ImportFieldError("locationCodes", "装置编码不存在、停用或无法唯一解析"));
@@ -286,11 +312,11 @@ public class OrgQualificationImportDef implements ImportDef {
         if (!"LOCATION".equals(scopeKind)) {
             return List.of();
         }
-        OrgQualificationLocationGuard guard = locationGuardProvider.getIfAvailable();
+        OrgQualificationLocationAccess guard = locationAccess.getIfAvailable();
         if (guard == null) {
             throw new IllegalStateException("位置编码校验服务暂不可用");
         }
-        List<UUID> resolved = guard.resolveActiveLocationCodes(locationCodes);
+        List<UUID> resolved = guard.resolveReadableActiveCodes(locationCodes);
         if (resolved.size() != locationCodes.size()
                 || resolved.stream().distinct().count() != resolved.size()) {
             throw new IllegalStateException("装置编码无法唯一解析");

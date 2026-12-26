@@ -255,9 +255,12 @@ public class LocationQueryService implements LocationApi {
     }
 
     private boolean includes(ScopeFilter filter, LocationRef row) {
-        UUID owner = row.effectiveOwnerOrgId();
+        return includes(filter, row.id(), row.effectiveOwnerOrgId());
+    }
+
+    static boolean includes(ScopeFilter filter, UUID id, UUID owner) {
         return filter.includesDocument(
-                row.id(),
+                id,
                 new DocumentScope(
                         owner == null ? Set.of() : Set.of(owner), null, null, true, false, false),
                 false);
@@ -285,9 +288,18 @@ public class LocationQueryService implements LocationApi {
         return result;
     }
 
+    // Q-668：关联查询不返回位置详情，无查看权时仍可列出不关联位置的资格。
+    Optional<ScopeFilter> readableScope() {
+        UUID actor = actor();
+        return canView(actor) ? Optional.of(scope(actor, false)) : Optional.empty();
+    }
+
+    private boolean canView(UUID actor) {
+        return permissions.has(actor, "asset:location:view");
+    }
+
     private void permission(UUID actor) {
-        if (!permissions.has(actor, "asset:location:view"))
-            throw new BizException(CommonErrors.ACCESS_DENIED);
+        if (!canView(actor)) throw new BizException(CommonErrors.ACCESS_DENIED);
     }
 
     private UUID actor() {
