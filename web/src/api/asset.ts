@@ -9,8 +9,30 @@ export function createAssetLabels(body: AssetLabelRequest, signal: AbortSignal) 
 export type AssetListKind = "equipment" | "change";
 export const assetPageSize = 20;
 
-export function getEquipment(id: string) {
-  return client.GET("/api/v1/asset/equipments/{id}", { params: { path: { id } } }).then(unwrap);
+export function getEquipment(id: string, signal?: AbortSignal) {
+  return client.GET("/api/v1/asset/equipments/{id}", { params: { path: { id } }, signal }).then(unwrap);
+}
+
+export type ArchiveReference = "classId" | "modelId" | "manufacturerId";
+
+// W03 只保留已核对的名称和停用标记，不缓存目录联系人、模板参数或动作。
+export async function getArchiveReference(
+  field: ArchiveReference, id: string, equipment: components["schemas"]["EquipmentArchiveRef"], signal: AbortSignal,
+) {
+  const request = { params: { path: { id } }, signal, cache: "no-store" } as const;
+  if (field === "classId") {
+    const row = await client.GET("/api/v1/asset/classes/{id}", request).then(unwrap);
+    if (row.id !== id || row.domainCode !== equipment.domainCode || row.specialtyCode !== equipment.specialtyCode) return null;
+    return { name: row.name, enabled: row.enabled };
+  }
+  if (field === "modelId") {
+    const row = await client.GET("/api/v1/asset/models/{id}", request).then(unwrap);
+    if (row.id !== id || row.classId !== equipment.classId
+      || (equipment.manufacturerId != null && row.manufacturerId !== equipment.manufacturerId)) return null;
+    return { name: row.modelNo, enabled: row.enabled };
+  }
+  const row = await client.GET("/api/v1/asset/manufacturers/{id}", request).then(unwrap);
+  return row.id === id ? { name: row.name, enabled: row.enabled } : null;
 }
 
 export function getEquipmentTimeline(id: string, page: number, eventType?: string, signal?: AbortSignal) {

@@ -12,6 +12,7 @@ import type { AssessmentResult } from "@/api/equipment-technical-assessment";
 import EquipmentManualUseStatus from "../components/EquipmentManualUseStatus.vue";
 import EquipmentTechnicalAssessment from "../components/EquipmentTechnicalAssessment.vue";
 import EquipmentBasicsEdit from "../components/EquipmentBasicsEdit.vue";
+import EquipmentArchiveReference from "../components/EquipmentArchiveReference.vue";
 import { getEquipmentInstallations } from "@/api/equipment-history";
 import { useAuthStore } from "@/app/stores/auth";
 import { formatDateTime } from "@/utils/date-time";
@@ -34,6 +35,11 @@ const id = computed(() => assetUuid(route.params.id) ?? "");
 const allowed = useAssetAccess("equipment");
 const allowLocation = computed(() => allowed.value && auth.can("asset:location:view"));
 const installationId = computed(() => assetUuid(route.query.installationId));
+const references = ["classId", "modelId", "manufacturerId"] as const;
+// 同一实物换账号或刷新授权快照后，先重读父档案，再按新回执读取目录。
+const revision = shallowRef(0);
+watch(() => auth.user, () => { revision.value++; }, { deep: true, flush: "sync" });
+const detailKey = computed(() => ["asset", "equipment", id.value, auth.user?.id, revision.value] as const);
 const linkProblem = computed(() => {
   if (route.query.installationId === undefined) return undefined;
   if (!installationId.value) return "安装记录链接无效，请返回后重新选择。";
@@ -41,8 +47,8 @@ const linkProblem = computed(() => {
   return undefined;
 });
 const detail = useQuery({
-  queryKey: computed(() => ["asset", "equipment", id.value] as const),
-  queryFn: ({ queryKey: [, , key] }) => getEquipment(key),
+  queryKey: detailKey,
+  queryFn: ({ queryKey: [, , key], signal }) => getEquipment(key, signal),
   enabled: computed(() => allowed.value && !!id.value && !linkProblem.value),
   staleTime: 0,
 });
@@ -53,7 +59,7 @@ const record = computed(() => allowed.value && !linkProblem.value && detail.isSu
 const locate = computed(() => !!record.value && allowLocation.value && !!installationId.value);
 const label = computed(() => record.value && !installationId.value ? labelTarget("equipment", record.value) : undefined);
 const installation = useQuery({
-  queryKey: computed(() => ["asset", "equipment", id.value, "selection", installationId.value] as const),
+  queryKey: computed(() => ["asset", "equipment", id.value, "selection", installationId.value, auth.user?.id, revision.value] as const),
   queryFn: ({ queryKey: [, , key, , selected] }) => getEquipmentInstallations(key, 1, selected),
   enabled: locate,
   staleTime: 0,
@@ -97,7 +103,7 @@ function showVerifiedBasics(archive: components["schemas"]["EquipmentArchiveRef"
     || before.version == null || archive.version <= before.version) return;
   // 编辑组件已经通过同一实物 GET 核对保存回执，不再触发第二次读回。
   lastBasics.value = { id: before.id, actor: operator, version: archive.version };
-  cache.setQueryData(["asset", "equipment", before.id], archive);
+  cache.setQueryData(detailKey.value, archive);
   void cache.invalidateQueries({ queryKey: ["asset", "list", "equipment"], refetchType: "none" });
   void cache.invalidateQueries({ queryKey: ["search"], refetchType: "none" });
 }
@@ -113,7 +119,7 @@ function assessmentSettled(result: AssessmentResult, kind: "technical" | "use" =
   if (!before?.id || !actor || installationId.value || before.useStatus === "SCRAPPED") return;
   if (result.state === "verified" && result.archive.id === before.id) {
     assessmentNotice.value = { id: before.id, actor, state: "verified", text: kind === "use" ? "已调整并核对使用状态，技术状况未改变。": "已评定并核对设备档案，使用状态未改变。" };
-    cache.setQueryData(["asset", "equipment", before.id], result.archive);
+    cache.setQueryData(detailKey.value, result.archive);
     void cache.invalidateQueries({ queryKey: ["asset", "list", "equipment"], refetchType: "none" });
   } else if (result.state === "unverified") {
     assessmentNotice.value = { id: before.id, actor, state: "unverified", text: result.message };
@@ -269,7 +275,7 @@ function retry() {
           >
             {{ shownAssessment.text }}
           </p>
-          <dl>
+          <dl aria-label="设备铭牌">
             <div>
               <dt>设备编码</dt><dd>{{ record.equipCode || '未提供' }}</dd>
             </div>
@@ -279,17 +285,20 @@ function retry() {
             <div v-if="!record.locationId && record.tagNo">
               <dt>历史位号（非当前）</dt><dd>{{ record.tagNo }}</dd>
             </div>
+            <EquipmentArchiveReference
+              v-for="field in references"
+              :key="[revision, id, record.version, field, record[field]].join('/')"
+              :field="field"
+              :equipment="record"
+            />
             <div>
               <dt>出厂编号</dt><dd>{{ record.serialNo || '未提供' }}</dd>
             </div>
             <div>
+              <dt>设计位号</dt><dd>{{ record.designTagNo || '未提供' }}</dd>
+            </div>
+            <div>
               <dt>财务资产编号</dt><dd>{{ record.finAssetNo || '未提供' }}</dd>
-            </div>
-            <div>
-              <dt>专业编码</dt><dd>{{ record.specialtyCode || '未提供' }}</dd>
-            </div>
-            <div>
-              <dt>资产域编码</dt><dd>{{ record.domainCode || '未提供' }}</dd>
             </div>
             <div>
               <dt>关键性</dt><dd>{{ record.criticality || '未评定' }}</dd>
@@ -302,6 +311,23 @@ function retry() {
             </div>
             <div>
               <dt>投用日期</dt><dd>{{ record.commissionDate || '未提供' }}</dd>
+            </div>
+          </dl>
+          <dl aria-label="补充档案资料">
+            <div>
+              <dt>资产分类编码</dt><dd>{{ record.assetCategoryCode || '未提供' }}</dd>
+            </div>
+            <div>
+              <dt>动密封点数</dt><dd>{{ record.dynamicSealCount ?? '未提供' }}</dd>
+            </div>
+            <div>
+              <dt>静密封点数</dt><dd>{{ record.staticSealCount ?? '未提供' }}</dd>
+            </div>
+            <div>
+              <dt>专业编码</dt><dd>{{ record.specialtyCode || '未提供' }}</dd>
+            </div>
+            <div>
+              <dt>资产域编码</dt><dd>{{ record.domainCode || '未提供' }}</dd>
             </div>
             <div>
               <dt>档案版本</dt><dd>{{ record.version ?? '未提供' }}</dd>
@@ -362,5 +388,8 @@ function retry() {
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr)); gap: 12px 16px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--c-line); }
 dt { color: var(--c-text-2); font-size: 12px; }
 dd { margin: 3px 0 0; font-family: var(--font-mono); }
-dl > div:first-child dd { font-weight: 700; }
+dl:first-of-type > div:first-child dd { font-weight: 700; }
+@media (max-width: 540px) {
+  dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>
