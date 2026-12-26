@@ -13,6 +13,19 @@ const names = new Map([
   ["finAssetNo", "财务资产编号"], ["remark", "备注"],
 ]);
 const equipment = computed(() => props.job.defCode === equipmentDefinition);
+const issues = computed(() => props.job.rowIssues?.map((issue) => ({
+  ...issue, source: equipment.value ? original(issue.sheetName, issue.rowNumber) : [],
+})));
+function original(sheet?: string, number?: number) {
+  if (!sheet || number == null) return [];
+  const values = props.job.preview?.find((row) => row.sheetName === sheet && row.rowNumber === number)?.values;
+  if (!values) return [];
+  return ([["tagNo", "位号"], ["equipCode", "编码"], ["version", "版本"]] as const)
+    .flatMap(([key, label]) => {
+      const value = values[key];
+      return value == null || value === "" ? [] : [label + " " + String(value)];
+    });
+}
 const columns = computed(() => {
   const keys = new Set(props.job.preview?.flatMap((row) => Object.keys(row.values ?? {})));
   if (!equipment.value) return [...keys].filter((key) => !key.startsWith("template_"));
@@ -63,20 +76,33 @@ function display(key: string, value: unknown) {
               字段
             </th>
             <th scope="col">
-              原因
+              {{ equipment ? '差异与处理办法' : '原因' }}
             </th>
           </tr>
         </thead>
         <tbody>
           <tr
-            v-for="(issue, index) in job.rowIssues"
+            v-for="(issue, index) in issues"
             :key="index"
           >
             <td>{{ issue.sheetName || '—' }}</td>
             <td class="number font-mono">
               {{ issue.rowNumber ?? '—' }}
             </td>
-            <td>{{ heading(issue.columnKey) }}</td>
+            <td>
+              {{ heading(issue.columnKey) }}
+              <div
+                v-if="issue.source.length"
+                class="source"
+              >
+                原表
+                <span
+                  v-for="part in issue.source"
+                  :key="part"
+                  class="font-mono"
+                >{{ part }}</span>
+              </div>
+            </td>
             <td class="tool-error reason">
               {{ issue.message }}
             </td>
@@ -88,7 +114,12 @@ function display(key: string, value: unknown) {
       v-if="job.errorFileId"
       class="page-note"
     >
-      全部原因见系统生成的错误工作簿。修正后可直接重新预校验，无需删除「错误原因」列。若原表已有 512 个业务列，请用原模板重新预校验。
+      <template v-if="equipment">
+        错误工作簿保留原表和处理提示，不含实时差异。请先核对台账和安装履历，资料维护用最新模板重新预校验。
+      </template>
+      <template v-else>
+        全部原因见系统生成的错误工作簿。修正后可直接重新预校验，无需删除「错误原因」列。若原表已有 512 个业务列，请用原模板重新预校验。
+      </template>
     </p>
   </section>
   <section v-if="job.preview?.length">
@@ -159,6 +190,7 @@ th { position: sticky; top: 0; background: var(--c-surface-2); color: var(--c-te
 tr:last-child td { border-bottom: 0; }
 tr:hover td { background: var(--c-surface-2); }
 .number { text-align: right; width: 76px; }
-.reason { width: 60%; min-width: 240px; }
+.reason { width: 55%; min-width: 240px; line-height: 1.6; }
+.source { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 162px; margin-top: 4px; color: var(--c-text-2); }
 .preview td:not(.number) { min-width: 120px; max-width: 380px; }
 </style>

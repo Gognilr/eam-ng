@@ -37,6 +37,7 @@ public class ImportService {
     private final DictionaryApi dictionaries;
     private final AuditApi audit;
     private final ImportWorkbook workbook;
+    private final ImportIssueSource issueSource;
     private final Ids ids;
     private final Clock clock;
     private final ObjectMapper mapper;
@@ -50,6 +51,7 @@ public class ImportService {
             DictionaryApi dictionaries,
             AuditApi audit,
             ImportWorkbook workbook,
+            ImportIssueSource issueSource,
             Ids ids,
             Clock clock,
             ObjectMapper mapper,
@@ -62,6 +64,7 @@ public class ImportService {
         this.dictionaries = dictionaries;
         this.audit = audit;
         this.workbook = workbook;
+        this.issueSource = issueSource;
         this.ids = ids;
         this.clock = clock;
         this.mapper = mapper;
@@ -183,7 +186,13 @@ public class ImportService {
             rowErrors.addAll(checked.errors());
             if (rowErrors.isEmpty() && checked.action() != null)
                 intents.put(key(row), intent(checked));
-            if (!rowErrors.isEmpty()) errors.put(ImportRowKey.of(row), List.copyOf(rowErrors));
+            if (!rowErrors.isEmpty()) {
+                errors.put(key, List.copyOf(rowErrors));
+                // 空值列在预览 JSON 中会省略，来源摘要必须从原行取，不能从展示内容重算。
+                if (def instanceof ImportIssueReview reviewer)
+                    intents.put(
+                            key(row), new Intent(null, null, reviewer.issueSource(row, params)));
+            }
         }
         OffsetDateTime now = OffsetDateTime.now(clock);
         Map<String, List<UUID>> storedFiles = new LinkedHashMap<>();
@@ -227,14 +236,16 @@ public class ImportService {
         return job(id);
     }
 
-    private record Intent(String action, String binding) {}
+    private record Intent(String action, String binding, ImportRow issueSource) {}
 
     private static String key(ImportRow row) {
         return row.sheetIndex() + ":" + row.rowNumber();
     }
 
     private static Intent intent(RowResult checked) {
-        return checked.action() == null ? null : new Intent(checked.action(), checked.binding());
+        return checked.action() == null
+                ? null
+                : new Intent(checked.action(), checked.binding(), null);
     }
 
     private ImportContext context(
@@ -456,6 +467,14 @@ public class ImportService {
                 transactions.executeWithoutResult(
                         tx -> {
                             saveErrors(id, conflict.row, conflict.errors);
+                            if (def instanceof ImportIssueReview reviewer) {
+                                var input = reviewer.issueSource(conflict.row, job.params());
+                                jdbc.update(
+                                        "update sys.imp_job set row_intents=jsonb_set(row_intents,array[?,'issueSource'],?::jsonb) where id=? and status='FAILED'",
+                                        key(conflict.row),
+                                        mapper.writeValueAsString(input),
+                                        id);
+                            }
                             jdbc.update(
                                     "update sys.imp_job set error_rows=1 where id=? and status='FAILED'",
                                     id);
@@ -491,7 +510,7 @@ public class ImportService {
         var job = owned(id, actor);
         var def = definition(job.code());
         require(def, actor);
-        var review = def.review(actor, id, job.sourceHash());
+        var review = issueSource.review(def, actor, id, job.sourceHash(), job.errors());
         var issues =
                 jdbc.query(
                         "select sheet_name,row_no,column_key,message from sys.imp_error where job_id=? order by sheet_name,row_no,column_key,id limit ?",
@@ -499,7 +518,8 @@ public class ImportService {
                                 new ImportJobView.RowIssue(
                                         rs.getString(1),
                                         rs.getInt(2),
-                                        rs.getString(3),
+                                        // 无法核对时仅定位整行，字段名也不能区分无权与查无对象。
+                                        review.readable() ? rs.getString(3) : null,
                                         review.readable()
                                                 ? review.notes()
                                                                 .getOrDefault(
@@ -508,7 +528,7 @@ public class ImportService {
                                                                                 rs.getInt(2)),
                                                                         "")
                                                         + rs.getString(4)
-                                                : "相关记录当前不可查看"),
+                                                : "无法核对相关记录，请核对原表和查看范围后重新预校验"),
                         id,
                         PREVIEW_SIZE);
         return jdbc.queryForObject(

@@ -104,6 +104,38 @@ afterEach(() => {
 });
 
 describe("设备导入向导", () => {
+  it("AC-IMP-002 Q-670：按工作表和行号对照原输入，刷新撤权后移除原值与下载", async () => {
+    await initial();
+    const message = "现位号 P-201，当前版本 8。请重新下载维护模板并重新预校验。";
+    vi.mocked(createImport).mockResolvedValueOnce({
+      ...preview, errorRows: 1, errorFileId: "err", availableActions: [],
+      preview: [
+        { sheetName: "甲", rowNumber: 3, values: { tagNo: "P-999", equipCode: "EQ0000999", version: 7 } },
+        { sheetName: "乙", rowNumber: 3, values: { tagNo: "P-101", equipCode: "EQ0000001", version: 0 } },
+      ],
+      rowIssues: [{ sheetName: "乙", rowNumber: 3, columnKey: "version", message }],
+    });
+    await click("预校验");
+    const detail = app.get('[aria-label="导入问题明细"]');
+    expect(detail.text()).toContain("原表");
+    expect(detail.text()).toContain("P-101");
+    expect(detail.text()).toContain("EQ0000001");
+    expect(detail.text()).toContain("版本 0");
+    expect(detail.text()).not.toContain("P-999");
+    expect(detail.text()).toContain(message);
+    expect(app.text()).toContain("实时差异");
+    expect(button("确认导入")).toBeUndefined();
+    vi.mocked(importJob).mockResolvedValueOnce({
+      ...preview, errorRows: 1, availableActions: [], preview: [],
+      rowIssues: [{ sheetName: "乙", rowNumber: 3, columnKey: "version", message: "请核对原表和查看范围" }],
+    });
+    await click("刷新任务");
+    expect(app.text()).toContain("请核对原表和查看范围");
+    expect(app.text()).not.toMatch(/P-101|P-201|EQ0000001|版本 8/);
+    expect(button("下载错误行")).toBeUndefined();
+    expect(confirmImport).not.toHaveBeenCalled();
+  });
+
   it("Q-593：原批重试先展示回读数，换文件、模式或上级分类立即撤销旧确认", async () => {
     await initial();
     expect(app.text()).not.toContain("已停用分类");

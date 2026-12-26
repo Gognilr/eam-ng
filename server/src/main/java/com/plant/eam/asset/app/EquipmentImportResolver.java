@@ -81,7 +81,7 @@ final class EquipmentImportResolver {
                 location.effectiveOwnerOrgId(),
                 classification.specialtyCode(),
                 classification.domainCode());
-        String rowHash = rowHash(row, sheet);
+        String rowHash = rowHash(row, sheet.marker(), sheet.batch());
         Receipt prior = receipt(context.operatorId(), rowHash);
         EquipmentRef equipment = null;
         UUID installation = null;
@@ -94,18 +94,18 @@ final class EquipmentImportResolver {
                 throw new Invalid(
                         "tagNo",
                         prior == null
-                                ? "设备与子类、当前位号或属地不一致，调拨或换装请走设备变动申请"
-                                : "历史回执的设备已发生变动，不能用原表覆盖当前设备");
+                                ? "设备与子类、位号或属地不一致。请核对安装履历，调拨或换装走设备变动申请，资料维护请重新下载模板并重新预校验"
+                                : "原回执对应的设备已发生变动。请核对安装履历，调拨或换装走设备变动申请，资料维护请按编码重新预校验");
             installation = installation(equipment.id(), location.id(), context.confirming());
             if (prior != null) {
                 if (!prior.equipment().equals(equipment.id())
                         || prior.version() != equipment.version()
                         || !prior.location().equals(location.id())
                         || !prior.installation().equals(installation))
-                    throw new Invalid("version", "历史回执对应的安装或版本已变化，请核对现状后重新填表");
+                    throw new Invalid("version", "原回执的安装或版本已变化。请核对台账和安装履历，重新下载维护模板并重新预校验");
             } else {
                 if (expected != equipment.version())
-                    throw new Invalid("version", "设备版本已过期，当前版本为 " + equipment.version() + "，请重新核对");
+                    throw new Invalid("version", "设备版本不一致。请核对最新台账，重新下载维护模板并重新预校验");
                 if (Set.of("PENDING_SCRAP", "SCRAPPED").contains(equipment.useStatus()))
                     throw new Invalid("equipCode", "待报废或已报废设备不允许普通导入维护");
             }
@@ -221,7 +221,7 @@ final class EquipmentImportResolver {
         return found;
     }
 
-    private EquipmentRef equipment(String code, ImportContext context) {
+    private EquipmentRef readableEquipment(String code) {
         var ids =
                 jdbc.queryForList(
                         "select id from asset.equipment where equip_code=?", UUID.class, code);
@@ -229,6 +229,11 @@ final class EquipmentImportResolver {
             throw new Invalid("equipCode", "设备不存在或不在可操作范围");
         var device = equipments.get(ids.getFirst());
         if (!code.equals(device.equipCode())) throw new Invalid("equipCode", "设备编码已变化，请重新核对");
+        return device;
+    }
+
+    private EquipmentRef equipment(String code, ImportContext context) {
+        var device = readableEquipment(code);
         requireWrite(
                 context.operatorId(),
                 device.id(),
@@ -314,10 +319,10 @@ final class EquipmentImportResolver {
         return installation;
     }
 
-    private static String rowHash(ImportRow row, Sheet sheet) {
+    private static String rowHash(ImportRow row, String marker, String batch) {
         var parts = new ArrayList<String>();
-        parts.add(sheet.marker());
-        parts.add(sheet.batch());
+        parts.add(marker);
+        parts.add(batch);
         new TreeMap<>(row.values())
                 .forEach(
                         (key, raw) -> {
@@ -327,6 +332,100 @@ final class EquipmentImportResolver {
                             }
                         });
         return ImportFingerprint.of(parts.toArray(String[]::new));
+    }
+
+    // Q-670：只从上传行提取原值。原批重传按与预检相同的业务摘要识别，不以文件名或行号套用回执。
+    static ImportRow issueSource(ImportRow row, Map<String, Object> params) {
+        var marker =
+                row.values().keySet().stream()
+                        .filter(k -> k.startsWith("template_"))
+                        .findFirst()
+                        .orElse(null);
+        String batch =
+                "INITIAL".equals(params.get("mode")) ? (String) params.get("batchCode") : null;
+        var values = new HashMap<String, Object>();
+        values.put("rowHash", rowHash(row, marker, batch));
+        for (String key : List.of("tagNo", "equipCode", "version")) {
+            var raw = value(row, key);
+            if (raw != null && raw.length() <= 50) values.put(key, raw);
+        }
+        return new ImportRow(row.sheetIndex(), row.sheetName(), row.rowNumber(), values);
+    }
+
+    ImportDef.Review reviewIssues(UUID actor, List<ImportRow> sources) {
+        var notes = new HashMap<ImportDef.IssuePosition, String>();
+        try {
+            for (var row : sources) {
+                var prior = receipt(actor, value(row, "rowHash"));
+                var code = prior == null ? value(row, "equipCode") : prior.code();
+                var tag = value(row, "tagNo");
+                if (tag == null
+                        || !tag.matches("[A-Z0-9-]{1,50}")
+                        || code == null
+                        || !code.matches("EQ[0-9]{7}")) continue;
+                var original = readableEquipment(code);
+                var position = location(tag, false);
+                if (prior != null
+                        && (!prior.equipment().equals(original.id())
+                                || !prior.location().equals(position.id())))
+                    return new ImportDef.Review(false, Map.of());
+                var note = difference(row, prior, original, position);
+                if (!note.isEmpty())
+                    notes.put(new ImportDef.IssuePosition(row.sheetName(), row.rowNumber()), note);
+            }
+        } catch (Invalid inaccessible) {
+            return new ImportDef.Review(false, Map.of());
+        }
+        return new ImportDef.Review(true, notes);
+    }
+
+    private String difference(
+            ImportRow row, Receipt prior, EquipmentRef original, LocationRef position) {
+        // 未授权与不存在不可区分。先查安装关系的标识，原位置的接替设备只核可见性，不披露编号。
+        record Installation(UUID id, UUID equipment) {}
+        var installed =
+                jdbc.query(
+                        "select id,equipment_id from asset.install_hist where location_id=? and removed_at is null",
+                        (rs, n) ->
+                                new Installation(
+                                        rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)),
+                        position.id());
+        if (installed.size() > 1
+                || (!installed.isEmpty()
+                        && !access.canRead("EQUIPMENT", installed.getFirst().equipment())))
+            throw new Invalid("tagNo", "无法核对当前安装");
+        var changes = new ArrayList<String>();
+        if (!installed.isEmpty() && !original.id().equals(installed.getFirst().equipment()))
+            changes.add("原位号已换装其他设备");
+        else if (prior != null
+                && !installed.isEmpty()
+                && !prior.installation().equals(installed.getFirst().id())) changes.add("安装记录已更换");
+        if (original.locationId() == null) {
+            changes.add("原设备已拆下");
+        } else if (!position.id().equals(original.locationId())) {
+            if (!access.canRead("ASSET_LOCATION", original.locationId()))
+                throw new Invalid("tagNo", "无法核对现位号");
+            var current = locations.get(original.locationId());
+            if (current.tagNo() == null || !current.tagNo().equals(original.tagNo()))
+                throw new Invalid("tagNo", "无法核对现位号");
+            changes.add("原设备现位号 " + current.tagNo());
+        } else if (!position.effectiveOwnerOrgId().equals(original.ownerOrgId())) {
+            changes.add("设备与位号属地不一致");
+        }
+        String version = prior == null ? value(row, "version") : Integer.toString(prior.version());
+        if (version == null || !version.matches("[0-9]{1,10}")) return "";
+        if (changes.isEmpty() && Integer.toString(original.version()).equals(version)) return "";
+        changes.add("当前版本 " + original.version());
+        return (prior == null ? "原表" : "原回执")
+                + "位号 "
+                + position.tagNo()
+                + "，设备 "
+                + original.equipCode()
+                + "，版本 "
+                + version
+                + "。"
+                + String.join("，", changes)
+                + "。";
     }
 
     // Q-635：从本人的原始工作簿或任务回执还原映射，原存档不追加可长期下载的敏感提示。

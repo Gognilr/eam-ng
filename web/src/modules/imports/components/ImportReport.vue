@@ -191,6 +191,12 @@ function apply(): void {
         </el-button>
       </div>
     </div>
+    <p
+      v-if="equipment && job.rowIssues?.length"
+      class="page-note"
+    >
+      以工作表和行号查找原记录。刷新任务可重新核对当前可见的差异。换装、调拨请走设备变动申请，不能用旧表覆盖。
+    </p>
     <ImportRows :job="job" />
   </section>
 </template>

@@ -13,12 +13,17 @@ class ImportPrivateOwner implements PrivateFileOwnerProvider {
     private final JdbcTemplate jdbc;
     private final PermissionApi permissions;
     private final ObjectProvider<ImportDef> definitions;
+    private final ImportIssueSource issues;
 
     ImportPrivateOwner(
-            JdbcTemplate jdbc, PermissionApi permissions, ObjectProvider<ImportDef> definitions) {
+            JdbcTemplate jdbc,
+            PermissionApi permissions,
+            ObjectProvider<ImportDef> definitions,
+            ImportIssueSource issues) {
         this.jdbc = jdbc;
         this.permissions = permissions;
         this.definitions = definitions;
+        this.issues = issues;
     }
 
     public String docType() {
@@ -29,7 +34,7 @@ class ImportPrivateOwner implements PrivateFileOwnerProvider {
     public boolean blocksRead(UUID actorId, UUID jobId) {
         return jdbc
                 .query(
-                        "select def_code,source_sha256 from sys.imp_job where id=? and created_by=?",
+                        "select def_code,source_sha256,error_rows from sys.imp_job where id=? and created_by=?",
                         (rs, n) -> {
                             var code = rs.getString(1);
                             var matches =
@@ -37,8 +42,12 @@ class ImportPrivateOwner implements PrivateFileOwnerProvider {
                                             .filter(d -> code.equals(d.code()))
                                             .toList();
                             return matches.size() != 1
-                                    || !matches.getFirst()
-                                            .review(actorId, jobId, rs.getString(2))
+                                    || !issues.review(
+                                                    matches.getFirst(),
+                                                    actorId,
+                                                    jobId,
+                                                    rs.getString(2),
+                                                    rs.getInt(3))
                                             .readable();
                         },
                         jobId,

@@ -14,7 +14,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /** B01 §10 / Q-593：建库位号只在原批次内有意义，维护必须回到设备编码。 */
 @Component
-public class EquipmentImportDef implements ImportDef {
+public class EquipmentImportDef implements ImportDef, ImportIssueReview {
     // 主数据标准 §5：T07 只接受第三级设备子类，模板绑定在该层。
     private static final int LEAF_CLASS_LEVEL = 3;
 
@@ -292,12 +292,27 @@ public class EquipmentImportDef implements ImportDef {
 
     @Override
     public Review review(UUID actor, UUID job, String sourceHash) {
-        var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null
-                || !auth.isAuthenticated()
-                || !(auth.getPrincipal() instanceof UserPrincipal user)
-                || !user.userId().equals(actor)) return new Review(false, Map.of());
+        if (!currentActor(actor)) return new Review(false, Map.of());
         return resolver.review(actor, job, sourceHash);
+    }
+
+    @Override
+    public ImportRow issueSource(ImportRow row, Map<String, Object> params) {
+        return EquipmentImportResolver.issueSource(row, params);
+    }
+
+    @Override
+    public Review reviewIssues(UUID actor, List<ImportRow> sources) {
+        if (!currentActor(actor)) return new Review(false, Map.of());
+        return resolver.reviewIssues(actor, sources);
+    }
+
+    private boolean currentActor(UUID actor) {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null
+                && auth.isAuthenticated()
+                && auth.getPrincipal() instanceof UserPrincipal user
+                && user.userId().equals(actor);
     }
 
     @Override

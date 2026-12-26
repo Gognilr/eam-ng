@@ -383,6 +383,12 @@ class AC_ASSET_004_EquipmentImportTest extends EquipmentReviewSupport {
         assertThat(replay.rowIssues().getFirst().message())
                 .contains(tag, original, "变动")
                 .doesNotContain(replacement);
+        assertThat(replay.rowIssues().getFirst().message())
+                .contains("原回执", "版本 0", "已换装", "已拆下", "设备变动申请", "重新预校验");
+        var resaved = preview(initial, book(initial, List.of(newRow(), second)));
+        assertThat(resaved.rowIssues().getFirst().message())
+                .contains(tag, original, "已换装")
+                .doesNotContain(replacement);
         assertThat(imports.job(replay.id()).rowIssues().getFirst().message())
                 .contains(tag, original);
         assertThat(
@@ -393,6 +399,22 @@ class AC_ASSET_004_EquipmentImportTest extends EquipmentReviewSupport {
                 .doesNotContain(original, replacement);
         assertThat(imports.errors(replay.id()).content()).isNotEmpty();
         assertThat(files.content(firstJob.resultFileId(), false).content()).isNotEmpty();
+        // 单独让接替泵移出范围，原设备和原位号仍可见。维护行没有同源成功回执。
+        var maintenance = preview(update, maintenance(original, "0"));
+        assertThat(maintenance.rowIssues().getFirst().message())
+                .contains(original, "已换装")
+                .doesNotContain(replacement);
+        authzJdbc.update(
+                "update asset.equipment set domain_code='OTHER' where equip_code=?", replacement);
+        assertHidden(maintenance, original);
+        assertThat(imports.job(maintenance.id()).rowIssues().getFirst().message())
+                .doesNotContain(replacement, "已换装", "已拆下");
+        authzJdbc.update(
+                "update asset.equipment set domain_code=(select domain_code from asset.equip_class where id=?) where equip_code=?",
+                leaf,
+                replacement);
+        assertThat(imports.job(maintenance.id()).rowIssues().getFirst().message())
+                .contains(original, "已换装");
         authzJdbc.update(
                 "update sys.auth_scope_rule set enabled=false where role_id=? and 'EQUIPMENT'=any(doc_types)",
                 importRole);
@@ -407,6 +429,191 @@ class AC_ASSET_004_EquipmentImportTest extends EquipmentReviewSupport {
         assertThatThrownBy(() -> files.content(replay.errorFileId(), false))
                 .isInstanceOf(BizException.class);
         assertThatThrownBy(() -> files.content(firstJob.resultFileId(), false))
+                .isInstanceOf(BizException.class);
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-004 Q-670 维护表预览后调拨，失败回执重查当前位号和版本，原表不覆盖")
+    void transferAfterPreview() throws Exception {
+        var next = addSecondLocation(tag + "-B");
+        var source = book(initial, List.of(newRow()));
+        assertThat(confirm(preview(initial, source)).createdRows()).isOne();
+        var code = codeAtTag();
+        var waiting = preview(update, maintenance(code, "0"));
+        assertThat(waiting.errorRows()).isZero();
+        // 仅布置同属地调拨后的虚构数据，审批和变动本身不在本场景中。
+        var at =
+                authzJdbc.queryForObject(
+                        "select clock_timestamp()", java.time.OffsetDateTime.class);
+        authzJdbc.update(
+                "update asset.install_hist set removed_at=? where location_id=? and removed_at is null",
+                at,
+                location);
+        authzJdbc.update(
+                "update asset.equipment set location_id=?,tag_no=?,version=version+1 where equip_code=?",
+                next,
+                tag + "-B",
+                code);
+        authzJdbc.update(
+                "insert into asset.install_hist(equipment_id,location_id,installed_at) select id,location_id,? from asset.equipment where equip_code=?",
+                at,
+                code);
+        var failed = confirm(waiting);
+        assertThat(failed.status()).isEqualTo("FAILED");
+        assertThat(failed.failedRows()).isOne();
+        assertThat(failed.updatedRows()).isZero();
+        assertThat(failed.availableActions()).isEmpty();
+        var issue = failed.rowIssues().getFirst();
+        assertThat(issue.sheetName()).isEqualTo("data");
+        assertThat(issue.rowNumber()).isEqualTo(3);
+        assertThat(issue.message())
+                .contains(
+                        "原表",
+                        code,
+                        "位号 " + tag,
+                        "版本 0",
+                        "现位号 " + tag + "-B",
+                        "当前版本 1",
+                        "设备变动申请",
+                        "重新预校验");
+        assertThat(errorReason(failed, 3)).contains("设备变动申请").doesNotContain(tag + "-B", "当前版本 1");
+        assertThat(
+                        authzJdbc.queryForMap(
+                                "select name,version,location_id from asset.equipment where equip_code=?",
+                                code))
+                .containsEntry("name", "首建泵")
+                .containsEntry("version", 1)
+                .containsEntry("location_id", next);
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from asset.install_hist where location_id=? and removed_at is null",
+                                Integer.class,
+                                next))
+                .isOne();
+        assertThat(preview(initial, source).rowIssues().getFirst().message())
+                .contains("原回执", code, "现位号 " + tag + "-B");
+        revokeEquipment();
+        assertHidden(failed, code);
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-004 Q-670 旧版本仅在线对照，撤权后复看、错误下载和原文件号均遮蔽")
+    void liveVersionAndRevocation() throws Exception {
+        var source = book(initial, List.of(newRow()));
+        assertThat(confirm(preview(initial, source)).createdRows()).isOne();
+        var code = codeAtTag();
+        authzJdbc.update("update asset.equipment set version=8 where equip_code=?", code);
+        var stale = preview(update, maintenance(code, "0"));
+        assertThat(stale.errorRows()).isOne();
+        assertThat(stale.availableActions()).isEmpty();
+        assertThatThrownBy(() -> confirm(stale)).isInstanceOf(BizException.class);
+        assertThat(stale.rowIssues().getFirst().message())
+                .contains("原表", tag, code, "版本 0", "当前版本 8", "重新下载", "重新预校验");
+        assertThat(preview(initial, source).rowIssues().getFirst().message())
+                .contains("原回执", code, "版本 0", "当前版本 8");
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select message from sys.imp_error where job_id=?",
+                                String.class,
+                                stale.id()))
+                .doesNotContain("8", code, tag);
+        assertThat(errorReason(stale, 3)).contains("重新预校验").doesNotContain("8", code, tag);
+        authzJdbc.update("update asset.equipment set version=9 where equip_code=?", code);
+        assertThat(imports.job(stale.id()).rowIssues().getFirst().message())
+                .contains("当前版本 9")
+                .doesNotContain("当前版本 8");
+        var missing = preview(update, maintenance("EQ9999999", "0"));
+        revokeEquipment();
+        assertHidden(stale, code);
+        assertThat(preview(update, maintenance(code, "0")).rowIssues())
+                .isEqualTo(missing.rowIssues());
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-004 AC-IMP-002 Q-670 前百行外的错误独立定位，不能套用预览内另一行")
+    void conflictOutsidePreview() throws Exception {
+        var rows = new ArrayList<Map<String, String>>();
+        // 前 100 行均通过，唯一错误在预览之外。
+        var data = new ArrayList<Map<String, String>>();
+        for (int i = 0; i < 100; i++) {
+            var other = tag + "-" + i;
+            addSecondLocation(other);
+            var item = new HashMap<>(newRow());
+            item.put("tagNo", other);
+            data.add(item);
+        }
+        data.add(newRow());
+        assertThat(confirm(preview(initial, book(initial, data))).createdRows()).isEqualTo(101);
+        var code = codeAtTag();
+        for (var item : data) {
+            var other = item.get("tagNo");
+            if (other.equals(tag)) continue;
+            var id =
+                    authzJdbc.queryForObject(
+                            "select equip_code from asset.equipment where tag_no=?",
+                            String.class,
+                            other);
+            rows.add(Map.of("tagNo", other, "equipCode", id, "version", "0", "name", "资料核对"));
+        }
+        rows.add(Map.of("tagNo", tag, "equipCode", code, "version", "7", "name", "不应写入"));
+        var stale = preview(update, book(update, rows));
+        assertThat(stale.preview()).hasSize(100);
+        assertThat(stale.predictedUpdated()).isEqualTo(100);
+        assertThat(stale.rowIssues()).hasSize(1);
+        assertThat(stale.rowIssues().getFirst().rowNumber()).isEqualTo(103);
+        assertThat(stale.rowIssues().getFirst().message())
+                .contains("原表", tag, code, "版本 7", "当前版本 0");
+        assertThat(errorReason(stale, 103)).contains("重新预校验").doesNotContain("当前版本 0");
+        revokeEquipment();
+        assertHidden(stale, code);
+    }
+
+    private String codeAtTag() {
+        return authzJdbc.queryForObject(
+                "select equip_code from asset.equipment where location_id=?",
+                String.class,
+                location);
+    }
+
+    private byte[] maintenance(String code, String version) throws Exception {
+        return book(
+                update,
+                List.of(
+                        Map.of(
+                                "tagNo",
+                                tag,
+                                "equipCode",
+                                code,
+                                "version",
+                                version,
+                                "name",
+                                "不应写入")));
+    }
+
+    private String errorReason(ImportJobView job, int number) throws IOException {
+        try (var book =
+                new XSSFWorkbook(new ByteArrayInputStream(imports.errors(job.id()).content()))) {
+            var row = book.getSheet("data").getRow(number - 1);
+            return row.getCell(row.getLastCellNum() - 1).getStringCellValue();
+        }
+    }
+
+    private void revokeEquipment() {
+        authzJdbc.update(
+                "update sys.auth_scope_rule set enabled=false where role_id=? and 'EQUIPMENT'=any(doc_types)",
+                importRole);
+        authzJdbc.update("update sys.auth_version set version=version+1 where id=1");
+    }
+
+    private void assertHidden(ImportJobView job, String code) {
+        var hidden = imports.job(job.id());
+        assertThat(hidden.preview()).isEmpty();
+        assertThat(hidden.errorFileId()).isNull();
+        assertThat(hidden.rowIssues().getFirst().message())
+                .contains("核对")
+                .doesNotContain(code, tag, "当前版本");
+        assertThatThrownBy(() -> imports.errors(job.id())).isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> files.content(job.errorFileId(), false))
                 .isInstanceOf(BizException.class);
     }
 
