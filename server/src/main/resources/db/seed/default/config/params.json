@@ -25,6 +25,7 @@
   {"code":"ops.maintenance.notice-wait-minutes","name":"维护公告等待分钟数","content":{"moduleCode":"ops","valueType":"INTEGER","value":"10","description":"P4 7、Q-261；升级维护开始前的完整公告等待时长，允许 1–120 分钟"}},
   {"code":"print.pdf.timeout-seconds","name":"PDF 生成超时秒数","content":{"moduleCode":"print","valueType":"INTEGER","value":"30","description":"P3 5；离线 Chromium 单批 PDF 生成超时"}},
   {"code":"print.pdf.max-batch-size","name":"PDF 单批最大张数","content":{"moduleCode":"print","valueType":"INTEGER","value":"100","description":"P3 5；批量打印资源保护上限"}},
+  {"code":"print.pdf.download-days","name":"打印结果下载有效天数","content":{"moduleCode":"print","valueType":"INTEGER","value":"7","description":"Q-677 从成功生成起算，到期仅停止下载"}},
   {"code":"file.av.required","name":"病毒扫描是否必需","content":{"moduleCode":"file","valueType":"BOOLEAN","value":"true","description":"P3 3.2；dev/test 使用可替换扫描适配器，缺失扫描器时拒绝上传"}},
   {"code":"file.av.command","name":"病毒扫描命令参数","content":{"moduleCode":"file","valueType":"JSON","value":"[\"MpCmdRun.exe\",\"-Scan\",\"-ScanType\",\"3\",\"-File\",\"{file}\",\"-DisableRemediation\"]","description":"P3 3.2；JSON argv，不经过 shell"}},
   {"code":"file.av.timeout-seconds","name":"病毒扫描超时秒数","content":{"moduleCode":"file","valueType":"INTEGER","value":"300","description":"P3 3.2；病毒扫描进程最长运行时间"}},
