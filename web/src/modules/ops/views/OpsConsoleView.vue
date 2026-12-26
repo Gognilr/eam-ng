@@ -476,8 +476,15 @@ function downloadScreenshot(id: string): void {
       :title="error || errorMessage(queryError)"
     />
     <el-tabs v-model="tab">
-      <el-tab-pane v-if="allowed('sync:review:propose') || allowed('sync:review:confirm')" label="同步待核" name="syncReview">
-        <SyncReviewPanel v-if="tab === 'syncReview' && auth.user?.id" :key="auth.user.id + permissions.join(',')" />
+      <el-tab-pane
+        v-if="allowed('sync:review:propose') || allowed('sync:review:confirm')"
+        label="同步待核"
+        name="syncReview"
+      >
+        <SyncReviewPanel
+          v-if="tab === 'syncReview' && auth.user?.id"
+          :key="auth.user.id + permissions.join(',')"
+        />
       </el-tab-pane>
       <el-tab-pane
         v-if="allowed('ops:health:view')"

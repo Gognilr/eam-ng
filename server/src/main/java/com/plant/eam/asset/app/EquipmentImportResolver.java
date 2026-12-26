@@ -19,6 +19,9 @@ import org.springframework.stereotype.Component;
 @Component
 @NoDataScope(reason = "只读本人的来源映射；位置经 LocationApi，设备按 READ + WRITE 和原实物编号复核；首次按拟归属及分类验证，实际写入走原设备服务")
 final class EquipmentImportResolver {
+    // Q-670 错误行复核只保留短标识，长度以 B01 位号字段 tag_no varchar(50) 为限。
+    private static final int MAX_ISSUE_IDENTIFIER_LENGTH = 50;
+
     private final JdbcTemplate jdbc;
     private final LocationApi locations;
     private final EquipmentApi equipments;
@@ -347,7 +350,7 @@ final class EquipmentImportResolver {
         values.put("rowHash", rowHash(row, marker, batch));
         for (String key : List.of("tagNo", "equipCode", "version")) {
             var raw = value(row, key);
-            if (raw != null && raw.length() <= 50) values.put(key, raw);
+            if (raw != null && raw.length() <= MAX_ISSUE_IDENTIFIER_LENGTH) values.put(key, raw);
         }
         return new ImportRow(row.sheetIndex(), row.sheetName(), row.rowNumber(), values);
     }

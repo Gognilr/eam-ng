@@ -106,11 +106,22 @@ test('Android 场景同名同号且位于测试源集，普通文件仍须 Pasca
   const relative = 'java/com/plant/eam/app/scenario';
   const file = (set) => 'app/app/src/' + set + '/' + relative + '/' + name + '.kt';
   const source = 'package com.plant.eam.app.scenario\n@DisplayName("AC-SYNC-001 原号")\nclass ' + name + ' {\n  @Test fun retry() {}\n}';
-  for (const set of ['test', 'androidTest']) {
+  for (const set of ['test', 'androidTest', 'testDebug']) {
     assert.deepEqual(messages(run(makeRepo({ [file(set)]: source }))), []);
   }
   for (const [path, body] of [
     [file('main'), source],
+    [file('debug'), source],
+    [file('testDebugExtra'), source],
+    [file('testDebug').replace('/scenario/', '/other/'), source],
+    [file('testDebug').replace(name, 'Bad_Test'), source],
+    [file('testDebug'), source.replace('app.scenario', 'app.other')],
+    [file('testDebug'), source.replace('class ' + name, 'class Wrong')],
+    [file('testDebug'), source.replace('AC-SYNC-001', 'AC-SYNC-002')],
+    [file('testDebug'), source.replace('@DisplayName', '// @DisplayName')],
+    [file('testDebug'), source.replace('@Test', '')],
+    [file('testDebug'), source.replace('@Test', '// @Test')],
+    [file('testDebug'), source.replace('@Test', 'val fake = "@Test"')],
     [file('test').replace('/scenario/', '/other/'), source],
     [file('test').replace('RetryTest', 'retryTest'), source],
     [file('test').replace(name, 'Bad_Test'), source],

@@ -54,7 +54,7 @@ const FORBIDDEN = [
 
 // 07 §3、14 §7：仅认可真实测试源集中的同名、同号场景类。
 function kotlinScenario(ctx, file, base) {
-  const location = file.match(/^app\/(?:[A-Za-z0-9-]+\/)+src\/(?:test|androidTest)\/(?:java|kotlin)\/(com\/plant\/eam\/app\/(?:\w+\/)*scenario)\/[^/]+\.kt$/);
+  const location = file.match(/^app\/(?:[A-Za-z0-9-]+\/)+src\/(?:test|testDebug|androidTest)\/(?:java|kotlin)\/(com\/plant\/eam\/app\/(?:\w+\/)*scenario)\/[^/]+\.kt$/);
   const id = base.match(/^AC_([A-Z]+)_(\d{3})_[A-Z][A-Za-z0-9]*Test\.kt$/);
   if (!location || !id) return false;
   const { titles, code } = jvmSource(ctx.read(file), true);

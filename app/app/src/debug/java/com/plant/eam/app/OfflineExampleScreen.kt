@@ -209,12 +209,17 @@ private fun androidx.compose.foundation.layout.ColumnScope.NewRequest(
     val scope = rememberCoroutineScope()
     val point = location
     val person = page.person
+
     fun closeCamera() {
         scanning = false
         location = null
     }
     BackHandler {
-        if (scanning || point != null) closeCamera() else if (!saving) cancel()
+        if (scanning || point != null) {
+            closeCamera()
+        } else if (!saving) {
+            cancel()
+        }
     }
     if (scanning || point != null) {
         Text(if (point == null) "请扫描现场位置码，用于照片水印" else "拍摄一张照片")
@@ -297,8 +302,12 @@ private fun androidx.compose.foundation.layout.ColumnScope.NewRequest(
                     Text("移除照片")
                 }
             }
-            person.isNullOrBlank() -> Text("缺少水印姓名，暂不能拍照。")
-            else ->
+
+            person.isNullOrBlank() -> {
+                Text("缺少水印姓名，暂不能拍照。")
+            }
+
+            else -> {
                 OutlinedButton(
                     onClick = {
                         message = null
@@ -307,6 +316,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NewRequest(
                     enabled = !saving,
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                 ) { Text("扫位置码并拍照（可选）") }
+            }
         }
     }
     val hint =

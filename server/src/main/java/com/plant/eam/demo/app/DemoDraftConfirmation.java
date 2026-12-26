@@ -21,6 +21,8 @@ import tools.jackson.databind.JsonNode;
 @Component
 @Profile({"dev", "test"})
 public class DemoDraftConfirmation implements SyncOperationHandler {
+    // RFC 9562 §4.1：UuidV7Generator 写入的变体位为 10，UUID.variant() 返回 2。
+    private static final int RFC_9562_VARIANT = 2;
     private static final Set<String> REQUIRED = Set.of("draft", "owner", "localOpId", "filledAt");
     private static final Set<String> WITH_PHOTO =
             Set.of("draft", "owner", "localOpId", "filledAt", "capturedAt", "sha256");
@@ -137,8 +139,8 @@ public class DemoDraftConfirmation implements SyncOperationHandler {
 
     // 与 Android UuidV7Generator 一致。仅核对本机记录的一致性，不作为采集时身份的证明。
     private static boolean matchesTime(UUID id, OffsetDateTime time) {
-        return id.version() == 7
-                && id.variant() == 2
+        return id.version() == DemoRequestSync.UUID_V7_VERSION
+                && id.variant() == RFC_9562_VARIANT
                 && (id.getMostSignificantBits() >>> 16) == time.toInstant().toEpochMilli();
     }
 }

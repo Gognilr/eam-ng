@@ -19,4 +19,7 @@ internal fun exampleWindow(
 ): ScopedWindow? = null
 
 @Composable
-internal fun OfflineExampleScreen(app: EamApplication, onBack: () -> Unit) = Unit
+internal fun OfflineExampleScreen(
+    app: EamApplication,
+    onBack: () -> Unit,
+) = Unit

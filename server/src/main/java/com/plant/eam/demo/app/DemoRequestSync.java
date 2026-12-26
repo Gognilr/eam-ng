@@ -40,6 +40,11 @@ public class DemoRequestSync implements SyncOperationHandler, SyncDatasetProvide
                     Set.of("displayName"),
                     Set.of("EX_PHONE", "EX_PAD"));
     private static final Set<String> FIELDS = Set.of("title", "description", "approverUserId");
+    // P5 §4.1：草稿号、操作号采用 UUIDv7，字段长度与在线新建请求一致。
+    static final int UUID_V7_VERSION = 7;
+    private static final int MAX_TITLE_LENGTH = 200;
+    private static final int MAX_DESCRIPTION_LENGTH = 4000;
+
     private final DemoRequestService requests;
     private final CurrentUserApi users;
     private final PermissionApi permissions;
@@ -132,8 +137,8 @@ public class DemoRequestSync implements SyncOperationHandler, SyncDatasetProvide
         CreateCommand command = parse(draft);
         if (command == null
                 || operation.entityId() == null
-                || operation.entityId().version() != 7
-                || operation.opId().version() != 7
+                || operation.entityId().version() != UUID_V7_VERSION
+                || operation.opId().version() != UUID_V7_VERSION
                 || new HashSet<>(operation.fileIds()).size() != operation.fileIds().size()
                 || !validateScope(context, operation).allowed()
                 || documents.scopeOf(operation.entityId()).isPresent()) {
@@ -163,10 +168,10 @@ public class DemoRequestSync implements SyncOperationHandler, SyncDatasetProvide
         String title = input.get("title").asString();
         String description =
                 input.hasNonNull("description") ? input.get("description").asString() : null;
-        // hardcode-ok: P5 §4.1 与原新建请求的字段上限一致。
         if (title.isBlank()
-                || title.length() > 200
-                || (description != null && description.length() > 4000)) return null;
+                || title.length() > MAX_TITLE_LENGTH
+                || (description != null && description.length() > MAX_DESCRIPTION_LENGTH))
+            return null;
         String raw = input.get("approverUserId").asString();
         try {
             UUID approver = UUID.fromString(raw);

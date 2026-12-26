@@ -44,8 +44,10 @@ class AC_SYNC_001_OfflineDemoTest {
     private val rows = Rows()
     private var current = true
 
-    private fun open(key: String = owner, at: Instant = time) =
-        DemoDrafts(rows, key, Clock.fixed(at, ZoneOffset.UTC)) { current }
+    private fun open(
+        key: String = owner,
+        at: Instant = time,
+    ) = DemoDrafts(rows, key, Clock.fixed(at, ZoneOffset.UTC)) { current }
 
     private fun page(
         name: String? = "模拟审批人",
@@ -93,7 +95,14 @@ class AC_SYNC_001_OfflineDemoTest {
             }
         val request = MobilePullRequest("1.0.0", emptyMap(), mapOf(code to listOf(LocalVersion(other, 33))))
         val gateway = ScopedPullGateway(wire, DemoWindow(drafts, user))
-        assertEquals("other", gateway.pull(request).datasets.single().code)
+        assertEquals(
+            "other",
+            gateway
+                .pull(request)
+                .datasets
+                .single()
+                .code,
+        )
         assertEquals(emptyList<LocalVersion>(), requests.first().windowed[code])
         assertEquals(setOf(code), requests[1].datasets)
         assertEquals(listOf(LocalVersion(id, 77)), requests[1].windowed[code])

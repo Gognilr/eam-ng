@@ -55,19 +55,49 @@ onBeforeUnmount(() => abort.abort());
 <template>
   <section aria-label="同步待核">
     <p>请按原业务记录独立核实。证据不足时保留待核，不提交结论。</p>
-    <button type="button" :disabled="busy" @click="load()">刷新待核记录</button>
-    <p role="status">{{ message || (busy ? "正在读取" : items.length ? "每次显示最早的 100 项以内" : "暂无可办理记录") }}</p>
-    <form v-for="item in items" :key="item.row.id" @submit.prevent="act(item)">
+    <button
+      type="button"
+      :disabled="busy"
+      @click="load()"
+    >
+      刷新待核记录
+    </button>
+    <p role="status">
+      {{ message || (busy ? "正在读取" : items.length ? "每次显示最早的 100 项以内" : "暂无可办理记录") }}
+    </p>
+    <form
+      v-for="item in items"
+      :key="item.row.id"
+      @submit.prevent="act(item)"
+    >
       <p>{{ item.row.operation }} · 操作号 {{ item.row.opId }} · 对象 {{ item.row.entityId }} · 接收于 {{ item.row.receivedAt }}</p>
       <label v-if="item.action === 'propose'">核对结果
-        <select v-model="item.decision" required>
-          <option disabled :value="undefined">请按证据选择</option>
-          <option v-for="(name, code) in labels" :key="code" :value="code">{{ name }}</option>
+        <select
+          v-model="item.decision"
+          required
+        >
+          <option
+            disabled
+            :value="undefined"
+          >请按证据选择</option>
+          <option
+            v-for="(name, code) in labels"
+            :key="code"
+            :value="code"
+          >{{ name }}</option>
         </select>
       </label>
-      <p v-else-if="item.decision">待复核意见 {{ labels[item.decision] }} · {{ item.row.evidence }}</p>
-      <label>证据引用与原因 <textarea v-model="item.evidence" required :maxlength="evidenceMaxLength" /></label>
-      <button :disabled="busy || !item.decision || !item.evidence.trim()">{{ item.action === "propose" ? "提交核对意见" : "复核并确认该结论" }}</button>
+      <p v-else-if="item.decision">
+        待复核意见 {{ labels[item.decision] }} · {{ item.row.evidence }}
+      </p>
+      <label>证据引用与原因 <textarea
+        v-model="item.evidence"
+        required
+        :maxlength="evidenceMaxLength"
+      /></label>
+      <button :disabled="busy || !item.decision || !item.evidence.trim()">
+        {{ item.action === "propose" ? "提交核对意见" : "复核并确认该结论" }}
+      </button>
     </form>
   </section>
 </template>

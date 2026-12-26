@@ -41,7 +41,11 @@ internal class RoomDemoRows(
     override fun write(rows: List<DatasetRowEntity>) = dao.upsertRows(rows)
 
     override fun clear(code: String) {
-        dao.versions(code).map { it.entityId }.chunked(500).forEach { dao.deleteRows(code, it) }
+        dao
+            .versions(code)
+            .map { it.entityId }
+            .chunked(500)
+            .forEach { dao.deleteRows(code, it) }
     }
 
     override fun <T> transaction(block: () -> T): T = db.runInTransaction(Callable { block() })
@@ -78,13 +82,15 @@ internal class DemoPhoto private constructor(
     val sha256: String,
 ) {
     companion object {
-        fun capture(at: Instant, bytes: ByteArray): DemoPhoto {
+        fun capture(
+            at: Instant,
+            bytes: ByteArray,
+        ): DemoPhoto {
             require(bytes.isNotEmpty())
             return DemoPhoto(UuidV7Generator.generate(at).toString(), at, bytes, digest(bytes))
         }
 
-        fun digest(bytes: ByteArray): String =
-            MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        fun digest(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 }
 
@@ -149,7 +155,14 @@ internal class DemoDrafts(
             checkOwner()
             rows.write(
                 window.values.map {
-                    DatasetRowEntity(optionsCode, it.id, it.version, null, Json.encodeToString(it.copy(until = until.toString())), serverTime)
+                    DatasetRowEntity(
+                        optionsCode,
+                        it.id,
+                        it.version,
+                        null,
+                        Json.encodeToString(it.copy(until = until.toString())),
+                        serverTime,
+                    )
                 },
             )
             checkOwner()
@@ -172,9 +185,13 @@ internal class DemoDrafts(
 
     fun history(): List<DemoRecord> {
         checkOwner()
-        return rows.read(draftsCode).map {
-            Json.decodeFromString<DemoRecord>(it.rowJson).also { record -> check(record.owner == owner && record.entityId == it.entityId) }
-        }.sortedByDescending { it.seq }
+        return rows
+            .read(draftsCode)
+            .map {
+                Json.decodeFromString<DemoRecord>(it.rowJson).also { record ->
+                    check(record.owner == owner && record.entityId == it.entityId)
+                }
+            }.sortedByDescending { it.seq }
     }
 
     fun save(
@@ -194,13 +211,14 @@ internal class DemoDrafts(
                 put("approverUserId", approver)
             }
         val chunks =
-            photo?.let {
-                check(it.capturedAt <= now && DemoPhoto.digest(it.jpeg) == it.sha256)
-                // 给 CursorWindow 留出空间，编码后按字符切块，读回按固定宽度序号拼接。
-                Base64.getEncoder().encodeToString(it.jpeg).chunked(256 * 1024).mapIndexed { index, part ->
-                    DatasetRowEntity(photoCode(it.fileId), index.toString().padStart(8, '0'), 1, null, part, now)
-                }
-            }.orEmpty()
+            photo
+                ?.let {
+                    check(it.capturedAt <= now && DemoPhoto.digest(it.jpeg) == it.sha256)
+                    // 给 CursorWindow 留出空间，编码后按字符切块，读回按固定宽度序号拼接。
+                    Base64.getEncoder().encodeToString(it.jpeg).chunked(256 * 1024).mapIndexed { index, part ->
+                        DatasetRowEntity(photoCode(it.fileId), index.toString().padStart(8, '0'), 1, null, part, now)
+                    }
+                }.orEmpty()
         return rows.transaction {
             val chosen = checkNotNull(options().singleOrNull { it.id == approver }) { "请联网更新审批人" }
             val existing = history()

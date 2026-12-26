@@ -50,6 +50,7 @@ internal class DemoWindow(
                     throw failure
                 }
             val until = initial.credentialsValidUntil
+
             fun page(response: MobilePullResponse) =
                 response.datasets.singleOrNull { it.code == APPROVERS }?.takeIf {
                     response.modules["demo"] == true &&
