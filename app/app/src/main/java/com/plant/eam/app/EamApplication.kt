@@ -69,6 +69,7 @@ import okhttp3.ResponseBody
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.lang.ref.WeakReference
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.time.Clock
@@ -92,6 +93,7 @@ class EamApplication :
     private val syncQueue by lazy { WorkManagerPersistentSyncTaskQueue(this) }
     private val syncSchedule by lazy { SyncWorkSchedule(syncQueue) }
     private var previouslyAuthenticated = false
+    private var exampleSession by mutableStateOf(WeakReference<ActiveMobileSession>(null))
     private var offlineIdleTimer: SharedSessionIdleTimer? = null
     private var idleExpiryRunnable: Runnable? = null
 
@@ -221,6 +223,16 @@ class EamApplication :
                 !isRemoteWipePending() && requiredAppVersion == null && sessions.active() == null
         }
     }
+
+    internal fun canOpenExample(
+        session: ActiveMobileSession,
+        registration: TerminalRegistration,
+    ): Boolean =
+        exampleAvailable(registration) && session.mode == TerminalMode.SHARED && exampleSession.get() === session &&
+            sessions.active() === session && registrations.load() == registration && clock.instant() < registration.notAfter &&
+            !isRemoteWipePending() && requiredAppVersion == null
+
+    internal fun sessionRemainingMillis() = sessions.nextExpiryDelayMillis()
 
     fun scheduleImmediateSync() {
         if (activeSession() != null) syncSchedule.triggerImmediately()
@@ -386,6 +398,9 @@ class EamApplication :
                     BuildConfig.VERSION_NAME,
                     registration.mode,
                 ).synchronize()
+            if (window != null && sessions.active() === session && registrations.load() == registration) {
+                exampleSession = WeakReference(session.takeIf { pull.modules["demo"] == true && "demo:request:create" in pull.permissions })
+            }
             if (requiredAppVersion != null) requiredAppVersion = null
             val queue = OperationQueue(RoomOperationQueueStore(database.operationDao(), owner), clock)
             SyncPushClient(gateway, queue) { fileIds ->
@@ -493,7 +508,7 @@ class EamApplication :
         notificationSocketCloser = null
     }
 
-    private fun handleHttpFailure(exception: MobileHttpResponseException): MobileSyncOutcome {
+    internal fun handleHttpFailure(exception: MobileHttpResponseException): MobileSyncOutcome {
         if (exception.requiresRemoteWipe) {
             return try {
                 markRemoteWipePending()

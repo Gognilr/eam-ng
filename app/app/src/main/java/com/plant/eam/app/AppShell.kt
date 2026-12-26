@@ -48,8 +48,14 @@ fun EamAppShell(
     val registration = app.terminalRegistration
     val session = app.activeSession()
     val offline = app.offlineUserId
-    val allowExample = offline != null && session == null && exampleAvailable(registration)
-    var showingExample by remember(offline, registration) { mutableStateOf(false) }
+    val allowExample =
+        if (session == null) {
+            offline != null && exampleAvailable(registration)
+        } else {
+            registration != null && app.canOpenExample(session, registration)
+        }
+    val login = System.identityHashCode(session)
+    var showingExample by remember(offline, registration, login, allowExample) { mutableStateOf(false) }
     var showingLicenses by remember { mutableStateOf(false) }
     var scanTarget by remember { mutableStateOf<ScanTarget?>(null) }
     var loginQrCallback by remember { mutableStateOf<((String) -> Unit)?>(null) }
@@ -89,22 +95,23 @@ fun EamAppShell(
                         )
                     }
 
+                    allowExample && showingExample -> {
+                        key(offline, registration, login) {
+                            OfflineExampleScreen(app) { showingExample = false }
+                        }
+                    }
+
                     session != null -> {
                         DashboardShell(
                             userMode = session.mode.name,
                             lastSyncAt = app.lastSuccessfulSync?.let(::formatInstant) ?: "尚无成功同步记录",
                             status = app.statusMessage,
                             minimumVersion = app.requiredAppVersion,
+                            onExample = if (allowExample) ({ showingExample = true }) else null,
                             onSync = app::scheduleImmediateSync,
                             onLogout = onLogout,
                             onOpenLicenses = { showingLicenses = true },
                         )
-                    }
-
-                    allowExample && showingExample -> {
-                        key(offline, registration) {
-                            OfflineExampleScreen(app) { showingExample = false }
-                        }
                     }
 
                     offline != null -> {
@@ -180,12 +187,18 @@ private fun DashboardShell(
     lastSyncAt: String,
     status: String?,
     minimumVersion: String?,
+    onExample: (() -> Unit)?,
     onSync: () -> Unit,
     onLogout: () -> Unit,
     onOpenLicenses: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .then(
+                    if (onExample != null) Modifier.verticalScroll(rememberScrollState()) else Modifier,
+                ).padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("EAM 平台终端", style = MaterialTheme.typography.headlineMedium)
@@ -195,6 +208,9 @@ private fun DashboardShell(
         status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
+        if (onExample != null) {
+            Button(onClick = onExample, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("本机记录与上传") }
+        }
         Button(onClick = onSync, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("立即同步") }
         Button(onClick = onOpenLicenses, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("开源许可") }
         Button(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("退出登录") }
@@ -213,7 +229,7 @@ private fun OfflineShell(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
-        Text(if (onExample == null) "只能查看本机已下载的数据。" else "示例单据和照片只保存在这台设备上。")
+        Text(if (onExample == null) "只能查看本机已下载的数据。" else "新单据和照片先保存在本机。联网后请本人确认上传。")
         status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (onExample != null) {
             Button(onClick = onExample, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("离线填单与本机记录") }

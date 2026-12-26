@@ -72,7 +72,6 @@ internal fun OfflineExampleScreen(
     app: EamApplication,
     onBack: () -> Unit,
 ) {
-    val user = app.offlineUserId ?: return
     val registration = app.terminalRegistration ?: return
     val window = (LocalContext.current as Activity).window
     DisposableEffect(window) {
@@ -81,6 +80,12 @@ internal fun OfflineExampleScreen(
         window.addFlags(flag)
         onDispose { if (restore) window.clearFlags(flag) }
     }
+    val session = app.activeSession()
+    if (session != null) {
+        OnlineExampleScreen(app, session, registration, onBack)
+        return
+    }
+    val user = app.offlineUserId ?: return
     var page by remember { mutableStateOf<LocalPage?>(null) }
     var status by remember { mutableStateOf("正在读取本机记录") }
     LaunchedEffect(user, registration) {
@@ -127,7 +132,7 @@ internal fun OfflineExampleScreen(
     val record = selected
     Column(Modifier.fillMaxSize().imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("示例单据", style = MaterialTheme.typography.headlineSmall)
-        Text("只保存在本机，尚未上传。离线身份核验功能开通前，联网也不会发送单据或照片。")
+        Text("当前查看本机原件。请本人联网登录，从“本机记录与上传”核对后确认上传。")
         HorizontalDivider()
         when {
             entityId != null -> {
@@ -143,7 +148,7 @@ internal fun OfflineExampleScreen(
             record != null -> {
                 BackHandler { selected = null }
                 TextButton(onClick = { selected = null }) { Text("返回本机记录") }
-                SavedRequest(active, record)
+                SavedRequest(active.drafts, active.valid, record)
             }
 
             else -> {
@@ -160,8 +165,13 @@ internal fun OfflineExampleScreen(
                             modifier = Modifier.fillMaxWidth().height(64.dp),
                         ) {
                             Column(Modifier.fillMaxWidth()) {
-                                Text(item.payload.getValue("title").jsonPrimitive.content, maxLines = 1)
-                                Text("${localTime(item.deviceTime)}  ·  ${if (item.fileIds.isEmpty()) "无照片" else "有照片"}  ·  未上传")
+                                Text(
+                                    item.payload
+                                        .getValue("title")
+                                        .jsonPrimitive.content,
+                                    maxLines = 1,
+                                )
+                                Text("${localTime(item.deviceTime)}  ·  ${if (item.fileIds.isEmpty()) "无照片" else "有照片"}  ·  本机原件")
                             }
                         }
                         HorizontalDivider()
@@ -337,12 +347,19 @@ private fun androidx.compose.foundation.layout.ColumnScope.NewRequest(
 }
 
 @Composable
-private fun SavedRequest(
-    page: LocalPage,
+internal fun SavedRequest(
+    drafts: DemoDrafts,
+    valid: () -> Boolean,
     record: DemoRecord,
+    onPhotoReady: () -> Unit = {},
 ) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(record.payload.getValue("title").jsonPrimitive.content, style = MaterialTheme.typography.titleLarge)
+        Text(
+            record.payload
+                .getValue("title")
+                .jsonPrimitive.content,
+            style = MaterialTheme.typography.titleLarge,
+        )
         Text("已保存在本机 · ${localTime(record.deviceTime)}")
         Text("审批人  ${record.approverName}")
         record.payload["description"]?.let { Text(it.jsonPrimitive.content) }
@@ -350,20 +367,28 @@ private fun SavedRequest(
             var bytes by remember(record) { mutableStateOf<ByteArray?>(null) }
             var failed by remember(record) { mutableStateOf(false) }
             LaunchedEffect(record) {
-                val result = withContext(Dispatchers.IO) { runCatching { page.drafts.photo(record) } }
-                if (page.valid()) bytes = result.getOrNull()
+                val result = withContext(Dispatchers.IO) { runCatching { drafts.photo(record) } }
+                if (valid()) bytes = result.getOrNull()
                 failed = bytes == null
             }
-            bytes?.let { PreviewPhoto(it) } ?: Text(if (failed) "照片读取失败，原记录保留。" else "正在读取照片")
+            bytes?.let { PreviewPhoto(it, onPhotoReady) } ?: Text(if (failed) "照片读取失败，原记录保留。" else "正在读取照片")
         }
     }
 }
 
 @Composable
-private fun PreviewPhoto(bytes: ByteArray) {
+private fun PreviewPhoto(
+    bytes: ByteArray,
+    onReady: () -> Unit = {},
+) {
     val bitmap = remember(bytes) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
-    if (bitmap == null) Text("无法预览照片") else Image(bitmap, "本机照片", Modifier.fillMaxWidth().height(240.dp))
+    if (bitmap == null) {
+        Text("无法预览照片")
+    } else {
+        Image(bitmap, "本机照片", Modifier.fillMaxWidth().height(240.dp))
+        LaunchedEffect(bitmap) { onReady() }
+    }
 }
 
-private fun localTime(value: String): String =
+internal fun localTime(value: String): String =
     DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault()).format(Instant.parse(value))
