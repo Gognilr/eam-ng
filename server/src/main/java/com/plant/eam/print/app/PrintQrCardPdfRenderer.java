@@ -20,7 +20,8 @@ public class PrintQrCardPdfRenderer implements QrCardPdfRenderer {
                     + ".identity{max-width:43mm;overflow:hidden;}"
                     + ".person-name{font-size:17pt;line-height:1.3;overflow-wrap:anywhere;}"
                     + ".employee-no{margin-top:2mm;font-size:10pt;overflow-wrap:anywhere;}"
-                    + ".qr-code img{display:block;width:34mm;height:34mm;}";
+                    // Q-680：让两个定位图形同处下方，减少逐行反扫时把数据区误认成第三个定位点。
+                    + ".qr-code img{display:block;width:34mm;height:34mm;transform:rotate(180deg);}";
 
     private final PrintTemplateEngine templates;
     private final OfflinePdfRenderer pdfRenderer;
