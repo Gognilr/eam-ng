@@ -95,6 +95,15 @@ class SignatureFileAdapter implements SignatureFilePort {
     public void bindOwnSample(UUID image, UUID person) {
         requireSelf(person);
         var user = users.current();
+        // Q-678、Q-634：锁定本人临时签名图，激活前校验，不能依赖未建立的人员引用读取。
+        var locked =
+                jdbc.queryForList(
+                        "select id from sys.file_object where id = ? and uploader_id = ? and category = 'SIGNATURE' and status = 'TEMP' for update",
+                        UUID.class,
+                        image,
+                        user.id());
+        if (locked.size() != 1) throw missing();
+        requirePng(files.uploaded(image));
         var now = OffsetDateTime.now(clock);
         int changed =
                 jdbc.update(
@@ -104,7 +113,6 @@ class SignatureFileAdapter implements SignatureFilePort {
                         image,
                         user.id());
         if (changed != 1) throw missing();
-        requirePng(files.content(image, false));
         jdbc.update(
                 "update sys.file_ref set removed = true,updated_at = ?,updated_by = ?,version = version + 1 where doc_type = 'ORG_PERSON' and doc_id = ? and category = 'SIGNATURE' and removed = false",
                 now,
