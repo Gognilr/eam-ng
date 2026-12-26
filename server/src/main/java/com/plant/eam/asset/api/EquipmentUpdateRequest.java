@@ -313,6 +313,11 @@ public final class EquipmentUpdateRequest {
     }
 
     @Schema(hidden = true)
+    /** 保存待核对原件时须区分用户主动清空与未传字段。 */
+    public Set<String> suppliedFields() {
+        return Set.copyOf(provided);
+    }
+
     public boolean provided(String name) {
         return provided.contains(name);
     }

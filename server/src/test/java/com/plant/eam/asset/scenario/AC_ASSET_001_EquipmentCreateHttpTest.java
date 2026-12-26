@@ -10,7 +10,7 @@ import com.plant.eam.asset.api.EquipmentCreateRequest;
 import com.plant.eam.asset.api.EquipmentUpdateRequest;
 import com.plant.eam.asset.app.EquipmentCreationService;
 import com.plant.eam.asset.app.EquipmentUpdateService;
-import com.plant.eam.authz.support.AuthzScenarioSupport;
+import com.plant.eam.asset.support.EquipmentReviewSupport;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.api.DomainEvent;
 import com.plant.eam.support.DemoIntegrationTest;
@@ -35,7 +35,7 @@ import tools.jackson.databind.node.ObjectNode;
 @DemoIntegrationTest
 @Import(AC_ASSET_001_EquipmentCreateHttpTest.EventConfiguration.class)
 @DisplayName("AC-ASSET-001 Q-537首次建账，真实IAM/HTTP/嵌入PG")
-class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
+class AC_ASSET_001_EquipmentCreateHttpTest extends EquipmentReviewSupport {
     @Autowired EquipmentCreationService creations;
     @Autowired PlatformTransactionManager transactions;
     @Autowired EquipmentUpdateService updates;
@@ -101,7 +101,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
     void persistsAndResubmitsFailedCreationPublication() throws Exception {
         fixture();
         retryingCreatedListener.configure(leaf);
-        var response = save(body()).andExpect(status().isCreated()).andReturn();
+        var response = approvedCreation(body()).andExpect(status().isCreated()).andReturn();
         UUID id =
                 UUID.fromString(
                         objectMapper
@@ -203,6 +203,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
             input.remove("custodianOrgId");
             input.put("locationId", location.toString());
         }
+        confirmReview(submitMaster(session, null, input.toString()));
         var request = objectMapper.treeToValue(input, EquipmentCreateRequest.class);
         var id = new AtomicReference<UUID>();
         withIdentity(
@@ -243,6 +244,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
         var input = body();
         input.remove("custodianOrgId");
         input.put("locationId", position("TAG").toString());
+        confirmReview(submitMaster(session, null, input.toString()));
         var request = objectMapper.treeToValue(input, EquipmentCreateRequest.class);
         var id = new AtomicReference<UUID>();
         Runnable command =
@@ -282,7 +284,9 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
     @DisplayName("AC-ASSET-001 Q-545手工状态真实提交的事件含原新状态，同值拒绝不新增")
     void publishesCommittedStatusChanges(String kind) throws Exception {
         fixture(false, true);
-        var result = save(body()).andExpect(status().isCreated()).andReturn();
+        save(body()).andExpect(status().isConflict());
+        assertThat(count()).isZero();
+        var result = approvedCreation(body()).andExpect(status().isCreated()).andReturn();
         UUID id =
                 UUID.fromString(
                         objectMapper
@@ -329,7 +333,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
     @DisplayName("AC-ASSET-001 Q-545状态命令返回后履历变更使提交回滚且不投递状态事件")
     void doesNotDeliverStatusEventsAfterFailedCommit(String kind) throws Exception {
         fixture(false, true);
-        var response = save(body()).andExpect(status().isCreated()).andReturn();
+        var response = approvedCreation(body()).andExpect(status().isCreated()).andReturn();
         UUID id =
                 UUID.fromString(
                         objectMapper
@@ -389,7 +393,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
     @DisplayName("AC-ASSET-001 Q-545真实换子类提交后发布，文字修改不发布，晚变回滚不投递")
     void publishesOnlyCommittedClassChanges() throws Exception {
         fixture();
-        var response = save(body()).andExpect(status().isCreated()).andReturn();
+        var response = approvedCreation(body()).andExpect(status().isCreated()).andReturn();
         UUID id =
                 UUID.fromString(
                         objectMapper
@@ -432,6 +436,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
         input.put("modelId", nextModel.toString());
         input.put("attrVersionId", nextVersion.toString());
         input.set("attrs", body().get("attrs"));
+        confirmReview(submitMaster(session, id, input.toString()));
         var request = objectMapper.treeToValue(input, EquipmentUpdateRequest.class);
         committedEvents.values().clear();
         assertThatThrownBy(
@@ -596,6 +601,55 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
         return n;
     }
 
+    @Test
+    @DisplayName("AC-ASSET-001 单笔建账预览、批准、原人按号办理，重放不重建")
+    void singleApplication() throws Exception {
+        fixture();
+        grantUserPermission(actor, "asset:equipment:view");
+
+        prepareReview();
+        var content = objectMapper.createObjectNode().put("reason", "首次建账");
+        content.set("create", body());
+        String root = "/api/v1/asset/equipment-applications";
+        for (var action : List.of("preview", "submit")) {
+            var response =
+                    mockMvc.perform(
+                                    post(root + "/actions/" + action)
+                                            .session(session)
+                                            .with(csrf())
+                                            .contentType(MediaType.APPLICATION_JSON)
+                                            .content(content.toString()))
+                            .andExpect(status().isOk())
+                            .andReturn();
+            assertThat(count()).isZero();
+            if (action.equals("submit")) {
+                UUID id =
+                        objectMapper.readValue(
+                                response.getResponse().getContentAsString(), UUID.class);
+                confirmReview(id);
+                var path = root + "/" + id + "/actions/apply";
+                var result =
+                        mockMvc.perform(post(path).session(session).with(csrf()))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                assertThat(
+                                objectMapper
+                                        .readTree(result.getResponse().getContentAsString())
+                                        .path("equipmentId")
+                                        .asText())
+                        .isNotBlank();
+                mockMvc.perform(post(path).session(session).with(csrf()))
+                        .andExpect(status().isConflict());
+                assertThat(count()).isOne();
+            }
+        }
+    }
+
+    ResultActions approvedCreation(ObjectNode input) throws Exception {
+        confirmReview(submitMaster(session, null, input.toString()));
+        return save(input);
+    }
+
     ResultActions save(ObjectNode input) throws Exception {
         return mockMvc.perform(
                 post("/api/v1/asset/equipments")
@@ -609,7 +663,9 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
     @DisplayName("AC-ASSET-001 仅edit首次建账真实提交，未安装属地与显式状态、当前完整参数及审计")
     void createsUninstalledWithCustodianAndExplicitStates() throws Exception {
         fixture();
-        var result = save(body()).andExpect(status().isCreated()).andReturn();
+        save(body()).andExpect(status().isConflict());
+        assertThat(count()).isZero();
+        var result = approvedCreation(body()).andExpect(status().isCreated()).andReturn();
         var response = objectMapper.readTree(result.getResponse().getContentAsString());
         UUID id = UUID.fromString(response.path("equipmentId").asText());
         assertThat(response.path("version").asInt(-1)).isZero();
@@ -704,7 +760,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
         var input = body();
         input.remove("custodianOrgId");
         input.put("locationId", location.toString());
-        var response = save(input).andExpect(status().isCreated()).andReturn();
+        var response = approvedCreation(input).andExpect(status().isCreated()).andReturn();
         UUID id =
                 UUID.fromString(
                         objectMapper
@@ -851,6 +907,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
         input.put("locationId", location.toString());
         UUID file = "FILE".equals(kind) ? tempFile() : null;
         if (file != null) input.withObject("attrs").putArray("files").add(file.toString());
+        confirmReview(submitMaster(session, null, input.toString()));
         var request = objectMapper.treeToValue(input, EquipmentCreateRequest.class);
         SecurityContextHolder.setContext(
                 (SecurityContext) session.getAttribute("SPRING_SECURITY_CONTEXT"));
@@ -968,7 +1025,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
         var input = body();
         input.withObject("attrs").putArray("files").add(file.toString());
         input.put("serialNo", "唯一出厂编号");
-        var response = save(input).andExpect(status().isCreated()).andReturn();
+        var response = approvedCreation(input).andExpect(status().isCreated()).andReturn();
         UUID id =
                 UUID.fromString(
                         objectMapper
@@ -1022,7 +1079,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
         authzJdbc.update("update asset.equipment set domain_code=? where id=?", domain, target);
         save(input).andExpect(status().isConflict());
         authzJdbc.update("update asset.equipment set use_status='RUNNING' where id=?", target);
-        save(input).andExpect(status().isCreated());
+        approvedCreation(input).andExpect(status().isCreated());
         assertThat(count()).isEqualTo(2);
     }
 
@@ -1042,7 +1099,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
                 "update asset.equip_class set force_criticality='A',default_se_kind=?,tag_prefix='ZZ' where id=?",
                 defaultKind,
                 leaf);
-        var first = save(body()).andExpect(status().isCreated()).andReturn();
+        var first = approvedCreation(body()).andExpect(status().isCreated()).andReturn();
         UUID firstId =
                 UUID.fromString(
                         objectMapper
@@ -1064,7 +1121,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends AuthzScenarioSupport {
         input.put("locationId", location.toString());
         input.put("specialEquipment", true);
         input.put("seKindCode", selectedKind);
-        var second = save(input).andExpect(status().isCreated()).andReturn();
+        var second = approvedCreation(input).andExpect(status().isCreated()).andReturn();
         UUID secondId =
                 UUID.fromString(
                         objectMapper

@@ -48,6 +48,12 @@ class ImportController {
         return service.job(id);
     }
 
+    @PostMapping("/jobs/{id}/actions/submit-review")
+    @Operation(summary = "按原预览和当前范围提交主档核对，不直接写入")
+    List<UUID> submitImportReview(@PathVariable UUID id, @Valid @RequestBody Confirm request) {
+        return service.submitMasterReview(id, request.version());
+    }
+
     @PostMapping("/jobs/{id}/actions/confirm")
     @Operation(summary = "重新验证权限并按 500 行事务确认导入")
     ImportJobView confirm(@PathVariable UUID id, @Valid @RequestBody Confirm request) {

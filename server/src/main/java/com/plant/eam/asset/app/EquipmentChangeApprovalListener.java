@@ -63,8 +63,10 @@ public class EquipmentChangeApprovalListener {
                 || !"PENDING_APPROVAL".equals(applications.getFirst().path("status").asText()))
             return;
         boolean scrap = "SCRAP".equals(applications.getFirst().path("change_type").asText());
-        if (target == null && !scrap) return;
-        if (target == null) target = "DRAFT";
+        // Q-635 仅撤回未执行的当前申请，审批模块核验申请人，以下仍核对绑定和完成事实。
+        if (!scrap
+                && event.result() == ApprovalResult.WITHDRAWN
+                && applications.getFirst().hasNonNull("executed_at")) return;
         int version = applications.getFirst().path("version").asInt();
         var bindings = bindings(event.docId());
         var matches =
@@ -177,8 +179,7 @@ public class EquipmentChangeApprovalListener {
         return switch (result) {
             case APPROVED -> "APPROVED";
             case REJECTED -> "REJECTED";
-            case RETURNED -> "DRAFT";
-            case WITHDRAWN -> null;
+            case RETURNED, WITHDRAWN -> "DRAFT";
         };
     }
 }

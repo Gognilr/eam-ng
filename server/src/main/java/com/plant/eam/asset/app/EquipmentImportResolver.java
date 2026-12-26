@@ -329,6 +329,64 @@ final class EquipmentImportResolver {
         return ImportFingerprint.of(parts.toArray(String[]::new));
     }
 
+    // Q-635：从本人的原始工作簿或任务回执还原映射，原存档不追加可长期下载的敏感提示。
+    ImportDef.Review review(UUID actor, UUID job, String sourceHash) {
+        var denied = new ImportDef.Review(false, Map.of());
+        if (sourceHash == null) return denied;
+        record Mapping(
+                String sheet,
+                int row,
+                String tag,
+                String code,
+                UUID original,
+                UUID location,
+                UUID installation,
+                UUID current,
+                UUID currentInstallation) {}
+        var mappings =
+                jdbc.query(
+                        """
+            select distinct r.sheet_name,r.row_no,r.tag_no,r.equip_code,r.equipment_id,r.location_id,r.installation_id,
+                   h.equipment_id,h.id
+            from asset.equipment_import_receipt r
+            left join asset.install_hist h on h.location_id=r.location_id and h.removed_at is null
+            where r.created_by=? and (r.job_id=? or r.source_sha256=?)
+            """,
+                        (rs, n) ->
+                                new Mapping(
+                                        rs.getString(1),
+                                        rs.getInt(2),
+                                        rs.getString(3),
+                                        rs.getString(4),
+                                        rs.getObject(5, UUID.class),
+                                        rs.getObject(6, UUID.class),
+                                        rs.getObject(7, UUID.class),
+                                        rs.getObject(8, UUID.class),
+                                        rs.getObject(9, UUID.class)),
+                        actor,
+                        job,
+                        sourceHash);
+        var notes = new HashMap<ImportDef.IssuePosition, String>();
+        for (var mapping : mappings) {
+            if (!access.canRead("EQUIPMENT", mapping.original())
+                    || !access.canRead("ASSET_LOCATION", mapping.location())
+                    || (mapping.current() != null
+                            && !access.canRead("EQUIPMENT", mapping.current()))) return denied;
+            if (!mapping.installation().equals(mapping.currentInstallation())) {
+                var key = new ImportDef.IssuePosition(mapping.sheet(), mapping.row());
+                String change =
+                        mapping.current() == null
+                                ? "当前已拆下"
+                                : mapping.original().equals(mapping.current())
+                                        ? "安装记录已更换"
+                                        : "当前已换装其他设备";
+                var note = "原位号 " + mapping.tag() + " 对应 " + mapping.code() + "，" + change + "。";
+                if (notes.putIfAbsent(key, note) != null) return denied;
+            }
+        }
+        return new ImportDef.Review(true, notes);
+    }
+
     private Receipt receipt(UUID actor, String hash) {
         var rows =
                 jdbc.query(

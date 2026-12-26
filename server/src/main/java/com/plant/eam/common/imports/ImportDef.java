@@ -8,6 +8,19 @@ public interface ImportDef {
 
     String code();
 
+    record IssuePosition(String sheet, int row) {}
+
+    /** 当前请求可用的对象范围和行提示，不写入错误表或工作簿。 */
+    record Review(boolean readable, Map<IssuePosition, String> notes) {
+        public Review {
+            notes = Map.copyOf(notes);
+        }
+    }
+
+    default Review review(java.util.UUID actor, java.util.UUID job, String sourceHash) {
+        return new Review(true, Map.of());
+    }
+
     String name();
 
     List<ImportParam> params();
@@ -36,6 +49,15 @@ public interface ImportDef {
     }
 
     RowResult validate(ImportRow row, ImportContext context);
+
+    default boolean supportsMasterReview() {
+        return false;
+    }
+
+    default java.util.List<java.util.UUID> masterReview(
+            List<ImportRow> rows, ImportContext context, boolean submit) {
+        throw new UnsupportedOperationException();
+    }
 
     UpsertResult upsert(ImportRow row, ImportContext context);
 

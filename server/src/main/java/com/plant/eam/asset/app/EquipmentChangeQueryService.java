@@ -60,8 +60,7 @@ public class EquipmentChangeQueryService implements EquipmentChangeQueryApi {
         if (!ids.equals(pageIds(grants, participants, page, size))
                 || total != count(grants, participants)) throw missing();
         for (var item : result) {
-            if (!item.equals(application(item.id()).withActions(actions.actions(actor, item))))
-                throw missing();
+            if (!item.equals(available(application(item.id()), actor))) throw missing();
         }
         var after = listScope(auth);
         if (!grants.equals(after.scopeGrantsJson())
@@ -129,7 +128,21 @@ public class EquipmentChangeQueryService implements EquipmentChangeQueryApi {
         if (!parent.equals(require(auth, changeId)) || !before.equals(application(changeId)))
             throw missing();
         if (!parent.equals(require(auth, changeId))) throw missing();
-        return before.withActions(actions.actions(actor, before));
+        return available(before, actor);
+    }
+
+    private EquipmentChangeRef available(EquipmentChangeRef change, UUID actor) {
+        var choices = actions.actions(actor, change);
+        if (EquipmentReplacementService.linked(jdbc, change.id())) {
+            choices =
+                    choices.stream()
+                            .filter(a -> !a.code().equals("execute"))
+                            .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+            choices.add(
+                    new com.plant.eam.lifecycle.api.ActionInfo(
+                            "replacement", "换装", "查看关联换装", false));
+        }
+        return change.withActions(choices);
     }
 
     private JsonNode require(Authentication expected, UUID id) {

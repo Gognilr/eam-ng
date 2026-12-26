@@ -43,6 +43,7 @@ public class EquipmentUpdateService {
                     Map.entry("dynamicSealCount", "dynamic_seal_count"),
                     Map.entry("staticSealCount", "static_seal_count"),
                     Map.entry("remark", "remark"));
+    private final EquipmentMasterReviews reviews;
     private final JdbcTemplate jdbc;
     private final EquipmentStatusWriteGuard guard;
     private final EquipmentMasterReferenceService references;
@@ -54,6 +55,7 @@ public class EquipmentUpdateService {
     private final ApplicationEventPublisher events;
 
     public EquipmentUpdateService(
+            EquipmentMasterReviews reviews,
             JdbcTemplate jdbc,
             EquipmentStatusWriteGuard guard,
             EquipmentMasterReferenceService references,
@@ -63,6 +65,7 @@ public class EquipmentUpdateService {
             EquipmentMetadataValidator metadata,
             ObjectMapper mapper,
             ApplicationEventPublisher events) {
+        this.reviews = reviews;
         this.jdbc = jdbc;
         this.guard = guard;
         this.references = references;
@@ -76,6 +79,21 @@ public class EquipmentUpdateService {
 
     @Transactional
     public EquipmentUpdatedRef update(UUID id, EquipmentUpdateRequest request) {
+        return process(id, request, "SINGLE", null);
+    }
+
+    @Transactional
+    public UUID submitUpdate(UUID id, EquipmentUpdateRequest request) {
+        var lines = new java.util.ArrayList<EquipmentMasterReviews.Line>();
+        process(id, request, "SINGLE", lines);
+        return reviews.submit(lines);
+    }
+
+    EquipmentUpdatedRef process(
+            UUID id,
+            EquipmentUpdateRequest request,
+            String origin,
+            java.util.List<EquipmentMasterReviews.Line> preview) {
         if (request == null) throw badRequest();
         var locked = guard.lockForEdit(id, request.getVersion());
         UUID actor = locked.actorId();
@@ -132,8 +150,14 @@ public class EquipmentUpdateService {
             parametersNode.put("attr_version_id", validated.templateVersionId().toString());
             desired.set("parameters", parametersNode);
         }
+        if (preview != null) {
+            if ("FORM".equals(origin) || reviews.important(original, desired))
+                preview.add(reviews.change(origin, locked.equipment(), original, desired));
+            return null;
+        }
         int next =
-                changes.update(
+                changes.updateFrom(
+                        origin,
                         id,
                         request.getVersion(),
                         desired,

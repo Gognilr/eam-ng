@@ -32,6 +32,7 @@ public class EquipmentCreationService {
     // hardcode-ok: Q-537批准的首次建账状态，后三种必须通过设备变动审批。
     private static final Set<String> INITIAL_USE =
             Set.of("RUNNING", "STANDBY", "UNDER_REPAIR", "OUTSOURCED", "IDLE");
+    private final EquipmentMasterReviews reviews;
     private final JdbcTemplate jdbc;
     private final EquipmentStatusWriteGuard guard;
     private final EquipmentMasterReferenceService references;
@@ -48,6 +49,7 @@ public class EquipmentCreationService {
     private final ApplicationEventPublisher events;
 
     public EquipmentCreationService(
+            EquipmentMasterReviews reviews,
             JdbcTemplate jdbc,
             EquipmentStatusWriteGuard guard,
             EquipmentMasterReferenceService references,
@@ -62,6 +64,7 @@ public class EquipmentCreationService {
             Clock clock,
             ObjectMapper mapper,
             ApplicationEventPublisher events) {
+        this.reviews = reviews;
         this.jdbc = jdbc;
         this.guard = guard;
         this.references = references;
@@ -80,6 +83,20 @@ public class EquipmentCreationService {
 
     @Transactional
     public EquipmentCreatedRef create(EquipmentCreateRequest request) {
+        return process(request, "SINGLE", null);
+    }
+
+    @Transactional
+    public UUID submitCreate(EquipmentCreateRequest request) {
+        var lines = new java.util.ArrayList<EquipmentMasterReviews.Line>();
+        process(request, "SINGLE", lines);
+        return reviews.submit(lines);
+    }
+
+    EquipmentCreatedRef process(
+            EquipmentCreateRequest request,
+            String origin,
+            java.util.List<EquipmentMasterReviews.Line> preview) {
         if (request == null
                 || request.getName() == null
                 || request.getName().isBlank()
@@ -126,6 +143,33 @@ public class EquipmentCreationService {
         var empty = mapper.createObjectNode();
         empty.put("special_equipment", false);
         metadata.validate(empty, metadataNode);
+        if (!actor.equals(
+                guard.authorizeCreation(
+                        id,
+                        owner,
+                        selected.classification().specialtyCode(),
+                        selected.classification().domainCode()))) throw denied();
+        values.validateCreation(
+                actor,
+                id,
+                owner,
+                selected.classification().specialtyCode(),
+                selected.classification().domainCode(),
+                request.getClassId(),
+                request.getAttrVersionId(),
+                request.getAttrs());
+        var line =
+                reviews.creation(
+                        origin,
+                        owner,
+                        selected.classification().specialtyCode(),
+                        selected.classification().domainCode(),
+                        request);
+        if (preview != null) {
+            preview.add(line);
+            return null;
+        }
+        reviews.verify(line, true);
         String code = numbers.next("ASSET_EQUIP_CODE", Map.of());
         if (code == null || !code.matches("EQ[0-9]{7}"))
             throw new BizException(CommonErrors.INTERNAL_ERROR);

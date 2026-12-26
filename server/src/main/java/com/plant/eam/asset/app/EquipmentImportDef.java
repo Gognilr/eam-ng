@@ -18,6 +18,7 @@ public class EquipmentImportDef implements ImportDef {
     // 主数据标准 §5：T07 只接受第三级设备子类，模板绑定在该层。
     private static final int LEAF_CLASS_LEVEL = 3;
 
+    private final EquipmentMasterReviews reviews;
     private final ClassificationApi classifications;
     private final AttrTemplateApi templates;
     private final ClassScopedValuesApi currentTemplate;
@@ -26,12 +27,14 @@ public class EquipmentImportDef implements ImportDef {
     private final EquipmentUpdateService changes;
 
     EquipmentImportDef(
+            EquipmentMasterReviews reviews,
             ClassificationApi classifications,
             AttrTemplateApi templates,
             ClassScopedValuesApi currentTemplate,
             EquipmentImportResolver resolver,
             EquipmentCreationService creation,
             EquipmentUpdateService changes) {
+        this.reviews = reviews;
         this.classifications = classifications;
         this.templates = templates;
         this.currentTemplate = currentTemplate;
@@ -288,6 +291,16 @@ public class EquipmentImportDef implements ImportDef {
     }
 
     @Override
+    public Review review(UUID actor, UUID job, String sourceHash) {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null
+                || !auth.isAuthenticated()
+                || !(auth.getPrincipal() instanceof UserPrincipal user)
+                || !user.userId().equals(actor)) return new Review(false, Map.of());
+        return resolver.review(actor, job, sourceHash);
+    }
+
+    @Override
     public RowResult validate(ImportRow row, ImportContext context) {
         try {
             var plan = resolver.plan(row, context, sheet(context));
@@ -295,6 +308,45 @@ public class EquipmentImportDef implements ImportDef {
         } catch (Invalid e) {
             return new RowResult(e.errors);
         }
+    }
+
+    @Override
+    public boolean supportsMasterReview() {
+        return true;
+    }
+
+    private String origin(ImportRow row, ImportContext context, EquipmentImportResolver.Plan plan) {
+        return context.jobId()
+                + "/"
+                + context.sourceHash()
+                + "/"
+                + row.sheetIndex()
+                + "/"
+                + row.rowNumber()
+                + "/"
+                + plan.binding()
+                + "/"
+                + plan.rowHash();
+    }
+
+    @Override
+    public List<UUID> masterReview(List<ImportRow> rows, ImportContext context, boolean submit) {
+        var sheet = sheet(context);
+        var lines = new ArrayList<EquipmentMasterReviews.Line>();
+        for (var row : rows) {
+            var plan = resolver.plan(row, context, sheet);
+            String source = origin(row, context, plan);
+            if (plan.create() != null) creation.process(plan.create(), source, lines);
+            if (plan.update() != null)
+                changes.process(plan.equipment().id(), plan.update(), source, lines);
+        }
+        if (!submit) {
+            lines.forEach(line -> reviews.verify(line, false));
+            return List.of();
+        }
+        if (lines.isEmpty()) return List.of();
+        if (sheet.initial()) return List.of(reviews.submit(lines));
+        return lines.stream().map(line -> reviews.submit(List.of(line))).toList();
     }
 
     @Override
@@ -328,7 +380,7 @@ public class EquipmentImportDef implements ImportDef {
         String code;
         int version;
         if (plan.create() != null) {
-            var created = creation.create(plan.create());
+            var created = creation.process(plan.create(), origin(row, context, plan), null);
             id = created.equipmentId();
             code = created.equipCode();
             version = created.version();
@@ -338,7 +390,8 @@ public class EquipmentImportDef implements ImportDef {
             version =
                     plan.update() == null
                             ? plan.equipment().version()
-                            : changes.update(id, plan.update()).version();
+                            : changes.process(id, plan.update(), origin(row, context, plan), null)
+                                    .version();
         }
         resolver.record(row, context, sheet, plan, id, code, version);
         return new UpsertResult(

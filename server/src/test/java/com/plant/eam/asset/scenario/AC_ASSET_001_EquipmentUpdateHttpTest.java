@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.plant.eam.asset.api.EquipmentUpdateRequest;
 import com.plant.eam.asset.app.EquipmentUpdateService;
-import com.plant.eam.authz.support.AuthzScenarioSupport;
+import com.plant.eam.asset.support.EquipmentReviewSupport;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.support.DemoIntegrationTest;
@@ -28,7 +28,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @DemoIntegrationTest
 @DisplayName("AC-ASSET-001 Q-539普通设备PUT，真实IAM/HTTP/嵌入PG")
-class AC_ASSET_001_EquipmentUpdateHttpTest extends AuthzScenarioSupport {
+abstract class EquipmentUpdateFixture extends EquipmentReviewSupport {
     @Autowired EquipmentUpdateService updates;
     @Autowired PlatformTransactionManager transactions;
     @Autowired ObjectMapper json;
@@ -192,6 +192,11 @@ class AC_ASSET_001_EquipmentUpdateHttpTest extends AuthzScenarioSupport {
         SecurityContextHolder.clearContext();
     }
 
+    ResultActions approvedSave(String body) throws Exception {
+        confirmReview(submitMaster(session, equipment, body));
+        return save(body);
+    }
+
     ResultActions save(String body) throws Exception {
         return mockMvc.perform(
                 put("/api/v1/asset/equipments/{id}", equipment)
@@ -200,7 +205,11 @@ class AC_ASSET_001_EquipmentUpdateHttpTest extends AuthzScenarioSupport {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body));
     }
+}
 
+@DemoIntegrationTest
+@DisplayName("AC-ASSET-001 Q-539普通设备PUT，真实IAM/HTTP/嵌入PG")
+class AC_ASSET_001_EquipmentUpdateHttpTest extends EquipmentUpdateFixture {
     @Test
     @DisplayName("AC-SRCH-002 设备名称随 PUT 同步索引，业务回滚时不暴露未提交的名称")
     void updatesIndexInSameTransaction() throws Exception {
@@ -300,17 +309,18 @@ class AC_ASSET_001_EquipmentUpdateHttpTest extends AuthzScenarioSupport {
     @DisplayName("AC-ASSET-001 换子类/制造商/型号按新模板保存，原同字段类型值引用及旧子表/履历保留")
     void changesClassificationWithTrustedOldReferenceProof() throws Exception {
         fixture();
-        save("{\"version\":0,\"classId\":\""
-                        + newLeaf
-                        + "\",\"manufacturerId\":\""
-                        + newMaker
-                        + "\",\"modelId\":\""
-                        + newModel
-                        + "\",\"attrs\":{\"label\":\"新参数\",\"linked\":\""
-                        + oldTarget
-                        + "\"},\"attrVersionId\":\""
-                        + newVersion
-                        + "\"}")
+        approvedSave(
+                        "{\"version\":0,\"classId\":\""
+                                + newLeaf
+                                + "\",\"manufacturerId\":\""
+                                + newMaker
+                                + "\",\"modelId\":\""
+                                + newModel
+                                + "\",\"attrs\":{\"label\":\"新参数\",\"linked\":\""
+                                + oldTarget
+                                + "\"},\"attrVersionId\":\""
+                                + newVersion
+                                + "\"}")
                 .andExpect(status().isOk());
         var row =
                 authzJdbc.queryForMap(
@@ -493,13 +503,14 @@ class AC_ASSET_001_EquipmentUpdateHttpTest extends AuthzScenarioSupport {
                 catalog,
                 category,
                 asset);
-        save("{\"version\":0,\"serialNo\":\"SERIAL\",\"manufactureDate\":\"2020-01-02\",\"commissionDate\":\"2021-02-03\",\"specialEquipment\":true,\"seKindCode\":\""
-                        + kind
-                        + "\",\"seCatalogCode\":\""
-                        + catalog
-                        + "\",\"assetCategoryCode\":\""
-                        + asset
-                        + "\",\"finAssetNo\":\"FIN-1\",\"designTagNo\":\"P-1\",\"dynamicSealCount\":5,\"staticSealCount\":8}")
+        approvedSave(
+                        "{\"version\":0,\"serialNo\":\"SERIAL\",\"manufactureDate\":\"2020-01-02\",\"commissionDate\":\"2021-02-03\",\"specialEquipment\":true,\"seKindCode\":\""
+                                + kind
+                                + "\",\"seCatalogCode\":\""
+                                + catalog
+                                + "\",\"assetCategoryCode\":\""
+                                + asset
+                                + "\",\"finAssetNo\":\"FIN-1\",\"designTagNo\":\"P-1\",\"dynamicSealCount\":5,\"staticSealCount\":8}")
                 .andExpect(status().isOk());
         var row =
                 authzJdbc.queryForMap(
@@ -554,6 +565,14 @@ class AC_ASSET_001_EquipmentUpdateHttpTest extends AuthzScenarioSupport {
         request.setVersion(json.valueToTree(0));
         request.setAttrs(json.readTree("{\"label\":\"新\",\"linked\":\"" + oldTarget + "\"}"));
         request.setAttrVersionId(currentVersion);
+        var snapshot =
+                json.createObjectNode()
+                        .put("version", 0)
+                        .put("attrVersionId", currentVersion.toString());
+        snapshot.set("attrs", request.getAttrs());
+        confirmReview(submitMaster(session, equipment, snapshot.toString()));
+        SecurityContextHolder.setContext(
+                (SecurityContext) session.getAttribute("SPRING_SECURITY_CONTEXT"));
         assertThatThrownBy(
                         () ->
                                 new TransactionTemplate(transactions)
@@ -606,11 +625,12 @@ class AC_ASSET_001_EquipmentUpdateHttpTest extends AuthzScenarioSupport {
                 file,
                 blob,
                 actor);
-        save("{\"version\":0,\"attrs\":{\"label\":\"文件\",\"files\":[\""
-                        + file
-                        + "\"]},\"attrVersionId\":\""
-                        + currentVersion
-                        + "\"}")
+        approvedSave(
+                        "{\"version\":0,\"attrs\":{\"label\":\"文件\",\"files\":[\""
+                                + file
+                                + "\"]},\"attrVersionId\":\""
+                                + currentVersion
+                                + "\"}")
                 .andExpect(status().isOk());
         assertThat(
                         authzJdbc.queryForObject(
@@ -618,9 +638,10 @@ class AC_ASSET_001_EquipmentUpdateHttpTest extends AuthzScenarioSupport {
                                 String.class,
                                 file))
                 .isEqualTo("ACTIVE");
-        save("{\"version\":1,\"attrs\":{\"label\":\"清空文件\",\"files\":[]},\"attrVersionId\":\""
-                        + currentVersion
-                        + "\"}")
+        approvedSave(
+                        "{\"version\":1,\"attrs\":{\"label\":\"清空文件\",\"files\":[]},\"attrVersionId\":\""
+                                + currentVersion
+                                + "\"}")
                 .andExpect(status().isOk());
         assertThat(
                         authzJdbc.queryForObject(

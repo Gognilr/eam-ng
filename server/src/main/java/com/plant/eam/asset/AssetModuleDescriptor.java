@@ -50,6 +50,8 @@ class AssetModuleDescriptor implements EamModule {
                 new ModulePermissionDef(
                         "asset:equipment:edit", "asset", "维护设备台账及子表", "ACTION", null, 7),
                 new ModulePermissionDef(
+                        "asset:equipment:confirm", "asset", "确认设备主档申请", "ACTION", null, 8),
+                new ModulePermissionDef(
                         "asset:equipment:status", "asset", "维护设备状态", "ACTION", null, 8),
                 new ModulePermissionDef(
                         "asset:equipment:record", "asset", "登记设备履历", "ACTION", null, 9),
@@ -69,6 +71,17 @@ class AssetModuleDescriptor implements EamModule {
 
     public List<ModuleDocTypeDef> docTypes() {
         return List.of(
+                new ModuleDocTypeDef(
+                        "EQUIP_MASTER",
+                        "设备主档核对",
+                        "asset",
+                        "asset.equipment_review",
+                        List.of(),
+                        null,
+                        null,
+                        null,
+                        List.of(),
+                        "/asset/equipment-reviews/{id}"),
                 new ModuleDocTypeDef(
                         "ASSET_LOCATION",
                         "位置",

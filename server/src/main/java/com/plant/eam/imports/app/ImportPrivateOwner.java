@@ -25,6 +25,29 @@ class ImportPrivateOwner implements PrivateFileOwnerProvider {
         return "IMPORT_JOB";
     }
 
+    @Override
+    public boolean blocksRead(UUID actorId, UUID jobId) {
+        return jdbc
+                .query(
+                        "select def_code,source_sha256 from sys.imp_job where id=? and created_by=?",
+                        (rs, n) -> {
+                            var code = rs.getString(1);
+                            var matches =
+                                    definitions.stream()
+                                            .filter(d -> code.equals(d.code()))
+                                            .toList();
+                            return matches.size() != 1
+                                    || !matches.getFirst()
+                                            .review(actorId, jobId, rs.getString(2))
+                                            .readable();
+                        },
+                        jobId,
+                        actorId)
+                .stream()
+                .findFirst()
+                .orElse(true);
+    }
+
     public boolean canAccess(UUID actorId, UUID jobId) {
         var codes =
                 jdbc.queryForList(

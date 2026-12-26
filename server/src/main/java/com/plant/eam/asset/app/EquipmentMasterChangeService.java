@@ -41,6 +41,7 @@ public class EquipmentMasterChangeService {
                     "dynamic_seal_count",
                     "static_seal_count",
                     "remark");
+    private final EquipmentMasterReviews reviews;
     private final JdbcTemplate jdbc;
     private final EquipmentStatusWriteGuard guard;
     private final ChangeHistoryApi history;
@@ -49,12 +50,14 @@ public class EquipmentMasterChangeService {
     private final Clock clock;
 
     public EquipmentMasterChangeService(
+            EquipmentMasterReviews reviews,
             JdbcTemplate jdbc,
             EquipmentStatusWriteGuard guard,
             ChangeHistoryApi history,
             AuditApi audit,
             ObjectMapper mapper,
             Clock clock) {
+        this.reviews = reviews;
         this.jdbc = jdbc;
         this.guard = guard;
         this.history = history;
@@ -109,6 +112,12 @@ public class EquipmentMasterChangeService {
     /** write只写实际业务字段；本组件统一推进父版本/B列并追加字段历史及审计。 */
     @Transactional(propagation = Propagation.MANDATORY)
     public int update(UUID id, Integer version, JsonNode expectedFields, Runnable write) {
+        return updateFrom("SINGLE", id, version, expectedFields, write);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    int updateFrom(
+            String origin, UUID id, Integer version, JsonNode expectedFields, Runnable write) {
         var locked = guard.lockForEdit(id, version);
         if (expectedFields == null || !expectedFields.isObject() || write == null)
             throw new BizException(CommonErrors.BAD_REQUEST);
@@ -123,6 +132,11 @@ public class EquipmentMasterChangeService {
                         .propertyNames()
                         .equals(Set.of("attrs", "attr_version_id")))
             throw new BizException(CommonErrors.BAD_REQUEST);
+        if (reviews.important(oldFields, expectedFields)) {
+
+            reviews.verify(
+                    reviews.change(origin, locked.equipment(), oldFields, expectedFields), true);
+        }
         int nextVersion = Math.addExact(version, 1);
         var previous = new State(oldFields, version);
         var next = new State(expectedFields, nextVersion);

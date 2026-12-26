@@ -170,6 +170,45 @@ public class EquipmentValuesService {
         return validate(new Context(source, version, eventId, true), template, input);
     }
 
+    // 尚未建账时以空历史检查模板及新引用，不得借用旧档案的保留资格。
+    void validateCreation(
+            UUID actor,
+            UUID id,
+            UUID owner,
+            String specialty,
+            String domain,
+            UUID classification,
+            UUID template,
+            JsonNode input) {
+        var source =
+                new EquipmentReferenceSourceService.Source(
+                        actor,
+                        id,
+                        classification,
+                        "FIELD",
+                        null,
+                        null,
+                        null,
+                        null,
+                        new com.plant.eam.attr.api.HistoricalReferenceValues(
+                                null, "FIELD", null, Map.of()));
+        validate(
+                new Context(
+                        source,
+                        null,
+                        id,
+                        false,
+                        classification,
+                        classification,
+                        () -> {
+                            if (!actor.equals(
+                                    guard.authorizeCreation(id, owner, specialty, domain)))
+                                throw denied();
+                        }),
+                template,
+                input);
+    }
+
     private ClassScopedValuesResult validate(
             Context context, UUID expectedVersion, JsonNode input) {
         check(context);
@@ -270,6 +309,11 @@ public class EquipmentValuesService {
     private void check(Context context) {
         UUID actor = context.source().actorId();
         same(actor);
+        if (context.creationCheck != null) {
+            context.creationCheck.run();
+            same(actor);
+            return;
+        }
         var locked =
                 context.record()
                         ? guard.lockForRecord(context.source().equipmentId(), context.version())
@@ -306,7 +350,18 @@ public class EquipmentValuesService {
             UUID documentId,
             boolean record,
             UUID targetClass,
-            UUID persistedClass) {
+            UUID persistedClass,
+            Runnable creationCheck) {
+        private Context(
+                EquipmentReferenceSourceService.Source source,
+                Integer version,
+                UUID documentId,
+                boolean record,
+                UUID targetClass,
+                UUID persistedClass) {
+            this(source, version, documentId, record, targetClass, persistedClass, null);
+        }
+
         private Context(
                 EquipmentReferenceSourceService.Source source,
                 Integer version,

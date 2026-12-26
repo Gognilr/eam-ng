@@ -3,8 +3,8 @@ package com.plant.eam.asset.scenario;
 import static org.assertj.core.api.Assertions.*;
 
 import com.plant.eam.asset.app.EquipmentMasterChangeService;
+import com.plant.eam.asset.support.EquipmentReviewSupport;
 import com.plant.eam.audit.api.ChangeHistoryApi;
-import com.plant.eam.authz.support.AuthzScenarioSupport;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.support.DemoIntegrationTest;
@@ -25,7 +25,8 @@ import tools.jackson.databind.node.ObjectNode;
 @DemoIntegrationTest
 @Transactional
 @DisplayName("AC-ASSET-001 Q-539设备字段历史，真实IAM/嵌入PG；非普通PUT验收")
-class AC_ASSET_001_EquipmentMasterHistoryTest extends AuthzScenarioSupport {
+class AC_ASSET_001_EquipmentMasterHistoryTest extends EquipmentReviewSupport {
+    private org.springframework.mock.web.MockHttpSession applicant;
     @Autowired ChangeHistoryApi changes;
     @Autowired EquipmentMasterChangeService master;
     @Autowired PlatformTransactionManager transactions;
@@ -57,6 +58,7 @@ class AC_ASSET_001_EquipmentMasterHistoryTest extends AuthzScenarioSupport {
                 String.format(Locale.ROOT, "EQ%07d", sequence.incrementAndGet()),
                 classification);
         var session = login(users.authorUsername(), users.authorPassword());
+        applicant = session;
         SecurityContextHolder.setContext(
                 (SecurityContext) session.getAttribute("SPRING_SECURITY_CONTEXT"));
     }
@@ -114,6 +116,25 @@ class AC_ASSET_001_EquipmentMasterHistoryTest extends AuthzScenarioSupport {
                                         .getAuthentication()
                                         .getPrincipal())
                         .userId();
+        authzJdbc.update(
+                "update sys.attr_template_version set definition=?::jsonb where id=?",
+                "{\"fields\":[{\"code\":\"power\",\"name\":\"功率\",\"type\":\"NUMBER\"}],\"recordTypes\":[],\"subtables\":[]}",
+                newVersion);
+        authzJdbc.update(
+                "update sys.attr_template set current_version_id=? where id=?",
+                newVersion,
+                template);
+        var snapshot =
+                objectMapper
+                        .createObjectNode()
+                        .put("version", 0)
+                        .put("name", "新设备")
+                        .put("remark", "维护备注")
+                        .put("attrVersionId", newVersion.toString());
+        snapshot.putObject("attrs").put("power", 12);
+        var originalIdentity = SecurityContextHolder.getContext();
+        confirmReview(submitMaster(applicant, equipment, snapshot.toString()));
+        SecurityContextHolder.setContext(originalIdentity);
         var tx = new TransactionTemplate(transactions);
         tx.executeWithoutResult(
                 status -> {

@@ -186,4 +186,51 @@ class AC_ASSET_003_EquipmentInstallationReadTest extends AuthzScenarioSupport {
                 .isInstanceOfSatisfying(
                         BizException.class, e -> assertThat(e.status().value()).isEqualTo(404));
     }
+
+    @Autowired com.plant.eam.asset.api.EquipmentBusinessWriteApi businessEvents;
+
+    @Test
+    @DisplayName("AC-ASSET-003 V07 跨零点换装和迟到事件按发生时间定位原物")
+    void installationAtEventTime() throws Exception {
+        fixture(true);
+        var time = java.time.OffsetDateTime.parse("2026-12-01T00:00:00+08:00");
+        var next = UUID.randomUUID();
+        authzJdbc.update("update asset.equipment set equip_code='EQ0000017' where id=?", id);
+        authzJdbc.update(
+                "insert into asset.equipment(id,equip_code,name,class_id,specialty_code,domain_code,use_status) select ?,'EQ0000042','接替泵',class_id,specialty_code,domain_code,'STANDBY' from asset.equipment where id=?",
+                next,
+                id);
+        authzJdbc.update("update asset.install_hist set removed_at=? where id=?", time, first);
+        authzJdbc.update(
+                "insert into asset.install_hist(equipment_id,location_id,installed_at) values(?,?,?)",
+                next,
+                location,
+                time);
+        Object lookup =
+                org.springframework.test.util.AopTestUtils.getUltimateTargetObject(businessEvents);
+        for (var t : java.util.List.of(time.minusMinutes(1), time, time.minusMinutes(2))) {
+            for (var equipment : java.util.List.of(id, next)) {
+                java.util.List<tools.jackson.databind.JsonNode> found =
+                        org.springframework.test.util.ReflectionTestUtils.invokeMethod(
+                                lookup, "position", equipment, t);
+                if (equipment.equals(id) == t.isBefore(time)) {
+                    assertThat(found).hasSize(1);
+                    assertThat(found.getFirst().get("location_id").asText())
+                            .isEqualTo(location.toString());
+                    assertThat(found.getFirst().get("equipment_id").asText())
+                            .isEqualTo(equipment.toString());
+                } else assertThat(found).isEmpty();
+            }
+        }
+        authzJdbc.update(
+                "update asset.install_hist set installed_at=? where equipment_id=?",
+                time.plusMinutes(1),
+                next);
+        for (var equipment : java.util.List.of(id, next)) {
+            java.util.List<?> gap =
+                    org.springframework.test.util.ReflectionTestUtils.invokeMethod(
+                            lookup, "position", equipment, time);
+            assertThat(gap).isEmpty();
+        }
+    }
 }

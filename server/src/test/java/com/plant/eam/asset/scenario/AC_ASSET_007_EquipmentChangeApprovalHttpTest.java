@@ -668,4 +668,147 @@ class AC_ASSET_007_EquipmentChangeApprovalHttpTest extends AuthzScenarioSupport 
                                 Boolean.class))
                 .isFalse();
     }
+
+    @Test
+    @DisplayName("AC-ASSET-007 申请人撤回非报废申请退草稿，原审批可追溯，旧回调不覆盖重提")
+    void withdrawalOfPendingChange() throws Exception {
+        UUID id = draftChange("SEAL");
+        submit(id);
+        UUID old = instance(id);
+        var before = equipmentSnapshot(id);
+        mockMvc.perform(
+                        post("/api/v1/approval/instances/{id}/actions/withdraw", old)
+                                .session(approver)
+                                .with(csrf()))
+                .andExpect(status().isNotFound());
+        assertThat(instanceStatus(id)).isEqualTo("RUNNING");
+        mockMvc.perform(
+                        post("/api/v1/approval/instances/{id}/actions/withdraw", old)
+                                .session(author)
+                                .with(csrf()))
+                .andExpect(status().isOk());
+        assertThat(instanceStatus(id)).isEqualTo("WITHDRAWN");
+        var event = completed(old);
+        assertThat(event.lastOpinion()).isEqualTo("申请人撤回");
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("DRAFT"));
+        direct(event);
+        mockMvc.perform(get("/api/v1/asset/changes/{id}", id).session(author))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(2))
+                .andExpect(jsonPath("$.availableActions[*].code", contains("submit", "cancel")));
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select reason from asset.equipment_change where id=?",
+                                String.class,
+                                id))
+                .isEqualTo("申请原原因");
+        mockMvc.perform(
+                        post("/api/v1/asset/changes/{id}/actions/submit", id)
+                                .session(author)
+                                .with(csrf())
+                                .contentType("application/json")
+                                .content("{\"version\":2}"))
+                .andExpect(status().isOk());
+        assertThat(instance(id)).isNotEqualTo(old);
+        direct(event);
+        assertThat(changeStatus(id)).isEqualTo("PENDING_APPROVAL");
+        assertThat(completed(old)).isEqualTo(event);
+        assertThat(equipmentSnapshot(id)).isEqualTo(before);
+    }
+
+    private String equipmentSnapshot(UUID change) {
+        return authzJdbc.queryForObject(
+                "select jsonb_build_array(to_jsonb(e),(select jsonb_agg(h order by h.id) from asset.install_hist h where h.equipment_id=e.id))::text from asset.equipment e join asset.equipment_change c on c.equipment_id=e.id where c.id=?",
+                String.class,
+                change);
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 非报废撤回不能覆盖已有执行时间的异常申请")
+    void withdrawalCannotReopenExecutedChange() throws Exception {
+        UUID id = draftChange("SEAL");
+        submit(id);
+        UUID old = instance(id);
+        authzJdbc.update("update asset.equipment_change set executed_at=updated_at where id=?", id);
+        mockMvc.perform(
+                        post("/api/v1/approval/instances/{id}/actions/withdraw", old)
+                                .session(author)
+                                .with(csrf()))
+                .andExpect(status().isOk());
+        direct(completed(old));
+        assertThat(changeStatus(id)).isEqualTo("PENDING_APPROVAL");
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-007 AC-APV-005 重提保留原业务版与原审批历史，新实例重算当前流程和办理人")
+    void resubmissionUsesCurrentFlow() throws Exception {
+        for (String permission : List.of("sys:flow:view", "sys:flow:edit", "sys:flow:publish"))
+            grantUserPermission(users.approverUserId(), permission);
+        var manager = login(users.approverUsername(), users.approverPassword());
+        UUID id = draftChange("SEAL");
+        String rule = "select rule_versions::text from asset.equipment_change where id=?";
+        String pinned = authzJdbc.queryForObject(rule, String.class, id);
+        submit(id);
+        UUID old = instance(id);
+        String flow = "select flow_version_id from wf.apv_instance where id=?";
+        UUID previous = authzJdbc.queryForObject(flow, UUID.class, old);
+        returnToApplicant(pendingTask());
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(changeStatus(id)).isEqualTo("DRAFT"));
+        var returned = completed(old);
+        var code = instanceFlowCode(id);
+        var original = flowDefinition(manager, code);
+        var replacement = createDemoUsers().approverUserId();
+        var def = original.deepCopy();
+        var user = objectMapper.createObjectNode().put("type", "USERS");
+        user.putArray("userIds").add(replacement.toString());
+        ((tools.jackson.databind.node.ObjectNode) def.path("nodes").get(0))
+                .set("approvers", objectMapper.createArrayNode().add(user));
+        try {
+            authzJdbc.update("update wf.apv_flow set enabled=false where flow_code=?", code);
+            mockMvc.perform(
+                            post("/api/v1/asset/changes/{id}/actions/submit", id)
+                                    .session(author)
+                                    .with(csrf())
+                                    .contentType("application/json")
+                                    .content("{\"version\":2}"))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.code").value("APV-001"));
+            assertThat(changeStatus(id)).isEqualTo("DRAFT");
+            assertThat(instance(id)).isEqualTo(old);
+        } finally {
+            authzJdbc.update("update wf.apv_flow set enabled=true where flow_code=?", code);
+        }
+        publishFlow(manager, def);
+        try {
+            UUID published =
+                    authzJdbc.queryForObject(
+                            "select current_version_id from wf.apv_flow where flow_code=?",
+                            UUID.class,
+                            code);
+            assertThat(published).isNotEqualTo(previous);
+            mockMvc.perform(
+                            post("/api/v1/asset/changes/{id}/actions/submit", id)
+                                    .session(author)
+                                    .with(csrf())
+                                    .contentType("application/json")
+                                    .content("{\"version\":2}"))
+                    .andExpect(status().isOk());
+            UUID next = instance(id);
+            assertThat(next).isNotEqualTo(old);
+            assertThat(authzJdbc.queryForObject(flow, UUID.class, next)).isEqualTo(published);
+            assertThat(authzJdbc.queryForObject(flow, UUID.class, old)).isEqualTo(previous);
+            assertThat(authzJdbc.queryForObject(rule, String.class, id)).isEqualTo(pinned);
+            assertThat(completed(old)).isEqualTo(returned);
+            assertThat(
+                            authzJdbc.queryForList(
+                                    "select assignee_user_id from wf.apv_task where instance_id=? and status='PENDING'",
+                                    UUID.class,
+                                    next))
+                    .containsExactly(replacement);
+        } finally {
+            publishFlow(manager, original);
+        }
+    }
 }

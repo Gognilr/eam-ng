@@ -190,6 +190,15 @@ public class EquipmentChangeApplyService {
 
     @Transactional
     public EquipmentChangeRef execute(UUID id, EquipmentChangeActionRequest request) {
+        if (EquipmentReplacementService.linked(jdbc, id)) {
+            access.requireWrite("EQUIP_CHANGE", id);
+            throw conflict();
+        }
+        return transition(id, request, "execute");
+    }
+
+    // Q-642 只能在换装命令内调用，提交前仍由双方原有的来源校验保护。
+    EquipmentChangeRef executeLeg(UUID id, EquipmentChangeActionRequest request) {
         return transition(id, request, "execute");
     }
 

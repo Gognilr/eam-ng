@@ -308,6 +308,36 @@ public class ImportService {
         }
     }
 
+    @Transactional
+    public List<UUID> submitMasterReview(UUID id, int version) {
+        var user = actor();
+        var job = owned(id, user);
+        var def = definition(job.code());
+        require(def, user);
+        if (!def.supportsMasterReview()
+                || !"VALIDATED".equals(job.status())
+                || job.errors() != 0
+                || job.version() != version) throw new BizException(ImportErrors.STATE_CONFLICT);
+        return masterReview(def, id, job, user, true);
+    }
+
+    private List<UUID> masterReview(ImportDef def, UUID id, Job job, UUID user, boolean submit) {
+        var source = files.content(job.source(), false).content();
+        var hash = ImportFingerprint.source(source);
+        if (!hash.equals(job.sourceHash())) throw new BizException(ImportErrors.STATE_CONFLICT);
+        var rows = workbook.read(source, def.columns(job.params()));
+        var ctx = context(def, rows, job.params(), user, id, hash, job.rowFiles(), true);
+        var current = new ArrayList<ImportRow>();
+        for (var row : rows) {
+            var checked = def.validate(row, ctx);
+            if (checked.valid() && Objects.equals(intent(checked), job.intents().get(key(row))))
+                current.add(row);
+            else if (submit) throw new BizException(ImportErrors.STATE_CONFLICT);
+            // 已漂移行仍由原确认路径按原意图比较并生成逐行错误，不能用于匹配审批。
+        }
+        return def.masterReview(current, ctx, submit);
+    }
+
     public ImportJobView confirm(UUID id, int version) {
         UUID actor = actor();
         Job job =
@@ -320,6 +350,10 @@ public class ImportService {
                                 throw new BizException(ImportErrors.STATE_CONFLICT);
                             if (current.version() != version)
                                 throw new BizException(CommonErrors.VERSION_CONFLICT);
+                            if (def.supportsMasterReview()
+                                    && (current.count("CREATED") > 0
+                                            || current.count("UPDATED") > 0))
+                                masterReview(def, id, current, actor, false);
                             int claimed =
                                     jdbc.update(
                                             "update sys.imp_job set status='IMPORTING', started_at=?,updated_at=?,updated_by=?,version=version+1 where id=? and version=? and status='VALIDATED'",
@@ -457,6 +491,7 @@ public class ImportService {
         var job = owned(id, actor);
         var def = definition(job.code());
         require(def, actor);
+        var review = def.review(actor, id, job.sourceHash());
         var issues =
                 jdbc.query(
                         "select sheet_name,row_no,column_key,message from sys.imp_error where job_id=? order by sheet_name,row_no,column_key,id limit ?",
@@ -465,7 +500,15 @@ public class ImportService {
                                         rs.getString(1),
                                         rs.getInt(2),
                                         rs.getString(3),
-                                        rs.getString(4)),
+                                        review.readable()
+                                                ? review.notes()
+                                                                .getOrDefault(
+                                                                        new ImportDef.IssuePosition(
+                                                                                rs.getString(1),
+                                                                                rs.getInt(2)),
+                                                                        "")
+                                                        + rs.getString(4)
+                                                : "相关记录当前不可查看"),
                         id,
                         PREVIEW_SIZE);
         return jdbc.queryForObject(
@@ -490,11 +533,20 @@ public class ImportService {
                             job.count("UPDATED"),
                             job.count("REPLAYED"),
                             issues,
-                            rs.getObject("error_file_id", UUID.class),
-                            rs.getObject("result_file_id", UUID.class),
-                            preview,
-                            status.equals("VALIDATED") && rs.getInt("error_rows") == 0
-                                    ? List.of(new ImportJobView.Action("confirm", "确认导入"))
+                            review.readable() ? rs.getObject("error_file_id", UUID.class) : null,
+                            review.readable() ? rs.getObject("result_file_id", UUID.class) : null,
+                            review.readable() ? preview : List.of(),
+                            review.readable()
+                                            && status.equals("VALIDATED")
+                                            && rs.getInt("error_rows") == 0
+                                    ? def.supportsMasterReview()
+                                                    && (job.count("CREATED") > 0
+                                                            || job.count("UPDATED") > 0)
+                                            ? List.of(
+                                                    new ImportJobView.Action(
+                                                            "submit-review", "提交设备组核对"),
+                                                    new ImportJobView.Action("confirm", "确认导入"))
+                                            : List.of(new ImportJobView.Action("confirm", "确认导入"))
                                     : List.of());
                 },
                 id);

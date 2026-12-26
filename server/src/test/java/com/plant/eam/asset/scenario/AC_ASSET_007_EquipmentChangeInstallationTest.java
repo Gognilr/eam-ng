@@ -293,6 +293,51 @@ class AC_ASSET_007_EquipmentChangeInstallationTest extends AuthzScenarioSupport 
     }
 
     @Test
+    @DisplayName("AC-ASSET-007 调拨在写入新安装失败时一并回滚原安装、来源和事件")
+    void installationFailurePreservesOldInstallation() throws Exception {
+        authorizeInstallation(true);
+        UUID source = location(),
+                target = location(),
+                id = installationChange("TRANSFER", source, target);
+        UUID equipment = device(id);
+        var original =
+                authzJdbc.queryForList(
+                        "select * from asset.install_hist where equipment_id=?", equipment);
+        authzJdbc.execute(
+                "alter table asset.install_hist add constraint fail_new_installation check (install_source is null) not valid");
+        try {
+            action(id, "execute", "{\"version\":0,\"executedAt\":\"" + AT + "\"}")
+                    .andExpect(status().is5xxServerError());
+        } finally {
+            authzJdbc.execute(
+                    "alter table asset.install_hist drop constraint fail_new_installation");
+        }
+        assertThat(statusOf(id)).isEqualTo("APPROVED");
+        assertThat(
+                        authzJdbc.queryForList(
+                                "select * from asset.install_hist where equipment_id=?", equipment))
+                .isEqualTo(original);
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_event where equipment_id=?",
+                                equipment))
+                .isZero();
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select location_id from asset.equipment where id=?",
+                                UUID.class,
+                                equipment))
+                .isEqualTo(source);
+        execute(id);
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select location_id from asset.equipment where id=?",
+                                UUID.class,
+                                equipment))
+                .isEqualTo(target);
+    }
+
+    @Test
     @DisplayName("AC-ASSET-007 调拨以同一业务时刻关闭旧安装并开始新安装")
     void transfers() throws Exception {
         authorizeInstallation(true);
@@ -832,6 +877,269 @@ class AC_ASSET_007_EquipmentChangeInstallationTest extends AuthzScenarioSupport 
                                             + " doc_type='EQUIP_CHANGE'",
                                     id))
                     .isZero();
+        }
+    }
+
+    private static final String REPL = "/api/v1/asset/replacements";
+
+    record Pair(UUID out, UUID in, UUID old, UUID spare, UUID tag) {}
+
+    Pair pair() throws Exception {
+        authorizeInstallation(true);
+        grantUserPermission(users.authorUserId(), "asset:change:apply");
+        grantUserPermission(users.authorUserId(), "asset:equipment:view");
+        grantUserPermission(users.approverUserId(), "sys:flow:admin");
+        session = login(users.authorUsername(), users.authorPassword());
+        authzJdbc.update(
+                "insert into sys.cfg_number_rule(code,name,segments,enabled) values('EQUIP_CHANGE','设备变动',cast(? as jsonb),true) on conflict(code) do nothing",
+                "[{\"type\":\"TEXT\",\"value\":\"BD-\"},{\"type\":\"DATE\",\"format\":\"yyyy\"},{\"type\":\"TEXT\",\"value\":\"-\"},{\"type\":\"SEQ\",\"width\":4,\"reset\":\"YEAR\"}]");
+        UUID tag = location(),
+                old = device(installationChange("REMOVE", tag, null)),
+                spare = equipment(users.authorOrgId());
+        return requestPair(old, spare, tag);
+    }
+
+    Pair requestPair(UUID old, UUID spare, UUID tag) throws Exception {
+        var result =
+                mockMvc.perform(
+                                post(REPL)
+                                        .session(session)
+                                        .with(csrf())
+                                        .contentType("application/json")
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        Map.of(
+                                                                "originalId",
+                                                                old,
+                                                                "replacementId",
+                                                                spare,
+                                                                "locationId",
+                                                                tag,
+                                                                "originalVersion",
+                                                                0,
+                                                                "replacementVersion",
+                                                                0,
+                                                                "reason",
+                                                                "故障替换"))))
+                        .andExpect(status().isCreated())
+                        .andReturn()
+                        .getResponse();
+        var json = objectMapper.readTree(result.getContentAsString());
+        return new Pair(
+                UUID.fromString(json.path("removeId").asText()),
+                UUID.fromString(json.path("installId").asText()),
+                old,
+                spare,
+                tag);
+    }
+
+    void allow(UUID leg) throws Exception {
+        action(leg, "submit", "{\"version\":0}").andExpect(status().isOk());
+        var reviewer = login(users.approverUsername(), users.approverPassword());
+        approve(reviewer, pendingTaskId(users.approverUserId()));
+        org.awaitility.Awaitility.await()
+                .atMost(java.time.Duration.ofSeconds(10))
+                .until(() -> pendingTaskId(users.approverUserId()) != null);
+        approve(reviewer, pendingTaskId(users.approverUserId()));
+        org.awaitility.Awaitility.await()
+                .atMost(java.time.Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(statusOf(leg)).isEqualTo("APPROVED"));
+    }
+
+    org.springframework.test.web.servlet.ResultActions replace(Pair p, String time)
+            throws Exception {
+        return mockMvc.perform(
+                post(REPL + "/{id}/actions/execute", p.out)
+                        .session(session)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(
+                                objectMapper.writeValueAsString(
+                                        Map.of(
+                                                "removeVersion",
+                                                2,
+                                                "installVersion",
+                                                2,
+                                                "executedAt",
+                                                time))));
+    }
+
+    UUID current(UUID tag) {
+        return authzJdbc.queryForObject(
+                "select equipment_id from asset.install_hist where location_id=? and removed_at is null",
+                UUID.class,
+                tag);
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-003 同刻换装须两项获批，禁止单边执行和重复写入")
+    void pairedReplacement() throws Exception {
+        var p = pair();
+        allow(p.out);
+        replace(p, AT).andExpect(status().isConflict());
+        allow(p.in);
+        action(p.out, "execute", "{\"version\":2,\"executedAt\":\"" + AT + "\"}")
+                .andExpect(status().isConflict());
+        assertThat(current(p.tag)).isEqualTo(p.old);
+        replace(p, AT).andExpect(status().isOk()).andExpect(jsonPath("$.completed").value(true));
+        replace(p, AT).andExpect(status().isOk());
+        replace(p, "2020-01-03T00:00:00Z").andExpect(status().isConflict());
+        assertThat(current(p.tag)).isEqualTo(p.spare);
+        assertThat(count("select count(*) from asset.install_hist where location_id=?", p.tag))
+                .isEqualTo(2);
+        assertThat(executedAtOf(p.out)).isEqualTo(executedAtOf(p.in));
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from asset.install_hist where equipment_id=? and removed_at=?",
+                                Long.class,
+                                p.old,
+                                OffsetDateTime.parse(AT)))
+                .isOne();
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-003 替换设备版本漂移拒绝，原安装保持")
+    void pairedDrift() throws Exception {
+        var p = pair();
+        allow(p.out);
+        allow(p.in);
+        authzJdbc.update("update asset.equipment set version=version+1 where id=?", p.spare);
+        replace(p, AT).andExpect(status().isConflict());
+        assertThat(current(p.tag)).isEqualTo(p.old);
+        assertThat(statusOf(p.out)).isEqualTo("APPROVED");
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-003 新安装因历史冲突失败，拆下记录、事件、回执全部回滚")
+    void pairedRollback() throws Exception {
+        var p = pair();
+        allow(p.out);
+        allow(p.in);
+        authzJdbc.update(
+                "insert into asset.install_hist(equipment_id,location_id,installed_at,removed_at) values(?,?,'2020-01-02T01:00Z','2020-01-02T02:00Z')",
+                p.spare,
+                location());
+        replace(p, AT).andExpect(status().isConflict());
+        assertThat(current(p.tag)).isEqualTo(p.old);
+        assertThat(statusOf(p.out)).isEqualTo("APPROVED");
+        assertThat(count("select count(*) from asset.equipment_event where equipment_id=?", p.old))
+                .isZero();
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_change_action where change_id=?",
+                                p.out))
+                .isZero();
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    com.plant.eam.asset.api.EquipmentOccurrenceApi occurrences;
+
+    @Test
+    @DisplayName("AC-ASSET-003 换装并发同号同输入只生效一次，零点边界按原安装核对")
+    void pairedConcurrent() throws Exception {
+        var p = pair();
+        allow(p.out);
+        allow(p.in);
+        var barrier = new java.util.concurrent.CyclicBarrier(2);
+        String midnight = "2020-01-02T00:00:00+08:00";
+        java.util.concurrent.Callable<Integer> call =
+                () -> {
+                    barrier.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                    return replace(p, midnight).andReturn().getResponse().getStatus();
+                };
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(call);
+            var b = pool.submit(call);
+            assertThat(List.of(a.get(), b.get())).containsExactly(200, 200);
+        }
+        assertThat(current(p.tag)).isEqualTo(p.spare);
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_change_action where change_id=?",
+                                p.out))
+                .isOne();
+        assertThat(
+                        count(
+                                "select count(*) from asset.equipment_change_action where change_id=?",
+                                p.in))
+                .isOne();
+        var at = OffsetDateTime.parse(midnight);
+        directIdentity();
+        try {
+            assertThat(occurrences.require(p.old, p.tag, at.minusMinutes(1)).equipmentId())
+                    .isEqualTo(p.old);
+            assertThat(occurrences.require(p.spare, p.tag, at).equipmentId()).isEqualTo(p.spare);
+            org.assertj.core.api.Assertions.assertThatThrownBy(
+                            () -> occurrences.require(p.old, p.tag, at))
+                    .isInstanceOf(com.plant.eam.common.api.BizException.class);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-003 双项批准后撤销执行权不得变更实物")
+    void pairedRevoke() throws Exception {
+        var p = pair();
+        allow(p.out);
+        allow(p.in);
+        authzJdbc.update(
+                "delete from sys.auth_role_permission where role_id=? and permission_code='asset:change:execute'",
+                role);
+        refreshAuthorization();
+        replace(p, AT).andExpect(status().isForbidden());
+        assertThat(current(p.tag)).isEqualTo(p.old);
+        assertThat(statusOf(p.in)).isEqualTo("APPROVED");
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-003 不同申请并发争位或争替换件，败方不拆不装")
+    void pairedContested() throws Exception {
+        var p = pair();
+        var otherTag = location();
+        var otherOld = device(installationChange("REMOVE", otherTag, null));
+        var b = requestPair(otherOld, p.spare, otherTag);
+        var c = requestPair(p.old, equipment(users.authorOrgId()), p.tag);
+        for (Pair x : List.of(p, b, c)) {
+            allow(x.out);
+            allow(x.in);
+        }
+        var barrier = new java.util.concurrent.CyclicBarrier(2);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var results =
+                    List.of(p, b).stream()
+                            .map(
+                                    x ->
+                                            pool.submit(
+                                                    () -> {
+                                                        barrier.await(
+                                                                10,
+                                                                java.util.concurrent.TimeUnit
+                                                                        .SECONDS);
+                                                        return replace(x, AT)
+                                                                .andReturn()
+                                                                .getResponse()
+                                                                .getStatus();
+                                                    }))
+                            .toList();
+            assertThat(List.of(results.get(0).get(), results.get(1).get()))
+                    .containsExactlyInAnyOrder(200, 409);
+        }
+        var lost = current(p.tag).equals(p.old) ? p : b;
+        assertThat(current(lost.tag)).isEqualTo(lost.old);
+        assertThat(statusOf(lost.out)).isEqualTo("APPROVED");
+        assertThat(
+                        count(
+                                "select count(*) from asset.install_hist where equipment_id=? and removed_at is null",
+                                p.spare))
+                .isOne();
+        if (lost == b) replace(c, AT).andExpect(status().isConflict());
+        else {
+            var d = requestPair(p.old, equipment(users.authorOrgId()), p.tag);
+            allow(d.out);
+            allow(d.in);
+            replace(c, AT).andExpect(status().isOk());
+            replace(d, AT).andExpect(status().isConflict());
         }
     }
 }

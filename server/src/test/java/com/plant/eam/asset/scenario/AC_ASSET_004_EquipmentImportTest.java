@@ -2,7 +2,7 @@ package com.plant.eam.asset.scenario;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.plant.eam.authz.support.AuthzScenarioSupport;
+import com.plant.eam.asset.support.EquipmentReviewSupport;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.file.api.FileApi;
 import com.plant.eam.imports.api.ImportJobView;
@@ -19,10 +19,10 @@ import org.springframework.security.core.context.*;
 
 @DemoIntegrationTest
 @DisplayName("AC-ASSET-004 设备台账分批导入，真实 Excel / PG，非现场容量验收")
-class AC_ASSET_004_EquipmentImportTest extends AuthzScenarioSupport {
+class AC_ASSET_004_EquipmentImportTest extends EquipmentReviewSupport {
     @Autowired ImportService imports;
     @Autowired FileApi files;
-    UUID leaf, maker, model, location;
+    UUID leaf, maker, model, location, importRole;
     String tag;
     Map<String, Object> initial, update;
 
@@ -30,6 +30,7 @@ class AC_ASSET_004_EquipmentImportTest extends AuthzScenarioSupport {
     void prepare() throws Exception {
         var users = createDemoUsers();
         var role = authorRoleId(users);
+        importRole = role;
         UUID owner = organizationId(users.authorUserId());
         String token = UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
         String domain = "D" + token, specialty = "S" + token;
@@ -317,9 +318,99 @@ class AC_ASSET_004_EquipmentImportTest extends AuthzScenarioSupport {
     }
 
     @Test
-    @DisplayName("AC-ASSET-004 预校验识别按写入规则去掉首尾空白后的重复出厂编号")
-    void initialPreviewDetectsDuplicateNormalizedSerial() throws Exception {
-        String alternateTag = tag + "-B";
+    @DisplayName("AC-ASSET-004 换装后原文件重传提示原映射及差异，不覆盖接替设备")
+    void originalMappingAfterReplacement() throws Exception {
+        UUID alternateLocation = addSecondLocation(tag + "-B");
+        var second = new HashMap<>(newRow());
+        second.put("tagNo", tag + "-B");
+        second.put("name", "接替泵");
+        var data = book(initial, List.of(newRow()));
+        var firstJob = confirm(preview(initial, data));
+        assertThat(firstJob.createdRows()).isOne();
+        assertThat(confirm(preview(initial, book(initial, List.of(second)))).createdRows()).isOne();
+        var original =
+                authzJdbc.queryForObject(
+                        "select equip_code from asset.equipment where location_id=?",
+                        String.class,
+                        location);
+        var replacement =
+                authzJdbc.queryForObject(
+                        "select equip_code from asset.equipment where location_id=?",
+                        String.class,
+                        alternateLocation);
+        // 直接布置换装后的虚构库，不把夹具当作审批或两台设备换装的事务验收。
+        var at =
+                authzJdbc.queryForObject(
+                        "select clock_timestamp()", java.time.OffsetDateTime.class);
+        authzJdbc.update(
+                "update asset.install_hist set removed_at=? where location_id in (?,?) and removed_at is null",
+                at,
+                location,
+                alternateLocation);
+        authzJdbc.update(
+                "update asset.equipment set location_id=null,tag_no=null,unit_id=null,version=version+1 where equip_code=?",
+                original);
+        authzJdbc.update(
+                "update asset.equipment set location_id=?,tag_no=?,version=version+1 where equip_code=?",
+                location,
+                tag,
+                replacement);
+        authzJdbc.update(
+                "insert into asset.install_hist(equipment_id,location_id,installed_at) select id,location_id,? from asset.equipment where equip_code=?",
+                at,
+                replacement);
+        var before =
+                authzJdbc.queryForList(
+                        "select id,version,name,location_id from asset.equipment where equip_code in (?,?) order by id",
+                        original,
+                        replacement);
+        var replay = preview(initial, data);
+        assertThat(replay.errorRows()).isOne();
+        assertThat(replay.availableActions()).isEmpty();
+        assertThatThrownBy(() -> confirm(replay)).isInstanceOf(BizException.class);
+        assertThat(
+                        authzJdbc.queryForList(
+                                "select id,version,name,location_id from asset.equipment where equip_code in (?,?) order by id",
+                                original,
+                                replacement))
+                .isEqualTo(before);
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from asset.install_hist where location_id=?",
+                                Integer.class,
+                                location))
+                .isEqualTo(2);
+        assertThat(replay.rowIssues().getFirst().message())
+                .contains(tag, original, "变动")
+                .doesNotContain(replacement);
+        assertThat(imports.job(replay.id()).rowIssues().getFirst().message())
+                .contains(tag, original);
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select message from sys.imp_error where job_id=?",
+                                String.class,
+                                replay.id()))
+                .doesNotContain(original, replacement);
+        assertThat(imports.errors(replay.id()).content()).isNotEmpty();
+        assertThat(files.content(firstJob.resultFileId(), false).content()).isNotEmpty();
+        authzJdbc.update(
+                "update sys.auth_scope_rule set enabled=false where role_id=? and 'EQUIPMENT'=any(doc_types)",
+                importRole);
+        authzJdbc.update("update sys.auth_version set version=version+1 where id=1");
+        var hidden = imports.job(replay.id());
+        assertThat(hidden.preview()).isEmpty();
+        assertThat(hidden.rowIssues().getFirst().message())
+                .doesNotContain(tag, original, replacement);
+        assertThat(hidden.errorFileId()).isNull();
+        assertThat(imports.job(firstJob.id()).resultFileId()).isNull();
+        assertThatThrownBy(() -> imports.errors(replay.id())).isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> files.content(replay.errorFileId(), false))
+                .isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> files.content(firstJob.resultFileId(), false))
+                .isInstanceOf(BizException.class);
+    }
+
+    private UUID addSecondLocation(String alternateTag) {
         UUID alternateLocation = UUID.randomUUID();
         authzJdbc.update(
                 """
@@ -333,6 +424,14 @@ class AC_ASSET_004_EquipmentImportTest extends AuthzScenarioSupport {
                 "LOC-" + alternateTag,
                 alternateTag,
                 location);
+        return alternateLocation;
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-004 预校验识别按写入规则去掉首尾空白后的重复出厂编号")
+    void initialPreviewDetectsDuplicateNormalizedSerial() throws Exception {
+        String alternateTag = tag + "-B";
+        addSecondLocation(alternateTag);
         var firstRow = new HashMap<>(newRow());
         firstRow.put("serialNo", "SAMPLE-001");
         var otherRow = new HashMap<>(newRow());
@@ -431,7 +530,21 @@ class AC_ASSET_004_EquipmentImportTest extends AuthzScenarioSupport {
         return imports.create("T07_EQUIPMENT", params, file.id(), List.of());
     }
 
-    private ImportJobView confirm(ImportJobView job) {
+    private ImportJobView confirm(ImportJobView job) throws Exception {
+        if (job.errorRows() == 0
+                && job.predictedCreated() > 0
+                && job.availableActions().stream()
+                        .anyMatch(a -> "submit-review".equals(a.code()))) {
+            prepareReview();
+            assertThatThrownBy(() -> imports.confirm(job.id(), job.version()))
+                    .isInstanceOf(BizException.class)
+                    .extracting(e -> ((BizException) e).code())
+                    .isEqualTo("ASSET-032");
+            assertThat(imports.job(job.id()).status()).isEqualTo("VALIDATED");
+            var requests = imports.submitMasterReview(job.id(), job.version());
+            assertThat(requests).hasSize(1);
+            confirmReview(requests.getFirst());
+        }
         return imports.confirm(job.id(), job.version());
     }
 
