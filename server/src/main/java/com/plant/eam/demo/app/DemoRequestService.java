@@ -7,6 +7,7 @@ import com.plant.eam.audit.api.AuditCommand;
 import com.plant.eam.authz.api.DataScopeChecker;
 import com.plant.eam.authz.api.PermissionApi;
 import com.plant.eam.common.CommonErrors;
+import com.plant.eam.common.ErrorCode;
 import com.plant.eam.common.Ids;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.DataScope;
@@ -36,7 +37,6 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
@@ -164,38 +164,54 @@ public class DemoRequestService {
 
     @Transactional
     public DemoRequestView create(CreateCommand command) {
-        return createDraft(ids.newId(), command)
-                .orElseThrow(() -> new BizException(DemoErrors.APPROVER_UNAVAILABLE));
+        var result = createDraft(ids.newId(), command, null);
+        if (result.error() != null) throw new BizException(result.error());
+        return result.view();
     }
+
+    record DraftOrigin(UUID localOpId, Map<String, String> snapshot) {}
+
+    record DraftResult(DemoRequestView view, ErrorCode error) {}
 
     // P5 §4.1 手机使用本地草稿编号。审批人失效在写入前明确拒绝，写入后的异常交给外层事务回滚。
     @Transactional(propagation = Propagation.MANDATORY)
-    Optional<DemoRequestView> createDraft(UUID id, CreateCommand command) {
+    DraftResult createDraft(UUID id, CreateCommand command, DraftOrigin origin) {
         CurrentUser current = currentUserApi.current();
         var approver = userQueryApi.user(command.approverUserId());
         if (approver.isEmpty()
                 || !approver.get().active()
                 || !permissionApi.has(command.approverUserId(), "demo:request:approve")) {
-            return Optional.empty();
+            return new DraftResult(null, DemoErrors.APPROVER_UNAVAILABLE);
         }
         if (current.orgUnitId() == null) {
             throw new BizException(DemoErrors.USER_ORGANIZATION_REQUIRED);
         }
         OffsetDateTime now = OffsetDateTime.now(clock);
         Map<String, UUID> pinned = ruleEngine.pin(List.of(RULE_TYPE));
-        jdbcTemplate.update(
-                "insert into demo.demo_request (id, created_at, created_by, updated_at, updated_by, version, title, description, owner_org_id, applicant_user_id, approver_user_id, status, rule_versions) values (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'DRAFT', ?::jsonb)",
-                id,
-                now,
-                current.id(),
-                now,
-                current.id(),
-                command.title(),
-                command.description(),
-                current.orgUnitId(),
-                current.id(),
-                command.approverUserId(),
-                writeJson(pinned));
+        // P4 只串行化同一确认号。不同确认号竞争同一草稿或本机保存号时，由唯一约束裁决。
+        int inserted =
+                jdbcTemplate.update(
+                        """
+                insert into demo.demo_request (id, created_at, created_by, updated_at, updated_by, version,
+                    title, description, owner_org_id, applicant_user_id, approver_user_id, status,
+                    rule_versions, local_op_id, local_snapshot)
+                values (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'DRAFT', ?::jsonb, ?, ?::jsonb)
+                on conflict do nothing
+                """,
+                        id,
+                        now,
+                        current.id(),
+                        now,
+                        current.id(),
+                        command.title(),
+                        command.description(),
+                        current.orgUnitId(),
+                        current.id(),
+                        command.approverUserId(),
+                        writeJson(pinned),
+                        origin == null ? null : origin.localOpId(),
+                        origin == null ? null : writeJson(origin.snapshot()));
+        if (inserted == 0) return new DraftResult(null, CommonErrors.VALIDATION_FAILED);
         stateLogApi.append(
                 new StateLogEntry(
                         DOC_TYPE,
@@ -221,7 +237,7 @@ public class DemoRequestService {
                         current.username(),
                         "已新建示例单据",
                         Map.of("status", "DRAFT")));
-        return Optional.of(get(id));
+        return new DraftResult(get(id), null);
     }
 
     @Transactional(readOnly = true)

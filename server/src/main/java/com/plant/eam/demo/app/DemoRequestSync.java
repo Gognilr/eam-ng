@@ -11,7 +11,7 @@ import com.plant.eam.common.module.SyncExecutionContext;
 import com.plant.eam.common.module.SyncOperationHandler;
 import com.plant.eam.common.security.ScopeFilter;
 import com.plant.eam.demo.app.DemoRequestService.CreateCommand;
-import com.plant.eam.demo.domain.DemoErrors;
+import com.plant.eam.demo.app.DemoRequestService.DraftOrigin;
 import com.plant.eam.iam.api.CurrentUserApi;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -124,7 +124,12 @@ public class DemoRequestSync implements SyncOperationHandler, SyncDatasetProvide
 
     @Override
     public Decision apply(SyncExecutionContext context, Operation operation, boolean timeSuspect) {
-        CreateCommand command = parse(operation.payload());
+        return create(context, operation, operation.payload(), null);
+    }
+
+    Decision create(
+            SyncExecutionContext context, Operation operation, JsonNode draft, DraftOrigin origin) {
+        CreateCommand command = parse(draft);
         if (command == null
                 || operation.entityId() == null
                 || operation.entityId().version() != 7
@@ -135,16 +140,14 @@ public class DemoRequestSync implements SyncOperationHandler, SyncDatasetProvide
             return new Decision(
                     Decision.Status.REJECTED, CommonErrors.VALIDATION_FAILED.code(), "示例草稿或照片编号无效");
         }
-        var created = requests.createDraft(operation.entityId(), command);
-        if (created.isEmpty()) {
+        var created = requests.createDraft(operation.entityId(), command, origin);
+        if (created.error() != null) {
             return new Decision(
-                    Decision.Status.REJECTED,
-                    DemoErrors.APPROVER_UNAVAILABLE.code(),
-                    DemoErrors.APPROVER_UNAVAILABLE.message());
+                    Decision.Status.REJECTED, created.error().code(), created.error().message());
         }
         // Q-637 绑定失败必须抛出，由同步事务整体回滚并保留待核尝试。
         for (UUID file : operation.fileIds()) {
-            requests.attach(created.get().id(), file, "PHOTO");
+            requests.attach(created.view().id(), file, "PHOTO");
         }
         return new Decision(Decision.Status.APPLIED, null, null);
     }
