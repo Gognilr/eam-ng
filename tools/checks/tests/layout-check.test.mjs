@@ -1,9 +1,22 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import { run } from '../layout-check.mjs';
 import { makeRepo, messages } from './helpers.mjs';
 
+const ignore = '.gitleaksignore';
+const fingerprints = [
+  'AC_ORG_004_PersonScopeAndMaskingTest.java:cn-mobile:30',
+  'AC_ORG_010_PersonImportTest.java:cn-mobile:50',
+].flatMap((entry) => [
+  '55361ef51754791e5f8a099fa164963168cb8d26',
+  '5e7bcb7fc36a3838af947a44e136893297864abe',
+].map((commit) => `${commit}:server/src/test/java/com/plant/eam/org/scenario/${entry}`));
+const history = { [ignore]: fingerprints.join('\n') + '\n' };
+
 const OK = {
+  ...history,
   'AGENTS.md': 'x',
   'CLAUDE.md': 'x',
   'README.md': 'x',
@@ -23,6 +36,62 @@ const OK = {
 
 test('符合规范的仓库通过', () => {
   assert.deepEqual(messages(run(makeRepo(OK))), []);
+});
+
+test('Q-681 根目录普通文件中四条历史指纹各一次，顺序不影响校验', () => {
+  assert.deepEqual(messages(run(makeRepo({ [ignore]: [...fingerprints].reverse().join('\r\n') }))), []);
+});
+
+for (const [label, lines] of [
+  ['额外指纹', [...fingerprints, fingerprints[0].replace(':30', ':31')]],
+  ['追加重复', [...fingerprints, fingerprints[0]]],
+  ['等量重复', [fingerprints[1], ...fingerprints.slice(1)]],
+  ['删除一条', fingerprints.slice(1)],
+  ['清空', []],
+  ['改提交', [fingerprints[0].slice(1), ...fingerprints.slice(1)]],
+  ['改文件', [fingerprints[0].replace('org/', 'other/'), ...fingerprints.slice(1)]],
+  ['改规则', [fingerprints[0].replace('cn-mobile', 'other'), ...fingerprints.slice(1)]],
+  ['改行号', [fingerprints[0].replace(':30', ':31'), ...fingerprints.slice(1)]],
+  ['首部空格', [' ' + fingerprints[0], ...fingerprints.slice(1)]],
+  ['文件级豁免', [...fingerprints, fingerprints[0].split(':')[1]]],
+  ['规则级豁免', [...fingerprints, 'cn-mobile']],
+]) {
+  test(`Q-681 拒绝${label}`, () => {
+    const errors = run(makeRepo({ [ignore]: lines.join('\n') })).errors;
+    assert.ok(errors.some((e) => e.file === ignore && e.message.includes('四条历史指纹')));
+  });
+}
+
+test('Q-681 缺少文件、同名空目录或非空目录均不合格', () => {
+  for (const kind of ['missing', 'empty', 'child']) {
+    const ctx = makeRepo({});
+    const entry = path.join(ctx.root, ignore);
+    if (kind !== 'missing') fs.mkdirSync(entry);
+    if (kind === 'child') fs.writeFileSync(path.join(entry, 'data'), history[ignore]);
+    assert.ok(run(ctx).errors.some((e) => e.file === ignore && e.message.includes('普通文件')), kind);
+  }
+});
+
+test('Q-681 拒绝符号链接和断链，不读取目标', () => {
+  const windows = process.platform === 'win32';
+  for (const dangling of [false, true]) {
+    const ctx = makeRepo({ 'README.md': history[ignore] });
+    const target = path.join(ctx.root, windows ? 'target' : 'README.md');
+    if (windows) fs.mkdirSync(target);
+    fs.symlinkSync(target, path.join(ctx.root, ignore), windows ? 'junction' : 'file');
+    if (dangling) {
+      if (windows) fs.rmdirSync(target);
+      else fs.unlinkSync(target);
+    }
+    assert.ok(run(ctx).errors.some((e) => e.file === ignore && e.message.includes('普通文件')));
+  }
+});
+
+test('Q-681 只登记根文件，不放行其他路径或相似顶层名称', () => {
+  for (const file of ['tools/.gitleaksignore', '.gitleaksignore.bak', '.gitleaks.toml']) {
+    const ctx = makeRepo({ ...history, [file]: history[ignore] });
+    assert.ok(run(ctx).errors.some((e) => e.file === file), file);
+  }
 });
 
 test('不允许的顶层目录', () => {
@@ -107,7 +176,7 @@ test('Android 场景同名同号且位于测试源集，普通文件仍须 Pasca
   const file = (set) => 'app/app/src/' + set + '/' + relative + '/' + name + '.kt';
   const source = 'package com.plant.eam.app.scenario\n@DisplayName("AC-SYNC-001 原号")\nclass ' + name + ' {\n  @Test fun retry() {}\n}';
   for (const set of ['test', 'androidTest', 'testDebug']) {
-    assert.deepEqual(messages(run(makeRepo({ [file(set)]: source }))), []);
+    assert.deepEqual(messages(run(makeRepo({ ...history, [file(set)]: source }))), []);
   }
   for (const [path, body] of [
     [file('main'), source],
@@ -134,6 +203,6 @@ test('Android 场景同名同号且位于测试源集，普通文件仍须 Pasca
     [file('test'), '/* fake /* nested */\n' + source + '\n*/'],
     [file('test'), 'val fake = """\n' + source + '\n"""'],
   ]) {
-    assert.ok(messages(run(makeRepo({ [path]: body }))).length > 0, path + body);
+    assert.ok(run(makeRepo({ ...history, [path]: body })).errors.some((e) => e.file === path), path + body);
   }
 });

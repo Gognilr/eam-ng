@@ -1,4 +1,5 @@
 // layout-check：目录与命名规范（14-目录与命名规范第 13 节）。
+import fs from 'node:fs';
 import path from 'node:path';
 import { cli, err, isMain, matchesAny, result } from './lib/repo.mjs';
 
@@ -7,6 +8,31 @@ import { jvmSource } from './ac-coverage.mjs';
 export const name = 'layout-check';
 
 const MAX_SIZE = 5 * 1024 * 1024;
+
+// Q-675、Q-681：固定已核实的历史误报，不从待检查的文件推导允许范围。
+const IGNORE_FILE = '.gitleaksignore';
+const HISTORY = [
+  '55361ef51754791e5f8a099fa164963168cb8d26:server/src/test/java/com/plant/eam/org/scenario/AC_ORG_004_PersonScopeAndMaskingTest.java:cn-mobile:30',
+  '5e7bcb7fc36a3838af947a44e136893297864abe:server/src/test/java/com/plant/eam/org/scenario/AC_ORG_004_PersonScopeAndMaskingTest.java:cn-mobile:30',
+  '55361ef51754791e5f8a099fa164963168cb8d26:server/src/test/java/com/plant/eam/org/scenario/AC_ORG_010_PersonImportTest.java:cn-mobile:50',
+  '5e7bcb7fc36a3838af947a44e136893297864abe:server/src/test/java/com/plant/eam/org/scenario/AC_ORG_010_PersonImportTest.java:cn-mobile:50',
+];
+
+function checkHistory(ctx, files) {
+  // 文件清单可能漏掉空目录和断链。先检查目录项本身，避免 stat 或读取链接目标。
+  const entry = fs.lstatSync(path.join(ctx.root, IGNORE_FILE), { throwIfNoEntry: false });
+  if (!entry?.isFile() || !files.includes(IGNORE_FILE)) {
+    return '仓库根目录必须包含同名普通文件，不允许目录或符号链接（14 第 2 节）';
+  }
+  if (entry.size > MAX_SIZE) return '文件超过 5 MB（14 第 1 节）';
+  const lines = ctx.read(IGNORE_FILE).split(/\r?\n/);
+  if (lines.at(-1) === '') lines.pop();
+  const remaining = new Set(HISTORY);
+  if (lines.some((line) => !remaining.delete(line)) || remaining.size) {
+    return '必须逐行匹配 Q-675 的四条历史指纹，各一次（14 第 2 节）';
+  }
+  return null;
+}
 
 // 14 第 2 节：顶层只允许以下各项
 export const TOP_LEVEL = new Set([
@@ -130,8 +156,15 @@ export function run(ctx) {
   const errors = [];
   const files = ctx.files();
   const bigWhitelist = ctx.config.layout?.bigFileWhitelist ?? [];
+  const historyProblem = checkHistory(ctx, files);
+  if (historyProblem) errors.push(err(IGNORE_FILE, 0, historyProblem));
 
   for (const file of files) {
+    if (file === IGNORE_FILE) continue;
+    if (file.split('/').includes(IGNORE_FILE)) {
+      errors.push(err(file, 0, '.gitleaksignore 只允许作为仓库根目录的普通文件（14 第 2 节）'));
+      continue;
+    }
     const top = file.split('/')[0];
     if (!TOP_LEVEL.has(top)) errors.push(err(file, 0, `不允许的顶层目录或文件“${top}”（14 第 2 节）`));
     if (FORBIDDEN.some((re) => re.test(file))) errors.push(err(file, 0, '禁止入库的文件（密钥、证书、本机配置或运行数据，14 第 12 节）'));
