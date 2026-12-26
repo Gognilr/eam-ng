@@ -323,7 +323,7 @@ public class NumberRuleService implements NumberingApi {
         }
     }
 
-    private static void validateRule(String code, String name, List<Map<String, Object>> segments) {
+    static void validateRule(String code, String name, List<Map<String, Object>> segments) {
         if (code == null || !code.matches("[A-Z][A-Z0-9_]{0,63}")) {
             throw new BizException(ConfigErrors.CONFIGURATION_INVALID, "编码规则编码格式无效");
         }

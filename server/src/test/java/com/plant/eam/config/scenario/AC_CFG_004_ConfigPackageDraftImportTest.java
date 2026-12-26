@@ -456,7 +456,7 @@ class AC_CFG_004_ConfigPackageDraftImportTest extends DemoScenarioSupport {
         return packageBytes("rule", sectionPath, 1, section);
     }
 
-    private static byte[] packageBytes(String type, String sectionPath, int count, byte[] section)
+    static byte[] packageBytes(String type, String sectionPath, int count, byte[] section)
             throws Exception {
         String sha256 =
                 HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(section));
