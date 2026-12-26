@@ -10,6 +10,7 @@ import com.plant.eam.common.module.ModuleNotifyEventDef;
 import com.plant.eam.common.module.ModulePermissionDef;
 import com.plant.eam.common.module.ModuleRuleSetTypeDef;
 import com.plant.eam.common.module.ModuleSyncDatasetDef;
+import com.plant.eam.demo.app.DemoRequestSync;
 import java.util.List;
 import java.util.Set;
 import org.springframework.context.annotation.Profile;
@@ -82,7 +83,7 @@ class DemoModuleDescriptor implements EamModule {
 
     @Override
     public List<ModuleSyncDatasetDef> syncDatasets() {
-        return List.of();
+        return List.of(DemoRequestSync.APPROVERS);
     }
 
     @Override

@@ -36,6 +36,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
@@ -43,6 +44,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
@@ -162,17 +164,23 @@ public class DemoRequestService {
 
     @Transactional
     public DemoRequestView create(CreateCommand command) {
+        return createDraft(ids.newId(), command)
+                .orElseThrow(() -> new BizException(DemoErrors.APPROVER_UNAVAILABLE));
+    }
+
+    // P5 §4.1 手机使用本地草稿编号。审批人失效在写入前明确拒绝，写入后的异常交给外层事务回滚。
+    @Transactional(propagation = Propagation.MANDATORY)
+    Optional<DemoRequestView> createDraft(UUID id, CreateCommand command) {
         CurrentUser current = currentUserApi.current();
         var approver = userQueryApi.user(command.approverUserId());
         if (approver.isEmpty()
                 || !approver.get().active()
                 || !permissionApi.has(command.approverUserId(), "demo:request:approve")) {
-            throw new BizException(DemoErrors.APPROVER_UNAVAILABLE);
+            return Optional.empty();
         }
         if (current.orgUnitId() == null) {
             throw new BizException(DemoErrors.USER_ORGANIZATION_REQUIRED);
         }
-        UUID id = ids.newId();
         OffsetDateTime now = OffsetDateTime.now(clock);
         Map<String, UUID> pinned = ruleEngine.pin(List.of(RULE_TYPE));
         jdbcTemplate.update(
@@ -213,7 +221,7 @@ public class DemoRequestService {
                         current.username(),
                         "已新建示例单据",
                         Map.of("status", "DRAFT")));
-        return get(id);
+        return Optional.of(get(id));
     }
 
     @Transactional(readOnly = true)
