@@ -3393,6 +3393,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/asset/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人在已认证终端按单码读取当前简卡 */
+        get: operations["asset_scan_mobile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync/reviews": {
         parameters: {
             query?: never;
@@ -4561,6 +4578,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按设备码或位置码读取当前简卡 */
+        get: operations["asset_scan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset/replacements/{id}": {
         parameters: {
             query?: never;
@@ -4968,26 +5002,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
+            string?: boolean;
+            pojo?: boolean;
+            short?: boolean;
             double?: boolean;
             /** @deprecated */
             textual?: boolean;
             boolean?: boolean;
             binary?: boolean;
-            string?: boolean;
-            short?: boolean;
-            pojo?: boolean;
-            int?: boolean;
-            missingNode?: boolean;
-            valueNode?: boolean;
-            integralNumber?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            floatingPointNumber?: boolean;
-            container?: boolean;
-            bigInteger?: boolean;
-            bigDecimal?: boolean;
             long?: boolean;
             number?: boolean;
+            int?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            integralNumber?: boolean;
+            container?: boolean;
+            floatingPointNumber?: boolean;
+            missingNode?: boolean;
+            valueNode?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -7792,6 +7826,32 @@ export interface components {
                 /** Format: int32 */
                 version?: number;
             } | null;
+        };
+        AssetScanView: {
+            /**
+             * Format: date-time
+             * @description 本次在线查询时点
+             */
+            asOf: string;
+            /** @enum {string} */
+            installation: "INSTALLED" | "NOT_INSTALLED" | "REMOVED" | "VACANT";
+            locationCode?: string;
+            tagNo?: string;
+            locationName?: string;
+            equipCode?: string;
+            equipmentName?: string;
+            useStatus?: string;
+            ownerOrgName?: string;
+            specialtyCode?: string;
+            /** @enum {string} */
+            repairStatus: "RECORDED" | "NO_RECORD" | "NOT_APPLICABLE";
+            /**
+             * Format: date-time
+             * @description 最近一次有效维修关闭履历的发生时间
+             */
+            lastRepairAt?: string;
+            /** @enum {string} */
+            inspectionStatus: "SOURCE_UNAVAILABLE" | "NOT_APPLICABLE";
         };
         SyncReviewView: {
             /** Format: uuid */
@@ -15396,6 +15456,28 @@ export interface operations {
             };
         };
     };
+    asset_scan_mobile: {
+        parameters: {
+            query: {
+                content: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssetScanView"];
+                };
+            };
+        };
+    };
     listSyncReviews: {
         parameters: {
             query?: {
@@ -16918,6 +17000,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FieldIndexEntry"][];
+                };
+            };
+        };
+    };
+    asset_scan_get: {
+        parameters: {
+            query: {
+                content: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssetScanView"];
                 };
             };
         };
