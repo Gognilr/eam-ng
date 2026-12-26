@@ -2,12 +2,15 @@ package com.plant.eam.print.infra;
 
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.config.api.ParamApi;
+import com.plant.eam.print.api.LabelPdfRenderer.Label;
+import com.plant.eam.print.api.LabelPdfRenderer.Paper;
 import com.plant.eam.print.api.PrintModelView;
 import com.plant.eam.print.domain.PrintErrors;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.function.Function;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
@@ -20,11 +23,16 @@ public class OfflinePdfRenderer {
         this.parameters = parameters;
     }
 
-    public byte[] render(List<PrintModelView> models) {
+    private int batchTimeout(int count) {
         int limit = parameters.requiredInteger("print.pdf.max-batch-size");
         int seconds = parameters.requiredInteger("print.pdf.timeout-seconds");
-        if (limit <= 0 || seconds <= 0 || models.isEmpty() || models.size() > limit)
+        if (limit <= 0 || seconds <= 0 || count == 0 || count > limit)
             throw new BizException(PrintErrors.INVALID_TEMPLATE);
+        return seconds;
+    }
+
+    public byte[] render(List<PrintModelView> models) {
+        int seconds = batchTimeout(models.size());
         PrintModelView first = models.getFirst();
         if (models.stream()
                 .anyMatch(
@@ -37,8 +45,7 @@ public class OfflinePdfRenderer {
         String size =
                 switch (first.paper()) {
                     case "A4", "A3", "A5" -> first.paper();
-                    case "LABEL_60X40" -> "60mm 40mm";
-                    case "LABEL_100X70" -> "100mm 70mm";
+                    case "LABEL_60X40", "LABEL_100X70" -> labelSize(Paper.valueOf(first.paper()));
                     default -> throw new BizException(PrintErrors.INVALID_TEMPLATE);
                 };
         if (first.orientation().equals("LANDSCAPE")) {
@@ -62,6 +69,32 @@ public class OfflinePdfRenderer {
                         + ".print-sheet:not(:last-child){break-after:page;}"
                         + first.css();
         return execute(document(size, "10mm", css, body.toString()), seconds);
+    }
+
+    private static String labelSize(Paper paper) {
+        return switch (paper) {
+            case LABEL_60X40 -> "60mm 40mm";
+            case LABEL_100X70 -> "100mm 70mm";
+        };
+    }
+
+    /** 标签模板自带安全留边，不套用普通单据的 10 mm 页边距。先核资源上限再生成二维码。 */
+    public byte[] renderLabels(
+            Paper paper, String css, List<Label> labels, Function<Label, String> render) {
+        int seconds = batchTimeout(labels.size());
+        StringBuilder body = new StringBuilder();
+        for (Label label : labels) {
+            body.append("<section class=\"print-sheet\">")
+                    .append(render.apply(label))
+                    .append("</section>");
+        }
+        String scale = paper == Paper.LABEL_60X40 ? "1mm" : "1.666mm";
+        String style =
+                "body{font-size:"
+                        + scale
+                        + ";}.print-sheet:not(:last-child){break-after:page;}"
+                        + css;
+        return execute(document(labelSize(paper), "0", style, body.toString()), seconds);
     }
 
     /** 一次性个人二维码卡片渲染；不接受任意纸张、模板或批量任务。 */

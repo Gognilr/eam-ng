@@ -1,0 +1,10 @@
+<div class="heading">
+  <div class="identity">
+    <div class="kind">位置码</div>
+    <div class="location">{{code}}</div>
+    {{#if tag}}<div class="caption">位号</div>
+    {{#if (gt tagLength 12)}}<div class="small">{{tag}}</div>{{else}}<div class="tag">{{tag}}</div>{{/if}}{{/if}}
+  </div>
+  <div class="symbol">{{qr payload}}</div>
+</div>
+{{#if (gt nameLength 24)}}<div class="name compact">{{name}}</div>{{else}}<div class="name">{{name}}</div>{{/if}}

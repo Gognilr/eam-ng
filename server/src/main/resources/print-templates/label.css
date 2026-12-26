@@ -1,0 +1,14 @@
+body { margin: 0; font-family: EamLatin,EamChinese,sans-serif; }
+.print-sheet { padding: 2em; line-break: anywhere; }
+.heading { display: flex; align-items: center; justify-content: space-between; height: 19em; }
+.identity { width: 36em; line-height: 1.1; }
+.kind { font-size: 3em; }
+.equipment { font-size: 4.4em; font-weight: bold; }
+.location { font-size: 2.8em; font-family: monospace; font-weight: bold; }
+.caption { margin-top: 0.16em; font-size: 2.4em; }
+.tag { font-size: 3em; font-family: monospace; }
+.small { font-size: 2.55em; font-family: monospace; }
+.symbol img { display: block; width: 19em; height: 19em; }
+.name { border-top: 0.2mm solid; margin-top: 0.18em; padding-top: 0.18em;
+        font-size: 4em; line-height: 1.15; font-weight: bold; }
+.compact { font-size: 2.5em; font-weight: normal; line-height: 1.16; }

@@ -26,6 +26,7 @@ class AssetModuleDescriptor implements EamModule {
                 "attr",
                 "config",
                 "file",
+                "print",
                 "rule",
                 "approval",
                 "iam");

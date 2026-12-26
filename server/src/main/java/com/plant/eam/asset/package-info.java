@@ -16,6 +16,7 @@
             "attr::spi",
             "file::api",
             "file::spi",
+            "print::api",
             "config::api",
             "config::spi",
             "approval::api",
