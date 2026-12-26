@@ -1,0 +1,714 @@
+package com.plant.eam.app
+
+import android.app.Application
+import android.content.Intent
+import android.nfc.NfcAdapter
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import com.plant.eam.app.database.EamDatabase
+import com.plant.eam.app.database.FileUploadEntity
+import com.plant.eam.app.database.RoomOfflineLoginAttemptStore
+import com.plant.eam.app.generated.model.SyncDeviceStatusRequest
+import com.plant.eam.app.network.AppApiBundle
+import com.plant.eam.app.network.AppApiFactory
+import com.plant.eam.app.network.DeploymentTrustConfigProvider
+import com.plant.eam.app.network.MobileHttpResponseException
+import com.plant.eam.app.notify.EamMessagingService
+import com.plant.eam.app.security.ActiveMobileSession
+import com.plant.eam.app.security.AndroidTerminalKeyMaterialPort
+import com.plant.eam.app.security.Argon2idPhcVerifier
+import com.plant.eam.app.security.BiometricRefreshTokenVault
+import com.plant.eam.app.security.DeviceMode
+import com.plant.eam.app.security.EnrollmentTrustPolicy
+import com.plant.eam.app.security.InMemoryMobileSessionStore
+import com.plant.eam.app.security.MonotonicClock
+import com.plant.eam.app.security.OfflineCredentialSnapshot
+import com.plant.eam.app.security.OfflineLoginService
+import com.plant.eam.app.security.OfflineMedium
+import com.plant.eam.app.security.RemoteWipeCoordinator
+import com.plant.eam.app.security.RemoteWipePort
+import com.plant.eam.app.security.SharedPreferencesTerminalRegistrationStore
+import com.plant.eam.app.security.SharedSessionIdleTimer
+import com.plant.eam.app.security.TerminalMode
+import com.plant.eam.app.security.TerminalRegistration
+import com.plant.eam.app.security.TerminalRegistrationStore
+import com.plant.eam.app.sync.ApiFileUploadUploader
+import com.plant.eam.app.sync.FileUploadQueueProcessor
+import com.plant.eam.app.sync.MinimumAppVersionException
+import com.plant.eam.app.sync.MobileSyncOutcome
+import com.plant.eam.app.sync.MobileSyncRuntimeOwner
+import com.plant.eam.app.sync.NotificationReconnectCoordinator
+import com.plant.eam.app.sync.OperationQueue
+import com.plant.eam.app.sync.PendingFileUploader
+import com.plant.eam.app.sync.RetrofitMobileSyncGateway
+import com.plant.eam.app.sync.RoomDatasetPageStore
+import com.plant.eam.app.sync.RoomFileUploadProgressStore
+import com.plant.eam.app.sync.RoomFileUploadQueuePort
+import com.plant.eam.app.sync.RoomNotificationInboxStore
+import com.plant.eam.app.sync.RoomOfflineCredentialSnapshotStore
+import com.plant.eam.app.sync.RoomOperationQueueStore
+import com.plant.eam.app.sync.SyncPullClient
+import com.plant.eam.app.sync.SyncPushClient
+import com.plant.eam.app.sync.SyncWorkSchedule
+import com.plant.eam.app.sync.UuidV7Generator
+import com.plant.eam.app.sync.WorkManagerPersistentSyncTaskQueue
+import com.plant.eam.app.sync.WorkOrderOperation
+import com.plant.eam.app.sync.enqueueWork
+import com.plant.eam.app.terminal.TerminalAuthenticationRepository
+import com.plant.eam.app.terminal.TerminalEnrollmentRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import okhttp3.ResponseBody
+import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.util.UUID
+
+/** App 组合根：仅通过生成的 mAPI、已登记终端和 SQLCipher 本地存储接入平台。 */
+class EamApplication :
+    Application(),
+    MobileSyncRuntimeOwner {
+    private val clock: Clock = Clock.systemUTC()
+    private val monotonicClock = MonotonicClock { SystemClock.elapsedRealtime() }
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val apiFactory = AppApiFactory()
+    private val keyMaterial = AndroidTerminalKeyMaterialPort()
+    private val appPreferences by lazy { getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE) }
+    private val registrations: TerminalRegistrationStore by lazy { SharedPreferencesTerminalRegistrationStore(this) }
+    private val sessions by lazy { InMemoryMobileSessionStore(clock, monotonicClock) }
+    val refreshTokenVault: BiometricRefreshTokenVault by lazy { BiometricRefreshTokenVault(this) }
+    private val syncQueue by lazy { WorkManagerPersistentSyncTaskQueue(this) }
+    private val syncSchedule by lazy { SyncWorkSchedule(syncQueue) }
+    private var previouslyAuthenticated = false
+    private var offlineIdleTimer: SharedSessionIdleTimer? = null
+    private var idleExpiryRunnable: Runnable? = null
+
+    var stateRevision by mutableIntStateOf(0)
+        private set
+    var statusMessage by mutableStateOf<String?>(null)
+        private set
+    var requiredAppVersion by mutableStateOf<String?>(null)
+        private set
+    private var activeOfflineUserId by mutableStateOf<UUID?>(null)
+    val offlineUserId: UUID?
+        get() {
+            val userId = activeOfflineUserId ?: return null
+            if (offlineIdleTimer?.isExpired() != true) return userId
+            mainHandler.post { expireOfflineSessionIfNeeded() }
+            return null
+        }
+
+    val terminalRegistration: TerminalRegistration?
+        get() = registrations.load()
+
+    val lastSuccessfulSync: Instant?
+        get() = appPreferences.getString(LAST_SYNC_AT, null)?.let { runCatching { Instant.parse(it) }.getOrNull() }
+
+    override fun onCreate() {
+        super.onCreate()
+        if (isRemoteWipePending()) syncQueue.enqueueImmediate()
+    }
+
+    fun activeSession(): ActiveMobileSession? {
+        val active = sessions.active()
+        if (active != null) {
+            previouslyAuthenticated = true
+            return active
+        }
+        if (previouslyAuthenticated) onSessionExpired()
+        return null
+    }
+
+    fun recordUserActivity() {
+        sessions.recordActivity()
+        if (activeOfflineUserId != null) offlineIdleTimer?.recordActivity()
+        scheduleIdleExpiry()
+    }
+
+    fun hasDeploymentTrust(): Boolean =
+        runCatching {
+            val trust = DeploymentTrustConfigProvider.load(this, BuildConfig.EAM_API_ORIGIN)
+            EnrollmentTrustPolicy(trust)
+        }.isSuccess
+
+    fun enrollmentRepository(): TerminalEnrollmentRepository {
+        val bundle = apiFactory.forEnrollment(this)
+        val trust = DeploymentTrustConfigProvider.load(this, BuildConfig.EAM_API_ORIGIN)
+        return TerminalEnrollmentRepository(EnrollmentTrustPolicy(trust), bundle.devices, keyMaterial, registrations, clock)
+    }
+
+    fun authenticationRepository(): TerminalAuthenticationRepository {
+        val registration = requireNotNull(registrations.load()) { "终端尚未注册" }
+        val bundle = registeredApi(registration)
+        return TerminalAuthenticationRepository(bundle.auth, registrations, sessions, clock)
+    }
+
+    suspend fun enrollTerminal(qrPayload: String): TerminalRegistration {
+        val result =
+            enrollmentRepository().enroll(
+                qrPayload = qrPayload,
+                model = Build.MODEL.take(100),
+                androidVersion = Build.VERSION.RELEASE.take(20),
+                nfcSupported = NfcAdapter.getDefaultAdapter(this) != null,
+            )
+        updateState("终端注册完成")
+        return result
+    }
+
+    fun completeOnlineLogin() {
+        clearOfflineSession(reschedule = false)
+        requiredAppVersion = null
+        previouslyAuthenticated = true
+        scheduleIdleExpiry()
+        updateState("已登录，正在同步")
+        syncSchedule.triggerImmediately()
+        startMessagingService()
+    }
+
+    fun completeOfflineLogin(
+        medium: OfflineMedium,
+        pin: String,
+    ): UUID {
+        val registration = requireNotNull(registrations.load()) { "终端尚未注册" }
+        check(registration.mode == TerminalMode.SHARED) { "离线登录仅允许共用终端" }
+        val dao = EamDatabase.get(this).credentialDao()
+        val snapshot = requireNotNull(RoomOfflineCredentialSnapshotStore(dao).load()) { "尚無已同步的离线凭据" }
+        val service =
+            OfflineLoginService(
+                Argon2idPhcVerifier(),
+                RoomOfflineLoginAttemptStore(dao, clock),
+                clock,
+                maximumFailures = 5,
+                lockDuration = Duration.ofMinutes(15),
+            )
+        val subject = service.authenticate(snapshot, medium, pin, DeviceMode.SHARED)
+        sessions.clear()
+        previouslyAuthenticated = false
+        clearOfflineSession(reschedule = false)
+        activeOfflineUserId = subject.userId
+        offlineIdleTimer =
+            SharedSessionIdleTimer(
+                Duration.ofSeconds(requireNotNull(snapshot.sharedSessionIdleSeconds)),
+                monotonicClock,
+            ).also(SharedSessionIdleTimer::authenticated)
+        scheduleIdleExpiry()
+        syncQueue.cancel()
+        stopMessagingService()
+        updateState("离线登录：仅显示本地已下载数据，等待联网")
+        return subject.userId
+    }
+
+    fun activeOfflineSnapshot(): OfflineCredentialSnapshot? =
+        RoomOfflineCredentialSnapshotStore(EamDatabase.get(this).credentialDao()).load()
+
+    fun scheduleImmediateSync() {
+        if (activeSession() != null) syncSchedule.triggerImmediately()
+    }
+
+    suspend fun logout() {
+        val session = activeSession()
+        val registration = registrations.load()
+        if (session != null && registration != null) {
+            try {
+                val api = registeredApi(registration)
+                val response = api.auth.logout()
+                if (!response.isSuccessful) {
+                    throw MobileHttpResponseException.fromResponse(response.code(), "退出登录", response.errorBody())
+                }
+            } catch (exception: MobileHttpResponseException) {
+                if (exception.requiresRemoteWipe) {
+                    markRemoteWipePending()
+                    runRemoteWipe()
+                    return
+                }
+            } catch (_: IOException) {
+                // 本地退出仍完成；网络不可用时不保留当前访问会话。
+            } catch (_: Exception) {
+                // 本地退出仍完成；不将认证材料或服务端正文写入日志。
+            }
+        }
+        clearActiveSession(clearPersonalRefreshToken = registration?.mode == TerminalMode.PERSONAL)
+        updateState("已退出登录，待传队列仍保留")
+    }
+
+    fun clearSessionAfterBiometricFailure() {
+        clearActiveSession(clearPersonalRefreshToken = false)
+        updateState("设备认证未完成，请重新登录")
+    }
+
+    fun abandonPersonalSession() {
+        clearActiveSession(clearPersonalRefreshToken = true)
+        updateState("个人终端会话未能安全保存，请重新登录")
+    }
+
+    fun showStatus(message: String?) = updateState(message)
+
+    fun handleInteractiveHttpFailure(exception: MobileHttpResponseException): Boolean {
+        if (!exception.requiresRemoteWipe) return false
+        return try {
+            markRemoteWipePending()
+            runRemoteWipe()
+            true
+        } catch (_: Exception) {
+            updateState("远程清除尚未完成；本地待清理状态已保留")
+            true
+        }
+    }
+
+    fun finishPersonalRefreshTokenSave(saveSucceeded: Boolean) {
+        if (saveSucceeded) {
+            updateState("个人终端会话已安全保存")
+        } else {
+            clearActiveSession(clearPersonalRefreshToken = true)
+            updateState("未能安全保存个人会话，请重新登录")
+        }
+    }
+
+    // 表单打开时的身份只用于核对。队列归属一律取当前会话和登记，沿用同步任务的隔离仓。
+    fun enqueueWorkOrder(
+        expectedUser: UUID,
+        expectedDevice: String,
+        operation: WorkOrderOperation,
+        prerequisiteOpId: UUID? = null,
+    ): UUID {
+        val user = requireNotNull(activeSession()?.userId ?: offlineUserId) { "请先登录" }
+        val registration = requireNotNull(registrations.load())
+        check(user == expectedUser && registration.deviceNo == expectedDevice) { "会话已变化，请重新打开工单" }
+        val owner = queueOwner(user, registration)
+        val queue = OperationQueue(RoomOperationQueueStore(EamDatabase.get(this).operationDao(), owner), clock)
+        check(!isRemoteWipePending() && requiredAppVersion == null) { "请先处理终端状态" }
+        check((activeSession()?.userId ?: offlineUserId) == user && registrations.load()?.deviceNo == registration.deviceNo) {
+            "会话已变化，未加入待传队列"
+        }
+        return queue.enqueueWork(operation, clock.instant(), prerequisiteOpId).opId
+    }
+
+    fun enqueueFileForUpload(
+        file: File,
+        category: String,
+    ): UUID {
+        val user = requireNotNull(activeSession()?.userId ?: offlineUserId) { "请先登录" }
+        val registration = requireNotNull(registrations.load())
+        val owner = queueOwner(user, registration)
+        require(category.isNotBlank()) { "文件分类必须由业务调用方提供" }
+        val root = File(filesDir, PHOTO_QUEUE_DIRECTORY).canonicalFile
+        val source = file.canonicalFile
+        require(source.toPath().startsWith(root.toPath()) && source != root) { "待传文件必须位于 App 图片队列目录" }
+        require(!Files.isSymbolicLink(source.toPath()) && source.isFile) { "待传文件不存在或不是普通文件" }
+        val digest =
+            FileInputStream(source).use { input ->
+                val sha = MessageDigest.getInstance("SHA-256")
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    sha.update(buffer, 0, read)
+                }
+                sha.digest().joinToString("") { "%02x".format(it) }
+            }
+        val id = UuidV7Generator.generate(clock.instant())
+        check((activeSession()?.userId ?: offlineUserId) == user && registrations.load()?.deviceNo == registration.deviceNo) {
+            "会话已变化，未加入待传队列"
+        }
+        EamDatabase.get(this).fileUploadDao().insert(
+            FileUploadEntity(id.toString(), source.path, digest, source.length(), category, ownerKey = owner),
+        )
+        updateState("文件已加入待传队列")
+        return id
+    }
+
+    private fun queueOwner(
+        user: UUID,
+        registration: TerminalRegistration,
+    ): String {
+        require(registration.deviceNo.isNotBlank())
+        return user.toString() + "|" + registration.deviceNo
+    }
+
+    override fun runMobileSync(): MobileSyncOutcome {
+        if (isRemoteWipePending()) return runRemoteWipe()
+        return try {
+            val registration = registrations.load() ?: return MobileSyncOutcome.WAITING_FOR_AUTHENTICATION
+            val session = activeSession() ?: return MobileSyncOutcome.WAITING_FOR_AUTHENTICATION
+            check(session.mode == registration.mode) { "本地会话与终端登记模式不一致" }
+            val owner = queueOwner(session.userId, registration)
+            val api =
+                apiFactory.forRegisteredTerminal(this, registration) {
+                    val current = activeSession()
+                    check(current == session && registrations.load()?.deviceNo == registration.deviceNo) { "同步会话已变化，保留原队列" }
+                    session.accessToken
+                }
+            val enrollment = enrollmentRepositoryFor(api, registration)
+            runBlocking(Dispatchers.IO) { enrollment.renewIfDue() }
+
+            val database = EamDatabase.get(this)
+            val files = database.fileUploadDao()
+            val fileProgress = RoomFileUploadProgressStore(files, owner)
+            val fileUploader = ApiFileUploadUploader(api.files, fileProgress, File(filesDir, PHOTO_QUEUE_DIRECTORY))
+            FileUploadQueueProcessor(
+                RoomFileUploadQueuePort(files, owner),
+                PendingFileUploader { task -> fileUploader.upload(task.fileId, File(task.localPath), task.category) },
+                clock,
+            ).processPending()
+
+            val gateway = RetrofitMobileSyncGateway(api.sync)
+            val pull =
+                SyncPullClient(
+                    gateway,
+                    RoomDatasetPageStore(database.datasetDao(), clock),
+                    RoomOfflineCredentialSnapshotStore(database.credentialDao()),
+                    BuildConfig.VERSION_NAME,
+                    registration.mode,
+                ).synchronize()
+            if (requiredAppVersion != null) requiredAppVersion = null
+            val queue = OperationQueue(RoomOperationQueueStore(database.operationDao(), owner), clock)
+            SyncPushClient(gateway, queue) { fileIds ->
+                fileIds.all { fileId -> runCatching { files.get(owner, fileId)?.status == "UPLOADED" }.getOrDefault(false) }
+            }.pushNextBatch()
+
+            val response =
+                runBlocking(Dispatchers.IO) {
+                    api.sync.status(
+                        SyncDeviceStatusRequest(
+                            appVersion = BuildConfig.VERSION_NAME,
+                            pendingOps = database.operationDao().pendingCount(owner),
+                            pendingFiles = files.pendingCount(owner),
+                            conflicts = database.operationDao().conflictCount(owner),
+                        ),
+                    )
+                }
+            if (!response.isSuccessful) {
+                throw MobileHttpResponseException.fromResponse(response.code(), "同步状态上报", response.errorBody())
+            }
+            check(appPreferences.edit().putString(LAST_SYNC_AT, clock.instant().toString()).commit()) { "同步时间无法保存" }
+            updateState("同步完成；最低版本 ${pull.minAppVersion}")
+            MobileSyncOutcome.COMPLETED
+        } catch (exception: MinimumAppVersionException) {
+            requiredAppVersion = exception.requiredVersion
+            updateState("请升级到 ${exception.requiredVersion} 或更高版本；升级信息暂不可用")
+            MobileSyncOutcome.BLOCKED
+        } catch (exception: MobileHttpResponseException) {
+            handleHttpFailure(exception)
+        } catch (exception: IOException) {
+            updateState("厂内网络暂不可用，待同步数据已保留")
+            MobileSyncOutcome.RETRY
+        } catch (exception: Exception) {
+            updateState(safeMessage(exception))
+            MobileSyncOutcome.BLOCKED
+        }
+    }
+
+    override fun continueMobileSyncAfterSuccess() {
+        syncSchedule.afterSuccessfulRun()
+    }
+
+    override fun stopMobileSyncUntilLogin() {
+        syncQueue.cancel()
+    }
+
+    fun triggerNotificationSync() {
+        if (activeSession() != null) syncSchedule.triggerImmediately()
+    }
+
+    fun registeredApi(registration: TerminalRegistration): AppApiBundle =
+        apiFactory.forRegisteredTerminal(this, registration) { activeSession()?.accessToken }
+
+    fun notificationReconnectCoordinator(): NotificationReconnectCoordinator {
+        val registration = requireNotNull(registrations.load()) { "终端尚未注册" }
+        val session = requireNotNull(activeSession()) { "通知连接缺少已登录用户" }
+        val database = EamDatabase.get(this)
+        return NotificationReconnectCoordinator(
+            object : com.plant.eam.app.sync.NotificationReconnectPort {
+                override fun synchronize() {
+                    val result = runMobileSync()
+                    check(result == MobileSyncOutcome.COMPLETED) { "重新连接前的同步未完成" }
+                }
+
+                override fun connect(onMessage: (com.plant.eam.app.sync.NotificationStreamFrame) -> Unit) {
+                    // EamMessagingService supplies the authenticated WebSocket transport.
+                    notificationFrameReceiver = onMessage
+                }
+
+                override fun close() {
+                    notificationSocketCloser?.invoke()
+                }
+
+                override fun persist(
+                    messageId: UUID,
+                    recipientUserId: UUID,
+                    content: String,
+                ) {
+                    check(recipientUserId == session.userId) { "通知接收人与当前认证主体不一致" }
+                    RoomNotificationInboxStore(database.notificationDao(), clock).persist(messageId, recipientUserId, content)
+                    updateState("收到新通知")
+                }
+
+                override fun triggerImmediateSync() = triggerNotificationSync()
+            },
+            session.userId,
+            registration.mode,
+        )
+    }
+
+    @Volatile internal var notificationFrameReceiver: ((com.plant.eam.app.sync.NotificationStreamFrame) -> Unit)? = null
+
+    @Volatile internal var notificationSocketCloser: (() -> Unit)? = null
+
+    fun acceptNotificationFrame(frame: com.plant.eam.app.sync.NotificationStreamFrame) {
+        notificationFrameReceiver?.invoke(frame) ?: error("通知 WebSocket 接收器尚未就绪")
+    }
+
+    fun requestNotificationSocketClose() {
+        notificationSocketCloser?.invoke()
+    }
+
+    fun releaseNotificationTransport() {
+        notificationFrameReceiver = null
+        notificationSocketCloser = null
+    }
+
+    private fun handleHttpFailure(exception: MobileHttpResponseException): MobileSyncOutcome {
+        if (exception.requiresRemoteWipe) {
+            return try {
+                markRemoteWipePending()
+                runRemoteWipe()
+            } catch (wipeFailure: Exception) {
+                updateState("远程清除尚未完成；本地待清理状态已保留")
+                if (wipeFailure is IOException) MobileSyncOutcome.RETRY else MobileSyncOutcome.BLOCKED
+            }
+        }
+        if (exception.requiresUpgrade) {
+            updateState("请升级到服务端要求的版本；升级信息暂不可用")
+            return MobileSyncOutcome.BLOCKED
+        }
+        if (exception.requiresReauthentication) {
+            clearActiveSession(clearPersonalRefreshToken = true)
+            updateState("终端或登录会话已失效，请重新认证")
+            return MobileSyncOutcome.WAITING_FOR_AUTHENTICATION
+        }
+        updateState(if (exception.retryableForSync) "服务暂不可用，待同步数据已保留" else exception.message)
+        return if (exception.retryableForSync) MobileSyncOutcome.RETRY else MobileSyncOutcome.BLOCKED
+    }
+
+    fun handleMobileHttpResponse(
+        statusCode: Int,
+        action: String,
+        errorBody: ResponseBody?,
+    ): MobileSyncOutcome = handleHttpFailure(MobileHttpResponseException.fromResponse(statusCode, action, errorBody))
+
+    private fun runRemoteWipe(): MobileSyncOutcome {
+        val registration = registrations.load() ?: return MobileSyncOutcome.BLOCKED
+        if (isRemoteWipeConfirmed()) {
+            removeTerminalIdentity(registration)
+            finishRemoteWipe()
+            return MobileSyncOutcome.WAITING_FOR_AUTHENTICATION
+        }
+        val api = apiFactory.forRegisteredTerminal(this, registration) { null }
+        val port =
+            object : RemoteWipePort {
+                override fun clearEncryptedDatabase() = EamDatabase.wipe(this@EamApplication)
+
+                override fun clearFileQueue() = deleteQueuedPhotoFiles()
+
+                override fun clearDeviceCertificate() = removeTerminalIdentity(registration)
+
+                override fun clearTokens() {
+                    sessions.clear()
+                    clearOfflineSession(reschedule = false)
+                    refreshTokenVault.clear()
+                    scheduleIdleExpiry()
+                }
+
+                override fun confirmWiped() {
+                    val response = runBlocking(Dispatchers.IO) { api.devices.confirmWiped() }
+                    if (!response.isSuccessful) {
+                        throw MobileHttpResponseException.fromResponse(response.code(), "终端清除确认", response.errorBody())
+                    }
+                    setRemoteWipeConfirmed()
+                }
+            }
+        RemoteWipeCoordinator(port).execute()
+        finishRemoteWipe()
+        return MobileSyncOutcome.WAITING_FOR_AUTHENTICATION
+    }
+
+    private fun removeTerminalIdentity(registration: TerminalRegistration) {
+        keyMaterial.delete(registration.keyAlias)
+        registrations.clear()
+    }
+
+    private fun markRemoteWipePending() {
+        check(
+            appPreferences
+                .edit()
+                .putBoolean(REMOTE_WIPE_PENDING, true)
+                .putBoolean(REMOTE_WIPE_CONFIRMED, false)
+                .commit(),
+        ) {
+            "远程清除待处理状态无法安全保存"
+        }
+    }
+
+    private fun setRemoteWipeConfirmed() {
+        check(appPreferences.edit().putBoolean(REMOTE_WIPE_CONFIRMED, true).commit()) { "远程清除确认状态无法安全保存" }
+    }
+
+    private fun isRemoteWipePending(): Boolean = appPreferences.getBoolean(REMOTE_WIPE_PENDING, false)
+
+    private fun isRemoteWipeConfirmed(): Boolean = appPreferences.getBoolean(REMOTE_WIPE_CONFIRMED, false)
+
+    private fun finishRemoteWipe() {
+        check(
+            appPreferences
+                .edit()
+                .remove(REMOTE_WIPE_PENDING)
+                .remove(REMOTE_WIPE_CONFIRMED)
+                .commit(),
+        ) { "远程清除状态无法完成" }
+        syncQueue.cancel()
+        stopMessagingService()
+        previouslyAuthenticated = false
+        clearOfflineSession(reschedule = false)
+        cancelIdleExpiry()
+        updateState("终端本地数据已清除")
+    }
+
+    private fun deleteQueuedPhotoFiles() {
+        val directory = File(filesDir, PHOTO_QUEUE_DIRECTORY).canonicalFile
+        if (!directory.exists()) return
+        check(!Files.isSymbolicLink(directory.toPath()) && directory.isDirectory) { "待传图片目录不是安全普通目录" }
+        deleteDirectoryContents(directory)
+    }
+
+    private fun deleteDirectoryContents(directory: File) {
+        val children = directory.listFiles() ?: throw IllegalStateException("待传图片目录无法读取")
+        children.forEach { child ->
+            if (Files.isSymbolicLink(child.toPath())) {
+                check(Files.deleteIfExists(child.toPath())) { "待传图片链接无法清除" }
+            } else if (child.isDirectory) {
+                deleteDirectoryContents(child)
+                check(child.delete() || !child.exists()) { "待传图片子目录无法清除" }
+            } else {
+                check(child.delete() || !child.exists()) { "待传图片文件无法清除" }
+            }
+        }
+    }
+
+    private fun enrollmentRepositoryFor(
+        api: AppApiBundle,
+        registration: TerminalRegistration,
+    ) = TerminalEnrollmentRepository(
+        EnrollmentTrustPolicy(DeploymentTrustConfigProvider.load(this, BuildConfig.EAM_API_ORIGIN)),
+        api.devices,
+        keyMaterial,
+        registrations,
+        clock,
+        keyAlias = registration.keyAlias,
+    )
+
+    private fun handleSessionExpired() {
+        previouslyAuthenticated = false
+        clearOfflineSession(reschedule = false)
+        cancelIdleExpiry()
+        syncQueue.cancel()
+        stopMessagingService()
+        updateState("登录会话已退出，待传队列仍保留")
+    }
+
+    private fun onSessionExpired() = handleSessionExpired()
+
+    private fun clearActiveSession(clearPersonalRefreshToken: Boolean) {
+        sessions.clear()
+        previouslyAuthenticated = false
+        clearOfflineSession(reschedule = false)
+        cancelIdleExpiry()
+        if (clearPersonalRefreshToken) refreshTokenVault.clear()
+        syncQueue.cancel()
+        stopMessagingService()
+    }
+
+    private fun scheduleIdleExpiry() {
+        cancelIdleExpiry()
+        val delays =
+            listOfNotNull(
+                sessions.nextExpiryDelayMillis(),
+                if (activeOfflineUserId != null) offlineIdleTimer?.remainingMillis() else null,
+            )
+        val delayMillis = delays.minOrNull() ?: return
+        val task =
+            Runnable {
+                idleExpiryRunnable = null
+                activeSession()
+                expireOfflineSessionIfNeeded()
+                scheduleIdleExpiry()
+            }
+        idleExpiryRunnable = task
+        mainHandler.postDelayed(task, delayMillis.coerceAtLeast(1))
+    }
+
+    private fun expireOfflineSessionIfNeeded() {
+        if (activeOfflineUserId == null || offlineIdleTimer?.isExpired() != true) return
+        clearOfflineSession(reschedule = false)
+        updateState("离线会话已退出，请重新登录")
+        scheduleIdleExpiry()
+    }
+
+    private fun clearOfflineSession(reschedule: Boolean = true) {
+        offlineIdleTimer?.clear()
+        offlineIdleTimer = null
+        activeOfflineUserId = null
+        if (reschedule) scheduleIdleExpiry()
+    }
+
+    private fun cancelIdleExpiry() {
+        idleExpiryRunnable?.let(mainHandler::removeCallbacks)
+        idleExpiryRunnable = null
+    }
+
+    private fun startMessagingService() {
+        val registration = registrations.load() ?: return
+        if (activeSession()?.mode != registration.mode) return
+        val intent = Intent(this, EamMessagingService::class.java)
+        runCatching { ContextCompat.startForegroundService(this, intent) }
+            .onFailure { updateState("后台通知服务无法启动") }
+    }
+
+    private fun stopMessagingService() {
+        stopService(Intent(this, EamMessagingService::class.java))
+    }
+
+    private fun updateState(message: String?) {
+        mainHandler.post {
+            statusMessage = message
+            stateRevision += 1
+        }
+    }
+
+    private fun safeMessage(exception: Exception): String =
+        when (exception) {
+            is IOException -> "厂内网络暂不可用，待同步数据已保留"
+            is IllegalArgumentException -> exception.message ?: "请求内容无效"
+            is IllegalStateException -> exception.message ?: "当前状态不允许此操作"
+            else -> "操作失败；本地待传数据已保留"
+        }
+
+    private companion object {
+        const val APP_PREFERENCES = "eam-app-runtime"
+        const val LAST_SYNC_AT = "last-successful-sync-at"
+        const val REMOTE_WIPE_PENDING = "remote-wipe-pending"
+        const val REMOTE_WIPE_CONFIRMED = "remote-wipe-confirmed"
+        const val PHOTO_QUEUE_DIRECTORY = "queued-photos"
+    }
+}

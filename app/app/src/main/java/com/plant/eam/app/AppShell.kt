@@ -1,0 +1,215 @@
+@file:Suppress("ktlint:standard:function-naming")
+
+package com.plant.eam.app
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.plant.eam.app.device.CameraQrScanner
+import com.plant.eam.app.login.LoginShell
+import com.plant.eam.app.login.PersonalLoginShell
+import com.plant.eam.app.login.RegistrationShell
+import com.plant.eam.app.security.TerminalMode
+import com.plant.eam.feature.login.CameraPermissionGate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+@Composable
+fun EamAppShell(
+    app: EamApplication,
+    onEnroll: (String) -> Unit,
+    onQuickLogin: (String, String, String) -> Unit,
+    onPersonalLogin: (String, String) -> Unit,
+    onPersonalUnlock: () -> Unit,
+    onLogout: () -> Unit,
+) {
+    val revision = app.stateRevision
+    val registration = app.terminalRegistration
+    val session = app.activeSession()
+    var showingLicenses by remember { mutableStateOf(false) }
+    var scanTarget by remember { mutableStateOf<ScanTarget?>(null) }
+    var loginQrCallback by remember { mutableStateOf<((String) -> Unit)?>(null) }
+
+    @Suppress("UNUSED_VARIABLE")
+    val observedRevision = revision
+
+    MaterialTheme {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.fillMaxSize()) {
+                when {
+                    showingLicenses -> {
+                        OpenSourceLicensesScreen(onBack = { showingLicenses = false })
+                    }
+
+                    scanTarget != null -> {
+                        QrScanScreen(
+                            onCancel = {
+                                scanTarget = null
+                                loginQrCallback = null
+                            },
+                            onError = { message ->
+                                app.showStatus(message)
+                                scanTarget = null
+                                loginQrCallback = null
+                            },
+                            onPayload = { payload ->
+                                val target = scanTarget
+                                scanTarget = null
+                                when (target) {
+                                    ScanTarget.ENROLLMENT -> onEnroll(payload)
+                                    ScanTarget.SHARED_LOGIN -> loginQrCallback?.invoke(payload)
+                                    null -> Unit
+                                }
+                                loginQrCallback = null
+                            },
+                        )
+                    }
+
+                    session != null -> {
+                        DashboardShell(
+                            userMode = session.mode.name,
+                            lastSyncAt = app.lastSuccessfulSync?.let(::formatInstant) ?: "尚无成功同步记录",
+                            status = app.statusMessage,
+                            minimumVersion = app.requiredAppVersion,
+                            onSync = app::scheduleImmediateSync,
+                            onLogout = onLogout,
+                            onOpenLicenses = { showingLicenses = true },
+                        )
+                    }
+
+                    app.offlineUserId != null -> {
+                        OfflineShell(
+                            status = app.statusMessage,
+                            onLogout = onLogout,
+                            onOpenLicenses = { showingLicenses = true },
+                        )
+                    }
+
+                    registration == null -> {
+                        RegistrationShell(
+                            trustConfigurationAvailable = app.hasDeploymentTrust(),
+                            onScanEnrollmentQr = { scanTarget = ScanTarget.ENROLLMENT },
+                            statusMessage = app.statusMessage,
+                        )
+                    }
+
+                    registration.mode == TerminalMode.SHARED -> {
+                        LoginShell(
+                            onScanQr = { callback ->
+                                loginQrCallback = callback
+                                scanTarget = ScanTarget.SHARED_LOGIN
+                            },
+                            onQrError = app::showStatus,
+                            onCardRead = { app.showStatus("IC 卡已读取") },
+                            onQuickLogin = onQuickLogin,
+                            statusMessage = app.statusMessage,
+                        )
+                    }
+
+                    else -> {
+                        PersonalLoginShell(
+                            onLogin = onPersonalLogin,
+                            onUnlock = onPersonalUnlock,
+                            canUnlock = app.refreshTokenVault.hasToken(),
+                            statusMessage = app.statusMessage,
+                        )
+                    }
+                }
+                if (!showingLicenses && scanTarget == null && registration != null) {
+                    Button(
+                        onClick = { showingLicenses = true },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                    ) { Text("开源许可") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QrScanScreen(
+    onCancel: () -> Unit,
+    onError: (String) -> Unit,
+    onPayload: (String) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("扫描 EAM 二维码", style = MaterialTheme.typography.titleLarge)
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            CameraPermissionGate {
+                CameraQrScanner(onPayload = onPayload, onError = onError)
+            }
+        }
+        Button(onClick = onCancel, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("取消扫码") }
+    }
+}
+
+@Composable
+private fun DashboardShell(
+    userMode: String,
+    lastSyncAt: String,
+    status: String?,
+    minimumVersion: String?,
+    onSync: () -> Unit,
+    onLogout: () -> Unit,
+    onOpenLicenses: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("EAM 平台终端", style = MaterialTheme.typography.headlineMedium)
+        Text("终端模式：$userMode")
+        Text("当前会话：已认证")
+        Text("最后同步：$lastSyncAt")
+        status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.weight(1f))
+        Button(onClick = onSync, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("立即同步") }
+        Button(onClick = onOpenLicenses, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("开源许可") }
+        Button(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("退出登录") }
+    }
+}
+
+@Composable
+private fun OfflineShell(
+    status: String?,
+    onLogout: () -> Unit,
+    onOpenLicenses: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
+        Text("仅可查看本地已下载的数据；离线会话不会生成服务器身份或上传操作。")
+        status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.weight(1f))
+        Button(onClick = onOpenLicenses, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("开源许可") }
+        Button(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("退出离线登录") }
+    }
+}
+
+private enum class ScanTarget { ENROLLMENT, SHARED_LOGIN }
+
+private fun formatInstant(value: java.time.Instant): String =
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault()).format(value)
