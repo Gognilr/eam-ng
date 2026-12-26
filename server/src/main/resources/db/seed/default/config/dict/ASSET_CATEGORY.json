@@ -1,0 +1,9 @@
+[
+  {"code":"ASSET_CATEGORY/MAIN","name":"主要生产设备","content":{"typeCode":"ASSET_CATEGORY","code":"MAIN","name":"主要生产设备","parentCode":null,"sort":0,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"ASSET_CATEGORY/AUX","name":"辅助生产设备","content":{"typeCode":"ASSET_CATEGORY","code":"AUX","name":"辅助生产设备","parentCode":null,"sort":1,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"ASSET_CATEGORY/POWER","name":"动力设备","content":{"typeCode":"ASSET_CATEGORY","code":"POWER","name":"动力设备","parentCode":null,"sort":2,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"ASSET_CATEGORY/TRANSPORT","name":"运输设备","content":{"typeCode":"ASSET_CATEGORY","code":"TRANSPORT","name":"运输设备","parentCode":null,"sort":3,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"ASSET_CATEGORY/METER","name":"仪器仪表","content":{"typeCode":"ASSET_CATEGORY","code":"METER","name":"仪器仪表","parentCode":null,"sort":4,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"ASSET_CATEGORY/IT","name":"信息设备","content":{"typeCode":"ASSET_CATEGORY","code":"IT","name":"信息设备","parentCode":null,"sort":5,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"ASSET_CATEGORY/OTHER","name":"其他","content":{"typeCode":"ASSET_CATEGORY","code":"OTHER","name":"其他","parentCode":null,"sort":6,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}}
+]
