@@ -7,14 +7,14 @@ import { ApiError } from "@/api/problem";
 import { useAuthStore } from "@/app/stores/auth";
 import { downloadFile, uploadFile } from "@/api/client";
 import {
-  confirmImport, createImport, importClasses, importDefinitions, importJob, type ImportJob,
+  confirmImport, submitImportReview, createImport, importClasses, importDefinitions, importJob, type ImportJob,
 } from "@/api/imports";
 import ImportWizardView from "@/modules/imports/views/ImportWizardView.vue";
 
 vi.mock("@/api/client", () => ({ downloadFile: vi.fn(), uploadFile: vi.fn() }));
 vi.mock("@/api/imports", () => ({
   importClasses: vi.fn(), importDefinitions: vi.fn(), createImport: vi.fn(),
-  confirmImport: vi.fn(), importJob: vi.fn(),
+  confirmImport: vi.fn(), submitImportReview: vi.fn(), importJob: vi.fn(),
 }));
 
 const equipment = "T07_EQUIPMENT";
@@ -160,6 +160,21 @@ describe("设备导入向导", () => {
     expect(app.text()).not.toContain("安装已变化");
     expect(button("确认导入")).toBeUndefined();
     expect(createImport).toHaveBeenCalledTimes(2);
+  });
+
+  it("按服务端动作送审核对，返回编号后回读预览且不触发正式写入", async () => {
+    await initial();
+    vi.mocked(createImport).mockResolvedValueOnce({ ...preview, availableActions: [{ code: "submit-review" }] });
+    vi.mocked(submitImportReview).mockResolvedValueOnce(["review-a"]);
+    vi.mocked(importJob).mockResolvedValueOnce(preview);
+    await click("预校验");
+    expect(button("确认导入")).toBeUndefined();
+    await click("提交设备组核对");
+    expect(submitImportReview).toHaveBeenCalledWith("job-a", 7);
+    expect(importJob).toHaveBeenCalledWith("job-a");
+    expect(confirmImport).not.toHaveBeenCalled();
+    expect(app.text()).toContain("已送审");
+    expect(button("提交设备组核对")).toBeUndefined();
   });
 
   it("版本冲突只回读原任务，不重发；部分失败区分已提交、原样回读与未提交", async () => {

@@ -19,6 +19,7 @@ import { errorMessage } from "@/api/problem";
 import { formatDateTime } from "@/utils/date-time";
 import FeedbackHandlerDialog from "../components/FeedbackHandlerDialog.vue";
 import ScheduledJobsPanel from "../components/ScheduledJobsPanel.vue";
+import SyncReviewPanel from "../components/SyncReviewPanel.vue";
 import BackupEvidencePanel from "../components/BackupEvidencePanel.vue";
 import AuditEventsPanel from "../components/AuditEventsPanel.vue";
 import ModuleStatesPanel from "../components/ModuleStatesPanel.vue";
@@ -475,6 +476,9 @@ function downloadScreenshot(id: string): void {
       :title="error || errorMessage(queryError)"
     />
     <el-tabs v-model="tab">
+      <el-tab-pane v-if="allowed('sync:review:propose') || allowed('sync:review:confirm')" label="同步待核" name="syncReview">
+        <SyncReviewPanel v-if="tab === 'syncReview' && auth.user?.id" :key="auth.user.id + permissions.join(',')" />
+      </el-tab-pane>
       <el-tab-pane
         v-if="allowed('ops:health:view')"
         label="系统健康"

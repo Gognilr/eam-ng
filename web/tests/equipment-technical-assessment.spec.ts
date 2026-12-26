@@ -30,8 +30,9 @@ it("Q-512：只有当前实物获发技术评定动作可明确提交；409 后�
     present = { ...present, techStatus: "DEFECTIVE", version: 6 };
     return Response.json(present);
   }));
+  const onSettled = vi.fn();
   const view = mount(EquipmentTechnicalAssessment, {
-    props: { equipment: base, historical: true },
+    props: { equipment: base, historical: true, onSettled },
     global: { plugins: [pinia, ElementPlus] },
   });
   const named = (label: string) => view.findAll("button").find((button) => button.text() === label);
@@ -50,15 +51,18 @@ it("Q-512：只有当前实物获发技术评定动作可明确提交；409 后�
     expect(named("评定技术状况")).toBeUndefined();
     await view.setProps({ equipment: { ...base, availableActions: [] } });
     expect(named("评定技术状况")).toBeUndefined();
+    expect(onSettled).not.toHaveBeenCalled();
     await view.setProps({ equipment: base });
     await fillAndConfirm();
-    await vi.waitFor(() => expect(view.emitted("settled")).toHaveLength(1));
-    expect(view.emitted("settled")?.[0]?.[0]).toMatchObject({ state: "unverified" });
+    await vi.waitFor(() => expect(onSettled.mock.calls).toHaveLength(1));
+    expect(onSettled.mock.calls[0]?.[0]).toMatchObject({
+      state: "unverified", message: expect.stringContaining("档案版本或状态已变化"),
+    });
     expect(attempts).toEqual([{ version: 4, status: "DEFECTIVE", reason: "合成现场评定" }]);
     await view.setProps({ equipment: present });
     await fillAndConfirm();
-    await vi.waitFor(() => expect(view.emitted("settled")).toHaveLength(2));
-    expect(view.emitted("settled")?.[1]?.[0]).toMatchObject({ state: "verified", archive: { id, version: 6,
+    await vi.waitFor(() => expect(onSettled.mock.calls).toHaveLength(2));
+    expect(onSettled.mock.calls?.[1]?.[0]).toMatchObject({ state: "verified", archive: { id, version: 6,
       useStatus: "RUNNING", techStatus: "DEFECTIVE" } });
     expect(attempts).toEqual([{ version: 4, status: "DEFECTIVE", reason: "合成现场评定" },
       { version: 5, status: "DEFECTIVE", reason: "合成现场评定" }]);

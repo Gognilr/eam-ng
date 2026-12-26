@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import type { components } from "@/api/generated/schema";
 import { voidEquipmentEvent } from "@/api/equipment-history";
-import { ApiError } from "@/api/problem";
+import { ApiError, httpStatus } from "@/api/problem";
 import { hasAvailableAction } from "@/utils/actions";
 import { formatDateTime } from "@/utils/date-time";
 import { useAuthStore } from "@/app/stores/auth";
@@ -53,7 +53,7 @@ async function submit(): Promise<void> {
       message = "服务器已确认作废，原记录保留；请核对下方履历。";
     }
   } catch (error) {
-    if (error instanceof ApiError && error.status === 409) {
+    if (error instanceof ApiError && error.status === httpStatus.conflict) {
       message = "履历版本或可用操作已变化，请核对最新记录。";
     } else if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
       message = "当前不能作废该履历，请核对最新记录。";

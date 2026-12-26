@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import type { components } from "@/api/generated/schema";
 import { feedbackDetail, handleFeedback } from "@/api/ops";
-import { ApiError, errorMessage } from "@/api/problem";
+import { ApiError, errorMessage, httpStatus } from "@/api/problem";
 
 type Feedback = components["schemas"]["FeedbackView"];
 const props = defineProps<{ feedbackId: string }>();
@@ -66,11 +66,11 @@ async function handle(action?: string): Promise<void> {
     }
   } catch (error) {
     if (!active) return;
-    if (error instanceof ApiError && error.status === 409) {
+    if (error instanceof ApiError && error.status === httpStatus.conflict) {
       notice.value = "反馈已被更新，请核对当前状态后再处理。没有自动重试，已保留你填写的结论。";
       void cache.invalidateQueries({ queryKey: ["ops", "feedback"] });
       await read();
-    } else if (error instanceof ApiError && error.status === 422) {
+    } else if (error instanceof ApiError && error.status === httpStatus.unprocessableContent) {
       failure.value = errorMessage(error);
     } else {
       // 不确定服务端是否已提交，不能继续用旧版本重试写入。

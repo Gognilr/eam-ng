@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref } from "vue";
 import { onlineManager, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { opsJobs, runOpsJob } from "@/api/ops";
-import { ApiError, errorMessage } from "@/api/problem";
+import { ApiError, errorMessage, httpStatus } from "@/api/problem";
 import { formatDateTime } from "@/utils/date-time";
 
 const props = defineProps<{ canRun: boolean }>();
@@ -37,7 +37,7 @@ async function run(code?: string): Promise<void> {
     if (!result.id?.trim()) throw new Error("未收到完整的受理编号。");
     if (active) receipt.value = { code, id: result.id };
   } catch (error) {
-    if (active) runFailure.value = error instanceof ApiError && error.status < 500
+    if (active) runFailure.value = error instanceof ApiError && error.status < httpStatus.internalServerError
       ? errorMessage(error)
       : "无法确认是否已受理，请先核对当前任务与执行记录，不要直接重复触发。";
   } finally {

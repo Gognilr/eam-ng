@@ -1,6 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia, type Pinia } from "pinia";
-import ElementPlus from "element-plus";
+import ElementPlus, { ElDialog } from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "@/api/generated/schema";
 import { useAuthStore } from "@/app/stores/auth";
@@ -23,6 +23,7 @@ let put: (body: Change) => Response | Promise<Response>;
 let attempts: Change[];
 let reads: string[];
 let csrf: string | null;
+const onVerified = vi.fn<(record: Archive) => void>();
 const launch = "[data-equipment-basics-open]";
 const review = "[data-equipment-basics-review]";
 const confirm = "[data-equipment-basics-confirm]";
@@ -34,6 +35,7 @@ function json(value: unknown, status = 200) {
 }
 
 beforeEach(() => {
+  onVerified.mockClear();
   pinia = createPinia();
   setActivePinia(pinia);
   useAuthStore(pinia).setUser({ id: actor, username: "test", permissions: ["asset:equipment:view", "asset:equipment:edit"] });
@@ -68,7 +70,7 @@ afterEach(() => {
 });
 
 function render(equipment = archive) {
-  const view = mount(EquipmentBasicsEdit, { props: { equipment }, global: { plugins: [pinia, ElementPlus] } });
+  const view = mount(EquipmentBasicsEdit, { props: { equipment, onVerified }, global: { plugins: [pinia, ElementPlus] } });
   wrapper = view;
   return view;
 }
@@ -106,13 +108,19 @@ describe("WP-2.8 台账名称与备注维护，复用 Q-539/Q-542 保存契约",
     await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
     expect(view.text()).not.toContain("已保存并核对");
     finish();
+    await vi.waitFor(() => expect(onVerified).toHaveBeenCalledTimes(1));
+    // 对话框离场后回送关闭事件，不能抹掉已完成回读的提示。
+    view.getComponent(ElDialog).vm.$emit("update:modelValue", false);
+    await flushPromises();
     await vi.waitFor(() => expect(view.text()).toContain("已保存并核对档案版本 9"));
     expect(attempts).toEqual([{ version: 8, name: "新设备名称" }]);
     expect(reads).toEqual([endpoint(parent), endpoint(parent)]);
     expect(csrf).toBe("synthetic-test-token");
-    expect(view.emitted("verified")?.[0]?.[0]).toMatchObject({
+    expect(onVerified.mock.calls[0]?.[0]).toMatchObject({
       id: parent, version: 9, name: "新设备名称", remark: "保留原备注",
     });
+    await view.setProps({ equipment: { ...archive, id: other } });
+    expect(view.text()).not.toContain("已保存并核对");
   });
 
   it("取消不写，只有主动清空已有备注才发送 null", async () => {
@@ -148,7 +156,7 @@ describe("WP-2.8 台账名称与备注维护，复用 Q-539/Q-542 保存契约",
     expect(view.find(confirm).exists()).toBe(false);
     expect(attempts).toEqual([{ version: 8, name: "本次草稿名称" }]);
     expect(reads).toEqual([endpoint(parent), endpoint(parent)]);
-    expect(view.emitted("verified")).toBeUndefined();
+    expect(onVerified).not.toHaveBeenCalled();
   });
 
   it("错对象保存回执不报成功，不能盲目再写；范围被撤后清空原值和草稿", async () => {
@@ -160,7 +168,7 @@ describe("WP-2.8 台账名称与备注维护，复用 Q-539/Q-542 保存契约",
     await view.get(confirm).trigger("click");
     await vi.waitFor(() => expect(view.text()).toContain("未能确认保存"));
     expect(view.find(confirm).exists()).toBe(false);
-    expect(view.emitted("verified")).toBeUndefined();
+    expect(onVerified).not.toHaveBeenCalled();
     await view.get("[data-equipment-basics-close]").trigger("click");
     put = () => json({ detail: "不显示的范围记录" }, 404);
     await start(view);
@@ -189,7 +197,7 @@ describe("WP-2.8 台账名称与备注维护，复用 Q-539/Q-542 保存契约",
     await flushPromises();
     expect(view.text()).not.toContain("旧设备未完成的修改");
     expect(view.text()).not.toContain("已保存");
-    expect(view.emitted("verified")).toBeUndefined();
+    expect(onVerified).not.toHaveBeenCalled();
     expect(reads).toHaveLength(1);
     expect(attempts).toHaveLength(1);
   });

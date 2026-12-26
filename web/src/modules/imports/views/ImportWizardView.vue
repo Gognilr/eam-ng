@@ -60,7 +60,7 @@ const input = computed(() => {
   };
 });
 const {
-  job, active, readbackId, error, fieldError,
+  job, active, readbackId, error, reviewNote, fieldError,
   template, validate, update, errors, result, reset,
 } = useImportJob(input, (id) => {
   rememberImportReceipt(auth.user, id);
@@ -292,6 +292,12 @@ function pickAttachments(event: Event): void {
         </p>
       </section>
       <p
+        v-if="reviewNote"
+        role="status"
+      >
+        {{ reviewNote }}
+      </p>
+      <p
         v-if="error"
         class="tool-error"
         role="alert"
@@ -326,6 +332,7 @@ function pickAttachments(event: Event): void {
         :disabled="busy"
         :file-name="workbook?.name ?? ''"
         :scope="scope"
+        @submit-review="update('submit-review')"
         @confirm="update('confirm')"
         @refresh="update('refresh')"
         @errors="errors"

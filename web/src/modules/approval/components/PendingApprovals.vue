@@ -12,6 +12,7 @@ import {
 import { formatDateTime } from "@/utils/date-time";
 import { isCancel, isUuid } from "../input";
 import { availableTaskActions, taskActionLabel, type TaskAction } from "../available-actions";
+import EquipmentReviewChanges from "./EquipmentReviewChanges.vue";
 import SelectedTodo from "./SelectedTodo.vue";
 
 const props = defineProps<{ active: boolean }>();
@@ -208,12 +209,19 @@ async function refreshApprovalLists(): Promise<void> {
       重试
     </el-button>
   </el-alert>
-  <SelectedTodo
-    v-else-if="selected"
-    :task="selected"
-    :busy="acting"
-    @action="selected && handleTaskAction(selected, $event)"
-  />
+  <template v-else-if="selected">
+    <EquipmentReviewChanges
+      v-if="selected.docType === 'EQUIP_MASTER' && selected.docId && selected.instanceId"
+      :id="selected.docId"
+      :key="auth.user?.id + String(auth.user?.permissions)"
+      :instance="selected.instanceId"
+    />
+    <SelectedTodo
+      :task="selected"
+      :busy="acting"
+      @action="selected && handleTaskAction(selected, $event)"
+    />
+  </template>
   <p
     v-else-if="targeted"
     role="status"

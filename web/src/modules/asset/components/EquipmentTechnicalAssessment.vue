@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import type { components } from "@/api/generated/schema";
 import { assessTechnicalCondition, readAssessmentArchive, type AssessmentResult } from "@/api/equipment-technical-assessment";
-import { ApiError } from "@/api/problem";
+import { ApiError, httpStatus } from "@/api/problem";
 import { useAuthStore } from "@/app/stores/auth";
 import { hasAvailableAction } from "@/utils/actions";
 import { assetUuid } from "../history-display";
@@ -60,7 +60,7 @@ async function confirm(): Promise<void> {
       }
     }
   } catch (failure) {
-    if (failure instanceof ApiError && failure.status === 409) {
+    if (failure instanceof ApiError && failure.status === httpStatus.conflict) {
       answer = { state: "unverified", message: "档案版本或状态已变化。请核对最新档案后再决定是否评定，不会自动重复提交。" };
     } else if (failure instanceof ApiError && [401, 403, 404].includes(failure.status)) {
       answer = { state: "unverified", message: "当前不能评定这台设备。请重新核对可见档案，不会重复提交。" };

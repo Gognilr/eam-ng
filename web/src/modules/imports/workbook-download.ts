@@ -7,6 +7,8 @@ const maxEntries = 4096;
 const endSize = 22;
 const entrySize = 46;
 const maxComment = 65_535;
+const manifestName = "[Content_Types].xml";
+const workbookName = "xl/workbook.xml";
 
 async function looksLikeWorkbook(file: Blob): Promise<boolean> {
   const mime = file.type.split(";")[0]?.trim().toLowerCase() ?? "";
@@ -40,11 +42,11 @@ async function looksLikeWorkbook(file: Blob): Promise<boolean> {
     const nameOffset = cursor + entrySize;
     cursor = nameOffset + nameLength + view.getUint16(cursor + 30, true) + view.getUint16(cursor + 32, true);
     if (!nameLength || cursor > size) return false;
-    // 固定名称最长 19 字节；忽略其它目录项，不读取其内容或展开 XML。
-    if (nameLength !== 19 && nameLength !== 15) continue;
+    // 两个固定名称只含 ASCII，字符数即 ZIP 目录中的字节数。
+    if (nameLength !== manifestName.length && nameLength !== workbookName.length) continue;
     const name = decode.decode(new Uint8Array(directory, nameOffset, nameLength));
-    if (name === "[Content_Types].xml") manifests++;
-    if (name === "xl/workbook.xml") workbooks++;
+    if (name === manifestName) manifests++;
+    if (name === workbookName) workbooks++;
   }
   return cursor === size && manifests === 1 && workbooks === 1;
 }

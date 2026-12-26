@@ -49,11 +49,12 @@ export const opsTerminals = () =>
     });
 export const opsBackups = (signal?: AbortSignal) =>
   client.GET("/api/v1/ops/backups", { signal, cache: "no-store" })
-    .then(unwrap).then((value) => {
+    .then(async (result) => {
+      const value = await unwrap(result);
       if (!Array.isArray(value?.runs) || typeof value.state?.overdue !== "boolean") {
         throw new ApiError(200, { detail: "备份状态响应不完整，无法确认最新记录。" });
       }
-      return value;
+      return { ...value, reportedAt: result.response.headers.get("Date") };
     });
 export const opsJobs = (signal?: AbortSignal) => client.GET("/api/v1/ops/jobs", { signal }).then(unwrap);
 export const opsReleases = () => client.GET("/api/v1/ops/releases").then(unwrap);

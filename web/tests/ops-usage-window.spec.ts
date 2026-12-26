@@ -25,8 +25,13 @@ it("Q-201：北京时间左闭右开，允许恰好 366 天而拒绝非法区间
   try {
     await app.get("#tab-usage").trigger("click");
     const pane = app.get("#pane-usage");
+    // 生产模式的 DOM 节点没有调试用组件引用，从挂载树定位，仍核对实际面板。
+    expect(pane.find('input[placeholder="开始日期（含）"]').exists()).toBe(true);
+    expect(pane.find('input[placeholder="结束日期（不含）"]').exists()).toBe(true);
+    expect(app.findAllComponents(ElDatePicker)).toHaveLength(1);
+    const picker = app.getComponent(ElDatePicker);
     const request = async (from: string, to: string) => {
-      pane.getComponent(ElDatePicker).vm.$emit("update:modelValue", [from, to]);
+      picker.vm.$emit("update:modelValue", [from, to]);
       await pane.findAll("button").find((b) => b.text() === "查询")!.trigger("click");
     };
     await request("2024-01-01", "2025-01-01");

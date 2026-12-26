@@ -1,6 +1,6 @@
 import { onBeforeUnmount, ref, shallowRef, watch, type Ref } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
-import { confirmImport, createImport, importJob, type ImportJob } from "@/api/imports";
+import { confirmImport, submitImportReview, createImport, importJob, type ImportJob } from "@/api/imports";
 import { downloadFile, uploadFile } from "@/api/client";
 import { ApiError, errorMessage } from "@/api/problem";
 import { useAuthStore } from "@/app/stores/auth";
@@ -15,7 +15,7 @@ type ImportInput = {
   attachments: File[];
   category: string;
 };
-type Action = "template" | "validate" | "confirm" | "refresh" | "errors" | "result";
+type Action = "template" | "validate" | "confirm" | "submit-review" | "refresh" | "errors" | "result";
 
 export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: string) => void) {
   const cache = useQueryClient();
@@ -23,7 +23,8 @@ export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: strin
   const job = shallowRef<ImportJob>();
   const readbackId = ref("");
   const active = ref<Action>();
-  const error = ref("");
+  const error = ref('');
+  const reviewNote = ref('');
   const fields = ref<Record<string, string[]>>({});
   let generation = 0;
   let downloadController: AbortController | undefined;
@@ -34,7 +35,8 @@ export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: strin
     downloadController = undefined;
     job.value = undefined;
     readbackId.value = "";
-    error.value = "";
+    error.value = '';
+    reviewNote.value = '';
     fields.value = {};
   }
   watch(input, reset, { flush: "sync", deep: true });
@@ -47,7 +49,8 @@ export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: strin
   async function perform(action: Action, task: (current: () => boolean) => Promise<void>) {
     if (active.value) return;
     active.value = action;
-    error.value = "";
+    error.value = '';
+    reviewNote.value = '';
     fields.value = {};
     const started = generation;
     const current = () => generation === started;
@@ -131,17 +134,24 @@ export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: strin
   }
 
   // 发出确认后原预览不再可用。断网或版本冲突只允许读取原任务，不能自动重发确认。
-  function update(action: "refresh" | "confirm") {
+  function update(action: "refresh" | "confirm" | "submit-review") {
     const id = job.value?.id ?? readbackId.value;
     const version = job.value?.version;
     if (!id || active.value) return;
-    if (action === "confirm" && (version === undefined
-      || !job.value?.availableActions?.some((item) => item.code === "confirm"))) return;
+    if (action !== "refresh" && (version === undefined
+      || !job.value?.availableActions?.some((item) => item.code === action))) return;
     if (action === "confirm") onConfirmStart(id);
     readbackId.value = id;
     job.value = undefined;
     return perform(action, async (current) => {
       try {
+        if (action === "submit-review" && version !== undefined) {
+          const ids = await submitImportReview(id, version);
+          if (!current()) return;
+          reviewNote.value = ids.length
+            ? "已送审 " + ids.length + " 单，尚未写入设备台账。确认通过后请按原任务办理。"
+            : "本次没有需要送审的变更。";
+        }
         const response = action === "confirm" && version !== undefined
           ? await confirmImport(id, version) : await importJob(id);
         if (current()) receive(response, id);
@@ -173,5 +183,5 @@ export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: strin
     }
   }
 
-  return { job, active, error, fieldError, readbackId, template, validate, update, errors, result, reset };
+  return { job, active, error, reviewNote, fieldError, readbackId, template, validate, update, errors, result, reset };
 }

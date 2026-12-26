@@ -11,7 +11,7 @@ const props = defineProps<{
   scope: string;
   readOnly?: boolean;
 }>();
-const emit = defineEmits<{ confirm: []; refresh: []; errors: []; result: [] }>();
+const emit = defineEmits<{ submitReview: []; confirm: []; refresh: []; errors: []; result: [] }>();
 const checking = ref(false);
 const review = ref<HTMLElement>();
 const equipment = computed(() => props.job.defCode === equipmentDefinition);
@@ -89,6 +89,13 @@ function apply(): void {
           @click="emit('result')"
         >
           下载结果
+        </el-button>
+        <el-button
+          v-if="!readOnly && !checking && job.availableActions?.some((a) => a.code === 'submit-review')"
+          :disabled="disabled || blocked"
+          @click="emit('submitReview')"
+        >
+          提交设备组核对
         </el-button>
         <el-button
           v-if="offered && !checking"

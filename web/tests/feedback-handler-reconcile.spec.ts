@@ -40,6 +40,10 @@ it("Q-199：先读本人有权处理的反馈；冲突只刷新同一编号，�
         version = 8;
         return Response.json({ detail: "运维记录状态不允许此动作", code: "OPS-004" }, { status: 409 });
       }
+      if (req.method === "POST" && url.pathname === base + "/" + b + "/actions/resolve") {
+        writes.push({ id: b, body: JSON.parse(await req.text()) });
+        return Response.json({ detail: "合成结论校验失败" }, { status: 422 });
+      }
       throw new Error("未登记的请求：" + req.method + " " + url.pathname);
     }));
     return mount(OpsConsoleView, { global: { plugins: [router, pinia, ElementPlus, [VueQueryPlugin, { queryClient: cache }]] } });
@@ -64,6 +68,13 @@ it("Q-199：先读本人有权处理的反馈；冲突只刷新同一编号，�
     expect(dialog().get<HTMLTextAreaElement>('textarea[aria-label="处理结论"]').element.value).toBe("本次未提交的草稿");
     expect(details).toEqual([a, b, b]);
     expect(writes).toEqual([{ id: b, body: { version: 7, resolution: "本次未提交的草稿" } }]);
+    await dialog().findAll("button").find((b) => b.text() === "解决")!.trigger("click");
+    await vi.waitFor(() => expect(dialog().text()).toContain("合成结论校验失败"));
+    expect(dialog().text()).not.toContain("请重新读取反馈");
+    expect(dialog().get<HTMLTextAreaElement>('textarea[aria-label="处理结论"]').element.value).toBe("本次未提交的草稿");
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toEqual({ id: b, body: { version: 8, resolution: "本次未提交的草稿" } });
+    expect(details).toEqual([a, b, b]);
   } finally {
     late?.release(Response.json(rowA));
     app.unmount();

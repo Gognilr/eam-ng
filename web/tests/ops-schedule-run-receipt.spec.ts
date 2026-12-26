@@ -6,6 +6,37 @@ import { expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { useAuthStore } from "@/app/stores/auth";
 import OpsConsoleView from "@/modules/ops/views/OpsConsoleView.vue";
+import ScheduledJobsPanel from "@/modules/ops/components/ScheduledJobsPanel.vue";
+
+it.each([
+  [499, "合成拒绝"],
+  [500, "无法确认是否已受理"],
+] as const)("AC-SCHEDULE-002：手动请求返回 %i 时只回读，不重投", async (status, expected) => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const requests: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+    requests.push(req.method + " " + new URL(req.url).pathname);
+    return req.method === "POST"
+      ? Response.json({ detail: "合成拒绝" }, { status })
+      : Response.json([{ code: "fixture", enabled: true, availableActions: ["run"], recentExecutions: [] }]);
+  }));
+  const panel = mount(ScheduledJobsPanel, {
+    props: { canRun: true },
+    global: { plugins: [createPinia(), ElementPlus, [VueQueryPlugin, { queryClient: cache }]] },
+  });
+  try {
+    const run = () => panel.findAll("button").find((b) => b.text() === "手动执行");
+    await vi.waitFor(() => expect(run()).toBeDefined());
+    await run()!.trigger("click");
+    await vi.waitFor(() => expect(panel.text()).toContain(expected));
+    expect(panel.text()).not.toContain("已执行成功");
+    expect(requests).toEqual(["GET /api/v1/ops/jobs", "POST /api/v1/ops/jobs/fixture/actions/run", "GET /api/v1/ops/jobs"]);
+  } finally {
+    panel.unmount();
+    cache.clear();
+    vi.unstubAllGlobals();
+  }
+});
 
 it("AC-SCHEDULE-002：202 只确认受理；独立执行记录标定时与手动，读失败不复用动作", async () => {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });

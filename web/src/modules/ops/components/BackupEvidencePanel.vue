@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
 import { onlineManager, useQuery } from "@tanstack/vue-query";
+import type { components } from "@/api/generated/schema";
 import { opsBackups } from "@/api/ops";
 import { formatDateTime } from "@/utils/date-time";
 
@@ -20,6 +21,24 @@ const evidence = computed(() =>
     ? query.data.value : undefined,
 );
 const backupState = computed(() => evidence.value?.state);
+// Q-639 计划核对来自服务端全库查证，最近一页只用于展示启动记录。
+const dailyProof = computed(() => {
+  const state = backupState.value;
+  const proof = state?.dailyFull;
+  if (!proof || !state?.evaluatedDay || proof.plannedDay !== state.evaluatedDay
+    || !proof.runId || !proof.backupId || !proof.backupManifestSha256
+    || !/^[0-9a-f]{64}$/.test(proof.backupManifestSha256)
+    || !proof.finishedAt || !state.lastSuccess
+    || !(Date.parse(proof.finishedAt) <= Date.parse(state.lastSuccess))) return undefined;
+  return proof;
+});
+const reportDay = computed(() => {
+  const at = evidence.value?.reportedAt;
+  return at && Number.isFinite(Date.parse(at)) ? formatDateTime(at).split(" ")[0] : undefined;
+});
+const dailyFull = computed(() => (evidence.value?.runs ?? []).filter((run) =>
+  run.kind === "DB_FULL" && run.startedAt && formatDateTime(run.startedAt).split(" ")[0] === reportDay.value,
+));
 // 服从服务器 startedAt DESC、id DESC 和最近 100 条记录的边界，不挑最近成功覆盖最新失败。
 const latestRestore = computed(() => evidence.value?.runs?.find((run) => run.kind === "RESTORE_TEST"));
 const kindLabels: Readonly<Record<string, string>> = {
@@ -31,6 +50,16 @@ const kindLabels: Readonly<Record<string, string>> = {
 };
 function statusLabel(status?: string): string {
   return status === "OK" ? "成功" : status === "FAILED" ? "失败" : "未确认";
+}
+function reportStatus(run: components["schemas"]["BackupRunView"]): string {
+  if (run.kind !== "DB_FULL" || run.status !== "OK") return statusLabel(run.status);
+  const started = Date.parse(run.startedAt ?? "");
+  const finished = Date.parse(run.finishedAt ?? "");
+  const last = Date.parse(backupState.value?.lastSuccess ?? "");
+  return run.sizeBytes != null && run.sizeBytes >= 0 && started <= finished && finished <= last
+    ? run.verification === "PG_VERIFYBACKUP" && run.backupId && run.runId && run.backupManifestSha256
+      ? "校验成功报告" : "报告成功，制品待核"
+    : "未确认";
 }
 </script>
 
@@ -63,15 +92,51 @@ function statusLabel(status?: string): string {
     </div>
     <template v-else-if="evidence">
       <div class="backup-summaries">
+        <section aria-label="当日数据库全备">
+          <h3>当日数据库全备</h3>
+          <template v-if="dailyProof">
+            <p>计划日 {{ dailyProof.plannedDay }} 已收到校验通过的全备报告。</p>
+            <p>完成于 {{ formatDateTime(dailyProof.finishedAt) }}</p>
+            <details>
+              <summary>制品 {{ dailyProof.backupId }}</summary>
+              <p>执行编号 {{ dailyProof.runId }}</p>
+              <p class="backup-digest">
+                清单 SHA-256 {{ dailyProof.backupManifestSha256 }}
+              </p>
+            </details>
+          </template>
+          <p v-else>
+            计划日待核。请核对调度记录、任务编号及对应制品的校验依据。
+          </p>
+        </section>
+        <section aria-label="当日启动的全备报告">
+          <h3>全备启动记录 {{ reportDay }}</h3>
+          <p v-if="!reportDay">
+            未取得服务器日期，请核对任务记录。
+          </p>
+          <p v-else-if="!dailyFull.length">
+            最近 100 条中未见当日全备记录，请核对实际启动时间。
+          </p>
+          <template v-else>
+            <p
+              v-for="run in dailyFull"
+              :key="run.id"
+            >
+              开始 {{ formatDateTime(run.startedAt) }} · 完成 {{ formatDateTime(run.finishedAt, "未记录") }} ·
+              {{ reportStatus(run) }}
+            </p>
+            <p>按开始时间列出最近 100 条中的全备报告。跨日补跑请按原计划日核对。</p>
+          </template>
+        </section>
         <section aria-label="数据库备份状态">
-          <h3>数据库最近成功备份</h3>
+          <h3>最近有效数据库全备</h3>
           <p>{{ formatDateTime(backupState?.lastSuccess, "未记录成功") }}</p>
           <p v-if="backupState?.thresholdMinutes != null">
-            配置的最长备份间隔：{{ backupState.thresholdMinutes }} 分钟
+            配置的最长全备间隔为 {{ backupState.thresholdMinutes }} 分钟
           </p>
           <el-alert
             v-if="backupState?.overdue"
-            :title="backupState.lastSuccess ? '数据库成功备份超过配置时限' : '未读取到数据库成功备份'"
+            :title="backupState.lastSuccess ? '数据库全备超过配置时限' : '未读取到有效数据库全备'"
             type="warning"
             :closable="false"
           />
@@ -97,6 +162,11 @@ function statusLabel(status?: string): string {
             {{ kindLabels[row.kind] ?? "未知类型" }}
           </template>
         </el-table-column>
+        <el-table-column label="开始时间">
+          <template #default="{ row }">
+            {{ formatDateTime(row.startedAt, "未记录") }}
+          </template>
+        </el-table-column>
         <el-table-column label="完成时间">
           <template #default="{ row }">
             {{ formatDateTime(row.finishedAt, "未记录") }}
@@ -104,7 +174,7 @@ function statusLabel(status?: string): string {
         </el-table-column>
         <el-table-column label="状态报告">
           <template #default="{ row }">
-            {{ statusLabel(row.status) }}
+            {{ reportStatus(row) }}
           </template>
         </el-table-column>
         <el-table-column
@@ -118,6 +188,7 @@ function statusLabel(status?: string): string {
 </template>
 
 <style scoped>
+.backup-digest { overflow-wrap: anywhere; }
 .backup-summaries {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));

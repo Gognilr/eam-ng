@@ -89,7 +89,7 @@ async function download(kind: "errors" | "result"): Promise<void> {
         导入回执
       </h1>
       <router-link :to="{ name: 'imports' }">
-        返回导入中心
+        返回导入任务
       </router-link>
     </header>
     <p

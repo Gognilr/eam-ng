@@ -7,6 +7,10 @@ export const importJob = (id: string) =>
   client.GET("/api/v1/imports/jobs/{id}", { params: { path: { id } } }).then(unwrap);
 export const createImport = (body: components["schemas"]["ImportJobCreateRequest"]) =>
   client.POST("/api/v1/imports/jobs", { body }).then(unwrap);
+export const submitImportReview = (id: string, version: number) =>
+  client.POST("/api/v1/imports/jobs/{id}/actions/submit-review", {
+    params: { path: { id } }, body: { version },
+  }).then(unwrap);
 export const confirmImport = (id: string, version: number) =>
   client
     .POST("/api/v1/imports/jobs/{id}/actions/confirm", {

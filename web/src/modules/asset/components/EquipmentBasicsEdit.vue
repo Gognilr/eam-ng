@@ -60,7 +60,8 @@ watch([id, () => props.equipment.version, () => props.equipment.availableActions
 onBeforeUnmount(reset);
 
 function close() {
-  if (!busy.value) reset();
+  // 保存已主动关窗，离场动画结束时的重复关闭不能清掉核对结果。
+  if (open.value && !busy.value) reset();
 }
 function begin() {
   const controller = new AbortController();

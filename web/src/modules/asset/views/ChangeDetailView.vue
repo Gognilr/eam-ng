@@ -11,6 +11,7 @@ import { formatDateTime } from "@/utils/date-time";
 import AssetBack from "../components/AssetBack.vue";
 import AssetReadState from "../components/AssetReadState.vue";
 import ChangeConfirmation from "../components/ChangeConfirmation.vue";
+import EquipmentReplacement from "../components/EquipmentReplacement.vue";
 import ScrapHistory from "../components/ScrapHistory.vue";
 import { installationExecution } from "../installation-execution";
 import { actionLabels, changeActionLabel, changeStates, changeTypes, describeCode, sealTarget, useAssetAccess, useStates, type ChangeAction } from "../presentation";
@@ -330,6 +331,15 @@ async function reload(): Promise<void> {
             <dt>变动原因</dt><dd>{{ record.reason || '未提供' }}</dd>
           </div>
         </dl>
+        <div
+          v-if="hasAvailableAction(record.availableActions, 'replacement') && auth.can('asset:equipment:view') && auth.can('asset:location:view')"
+          class="replacement"
+        >
+          <EquipmentReplacement
+            :key="record.id + '/' + record.version"
+            :change-id="record.id"
+          />
+        </div>
         <p
           v-if="record.changeType === 'UNSEAL' && hasAvailableAction(record.availableActions, 'execute')
             && auth.can('asset:change:execute') && !sealTarget(record.changeType, record.statusAfter)"

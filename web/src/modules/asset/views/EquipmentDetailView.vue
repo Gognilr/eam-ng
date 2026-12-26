@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import WorkOrders from "@/modules/maint/WorkOrders.vue";
+import EquipmentReplacement from "../components/EquipmentReplacement.vue";
+import EquipmentApplication from "../components/EquipmentApplication.vue";
 import { computed, shallowRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { getEquipment } from "@/api/asset";
-import { ApiError } from "@/api/problem";
+import { ApiError, httpStatus } from "@/api/problem";
 import type { components } from "@/api/generated/schema";
 import type { AssessmentResult } from "@/api/equipment-technical-assessment";
 import EquipmentManualUseStatus from "../components/EquipmentManualUseStatus.vue";
@@ -64,7 +67,7 @@ const mayLeaveUnavailableHistory = computed(() => {
   // 当前实物和精确历史是两次授权；只在前者有新鲜响应，后者明确不可见时提示离开历史。
   if (!record.value || !locate.value || installation.isFetching.value || installation.isPaused.value) return false;
   const failure = installation.error.value;
-  if (failure instanceof ApiError && (failure.status === 403 || failure.status === 404)) return true;
+  if (failure instanceof ApiError && (failure.status === httpStatus.forbidden || failure.status === httpStatus.notFound)) return true;
   const data = installation.data.value;
   return installation.isSuccess.value && data?.page === 1 && data.total === 0
     && Array.isArray(data.items) && data.items.length === 0;
@@ -227,6 +230,16 @@ function retry() {
                 :historical="Boolean(installationId)"
                 @settled="assessmentSettled"
               />
+              <EquipmentReplacement
+                v-if="!installationId && record.locationId && record.useStatus !== 'SCRAPPED' && allowLocation && auth.can('asset:change:view') && auth.can('asset:change:apply')"
+                :key="record.id + '/' + record.version"
+                :equipment="record"
+              />
+              <EquipmentApplication
+                v-if="!installationId && record.useStatus !== 'SCRAPPED'"
+                :equipment="record"
+                @verified="showVerifiedBasics"
+              />
               <EquipmentBasicsEdit
                 v-if="!installationId && record.useStatus !== 'SCRAPPED'"
                 :key="record.id + ':basics-edit'"
@@ -300,6 +313,12 @@ function retry() {
             @refresh="detail.refetch()"
           />
         </article>
+        <WorkOrders
+          v-if="id && allowLocation && auth.can('maint:wo:view')"
+          :key="id + '/' + installationId"
+          :equipment-id="id"
+          :installation-id="installationId"
+        />
         <SpecialRegistrationCard
           v-if="record.specialEquipment === true && auth.can('asset:equipment:edit')"
           :key="id"

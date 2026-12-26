@@ -6,6 +6,41 @@ import { expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { useAuthStore } from "@/app/stores/auth";
 import EquipmentHistory from "@/modules/asset/components/EquipmentHistory.vue";
+import EquipmentEventVoid from "@/modules/asset/components/EquipmentEventVoid.vue";
+
+it.each([
+  [409, "履历版本或可用操作已变化"],
+  [404, "当前不能作废该履历"],
+  [500, "未能核实作废结果"],
+] as const)("AC-ASSET-009：作废返回 %i 时要求回读，不重投", async (status, expected) => {
+  const equipmentId = "00000000-0000-4000-8000-000000000501";
+  const id = "00000000-0000-4000-8000-000000000503";
+  const pinia = createPinia();
+  useAuthStore(pinia).setUser({ id: "operator", permissions: ["asset:equipment:record"] });
+  const calls: string[] = [];
+  const onReadback = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (req: Request) => {
+    calls.push(req.method + " " + new URL(req.url).pathname);
+    return Response.json({ detail: "合成拒绝" }, { status });
+  }));
+  const view = mount(EquipmentEventVoid, {
+    props: { equipmentId, event: { id, equipmentId, version: 1, availableActions: [{ code: "void" }] }, onReadback },
+    global: { plugins: [pinia, ElementPlus] },
+  });
+  try {
+    await view.get("button").trigger("click");
+    await vi.waitFor(() => expect(view.find("textarea").exists()).toBe(true));
+    await view.get("textarea").setValue("合成更正");
+    await view.findAll("button").find((b) => b.text() === "确认作废")!.trigger("click");
+    await vi.waitFor(() => expect(onReadback).toHaveBeenCalledTimes(1));
+    expect(onReadback).toHaveBeenCalledWith(expect.stringContaining(expected));
+    expect(calls).toEqual(["POST /api/v1/asset/equipments/" + equipmentId + "/events/" + id + "/actions/void"]);
+    expect(view.get<HTMLButtonElement>("button").element.disabled).toBe(true);
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+  }
+});
 
 it("AC-ASSET-009：履历按服务端类型重查第一页，旧页响应不回填，保留已作废记录及服务端动作", async () => {
   const id = "00000000-0000-4000-8000-000000000501";

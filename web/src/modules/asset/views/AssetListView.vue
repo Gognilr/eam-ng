@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EquipmentApplication from "../components/EquipmentApplication.vue";
 import { computed, ref, toRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useQuery } from "@tanstack/vue-query";
@@ -125,6 +126,10 @@ function destination(id?: string, installationId?: string): string | undefined {
       @page-change="changePage"
     >
       <template #toolbar>
+        <EquipmentApplication
+          v-if="equipment && readable && !filters.history"
+          @updated="list.refetch()"
+        />
         <router-link
           v-if="equipment && allowed && localRegisteredRoute('/search')"
           to="/search?types=EQUIPMENT"

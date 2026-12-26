@@ -28,11 +28,13 @@ it("Q-511：只提供服务端授权的五态范围，使用状态回执不能�
     }
     expect(req.method + " " + target).toBe("POST " + path + "/actions/set-use-status");
     posts.push(await req.json());
+    if (posts.length === 3) return Response.json({ detail: "合成冲突" }, { status: 409 });
     return Response.json(posts.length === 1
       ? { ...verified, version: 3, techStatus: "BAD" } : verified);
   }));
+  const onSettled = vi.fn();
   const view = mount(EquipmentManualUseStatus, {
-    props: { equipment: base, historical: true },
+    props: { equipment: base, historical: true, onSettled },
     global: { plugins: [pinia, ElementPlus] },
   });
   const named = (label: string) => view.findAll("button").find((button) => button.text() === label);
@@ -61,19 +63,28 @@ it("Q-511：只提供服务端授权的五态范围，使用状态回执不能�
     await view.setProps({ equipment: { ...base, availableActions: [{ code: "set-tech-status" }] } });
     expect(named("调整使用状态")).toBeUndefined();
 
+    expect(onSettled).not.toHaveBeenCalled();
     await view.setProps({ equipment: base });
     await fillAndConfirm();
-    await vi.waitFor(() => expect(view.emitted("settled")).toHaveLength(1));
-    expect(view.emitted("settled")?.[0]?.[0]).toMatchObject({ state: "unverified" });
+    await vi.waitFor(() => expect(onSettled.mock.calls).toHaveLength(1));
+    expect(onSettled.mock.calls?.[0]?.[0]).toMatchObject({ state: "unverified" });
     expect(posts).toEqual([{ version: 2, status: "STANDBY", reason: "合成改备用依据" }]);
     expect(reads).toBe(0);
 
     await view.setProps({ equipment: { ...base, version: 3 } });
     await fillAndConfirm();
-    await vi.waitFor(() => expect(view.emitted("settled")).toHaveLength(2));
-    expect(view.emitted("settled")?.[1]?.[0]).toMatchObject({ state: "verified", archive: verified });
+    await vi.waitFor(() => expect(onSettled.mock.calls).toHaveLength(2));
+    expect(onSettled.mock.calls?.[1]?.[0]).toMatchObject({ state: "verified", archive: verified });
     expect(posts).toEqual([{ version: 2, status: "STANDBY", reason: "合成改备用依据" },
       { version: 3, status: "STANDBY", reason: "合成改备用依据" }]);
+    expect(reads).toBe(1);
+    await view.setProps({ equipment: { ...base, version: 5 } });
+    await fillAndConfirm();
+    await vi.waitFor(() => expect(onSettled).toHaveBeenCalledTimes(3));
+    expect(onSettled.mock.calls[2]?.[0]).toMatchObject({
+      state: "unverified", message: expect.stringContaining("版本或使用状态已变化"),
+    });
+    expect(posts).toHaveLength(3);
     expect(reads).toBe(1);
   } finally {
     view.unmount();
