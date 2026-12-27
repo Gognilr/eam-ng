@@ -968,6 +968,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/maint/execution/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 办理本轮维修动作并返回原号回执 */
+        post: operations["maint_field_execution_write"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/maint/desk": {
         parameters: {
             query?: never;
@@ -2115,6 +2132,40 @@ export interface paths {
         put?: never;
         /** 按原单专业审编、发布、归档或设置典型 */
         post: operations["maint_case_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/execution/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 办理本轮维修动作并返回原号回执 */
+        post: operations["maint_execution_write"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/execution/{id}/actions/sign-accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 核本人身份和已留签名样，签认本级合格结论 */
+        post: operations["maint_execution_sign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4314,6 +4365,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/maint/execution/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按工单查询执行、用料、验收与履历 */
+        get: operations["maint_field_execution_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/maint/desk/{id}": {
         parameters: {
             query?: never;
@@ -5253,6 +5321,23 @@ export interface paths {
         };
         /** 报修或评估时按子类和原选现象推荐已发布案例 */
         get: operations["maint_case_recommend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/execution/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按工单查询执行、用料、验收与履历 */
+        get: operations["maint_execution_view"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6843,26 +6928,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            int?: boolean;
-            double?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            boolean?: boolean;
-            short?: boolean;
-            pojo?: boolean;
-            binary?: boolean;
-            string?: boolean;
             long?: boolean;
             number?: boolean;
+            string?: boolean;
+            pojo?: boolean;
+            binary?: boolean;
+            int?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            short?: boolean;
+            boolean?: boolean;
+            double?: boolean;
             missingNode?: boolean;
-            floatingPointNumber?: boolean;
-            integralNumber?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            bigInteger?: boolean;
             valueNode?: boolean;
-            bigDecimal?: boolean;
             container?: boolean;
+            integralNumber?: boolean;
+            bigDecimal?: boolean;
+            floatingPointNumber?: boolean;
+            bigInteger?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -8438,6 +8523,110 @@ export interface components {
             version?: number;
             availableActions?: components["schemas"]["FeedbackActionInfo"][];
         };
+        CompletionLog: {
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            photoId: string;
+            /** Format: date-time */
+            shutdownStart: string;
+            /** Format: date-time */
+            shutdownEnd: string;
+        };
+        ExecutionInput: {
+            /** Format: int32 */
+            version: number;
+            text?: string;
+            repair?: components["schemas"]["RepairRecord"];
+            newFact?: boolean;
+            /** Format: uuid */
+            original?: string;
+            completion?: components["schemas"]["CompletionLog"];
+            photoHash?: string;
+            usage?: components["schemas"]["SideUsageLog"];
+            returned?: components["schemas"]["SideReturnLog"];
+            source?: string;
+            /** Format: uuid */
+            storeId?: string;
+            /** Format: uuid */
+            itemId?: string;
+            name?: string;
+            unit?: string;
+            reference?: string;
+            quantity?: number;
+            rate?: components["schemas"]["RateInput"];
+            /** Format: date */
+            workDate?: string;
+            price?: number;
+            coefficient?: string;
+            /** Format: uuid */
+            companyId?: string;
+            /** Format: uuid */
+            photoId?: string;
+            /** Format: date */
+            expectedBack?: string;
+            accessories?: string;
+            ratings?: number[];
+        };
+        FailurePicks: {
+            part?: string;
+            mode?: string;
+            cause?: string;
+            measure?: string;
+        };
+        RateInput: {
+            kind: string;
+            code: string;
+            unitKind?: string;
+            name?: string;
+            unit?: string;
+            price: number;
+            /** Format: date */
+            fromDate: string;
+            /** Format: date */
+            toDate?: string;
+        };
+        RepairRecord: {
+            part: string;
+            mode: string;
+            cause: string;
+            measure: string;
+            repairResult: string;
+            techStatus: string;
+            picks?: components["schemas"]["FailurePicks"];
+        };
+        SideReturnLog: {
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            lineId: string;
+            quantity: number;
+            reason: string;
+        };
+        SideUsageLog: {
+            /** Format: int32 */
+            version: number;
+            lines: components["schemas"]["UsedSideItem"][];
+        };
+        UsedSideItem: {
+            /** Format: uuid */
+            lineId?: string;
+            /** Format: uuid */
+            storeId: string;
+            /** Format: uuid */
+            itemId: string;
+            part: string;
+            quantity: number;
+        };
+        DeskReceipt: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            appliedVersion?: number;
+            /** Format: date-time */
+            receivedAt?: string;
+            replayed?: boolean;
+        };
         DraftWrite: {
             report: components["schemas"]["FaultReport"];
             priority?: string;
@@ -8459,15 +8648,6 @@ export interface components {
             /** Format: uuid */
             fileId: string;
             sha256?: string;
-        };
-        DeskReceipt: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: int32 */
-            appliedVersion?: number;
-            /** Format: date-time */
-            receivedAt?: string;
-            replayed?: boolean;
         };
         FieldAction: {
             /** Format: int32 */
@@ -9074,21 +9254,6 @@ export interface components {
             version?: number;
             resolution?: string;
         };
-        FailurePicks: {
-            part?: string;
-            mode?: string;
-            cause?: string;
-            measure?: string;
-        };
-        RepairRecord: {
-            part: string;
-            mode: string;
-            cause: string;
-            measure: string;
-            repairResult: string;
-            techStatus: string;
-            picks?: components["schemas"]["FailurePicks"];
-        };
         UnitOption: {
             /** Format: uuid */
             id?: string;
@@ -9148,39 +9313,6 @@ export interface components {
             history?: components["schemas"]["WorkStep"][];
             blockedReason?: string;
         };
-        CompletionLog: {
-            /** Format: int32 */
-            version: number;
-            /** Format: uuid */
-            photoId: string;
-            /** Format: date-time */
-            shutdownStart: string;
-            /** Format: date-time */
-            shutdownEnd: string;
-        };
-        SideReturnLog: {
-            /** Format: int32 */
-            version: number;
-            /** Format: uuid */
-            lineId: string;
-            quantity: number;
-            reason: string;
-        };
-        SideUsageLog: {
-            /** Format: int32 */
-            version: number;
-            lines: components["schemas"]["UsedSideItem"][];
-        };
-        UsedSideItem: {
-            /** Format: uuid */
-            lineId?: string;
-            /** Format: uuid */
-            storeId: string;
-            /** Format: uuid */
-            itemId: string;
-            part: string;
-            quantity: number;
-        };
         WorkCommand: {
             /** Format: int32 */
             version: number;
@@ -9230,6 +9362,10 @@ export interface components {
             version?: number;
             /** Format: date-time */
             at?: string;
+        };
+        AcceptanceSignature: {
+            input: components["schemas"]["ExecutionInput"];
+            password: string;
         };
         LinkCreateRequest: {
             fromType: string;
@@ -10559,6 +10695,236 @@ export interface components {
                 version?: number;
             } | null;
         };
+        AcceptanceStep: {
+            /** Format: int32 */
+            roundNumber?: number;
+            /** Format: int32 */
+            level?: number;
+            name?: string;
+            result?: string;
+            /** Format: uuid */
+            completionId?: string;
+            /** Format: uuid */
+            signatureId?: string;
+            ratings?: number[];
+            opinion?: string;
+            /** Format: date-time */
+            at?: string;
+        };
+        ActualCost: {
+            rate?: components["schemas"]["RateVersion"];
+            /** Format: date */
+            workDate?: string;
+            quantity?: number;
+            price?: number;
+            coefficientCode?: string;
+            coefficient?: number;
+            amount?: number;
+            basis?: string;
+        };
+        CompanyChoice: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: uuid */
+            linkedOrgId?: string;
+        };
+        CompletionLogView: {
+            photos?: components["schemas"]["WorkPhoto"][];
+            current?: components["schemas"]["CompletionOriginal"];
+        };
+        CompletionOriginal: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            photoId?: string;
+            /** Format: date-time */
+            shutdownStart?: string;
+            /** Format: date-time */
+            shutdownEnd?: string;
+            /** Format: int64 */
+            minutes?: number;
+            /** Format: date-time */
+            recordedAt?: string;
+        };
+        DirectUsage: {
+            /** Format: uuid */
+            lineId?: string;
+            name?: string;
+            unit?: string;
+            part?: string;
+            issued?: number;
+            returned?: number;
+            net?: number;
+            /** Format: uuid */
+            transaction?: string;
+        };
+        ExecutionView: {
+            /** Format: uuid */
+            id?: string;
+            number?: string;
+            /** Format: int32 */
+            version?: number;
+            status?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            installationId?: string;
+            equipmentCode?: string;
+            tag?: string;
+            /** Format: date-time */
+            finishDueAt?: string;
+            notice?: string;
+            availableActions?: string[];
+            reasons?: components["schemas"]["DeskOption"][];
+            trades?: components["schemas"]["DeskOption"][];
+            coefficients?: components["schemas"]["DeskOption"][];
+            positions?: components["schemas"]["StockPosition"][];
+            parts?: components["schemas"]["FitPart"][];
+            unavailable?: string[];
+            movements?: components["schemas"]["Movement"][];
+            directUsage?: components["schemas"]["DirectUsage"][];
+            priorUsage?: components["schemas"]["SideUsageView"];
+            returnable?: components["schemas"]["ReturnChoice"][];
+            completion?: components["schemas"]["CompletionLogView"];
+            links?: components["schemas"]["FollowUpLink"][];
+            quality?: components["schemas"]["QualityItem"][];
+            acceptance?: components["schemas"]["AcceptanceStep"][];
+            companies?: components["schemas"]["CompanyChoice"][];
+            outbound?: components["schemas"]["SentRepair"][];
+            rates?: components["schemas"]["RateVersion"][];
+            costs?: components["schemas"]["ActualCost"][];
+            history?: components["schemas"]["WorkStep"][];
+        };
+        FitPart: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            unit?: string;
+            required?: number;
+            matchingItems?: string[];
+        };
+        FollowUpLink: {
+            /** Format: uuid */
+            factId?: string;
+            /** Format: uuid */
+            orderId?: string;
+            docNo?: string;
+            /** Format: int32 */
+            version?: number;
+            parent?: boolean;
+            part?: string;
+            measure?: string;
+        };
+        Movement: {
+            /** Format: uuid */
+            id?: string;
+            action?: string;
+            /** Format: date-time */
+            at?: string;
+            fact?: components["schemas"]["SupplyFact"];
+            remaining?: number;
+            net?: number;
+            /** Format: uuid */
+            transaction?: string;
+        };
+        QualityItem: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            title?: string;
+            measured?: boolean;
+            result?: string;
+            measurement?: string;
+            /** Format: uuid */
+            evidence?: string;
+            recordable?: boolean;
+        };
+        RateVersion: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            code?: string;
+            unitKind?: string;
+            name?: string;
+            unit?: string;
+            price?: number;
+            /** Format: date */
+            fromDate?: string;
+            /** Format: date */
+            toDate?: string;
+        };
+        ReturnChoice: {
+            /** Format: uuid */
+            lineId?: string;
+            name?: string;
+            unit?: string;
+            part?: string;
+            quantity?: number;
+            remaining?: number;
+        };
+        SentRepair: {
+            /** Format: uuid */
+            companyId?: string;
+            company?: string;
+            content?: string;
+            accessories?: string;
+            /** Format: date */
+            expectedBack?: string;
+            /** Format: uuid */
+            photoId?: string;
+        };
+        SideChoice: {
+            /** Format: uuid */
+            storeId?: string;
+            storeName?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            unit?: string;
+        };
+        SideUsageView: {
+            /** Format: uuid */
+            id?: string;
+            lines?: components["schemas"]["UsedSideItem"][];
+            posted?: string[];
+            choices?: components["schemas"]["SideChoice"][];
+        };
+        StockPosition: {
+            /** Format: uuid */
+            storeId?: string;
+            storeName?: string;
+            /** Format: uuid */
+            itemId?: string;
+            code?: string;
+            name?: string;
+            unit?: string;
+            quantity?: number;
+            /** Format: date-time */
+            changedAt?: string;
+        };
+        SupplyFact: {
+            source?: string;
+            /** Format: uuid */
+            storeId?: string;
+            /** Format: uuid */
+            itemId?: string;
+            name?: string;
+            unit?: string;
+            quantity?: number;
+            reference?: string;
+            /** Format: uuid */
+            original?: string;
+            text?: string;
+            /** Format: uuid */
+            installationId?: string;
+        };
+        WorkPhoto: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         DeskRow: {
             /** Format: uuid */
             id?: string;
@@ -11603,66 +11969,6 @@ export interface components {
             sensitivity?: "SAFE" | "BUSINESS";
             required?: boolean;
         };
-        CompletionLogView: {
-            photos?: components["schemas"]["WorkPhoto"][];
-            current?: components["schemas"]["CompletionOriginal"];
-        };
-        CompletionOriginal: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            photoId?: string;
-            /** Format: date-time */
-            shutdownStart?: string;
-            /** Format: date-time */
-            shutdownEnd?: string;
-            /** Format: int64 */
-            minutes?: number;
-            /** Format: date-time */
-            recordedAt?: string;
-        };
-        WorkPhoto: {
-            /** Format: uuid */
-            id?: string;
-            name?: string;
-        };
-        ReturnChoice: {
-            /** Format: uuid */
-            lineId?: string;
-            name?: string;
-            unit?: string;
-            part?: string;
-            quantity?: number;
-            remaining?: number;
-        };
-        SideChoice: {
-            /** Format: uuid */
-            storeId?: string;
-            storeName?: string;
-            /** Format: uuid */
-            itemId?: string;
-            itemName?: string;
-            unit?: string;
-        };
-        SideUsageView: {
-            /** Format: uuid */
-            id?: string;
-            lines?: components["schemas"]["UsedSideItem"][];
-            posted?: string[];
-            choices?: components["schemas"]["SideChoice"][];
-        };
-        FollowUpLink: {
-            /** Format: uuid */
-            factId?: string;
-            /** Format: uuid */
-            orderId?: string;
-            docNo?: string;
-            /** Format: int32 */
-            version?: number;
-            parent?: boolean;
-            part?: string;
-            measure?: string;
-        };
         PageResultCaseRow: {
             items?: components["schemas"]["CaseRow"][];
             /** Format: int64 */
@@ -11698,13 +12004,6 @@ export interface components {
             title?: string;
             tags?: string[];
             comment?: string;
-        };
-        CompanyChoice: {
-            /** Format: uuid */
-            id?: string;
-            name?: string;
-            /** Format: uuid */
-            linkedOrgId?: string;
         };
         DeskDetail: {
             order?: components["schemas"]["WorkView"];
@@ -15132,6 +15431,35 @@ export interface operations {
             };
         };
     };
+    maint_field_execution_write: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExecutionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeskReceipt"];
+                };
+            };
+        };
+    };
     maint_field_list: {
         parameters: {
             query?: {
@@ -17232,6 +17560,63 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CaseRow"];
+                };
+            };
+        };
+    };
+    maint_execution_write: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExecutionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeskReceipt"];
+                };
+            };
+        };
+    };
+    maint_execution_sign: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptanceSignature"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeskReceipt"];
                 };
             };
         };
@@ -21183,6 +21568,28 @@ export interface operations {
             };
         };
     };
+    maint_field_execution_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExecutionView"];
+                };
+            };
+        };
+    };
     maint_field_get: {
         parameters: {
             query?: never;
@@ -22421,6 +22828,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CaseHint"][];
+                };
+            };
+        };
+    };
+    maint_execution_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExecutionView"];
                 };
             };
         };

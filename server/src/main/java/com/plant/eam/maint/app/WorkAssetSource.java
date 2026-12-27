@@ -44,6 +44,27 @@ class WorkAssetSource implements EquipmentBusinessSourceProvider {
                 || !docType().equals(request.docType())
                 || evidence.size() != 1) throw WorkOrderService.denied();
         scope.requireWrite("WO", request.docId());
+        if (request.kind()==WriteKind.EVENT && request.payload()!=null && "PART_REPLACE".equals(request.payload().path("eventType").asText())) {
+            if (!permissions.has(u.userId(),"maint:wo:execute") || !permissions.has(u.userId(),"maint:wo:view"))
+                throw WorkOrderService.denied();
+            var matches=db.query("""
+                    select w.doc_no,a.id,a.details::text,a.acted_at from maint.work_order w join maint.wo_action a
+                      on a.wo_id=w.id and a.actor=w.executor_id and a.action='replace-part'
+                    join maint.wo_action b on b.wo_id=w.id and b.id::text=a.details->>'original'
+                      and b.action='use' and b.version<a.version
+                    where w.id=? and w.equipment_id=? and a.id=? and a.actor=?
+                      and w.installation_id::text=a.details->>'installationId'
+                      and w.installation_id::text=b.details->>'installationId'
+                    """,(r,n)->{
+                        var payload=WorkSupply.replacement(json,r.getObject(2,UUID.class),
+                                json.readValue(r.getString(3),WorkSupply.SupplyFact.class),
+                                r.getObject(4,java.time.OffsetDateTime.class));
+                        if (!payload.equals(request.payload())) throw WorkOrderService.denied();
+                        return new Authorization(request,u.userId(),u.getUsername(),r.getString(1),null);
+                    },request.docId(),request.equipmentId(),request.actionInstanceId(),u.userId());
+            if (matches.size()!=1) throw WorkOrderService.denied();
+            return matches.getFirst();
+        }
         var rows =
                 db.query(
                         """

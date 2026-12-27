@@ -628,4 +628,37 @@ class AC_MAINT_014_WorkClosureTest extends MaintFixture {
                                 id))
                 .containsExactly(0, 1);
     }
+
+    @Test
+    @DisplayName("AC-MAINT-009 两级均有签认要求，第二级退回后须重新通过首级")
+    void secondLevelRework() throws Exception {
+        publish("MAINT_ACCEPT", Map.of("levels", List.of(
+                Map.of("name","初验","signatureRequired",true),
+                Map.of("name","复验","signatureRequired",true))));
+        UUID work=pending();
+        ok(work,"take",4,Map.of());
+        var worker=session;
+        var feedback=local();
+        var first=local();
+        var second=local();
+        verified(List.of());
+        ok(work,"start",5,Map.of());
+        for (int version : List.of(6,10)) {
+            session=worker;
+            ok(work,"complete",version,completion());
+            session=feedback;
+            ok(work,"feedback",version+1,Map.of("reason","现场核实"));
+            session=first;
+            verified(List.of());
+            assertThat(ok(work,"accept",version+2,Map.of("reason","初验通过")).path("status").asText())
+                    .isEqualTo("PENDING_ACCEPTANCE");
+            session=second;
+            verified(List.of());
+            assertThat(ok(work,version==6?"accept-fail":"accept",version+3,Map.of("reason","复验意见"))
+                    .path("status").asText()).isEqualTo(version==6?"IN_PROGRESS":"CLOSED");
+        }
+        assertThat(authzJdbc.queryForList("select level_no from maint.wo_acceptance_result where wo_id=? order by wo_version",Integer.class,work))
+                .containsExactly(1,2,1,2);
+        assertThat(authzJdbc.queryForObject("select count(*) from maint.fault_case where source_wo_id=?",Integer.class,work)).isOne();
+    }
 }

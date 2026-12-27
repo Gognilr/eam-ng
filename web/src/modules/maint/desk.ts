@@ -11,6 +11,13 @@ export const labels: Record<string, string> = {
   "confirm-shutdown": "确认停机需求", submit: "正式提交", "territory-confirm": "属地确认",
   evaluate: "专业评估", reject: "评估驳回", dispatch: "派工", reassign: "改派", take: "接单",
   refuse: "拒单", return: "退回草稿", cancel: "撤销", materials: "查机旁物料",
+  arrive: "扫码到场", start: "在线开工", log: "工作日志", suspend: "暂停", resume: "在线恢复",
+  "prepare-parts": "备料", issue: "实领", use: "装用", handover: "交接", "reverse-use": "装用冲正",
+  "return-stock": "实退", "replace-part": "确认换件", "record-side-materials": "完工直接领用",
+  "record-side-return": "完工领料退回", qc: "质量记录", "record-completion": "完工证据",
+  "publish-rate": "新增单价版本", cost: "记录工时或台班", outsource: "登记外修",
+  complete: "彻底修复", "complete-temporary": "临时处理并跟踪", feedback: "属地反馈",
+  "sign-accept": "签认本级合格", accept: "本级合格", "accept-fail": "不合格退回",
   APPROVED: "审批通过", RETURNED: "审批退回", REJECTED: "审批驳回", WITHDRAWN: "撤回",
 };
 export const formatState = (key?: string) => key ? states[key] ?? key : "待核";

@@ -50,7 +50,9 @@ import com.plant.eam.app.feature.inspection.data.RepairEntry
 import com.plant.eam.app.feature.inspection.data.RepairInput
 import com.plant.eam.app.feature.inspection.data.RepairRepository
 import com.plant.eam.app.feature.inspection.data.WORK_CREATE
-import com.plant.eam.app.feature.inspection.data.WORK_TAKE
+import com.plant.eam.app.feature.inspection.data.WORK_EXECUTE
+import com.plant.eam.app.feature.inspection.data.executionLabels
+import com.plant.eam.app.feature.inspection.data.repairRight
 import com.plant.eam.app.feature.inspection.data.WORK_VIEW
 import com.plant.eam.app.feature.scan.data.assetRoute
 import com.plant.eam.app.feature.verify.data.PlateMeta
@@ -58,6 +60,7 @@ import com.plant.eam.app.feature.verify.data.PlateShot
 import com.plant.eam.app.feature.verify.data.VerificationStep
 import com.plant.eam.app.feature.verify.data.verificationSnapshot
 import com.plant.eam.app.generated.model.CaseHint
+import com.plant.eam.app.generated.model.ExecutionView
 import com.plant.eam.app.generated.model.FieldOrder
 import com.plant.eam.app.generated.model.PageResultDeskRow
 import com.plant.eam.app.generated.model.RepairTarget
@@ -81,7 +84,7 @@ internal val workStates = mapOf(
     "PENDING_ACCEPTANCE" to "待验收", "CLOSED" to "已关闭", "REJECTED" to "已驳回", "CANCELLED" to "已撤销",
 )
 
-private val workActions = mapOf(
+private val workActions = executionLabels + mapOf(
     "create" to "保存草稿", "submit" to "正式提交", "take" to "接单", "refuse" to "拒单",
     "territory-confirm" to "属地确认", "evaluate" to "专业评估", "dispatch" to "派工",
     "reassign" to "改派", "return" to "退回", "confirm-repair" to "维修判断", "confirm-shutdown" to "核对停机",
@@ -96,6 +99,9 @@ private sealed interface RepairPage {
     class Notice(val message: String) : RepairPage
     class Home(val entries: List<RepairEntry>, val list: PageResultDeskRow?, val number: Int) : RepairPage
     class Detail(val order: FieldOrder, val fromForm: Boolean = false) : RepairPage
+    class Execute(val view: ExecutionView, val scan: String? = null, val photo: PlateMeta? = null, val action: String = "") : RepairPage
+    class Arrival(val view: ExecutionView) : RepairPage
+    class Capture(val view: ExecutionView, val action: String) : RepairPage
     class Preview(val bytes: ByteArray, val from: RepairPage) : RepairPage
 }
 
@@ -180,10 +186,8 @@ internal fun RepairScreen(
             }
             val entries = store.repairs().filter {
                 when {
-                    it.attempt == null -> canCreate
-                    offline -> false
-                    it.input.action == "take" || it.input.action == "refuse" -> WORK_TAKE in ticket.repairRights
-                    else -> canCreate
+                    offline && it.attempt != null -> false
+                    else -> repairRight(it.input.action) in ticket.repairRights
                 }
             }
             RepairPage.Home(entries, list, number)
@@ -199,6 +203,8 @@ internal fun RepairScreen(
         val id = service.value.send(entry)
         return if (entry.input.action == "refuse") {
             RepairPage.Notice("已收到拒单回执，工单已退回派工。可见范围以当前台账为准。")
+        } else if (entry.input.action in executionLabels) {
+            RepairPage.Execute(service.value.execution(id))
         } else {
             RepairPage.Detail(service.value.detail(id))
         }
@@ -206,10 +212,10 @@ internal fun RepairScreen(
 
     fun send(input: RepairInput) {
         load {
-            if (!offline) service.value.user(if (input.action in setOf("take", "refuse")) WORK_TAKE else WORK_CREATE)
+            if (!offline) service.value.user(repairRight(input.action))
             val entry = store.startRepair(input, !offline)
             if (offline) {
-                RepairPage.Notice("仅存本机，未提交。联网后请重新核对实物及现象。")
+                RepairPage.Notice("仅存本机，未提交。联网后请重新核对原单和实物。")
             } else {
                 received(entry)
             }
@@ -220,6 +226,9 @@ internal fun RepairScreen(
         when (val shown = page) {
             is RepairPage.Home, RepairPage.Busy -> leave()
             RepairPage.Camera, RepairPage.Scan -> page = RepairPage.Form
+            is RepairPage.Execute -> open(checkNotNull(shown.view.id))
+            is RepairPage.Capture -> page = RepairPage.Execute(shown.view)
+            is RepairPage.Arrival -> page = RepairPage.Execute(shown.view)
             is RepairPage.Preview -> page = shown.from
             is RepairPage.Detail -> if (shown.fromForm) page = RepairPage.Form else home()
             else -> home()
@@ -274,6 +283,29 @@ internal fun RepairScreen(
                     FieldText(shown.message, warning = true)
                     FieldButton("查看工单与本机记录") { home() }
                 }
+                is RepairPage.Arrival -> QrScanScreen({ back() }, { back() }) { raw ->
+                    val scanned = when (val route = assetRoute(raw)) {
+                        is QrRoute.Equipment -> route.code
+                        is QrRoute.Location -> route.code
+                        else -> null
+                    }
+                    page = RepairPage.Execute(shown.view, scan = scanned, action = "arrive")
+                }
+                is RepairPage.Capture -> CameraPermissionGate {
+                    val document = checkNotNull(shown.view.number)
+                    FieldPhotoCapture(
+                        app.clock, WatermarkLocation.Inspection(document, checkNotNull(shown.view.equipmentCode)),
+                        person, document, executionLabels.getValue(shown.action),
+                        { at, bytes ->
+                            if (page === shown) load {
+                                val shot = PlateShot.capture(at, bytes)
+                                store.retain(shot)
+                                RepairPage.Execute(shown.view, photo = shot.meta, action = shown.action)
+                            }
+                        },
+                        { back() },
+                    )
+                }
                 RepairPage.Scan -> QrScanScreen({ back() }, { back() }) { raw ->
                     when (val route = assetRoute(raw)) {
                         is QrRoute.Equipment -> { code = route.code; tag = false }
@@ -325,15 +357,18 @@ internal fun RepairScreen(
                                 phenomenon = null
                                 page = RepairPage.Form
                             }
+                            if (offline && WORK_EXECUTE in ticket.repairRights) {
+                                LocalWorkNote { send(it) }
+                            }
                             FieldText("本机记录", strong = true)
                             shown.entries.forEach { entry ->
                                 val input = entry.input
                                 when {
                                     entry.attempt == null -> {
-                                        val label = if (input.localTag) "位号" else "设备"
+                                        val label = if (input.action == "collect-work") "工单" else if (input.localTag) "位号" else "设备"
                                         FieldText("未提交 · $label " + input.subject + " · " + input.text + " · " + entry.collected)
                                         if (!offline) {
-                                            FieldText("此为离线采集原件。联网报修请重新核对时间、实物与照片。")
+                                            FieldText("此为离线采集原件。办理前请重新核对原单、时间、实物与照片。")
                                         }
                                         entry.input.photos.forEach { meta ->
                                             FieldButton("查看采集照片") { load { RepairPage.Preview(store.photo(meta), shown) } }
@@ -448,6 +483,19 @@ internal fun RepairScreen(
                                 }
                             }
                         }
+                        is RepairPage.Execute -> ExecutionForm(
+                            shown.view, shown.action, shown.scan, shown.photo,
+                            { page = RepairPage.Arrival(shown.view) },
+                            { page = RepairPage.Capture(shown.view, it) },
+                            { open(it) },
+                            { file ->
+                                load {
+                                    val image = service.value.photo(checkNotNull(shown.view.id), file)
+                                    RepairPage.Preview(Base64.getDecoder().decode(checkNotNull(image.base64)), shown)
+                                }
+                            },
+                            { send(it) },
+                        )
                         is RepairPage.Detail -> {
                             val detail = shown.order
                             val row = checkNotNull(detail.row)
@@ -457,7 +505,12 @@ internal fun RepairScreen(
                             FieldText(row.symptom.orEmpty())
                             row.responseDueAt?.let { FieldText("响应截止 " + moment(it), warning = row.responseOverdue == true) }
                             row.finishDueAt?.let { FieldText("完成截止 " + moment(it)) }
-                            row.takenAt?.let { FieldText("接单 " + moment(it)) }
+                            row.takenAt?.let {
+                                FieldText("接单 " + moment(it))
+                                FieldButton("执行、领退与验收记录", main = true) {
+                                    load { RepairPage.Execute(service.value.execution(id)) }
+                                }
+                            }
                             detail.notice?.let { FieldText(it) }
                             if (ANOMALY_VIEW in ticket.anomalyRights) {
                                 detail.anomalyId?.let { source -> FieldButton("查原异常及读数") { anomaly(source) } }

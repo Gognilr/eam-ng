@@ -139,7 +139,7 @@ public class RepairDesk {
 
     private boolean has(UserPrincipal u, String right) { return rights.has(u.userId(),right); }
 
-    private List<DeskOption> options(String code, String specialty) {
+    List<DeskOption> options(String code, String specialty) {
         return dictionary.all().stream().filter(t -> code.equals(t.code())).flatMap(t -> t.items().stream())
                 .filter(v -> v.enabled() && (v.extra().get("specialty")==null || Objects.equals(specialty,v.extra().get("specialty"))))
                 .map(v -> new DeskOption(v.code(),v.name())).toList();
@@ -303,7 +303,17 @@ public class RepairDesk {
     public ReportImage image(boolean mobile, UUID id,UUID file) {
         var u=actor(mobile);
         var work=orders.load(id,false);
-        if (!photos(id).contains(file)) throw absent();
+        if (!photos(id).contains(file)) {
+            var bound=Boolean.TRUE.equals(db.queryForObject("""
+                    select exists(select 1 from maint.wo_completion_record c join maint.wo_execution x
+                      on x.wo_id=c.wo_id and x.action='complete' and x.proof->'sources'->'PHOTO'->>'id'=c.id::text
+                        and x.proof->>'photo'=c.photo_id::text and c.wo_version<x.version
+                      where c.wo_id=? and c.equipment_id=? and c.photo_id=?)
+                    """,Boolean.class,id,work.device(),file));
+            if (!bound || files.forDocument("WO",id).stream().noneMatch(f->file.equals(f.id())
+                    && "PHOTO".equals(f.category()) && f.mimeType()!=null && f.mimeType().startsWith("image/")))
+                throw absent();
+        }
         var data=files.content(file,true);
         if (actor(mobile)!=u || !visible(id,work.device(),work.place())) throw absent();
         return new ReportImage(data.mimeType(),Base64.getEncoder().encodeToString(data.content()));
@@ -314,7 +324,7 @@ public class RepairDesk {
                 || !org.currentPostOrgUnitIds(u.personId()).contains(u.orgUnitId())) throw denied();
     }
 
-    private String digest(Object... values) {
+    String digest(Object... values) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(values)));
         } catch (NoSuchAlgorithmException unavailable) { throw new IllegalStateException(unavailable); }

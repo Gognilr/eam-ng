@@ -30,6 +30,7 @@ import com.plant.eam.app.device.CameraQrScanner
 import com.plant.eam.app.feature.inspection.data.ANOMALY_REPORT
 import com.plant.eam.app.feature.inspection.data.ANOMALY_VIEW
 import com.plant.eam.app.feature.inspection.data.WORK_CREATE
+import com.plant.eam.app.feature.inspection.data.WORK_EXECUTE
 import com.plant.eam.app.feature.inspection.data.WORK_VIEW
 import com.plant.eam.app.feature.inspection.ui.AnomalyScreen
 import com.plant.eam.app.feature.inspection.ui.RepairScreen
@@ -87,7 +88,8 @@ fun EamAppShell(
     var workId by remember(ticket) { mutableStateOf<UUID?>(null) }
     var anomalyId by remember(ticket) { mutableStateOf<UUID?>(null) }
     val onRepair: (() -> Unit)? =
-        if (ticket != null && (if (ticket.epoch == null) WORK_VIEW else WORK_CREATE) in ticket.repairRights) {
+        if (ticket != null && (if (ticket.epoch == null) WORK_VIEW in ticket.repairRights
+                else WORK_CREATE in ticket.repairRights || WORK_EXECUTE in ticket.repairRights)) {
             { workId = null; repairing = true }
         } else null
     var urgent by remember(ticket) { mutableStateOf<Boolean?>(null) }

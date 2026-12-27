@@ -40,8 +40,16 @@ class ExecutionDirectoryService implements ExecutionDirectory {
     }
 
     public List<CompanyChoice> choices(UUID order, UUID owner, String specialty) {
+        return companies(order,owner,specialty,"maint:wo:dispatch");
+    }
+
+    public List<CompanyChoice> repairChoices(UUID order, UUID owner,String specialty) {
+        return companies(order,owner,specialty,"maint:wo:execute");
+    }
+
+    private List<CompanyChoice> companies(UUID order,UUID owner,String specialty,String required) {
         var user = actor(order);
-        if (user == null || !rights.has(user.userId(), "maint:wo:dispatch")
+        if (user == null || !rights.has(user.userId(), required)
                 || !rights.has(user.userId(), "contractor:company:view")
                 || !scopes.scopeOf(user.userId(), "WO", true).includes(owner)) return List.of();
         var at = OffsetDateTime.now(clock);

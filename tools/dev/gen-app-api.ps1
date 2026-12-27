@@ -133,6 +133,8 @@ $appPathAllowList = @(
     '/mapi/v1/inspection/anomalies/{id}',
     '/mapi/v1/inspection/anomalies/target',
     '/mapi/v1/inspection/anomalies/{id}/photos/{fileId}',
+    '/mapi/v1/maint/execution/{id}',
+    '/mapi/v1/maint/execution/{id}/actions/{action}',
     '/mapi/v1/maint/desk',
     '/mapi/v1/maint/desk/target',
     '/mapi/v1/maint/desk/similar',

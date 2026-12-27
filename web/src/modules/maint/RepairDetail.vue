@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import ExecutionPanel from "./ExecutionPanel.vue";
 import CaseSuggestions from "./CaseSuggestions.vue";
 import { client, unwrap } from "@/api/client";
 import { formatDateTime } from "@/utils/date-time";
@@ -136,6 +137,8 @@ function submit() {
       <RouterLink v-if="work.status === 'CLOSED' && router.hasRoute('maint.failure.source')"
         :to="{ name: 'maint.failure.source', params: { orderId: id } }">查本单故障案例</RouterLink>
       <p v-if="data.notice">{{ data.notice }}</p>
+      <ExecutionPanel v-if="!dispatchPage && work.id && validVersion(work.version) && (data.takenAt || work.status === 'CLOSED')"
+        :key="work.id + '/' + work.version" :id="work.id" :version="work.version" @changed="reread" />
       <div v-if="!dispatchPage" class="inspection-line">
         <button v-for="action in actions" :key="action" :disabled="write.busy.value || write.conflict.value"
           @click="choose(action)">{{ labels[action] ?? action }}</button>

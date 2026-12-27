@@ -252,7 +252,7 @@ public class WorkOrderService {
         return permissions.has(u.userId(), code);
     }
 
-    private boolean employed(UserPrincipal u, UUID unit) {
+    boolean employed(UserPrincipal u, UUID unit) {
         return unit != null
                 && org.currentPostOrgUnitIds(u.personId()).contains(unit)
                 && "ACTIVE".equals(org.unit(unit).status());
@@ -481,6 +481,20 @@ public class WorkOrderService {
     }
 
     private List<String> actions(UserPrincipal u, State row) {
+        return actions(u,row,false);
+    }
+
+    boolean writable(UserPrincipal u,State row) {
+        return scopes.scopeOf(u.userId(),"WO",true).includesDocument(row.id,
+                ownership.scopeOf(row.id).orElseThrow(WorkOrderService::absent),true);
+    }
+
+    boolean worker(UserPrincipal u,State row) {
+        return u.userId().equals(row.worker) && !"OUTSOURCE".equals(row.mode)
+                && may(u,"maint:wo:execute") && registered(row) && employed(u,row.unit);
+    }
+
+    List<String> actions(UserPrincipal u, State row, boolean online) {
         var a = new ArrayList<String>();
         var doc = ownership.scopeOf(row.id).orElseThrow(WorkOrderService::absent);
         if (!scopes.scopeOf(u.userId(), "WO", true).includesDocument(row.id, doc, true)) return a;
@@ -534,15 +548,10 @@ public class WorkOrderService {
                 && may(u, "maint:wo:dispatch")
                 && units(row).stream().anyMatch(option -> !option.id().equals(row.unit)))
             a.add("reassign");
-        boolean worker =
-                u.userId().equals(row.worker)
-                        && !"OUTSOURCE".equals(row.mode)
-                        && may(u, "maint:wo:execute")
-                        && registered(row)
-                        && employed(u, row.unit);
-        execution.offer(row, u, a, worker, local);
+        boolean worker = worker(u,row);
+        execution.offer(row, u, a, worker, local, online);
         if (a.contains("complete")
-                && u.deviceId() == null
+                && (u.deviceId() == null || online)
                 && may(u, "maint:wo:create")
                 && employed(u, u.orgUnitId())
                 && temporary.configured(row)) a.add("complete-temporary");
@@ -560,7 +569,7 @@ public class WorkOrderService {
         var a = actions(u, r);
         var steps =
                 db.query(
-                        "select a.action,a.actor,a.acted_at,a.from_state,a.to_state,a.details->>'reason',a.details->>'record',x.completion_id from maint.wo_action a left join maint.wo_execution x on x.wo_id=a.wo_id and x.version=a.version where a.wo_id=? order by a.version",
+                        "select a.action,a.actor,a.acted_at,a.from_state,a.to_state,case when a.action='qc' then concat_ws(' · ',a.details->>'kind',a.details->>'title',a.details->>'result',a.details->>'measurement') else a.details->>'reason' end,a.details->>'record',x.completion_id from maint.wo_action a left join maint.wo_execution x on x.wo_id=a.wo_id and x.version=a.version where a.wo_id=? order by a.version",
                         (rs, n) ->
                                 new WorkStep(
                                         rs.getString(1),
@@ -811,6 +820,15 @@ public class WorkOrderService {
             String action,
             WorkCommand c,
             TemporaryRepairs.TemporaryCompletion temporaryInput, boolean receiptOnly) {
+        return apply(id,action,c,temporaryInput,receiptOnly,false);
+    }
+
+    void online(UUID id,String action,WorkCommand command,TemporaryRepairs.TemporaryCompletion temporary) {
+        apply(id,action,command,temporary,true,true);
+    }
+
+    private WorkView apply(UUID id,String action,WorkCommand c,
+            TemporaryRepairs.TemporaryCompletion temporaryInput,boolean receiptOnly,boolean online) {
         var u = actor();
         State r = load(id, true);
         if (temporaryInput != null) {
@@ -822,7 +840,7 @@ public class WorkOrderService {
         if (c.version != null && action.equals("accept") && execution.replay(r, u, c))
             return get(id);
         if (c.version == null || r.version != c.version) throw stale();
-        if (!actions(u, r).contains(temporaryInput == null ? action : "complete-temporary"))
+        if (!actions(u, r, online).contains(temporaryInput == null ? action : "complete-temporary"))
             throw new BizException(WorkOrderErrors.STATE);
         var now = OffsetDateTime.now(clock);
         String target = r.status;
@@ -936,7 +954,7 @@ public class WorkOrderService {
                 }
             }
             case "start", "log", "complete", "feedback", "accept", "accept-fail" ->
-                    target = execution.perform(r, u, action, c, now);
+                    target = execution.perform(r, u, action, c, now, online);
             case "suspend" -> {
                 if (blank(c.reason) || c.reason.length() > SUSPENSION_REASON_CODE_LENGTH)
                     throw bad();
@@ -960,7 +978,7 @@ public class WorkOrderService {
                 target = "SUSPENDED";
             }
             case "resume" -> {
-                target = execution.perform(r, u, action, c, now);
+                target = execution.perform(r, u, action, c, now, online);
                 if (db.update(
                                 """
  update maint.wo_suspension set ended_at=?,ended_version=?,updated_at=?,updated_by=?,version=version+1
@@ -1035,6 +1053,16 @@ public class WorkOrderService {
         return receiptOnly ? null : get(id);
     }
 
+    UUID recordFact(State r, UserPrincipal u, String action, Object details, OffsetDateTime now) {
+        if (db.update("""
+                update maint.work_order set version=version+1,updated_by=?,updated_at=?
+                where id=? and version=? and status=?
+                """,u.userId(),now,r.id,r.version,r.status)!=1) throw stale();
+        log(r.id,r.version+1,action,u,now,r.status,r.status,details);
+        origins.changed(r.id,r.version+1,action);
+        return db.queryForObject("select id from maint.wo_action where wo_id=? and version=?",UUID.class,r.id,r.version+1);
+    }
+
     public CompletionRecords.CompletionLogView logs(UUID id) {
         var u = actor();
         var r = load(id, false);
@@ -1058,6 +1086,7 @@ public class WorkOrderService {
                 != 1) throw stale();
         log(id, r.version + 1, "record-completion", u, now, r.status, r.status, input);
         records.save(r, u.userId(), input, now);
+        origins.changed(id,r.version+1,"record-completion");
         return get(id);
     }
 
@@ -1084,6 +1113,7 @@ public class WorkOrderService {
                 != 1) throw stale();
         log(id, r.version + 1, "record-side-materials", u, now, r.status, r.status, input);
         materials.save(r, u.userId(), input, now);
+        origins.changed(id,r.version+1,"record-side-materials");
         return get(id);
     }
 
@@ -1110,6 +1140,7 @@ public class WorkOrderService {
                 != 1) throw stale();
         log(id, r.version + 1, "record-side-return", u, now, r.status, r.status, input);
         materials.saveReturn(r, u.userId(), input, now);
+        origins.changed(id,r.version+1,"record-side-return");
         return get(id);
     }
 }

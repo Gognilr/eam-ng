@@ -131,6 +131,21 @@ public class CompletionRecords {
                 .findFirst();
     }
 
+    CompletionLogView history(State r) {
+        if (!Set.of("PENDING_ACCEPTANCE","CLOSED","IN_PROGRESS","SUSPENDED").contains(r.status())) return null;
+        var linked=db.queryForList("""
+                select distinct c.photo_id from maint.wo_completion_record c join maint.wo_execution x
+                  on x.wo_id=c.wo_id and x.action='complete' and x.proof->'sources'->'PHOTO'->>'id'=c.id::text
+                    and x.proof->>'photo'=c.photo_id::text and c.wo_version<x.version
+                where c.wo_id=? and c.equipment_id=? and x.version<=?
+                """,UUID.class,r.id(),r.device(),r.version());
+        if (linked.isEmpty()) return null;
+        var choices=photos(r.id()).stream().filter(p->linked.contains(p.id())).toList();
+        var item=current(r.id(),r.device(),r.worker(),r.version())
+                .filter(c->choices.stream().anyMatch(p->p.id().equals(c.photoId()))).orElse(null);
+        return new CompletionLogView(choices,item);
+    }
+
     CompletionLogView view(State r) {
         var choices = photos(r.id());
         var item =

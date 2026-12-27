@@ -19,6 +19,7 @@
             "notify::api",
             "approval::api",
             "audit::api",
+            "audit::spi",
             "file::api",
             "file::spi",
             "rule::api",

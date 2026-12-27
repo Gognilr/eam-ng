@@ -10,6 +10,8 @@ import kotlinx.serialization.Serializable
 import com.plant.eam.app.generated.model.CaseHint
 import com.plant.eam.app.generated.model.DeskReceipt
 import com.plant.eam.app.generated.model.DraftWrite
+import com.plant.eam.app.generated.model.ExecutionInput
+import com.plant.eam.app.generated.model.ExecutionView
 import com.plant.eam.app.generated.model.FieldAction
 import com.plant.eam.app.generated.model.FieldOrder
 import com.plant.eam.app.generated.model.PageResultDeskRow
@@ -46,6 +48,35 @@ interface MaintApi {
      */
     @POST("mapi/v1/maint/desk")
     suspend fun maintFieldDraft(@Header("Idempotency-Key") idempotencyKey: java.util.UUID, @Body draftWrite: DraftWrite): Response<DeskReceipt>
+
+    /**
+     * GET mapi/v1/maint/execution/{id}
+     * 按工单查询执行、用料、验收与履历
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @return [ExecutionView]
+     */
+    @GET("mapi/v1/maint/execution/{id}")
+    suspend fun maintFieldExecutionView(@Path("id") id: java.util.UUID): Response<ExecutionView>
+
+    /**
+     * POST mapi/v1/maint/execution/{id}/actions/{action}
+     * 办理本轮维修动作并返回原号回执
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param action
+     * @param idempotencyKey
+     * @param executionInput
+     * @return [DeskReceipt]
+     */
+    @POST("mapi/v1/maint/execution/{id}/actions/{action}")
+    suspend fun maintFieldExecutionWrite(@Path("id") id: java.util.UUID, @Path("action") action: kotlin.String, @Header("Idempotency-Key") idempotencyKey: java.util.UUID, @Body executionInput: ExecutionInput): Response<DeskReceipt>
 
     /**
      * GET mapi/v1/maint/desk/{id}

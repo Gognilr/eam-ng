@@ -87,13 +87,16 @@ class WorkOrderFacts implements WorkFactSource {
         return db.query(
                 """
             select a.id,a.acted_at,w.exec_org_id,w.location_id from maint.work_order w
-            join maint.wo_action a on a.wo_id=w.id and a.version=? and a.actor=w.executor_id
+            join maint.wo_action a on a.wo_id=w.id and a.version<=? and a.actor=w.executor_id
             join maint.exec_unit u on u.org_id=w.exec_org_id and u.specialty_code=w.specialty_code and u.enabled
             where w.id=? and w.equipment_id=? and w.executor_id=?
             and w.pinned->>'MAINT_ACCEPT'=? and a.action='take'
             and a.to_state='PREPARING' and a.acted_at=w.taken_at
-            and ((w.version=a.version and w.status=a.to_state)
-              or (w.version=a.version+1 and w.status='IN_PROGRESS' and exists(
+            and not exists(select 1 from maint.wo_action d where d.wo_id=w.id and d.version>a.version
+                and d.version<=? and (d.action not in ('arrive','prepare-parts','issue','handover','return-stock')
+                    or d.actor<>a.actor or d.from_state<>a.to_state or d.to_state<>a.to_state))
+            and ((w.version=? and w.status=a.to_state)
+              or (w.version=?+1 and w.status='IN_PROGRESS' and exists(
                 select 1 from maint.wo_execution x join maint.wo_action s
                 on s.wo_id=x.wo_id and s.version=x.version and s.actor=x.actor and s.action=x.action
                 where x.wo_id=w.id and x.version=w.version and x.actor=a.actor and x.action='start'
@@ -107,6 +110,7 @@ class WorkOrderFacts implements WorkFactSource {
                 check.equipment(),
                 check.actor(),
                 check.acceptanceRule().toString(),
+                check.version(),check.version(),check.version(),
                 check.command() == null ? null : check.command().toString());
     }
 

@@ -40,7 +40,21 @@ class ReportFiles implements BusinessFileOwnerProvider {
 
     private record DraftBinding(UUID actor,UUID order) implements TransactionSynchronization {}
 
+    private record CompletionBinding(UUID actor,UUID order) implements TransactionSynchronization {}
+
+    void bindCompletion(UUID actor,UUID order,UUID photo) {
+        TransactionSynchronizationManager.registerSynchronization(new CompletionBinding(actor,order));
+        if (!photo.equals(files.getObject().bind(photo,"WO",order))) throw absent();
+    }
+
     public UUID requireWrite(UUID actor,UUID order) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()
+                && !TransactionSynchronizationManager.isCurrentTransactionReadOnly()
+                && TransactionSynchronizationManager.getSynchronizations().contains(new CompletionBinding(actor,order))) {
+            if (!canRead(actor,order) || !orders.getObject().get(order).availableActions().contains("record-completion"))
+                throw absent();
+            return actor;
+        }
         if (!TransactionSynchronizationManager.isSynchronizationActive()
                 || TransactionSynchronizationManager.isCurrentTransactionReadOnly()
                 || !TransactionSynchronizationManager.getSynchronizations().contains(new DraftBinding(actor,order))

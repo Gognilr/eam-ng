@@ -26,6 +26,7 @@ import com.plant.eam.app.feature.inspection.data.InspectionTicket
 import com.plant.eam.app.feature.inspection.data.InspectionWindow
 import com.plant.eam.app.feature.inspection.data.RoomInspectionRows
 import com.plant.eam.app.feature.inspection.data.WORK_CREATE
+import com.plant.eam.app.feature.inspection.data.WORK_EXECUTE
 import com.plant.eam.app.feature.inspection.data.WORK_RIGHTS
 import com.plant.eam.app.feature.inspection.data.inspectionPackets
 import com.plant.eam.app.feature.scan.data.AssetScanRepository
@@ -674,13 +675,13 @@ class EamApplication :
             }.toSet()
             if ((grant.ready || manage || anomalies.isNotEmpty() || repairs.isNotEmpty() || fieldRights.isNotEmpty()) && InspectionAccess.controlled(renewed.deviceKind, renewed.mode)) {
                 val epoch =
-                    if ((grant.ready || anomalies.isNotEmpty() || WORK_CREATE in repairs || HAZARD_REPORT in fieldRights) && renewed.mode == TerminalMode.SHARED) {
+                    if ((grant.ready || anomalies.isNotEmpty() || WORK_CREATE in repairs || WORK_EXECUTE in repairs || HAZARD_REPORT in fieldRights) && renewed.mode == TerminalMode.SHARED) {
                         activeOfflineSnapshot()?.verificationSnapshot(session.userId, clock.instant())
                     } else {
                         null
                     }
                 val snapshotRights = (if (grant.ready) anomalies + InspectionAccess.EXECUTE else anomalies) +
-                    repairs.intersect(setOf(WORK_CREATE)) + fieldRights.intersect(setOf(HAZARD_REPORT))
+                    repairs.intersect(setOf(WORK_CREATE, WORK_EXECUTE)) + fieldRights.intersect(setOf(HAZARD_REPORT))
                 if (epoch != null) inspectionRows(grant, session, database)?.authorizeSnapshot(epoch, snapshotRights)
                 val ticket =
                     InspectionTicket(

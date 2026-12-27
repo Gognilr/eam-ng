@@ -54,7 +54,9 @@ class MaintModuleDescriptor implements EamModule {
                 new ModulePermissionDef("maint:wo:execute", "maint", "执行工单", "ACTION", null, 7),
                 new ModulePermissionDef("maint:case:view", code(), "故障案例查看", "ACTION", null, 8),
                 new ModulePermissionDef("maint:case:review", code(), "故障案例审核", "ACTION", null, 9),
-                new ModulePermissionDef("maint:config:edit", code(), "维修配置维护", "ACTION", null, 10));
+                new ModulePermissionDef("maint:config:edit", code(), "维修配置维护", "ACTION", null, 10),
+                new ModulePermissionDef("maint:wo:cost",code(),"维修费用原件","ACTION",null,11),
+                new ModulePermissionDef("maint:rate:edit",code(),"维修单价维护","ACTION",null,12));
     }
 
     public List<ModuleMenuDef> menus() {
