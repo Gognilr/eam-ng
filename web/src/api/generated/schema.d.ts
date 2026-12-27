@@ -2911,6 +2911,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/equipments/ledger/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 只读查询单个可见子类的台账参数，按位置查询另核位置查看权限 */
+        post: operations["asset_equipment_ledger_search"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset/equipment-reviews/{id}/actions/submit-update": {
         parameters: {
             query?: never;
@@ -7606,6 +7623,77 @@ export interface components {
             /** Format: int32 */
             version?: number;
             availableActions?: components["schemas"]["ActionInfo"][];
+        };
+        EquipmentLedgerSearch: {
+            /** Format: uuid */
+            classId: string;
+            /** Format: uuid */
+            locationId?: string;
+            q?: string;
+            /**
+             * Format: uuid
+             * @description 首次取字段时省略，使用参数时传回当前发布版本
+             */
+            versionId?: string;
+            /** @description listable 路径，成对参数按侧选择 */
+            columns?: string[];
+            /** @description 依次按 listable 路径,asc 或 路径,desc 排序，缺值排后 */
+            sort?: string[];
+            condition?: components["schemas"]["LedgerCondition"];
+            /**
+             * Format: int32
+             * @default 1
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @default 20
+             */
+            size: number;
+        };
+        LedgerComparison: {
+            /** @description equipment.attr. 加 searchable 字段路径 */
+            fact: string;
+            /** @description P2 比较运算符，取字段 operators 列表 */
+            op: string;
+            /** @description 区间含两端，布尔判断不传此项 */
+            value?: string | number | string[] | number[];
+        };
+        LedgerCondition: {
+            all: components["schemas"]["LedgerComparison"][];
+        };
+        EquipmentLedgerPage: {
+            /** Format: uuid */
+            versionId?: string | null;
+            fields: components["schemas"]["LedgerField"][];
+            items: components["schemas"]["LedgerItem"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+        };
+        LedgerField: {
+            fieldPath: string;
+            label: string;
+            dataType: string;
+            unitCode?: string | null;
+            dictType?: string | null;
+            /** @description 单选枚举编码和名称 */
+            options: {
+                [key: string]: string;
+            };
+            searchable: boolean;
+            listable: boolean;
+            operators: string[];
+        };
+        LedgerItem: {
+            equipment: components["schemas"]["EquipmentLedgerRef"];
+            /** @description 以路径为键，仅返回相容且有值的所选列，数值为原精度十进制文本 */
+            values: {
+                [key: string]: string;
+            };
         };
         SingleEquipmentInput: {
             /** Format: uuid */
@@ -14732,6 +14820,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EquipmentRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_ledger_search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentLedgerSearch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentLedgerPage"];
                 };
             };
         };
