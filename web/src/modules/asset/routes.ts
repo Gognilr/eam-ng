@@ -16,6 +16,12 @@ export const equipmentRoutes: RouteRecordRaw[] = [
     component: () => import("./views/EquipmentDetailView.vue"),
     meta: { menuPath: "/asset/equipments", pageCode: "asset.equipment.detail" },
   },
+  {
+    path: "asset/equipments/" + id + "/run-events",
+    name: "asset.run-event.list",
+    component: () => import("./views/RunEventList.vue"),
+    meta: { menuPath: "/asset/equipments", pageCode: "asset.run-event.list" },
+  },
 ];
 
 export const changeRoutes: RouteRecordRaw[] = [

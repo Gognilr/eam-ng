@@ -224,6 +224,12 @@ function retry() {
               {{ record.name || '未提供名称' }}
             </h2>
             <div class="tool-toolbar">
+              <router-link
+                v-if="!installationId"
+                :to="{ name: 'asset.run-event.list', params: { id } }"
+              >
+                运行记录
+              </router-link>
               <span class="caption">当前状态</span>
               <EquipmentState
                 :usage="record.useStatus"
