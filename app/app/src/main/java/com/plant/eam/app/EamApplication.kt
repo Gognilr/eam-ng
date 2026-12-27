@@ -15,6 +15,10 @@ import androidx.core.content.ContextCompat
 import com.plant.eam.app.database.EamDatabase
 import com.plant.eam.app.database.FileUploadEntity
 import com.plant.eam.app.database.RoomOfflineLoginAttemptStore
+import com.plant.eam.app.feature.inspection.data.InspectionPacket
+import com.plant.eam.app.feature.inspection.data.InspectionWindow
+import com.plant.eam.app.feature.inspection.data.RoomInspectionRows
+import com.plant.eam.app.feature.inspection.data.inspectionPackets
 import com.plant.eam.app.feature.scan.data.AssetScanRepository
 import com.plant.eam.app.feature.verify.data.RoomVerificationRows
 import com.plant.eam.app.feature.verify.data.VerificationAccess
@@ -102,6 +106,20 @@ class EamApplication :
     private var exampleSession by mutableStateOf(WeakReference<ActiveMobileSession>(null))
     private var verificationSession by mutableStateOf(WeakReference<ActiveMobileSession>(null))
     private var verificationRights by mutableStateOf(emptySet<String>())
+
+    private class InspectionGrant(
+        session: ActiveMobileSession,
+        val registration: TerminalRegistration,
+    ) {
+        val session = WeakReference(session)
+
+        @Volatile
+        var ready = false
+    }
+
+    @Volatile
+    private var inspectionGrant: InspectionGrant? = null
+
     private data class OfflineVerification(
         val registration: TerminalRegistration,
         val from: Instant,
@@ -272,9 +290,14 @@ class EamApplication :
     internal fun canScanAsset(
         session: ActiveMobileSession,
         registration: TerminalRegistration,
+    ): Boolean = activeTerminal(session, registration) && requiredAppVersion == null
+
+    private fun activeTerminal(
+        session: ActiveMobileSession,
+        registration: TerminalRegistration,
     ): Boolean =
         session.mode == registration.mode && sessions.active() === session && registrations.load() == registration &&
-            clock.instant() < registration.notAfter && !isRemoteWipePending() && requiredAppVersion == null
+            clock.instant() < registration.notAfter && !isRemoteWipePending()
 
     internal fun canVerify(
         session: ActiveMobileSession,
@@ -463,12 +486,44 @@ class EamApplication :
         return user.toString() + "|" + registration.deviceNo
     }
 
+    private fun inspectionRows(
+        grant: InspectionGrant,
+        session: ActiveMobileSession,
+        database: EamDatabase,
+    ): RoomInspectionRows? {
+        val registration = grant.registration
+        if (registration.deviceKind != "EX_PHONE" &&
+            !(registration.deviceKind == "EX_PAD" && registration.mode == TerminalMode.SHARED)
+        ) {
+            return null
+        }
+        val owner = queueOwner(session.userId, registration) + "|" + registration.deviceKind + "|" + registration.mode.name
+        return RoomInspectionRows(database, owner, clock) {
+            inspectionGrant === grant && grant.session.get() === session && activeTerminal(session, registration)
+        }
+    }
+
+    // 现场页在 IO 线程取本人原机完整窗口。只有本次登录重新核权后才可访问加密副本。
+    internal fun currentInspectionPackets(): List<InspectionPacket> {
+        val grant = inspectionGrant?.takeIf { it.ready } ?: return emptyList()
+        val session = grant.session.get() ?: return emptyList()
+        if (!activeTerminal(session, grant.registration) || requiredAppVersion != null) return emptyList()
+        val rows = inspectionRows(grant, session, EamDatabase.get(this)) ?: return emptyList()
+        val packets = inspectionPackets(rows.read())
+        return if (inspectionGrant === grant && activeTerminal(session, grant.registration) && requiredAppVersion == null) {
+            packets
+        } else {
+            emptyList()
+        }
+    }
+
     override fun runMobileSync(): MobileSyncOutcome {
         if (isRemoteWipePending()) return runRemoteWipe()
         return try {
             val registration = registrations.load() ?: return MobileSyncOutcome.WAITING_FOR_AUTHENTICATION
             val session = activeSession() ?: return MobileSyncOutcome.WAITING_FOR_AUTHENTICATION
             check(session.mode == registration.mode) { "本地会话与终端登记模式不一致" }
+            inspectionGrant = null
             val owner = queueOwner(session.userId, registration)
             val api =
                 apiFactory.forRegisteredTerminal(this, registration) {
@@ -477,7 +532,12 @@ class EamApplication :
                     session.accessToken
                 }
             val enrollment = enrollmentRepositoryFor(api, registration)
-            runBlocking(Dispatchers.IO) { enrollment.renewIfDue() }
+            val renewed = runBlocking(Dispatchers.IO) { enrollment.renewIfDue() } ?: registration
+            check(renewed.deviceKind == registration.deviceKind && activeTerminal(session, renewed)) {
+                "续期后终端登记或会话已变化，请重新登录"
+            }
+            val grant = InspectionGrant(session, renewed)
+            inspectionGrant = grant
 
             val database = EamDatabase.get(this)
             val files = database.fileUploadDao()
@@ -495,9 +555,16 @@ class EamApplication :
                     !isRemoteWipePending() && sessions.active() == session &&
                         registrations.load()?.deviceNo == registration.deviceNo
                 }
+            val inspection =
+                InspectionWindow(
+                    ScopedPullGateway(gateway, window),
+                    inspectionRows(grant, session, database),
+                ) {
+                    inspectionGrant === grant && activeTerminal(session, renewed)
+                }
             val pull =
                 SyncPullClient(
-                    ScopedPullGateway(gateway, window),
+                    inspection,
                     RoomDatasetPageStore(database.datasetDao(), clock),
                     RoomOfflineCredentialSnapshotStore(database.credentialDao()),
                     BuildConfig.VERSION_NAME,
@@ -522,6 +589,9 @@ class EamApplication :
                 exampleSession = WeakReference(session.takeIf { pull.modules["demo"] == true && "demo:request:create" in pull.permissions })
             }
             if (requiredAppVersion != null) requiredAppVersion = null
+            grant.ready =
+                inspection.delivered && inspectionGrant === grant && activeTerminal(session, renewed) &&
+                    pull.modules["inspection"] == true && "inspection:task:execute" in pull.permissions
             val queue = OperationQueue(RoomOperationQueueStore(database.operationDao(), owner), clock)
             SyncPushClient(gateway, queue) { fileIds ->
                 fileIds.all { fileId -> runCatching { files.get(owner, fileId)?.status == "UPLOADED" }.getOrDefault(false) }
@@ -699,6 +769,7 @@ class EamApplication :
     }
 
     private fun markRemoteWipePending() {
+        inspectionGrant = null
         check(
             appPreferences
                 .edit()
@@ -768,6 +839,7 @@ class EamApplication :
     )
 
     private fun handleSessionExpired() {
+        inspectionGrant = null
         previouslyAuthenticated = false
         clearOfflineSession(reschedule = false)
         cancelIdleExpiry()
@@ -779,6 +851,7 @@ class EamApplication :
     private fun onSessionExpired() = handleSessionExpired()
 
     private fun clearActiveSession(clearPersonalRefreshToken: Boolean) {
+        inspectionGrant = null
         sessions.clear()
         previouslyAuthenticated = false
         clearOfflineSession(reschedule = false)

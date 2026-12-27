@@ -56,41 +56,48 @@ public class InspectionExecution {
         return point.mine(user);
     }
 
+    static List<String> taskActions(Task task, OffsetDateTime now, int lateHours) {
+        if (!task.open() || now.isBefore(task.start()) || now.isAfter(task.end().plusHours(lateHours)))
+            return List.of();
+        return List.of(task.started() == null ? START : FINISH);
+    }
+
+    static List<String> stopActions(Task task, int seq, UserPrincipal user, List<String> actions) {
+        if (!actions.contains(FINISH) || task.submitted().contains(seq)) return List.of();
+        var point = task.points().get(seq);
+        if (point != null && !point.visited() && point.tag() != null && task.plan().nfcRequired())
+            return List.of(TAG, DAMAGE);
+        return canSubmit(task, point, user) ? List.of(SUBMIT) : List.of();
+    }
+
     @Transactional
     public FieldTask fieldTask(UUID id) {
         var user = field.identity(null);
         access.checker.requireWrite(TASK,id);
         var task = store.load(id,true);
         field.require(task,user,task.plan().nfcRequired());
+        var refreshed = submissions.current(task,store,false);
         var now = access.now();
-        boolean available = task.open() && !now.isBefore(task.start()) && !now.isAfter(task.end().plusHours(lateHours()));
-        boolean started = task.started() != null;
-        var grants = new HashMap<UUID,Boolean>();
+        var taskActions = taskActions(task, now, lateHours());
+        var history = new InspectionSubmission.History();
         var stops = new ArrayList<FieldStop>();
         for (var stop : task.snapshot().target().stops()) {
             var point = task.points().get(stop.seq());
             boolean submitted = task.submitted().contains(stop.seq());
-            var actions = new ArrayList<String>();
+            var actions = stopActions(task, stop.seq(), user, taskActions);
             var machines = new ArrayList<FieldMachine>();
-            if (available && started && !submitted) {
-                store.requirePoint(task,stop.seq(),point == null ? null : point.id());
-                if (point != null && !point.visited() && point.tag() != null && task.plan().nfcRequired()) {
-                    actions.add(TAG);
-                    actions.add(DAMAGE);
-                }
-                if (canSubmit(task,point,user)) {
-                    actions.add(SUBMIT);
-                    for (var e : stop.equipment()) machines.add(submissions.field(task,e,now,grants));
-                }
-            }
+            if (actions.contains(SUBMIT))
+                for (var e : stop.equipment()) machines.add(submissions.field(task,refreshed.get(e),now,history));
             stops.add(new FieldStop(stop.seq(),point == null ? null : point.id(),stop.checkpointId(),
                     stop.name(),submitted,List.copyOf(machines),List.copyOf(actions)));
         }
         field.require(task,field.identity(null),task.plan().nfcRequired());
+        submissions.recheck(history);
         if (user != access.actor()) throw denied();
+        var items = stops.stream().flatMap(s -> s.machines().stream()).flatMap(m -> m.items().stream()).toList();
         return new FieldTask(id,task.planVersion(),task.version(),task.status(),task.start(),task.end(),
-                task.plan().nfcRequired(),task.snapshot().options(),List.copyOf(stops),
-                available ? List.of(started ? FINISH : START) : List.of());
+                task.plan().nfcRequired(),InspectionPayload.options(task.snapshot().options(),items),
+                List.copyOf(stops),taskActions);
     }
 
     private Task authorize(SyncExecutionContext context, Operation op, ExecutionInput input, boolean lock) {
@@ -163,7 +170,8 @@ public class InspectionExecution {
             var input = ExecutionInput.parse(code,op);
             var task = authorize(context,op,input,true);
             a = check(task,op,input,access.now(),timeSuspect);
-            batch = SUBMIT.equals(code) ? submissions.prepare(a) : List.of();
+            var refreshed = submissions.current(task,store,SUBMIT.equals(code));
+            batch = SUBMIT.equals(code) ? submissions.prepare(a,refreshed) : List.of();
             photos.verify(input.photos());
         } catch (BizException failure) {
             return new Decision(Decision.Status.REJECTED,failure.code(),failure.getMessage());

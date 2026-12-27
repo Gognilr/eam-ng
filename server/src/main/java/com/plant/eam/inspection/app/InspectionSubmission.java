@@ -76,7 +76,20 @@ class InspectionSubmission {
         access.checker.requireWrite(EQUIP,current.equipmentId());
     }
 
-    List<MachineRows> prepare(Action a) {
+    Map<TaskEquipment,TaskEquipment> current(Task task, ExecutionStore store, boolean submitting) {
+        if (submitting) {
+            // 整单复核会持有实物共享锁。启停可能升级为写锁，故先按同一顺序取得跨任务的实物串行锁。
+            var ids = task.snapshot().target().stops().stream().flatMap(s -> s.equipment().stream())
+                    .map(e -> e.machine().equipmentId()).distinct().sorted().toList();
+            for (var id : ids)
+                db.queryForList("select pg_advisory_xact_lock(hashtextextended(cast(? as text),1))",id);
+        }
+        var refreshed = new HashMap<TaskEquipment,TaskEquipment>();
+        material.current(task,store,refreshed);
+        return refreshed;
+    }
+
+    List<MachineRows> prepare(Action a, Map<TaskEquipment,TaskEquipment> refreshed) {
         var task = a.task();
         var members = a.stop().equipment().stream().sorted(Comparator.comparing(m -> m.machine().equipmentId())).toList();
         if (members.size() != a.input().machines().size()) throw invalid();
@@ -85,9 +98,8 @@ class InspectionSubmission {
             var id = original.machine().equipmentId();
             var machine = a.input().machines().get(id);
             if (machine == null) throw missing();
-            // 同台实物在不同任务间也按相同顺序串行，防止同时读到同一段旧序列。
-            db.queryForList("select pg_advisory_xact_lock(hashtextextended(cast(? as text),1))",id);
-            var current = material.refresh(original);
+            var current = refreshed.get(original);
+            if (current == null) throw missing();
             requireState(a,current.machine(),machine);
             var initial = applicable(task,id,original.machine().useStatus()).size();
             var required = applicable(task,id,machine.state().name());
@@ -128,7 +140,32 @@ class InspectionSubmission {
 
     private record Prior(UUID task, LastReading value) {}
 
-    private List<LastReading> history(UUID machine, Key key, OffsetDateTime at, int count, Map<UUID,Boolean> grants) {
+    static final class History {
+        final Map<UUID,Optional<TaskSnapshot>> sources = new HashMap<>();
+    }
+
+    void recheck(History history) {
+        history.sources.forEach((id, snapshot) -> {
+            if (snapshot.isPresent() && !snapshot.equals(visible.visibleSnapshot(id))) throw missing();
+        });
+    }
+
+    // 同编号改量纲或迁移实物后，不能把原数值套到另一地点或另一测量定义上。
+    private static boolean comparable(TaskSnapshot prior, TaskEquipment equipment, CheckItem item, String code) {
+        var ref = TaskMaterial.reference(equipment);
+        return prior.target().stops().stream().flatMap(s -> s.equipment().stream())
+                        .anyMatch(e -> ref.equals(TaskMaterial.reference(e)))
+                && prior.checks().stream().filter(c -> ref.id().equals(c.equipmentId()))
+                        .flatMap(c -> c.items().stream()).anyMatch(old -> old.id().equals(item.id())
+                                && old.item().itemType() == item.item().itemType()
+                                && old.item().code().equals(item.item().code())
+                                && Objects.equals(old.item().unitCode(),item.item().unitCode())
+                                && (code == null ? old.item().points().isEmpty()
+                                        : old.item().points().stream().anyMatch(p -> code.equals(p.code()))));
+    }
+
+    private List<LastReading> history(TaskEquipment equipment, Key key, CheckItem item, OffsetDateTime at,
+            int count, History history) {
         if (count <= 0) return List.of();
         var prior = db.query("""
                 select task_id,value_num,value_int,record_at from inspection.record
@@ -137,25 +174,32 @@ class InspectionSubmission {
                 order by record_at desc,id desc limit ?
                 """,(r,n) -> new Prior(r.getObject(1,UUID.class),new LastReading(key.item(),key.code(),
                         r.getBigDecimal(2),r.getObject(3,Integer.class),r.getObject(4,OffsetDateTime.class))),
-                machine,key.item(),key.code(),at,count);
+                equipment.machine().equipmentId(),key.item(),key.code(),at,count);
         var result = new ArrayList<LastReading>();
         for (var p : prior) {
-            if (!grants.computeIfAbsent(p.task(),visible::visible)) break;
+            var source = history.sources.computeIfAbsent(p.task(),visible::visibleSnapshot);
+            if (source.isEmpty() || !comparable(source.get(),equipment,item,key.code())) break;
             result.add(p.value());
         }
         return result;
     }
 
-    FieldMachine field(Task task, TaskEquipment original, OffsetDateTime now, Map<UUID,Boolean> grants) {
-        var machine = material.refresh(original).machine();
+    FieldMachine field(Task task, TaskEquipment current, OffsetDateTime now, History history) {
+        var machine = current.machine();
+        var selection = applicable(task,machine.equipmentId(),machine.useStatus());
+        return new FieldMachine(machine,"UNDER_REPAIR".equals(machine.useStatus()) ? "UNDER_REPAIR" : null,
+                selection.values().stream().distinct().toList(),lastReadings(task,current,now,history));
+    }
+
+    List<LastReading> lastReadings(Task task, TaskEquipment current, OffsetDateTime now, History history) {
+        var machine = current.machine();
         var selection = applicable(task,machine.equipmentId(),machine.useStatus());
         var last = new ArrayList<LastReading>();
         selection.forEach((key,item) -> {
             if (item.item().itemType() == CheckType.MEASURE || item.item().itemType() == CheckType.COUNT)
-                last.addAll(history(machine.equipmentId(),key,now,1,grants));
+                last.addAll(history(current,key,item,now,1,history));
         });
-        return new FieldMachine(machine,"UNDER_REPAIR".equals(machine.useStatus()) ? "UNDER_REPAIR" : null,
-                selection.values().stream().distinct().toList(),List.copyOf(last));
+        return List.copyOf(last);
     }
 
     private static BigDecimal value(BigDecimal num, Integer count) {
@@ -167,7 +211,7 @@ class InspectionSubmission {
         if (threshold <= 0) throw invalid();
         int done = 0, abnormal = 0, delta = 0;
         boolean anySame = false;
-        var grants = new HashMap<UUID,Boolean>();
+        var history = new History();
         for (var m : machines) {
             confirm(a,m);
             delta += m.rows().size() - m.initial();
@@ -175,7 +219,7 @@ class InspectionSubmission {
                 var row = entry.row();
                 var numeric = value(row.valueNum(),row.valueInt());
                 boolean same = numeric != null && !a.suspect() && repeated(numeric,
-                        history(m.machine().id(),new Key(row.checkItemId(),row.pointCode()),a.at(),threshold-1,grants)
+                        history(m.equipment(),new Key(row.checkItemId(),row.pointCode()),entry.item(),a.at(),threshold-1,history)
                                 .stream().map(p -> value(p.valueNum(),p.valueInt())).toList(),threshold);
                 insert(a,m,entry,same);
                 done++;

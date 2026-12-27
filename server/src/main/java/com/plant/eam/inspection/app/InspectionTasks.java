@@ -86,9 +86,13 @@ public class InspectionTasks {
     }
 
     boolean visible(UUID id) {
-        if (!access.checker.canRead(TASK, id)) return false;
+        return visibleSnapshot(id).isPresent();
+    }
+
+    Optional<TaskSnapshot> visibleSnapshot(UUID id) {
+        if (!access.checker.canRead(TASK, id)) return Optional.empty();
         var snap = snapshot(id);
-        return refs.visible(snap.definition(), snap.target());
+        return refs.visible(snap.definition(), snap.target()) ? Optional.of(snap) : Optional.empty();
     }
 
     private record Revision(UUID plan, int version) {}

@@ -36,6 +36,8 @@
   {"code":"integration.sending-lease-minutes","name":"集成发件箱领取租约（分钟）","content":{"moduleCode":"integration","valueType":"INTEGER","value":"10","description":"P4 4.1；SENDING 超时后按原消息 ID 恢复重试"}},
   {"code":"inspection.same-value-streak","name":"巡检同值连续次数","content":{"moduleCode":"inspection","valueType":"INTEGER","value":"5","description":"B03 第 3.4 节，按设备、检查项和测点标记连续相同读数"}},
   {"code":"inspection.late-submit-hours","name":"巡检补交小时数","content":{"moduleCode":"inspection","valueType":"INTEGER","value":"2","description":"B03 第 4.1 节，窗口结束后允许补交的小时数"}},
+  {"code":"inspection.pull-past-hours","name":"巡检下载回看小时数","content":{"moduleCode":"inspection","valueType":"INTEGER","value":"2","description":"B03 第 8.3 节，下载窗口向前覆盖的小时数"}},
+  {"code":"inspection.pull-future-hours","name":"巡检下载预取小时数","content":{"moduleCode":"inspection","valueType":"INTEGER","value":"12","description":"B03 第 8.3 节，下载窗口向后覆盖的小时数"}},
   {"code":"inspection.shifts","name":"巡检班次起点与车间覆盖","content":{"moduleCode":"inspection","valueType":"JSON","value":"{\"starts\":[\"08:00\",\"16:00\",\"00:00\"],\"overrides\":{}}","description":"Q-007、09 第 15.5 节；按属地车间组织编号覆盖"}},
   {"code":"pm.generate-ahead-days","name":"周期任务提前生成天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"7","description":"P4 5.1；周期到期实例提前生成天数"}},
   {"code":"notify.digest","name":"通知静默和汇总时间","content":{"moduleCode":"notify","valueType":"JSON","value":"{\"quietStart\":\"22:00\",\"quietEnd\":\"07:00\",\"dailyDigestTime\":\"08:00\",\"timeZone\":\"Asia/Shanghai\"}","description":"P4 1.3、09 第 11 节、Q-163；静默时段与每日汇总时点"}},

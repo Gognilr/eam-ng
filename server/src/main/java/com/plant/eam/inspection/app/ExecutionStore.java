@@ -28,6 +28,7 @@ class ExecutionStore {
 
     record Point(UUID id, UUID checkpoint, int seq, String tag, String status, OffsetDateTime time,
             UUID person, UUID device, UUID actorId) {
+        @Override public String toString() { return "巡检任务点"; }
         boolean visited() { return "DONE".equals(status) || "NFC_ABNORMAL".equals(status); }
         boolean mine(UserPrincipal actor) {
             return visited() && actor.userId().equals(actorId) && actor.personId().equals(person)
@@ -98,10 +99,13 @@ class ExecutionStore {
         }
         if (!point.id().equals(pointId) || !point.checkpoint().equals(stop.checkpointId())) throw missing();
         if (db.queryForList("""
-                select id from inspection.checkpoint where id=? and version=? and enabled
-                and location_id=? and owner_org_id=? and nfc_uid is not distinct from cast(? as varchar) for share
+                select c.id from inspection.checkpoint c join inspection.task_point p
+                on p.checkpoint_id=c.id and p.checkpoint_version=c.version
+                where c.id=? and c.version=? and c.enabled and c.location_id=? and c.owner_org_id=?
+                and p.task_id=? and p.id=? and p.seq=? and c.nfc_uid is not distinct from p.nfc_uid
+                for share of c,p
                 """,UUID.class,stop.checkpointId(),stop.checkpointVersion(),stop.locationId(),stop.ownerOrgId(),
-                point.tag()).isEmpty()) throw changed();
+                task.id(),point.id(),seq).isEmpty()) throw changed();
     }
 
     void append(Action a) {

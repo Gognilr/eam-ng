@@ -52,7 +52,7 @@ class TaskMaterial {
         if (id != null) require(organizations.lockActive(id) && org.hasType(id, "TEAM"));
     }
 
-    private void verify(PlanDefinition d, TaskTarget target) {
+    private void verify(PlanDefinition d, TaskTarget target, boolean issued) {
         require(organizations.lockActive(d.ownerOrgId()));
         team(d.execOrgId());
         team(target.teamOrgId());
@@ -66,11 +66,14 @@ class TaskMaterial {
                     require(
                             !db.queryForList(
                                             """
-                                            select id from inspection.route where id=? and version=? and enabled and owner_org_id=?
+                                            select id from inspection.route where id=? and (version=? or (? and version>?))
+                                            and enabled and owner_org_id=?
                                             and layer=? and team_org_id=? for share
                                             """,
                                             UUID.class,
                                             d.targetId(),
+                                            d.targetVersion(),
+                                            issued,
                                             d.targetVersion(),
                                             d.ownerOrgId(),
                                             d.layer().name(),
@@ -80,11 +83,14 @@ class TaskMaterial {
                     require(
                             !db.queryForList(
                                             """
-                                            select id from inspection.obj_group where id=? and version=? and enabled and owner_org_id=?
+                                            select id from inspection.obj_group where id=? and (version=? or (? and version>?))
+                                            and enabled and owner_org_id=?
                                             and layer=? for share
                                             """,
                                             UUID.class,
                                             d.targetId(),
+                                            d.targetVersion(),
+                                            issued,
                                             d.targetVersion(),
                                             d.ownerOrgId(),
                                             d.layer().name())
@@ -104,7 +110,7 @@ class TaskMaterial {
                 require(!d.nfcRequired());
                 continue;
             }
-            require(
+            if (!issued) require(
                     !db.queryForList(
                                     """
                                     select id from inspection.checkpoint where id=? and version=? and enabled and location_id=?
@@ -121,21 +127,45 @@ class TaskMaterial {
         }
     }
 
+    // 生成时目标版本必须完全相等。保留的已排任务只复查当前归属、有效性和原点位，
+    // 从不读取新版路线成员。实物地点、分类及原域变化时，即便本人能跨属地查看也撤回。
+    List<TaskEquipment> current(ExecutionStore.Task task, ExecutionStore store,
+            Map<TaskEquipment, TaskEquipment> refreshed) {
+        verify(task.plan(), task.snapshot().target(), true);
+        var byId = new LinkedHashMap<UUID, TaskEquipment>();
+        for (var stop : task.snapshot().target().stops()) {
+            var point = task.points().get(stop.seq());
+            store.requirePoint(task, stop.seq(), point == null ? null : point.id());
+            if (task.plan().nfcRequired()) require(point != null && point.tag() != null);
+            for (var original : stop.equipment()) {
+                var current = refreshed.computeIfAbsent(original, this::refresh);
+                var id = current.machine().equipmentId();
+                var previous = byId.putIfAbsent(id, current);
+                require((previous == null || current.equals(previous)) && !task.items(id).isEmpty());
+            }
+        }
+        require(!byId.isEmpty());
+        return List.copyOf(byId.values());
+    }
+
+    static InspectionAssetApi.Machine reference(TaskEquipment m) {
+        var e = m.machine();
+        return new InspectionAssetApi.Machine(
+                e.equipmentId(),
+                e.ownerOrgId(),
+                m.locationId(),
+                m.unitId(),
+                e.classId(),
+                m.domainCode(),
+                m.specialtyCode(),
+                e.equipCode(),
+                e.name(),
+                e.tagNo());
+    }
+
     TaskEquipment refresh(TaskEquipment m) {
         var e = m.machine();
-        var ref =
-                new InspectionAssetApi.Machine(
-                        e.equipmentId(),
-                        e.ownerOrgId(),
-                        m.locationId(),
-                        m.unitId(),
-                        e.classId(),
-                        m.domainCode(),
-                        m.specialtyCode(),
-                        e.equipCode(),
-                        e.name(),
-                        e.tagNo());
-        var use = assets.lockUse(ref).orElseThrow(() -> new BizException(TARGET));
+        var use = assets.lockUse(reference(m)).orElseThrow(() -> new BizException(TARGET));
         var machine =
                 new EquipmentChoice(
                         e.equipmentId(),
@@ -166,7 +196,7 @@ class TaskMaterial {
     TaskSnapshot freeze(PlanStore.Plan plan, List<String> shifts) {
         var d = plan.definition();
         var target = plan.target();
-        verify(d, target);
+        verify(d, target, false);
         var machines = new LinkedHashMap<UUID, TaskEquipment>();
         var stops = new ArrayList<TaskStop>();
         for (var s : target.stops()) {

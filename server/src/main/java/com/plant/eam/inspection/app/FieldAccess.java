@@ -40,6 +40,13 @@ class FieldAccess {
 
     UserPrincipal identity(SyncExecutionContext context) {
         var user = access.require(EXECUTE);
+        if (verified(context) != user) throw denied();
+        return user;
+    }
+
+    // 已失去执行权限的在线用户仍须接收本人本机持有编号的撤回，绝不据此签发办理权限。
+    UserPrincipal verified(SyncExecutionContext context) {
+        var user = access.actor();
         if (user.deviceId() == null || user.personId() == null || user.orgUnitId() == null
                 || user.loginType() == null || !Set.of("QR_PIN","CARD_PIN","PASSWORD").contains(user.loginType())
                 || !CheckRules.controlled(user.deviceKind(),user.deviceMode())
@@ -48,6 +55,7 @@ class FieldAccess {
         var account = accounts.user(user.userId()).orElseThrow(InspectionAccess::denied);
         var person = org.personForSync(user.personId()).orElseThrow(InspectionAccess::denied);
         if (!account.active() || !user.userId().equals(account.id()) || !user.personId().equals(account.personId())
+                || !user.personId().equals(person.id())
                 || !user.orgUnitId().equals(account.orgUnitId()) || !user.orgUnitId().equals(person.orgUnitId())
                 || !"ACTIVE".equals(person.status()) || !"ACTIVE".equals(terminal.status())
                 || !user.deviceId().equals(terminal.deviceId()) || !user.deviceMode().equals(terminal.mode())

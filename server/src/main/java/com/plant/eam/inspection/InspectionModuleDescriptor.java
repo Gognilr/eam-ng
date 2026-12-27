@@ -1,6 +1,7 @@
 package com.plant.eam.inspection;
 
 import com.plant.eam.common.module.*;
+import com.plant.eam.inspection.app.InspectionDatasets;
 
 import org.springframework.stereotype.Component;
 
@@ -179,7 +180,7 @@ class InspectionModuleDescriptor implements EamModule {
     }
 
     public List<ModuleSyncDatasetDef> syncDatasets() {
-        return List.of();
+        return InspectionDatasets.DEFINITIONS;
     }
 
     public String degradationNote() {
