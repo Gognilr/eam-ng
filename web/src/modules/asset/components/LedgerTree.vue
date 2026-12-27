@@ -4,13 +4,14 @@ import { useQuery } from "@tanstack/vue-query";
 import { getLedgerNode, type LedgerTreeKind } from "@/api/asset";
 import { isAssetId } from "../use-ledger-filters";
 import AssetReadState from "./AssetReadState.vue";
+import AssemblyDetail from "./AssemblyDetail.vue";
 import LedgerNodes from "./LedgerNodes.vue";
 import LocationOwnership from "./LocationOwnership.vue";
 import AssetLabelButton from "./AssetLabelButton.vue";
 import { labelTarget, useLabelBatch } from "../use-label-batch";
 
 const props = defineProps<{ kind: LedgerTreeKind; selected?: string; labelScope?: string }>();
-defineEmits<{ select: [id?: string] }>();
+defineEmits<{ select: [id?: string]; locate: [id: string] }>();
 const location = computed(() => props.kind === "location");
 const batch = useLabelBatch("location", computed(() => location.value ? props.labelScope : undefined));
 const title = computed(() => location.value ? "位置树" : "设备分类");
@@ -18,9 +19,9 @@ const title = computed(() => location.value ? "位置树" : "设备分类");
 // 从一页通直达也只有节点 ID。按当前权限复核名称和路径，不复用上次显示过的节点文字。
 const selectedNode = useQuery({
   queryKey: computed(() => ["asset", "ledger-node", props.kind, props.selected] as const),
-  queryFn: async ({ queryKey: [, , kind, id] }) => {
+  queryFn: async ({ queryKey: [, , kind, id], signal }) => {
     if (!isAssetId(id)) throw new Error("请重新选择查询范围。");
-    const row = await getLedgerNode(kind, id);
+    const row = await getLedgerNode(kind, id, signal);
     if (row.id !== id) throw new Error("未能核对查询范围，请重新选择。");
     return row;
   },
@@ -89,6 +90,12 @@ const label = computed(() => batch.enabled && node.value ? labelTarget("location
         </template>
       </AssetReadState>
     </div>
+    <AssemblyDetail
+      v-if="location && node && 'nodeType' in node && (node.nodeType === 'TAG' || node.nodeType === 'SUB_TAG')"
+      :key="node.id"
+      :node="node"
+      @locate="$emit('locate', $event)"
+    />
     <LocationOwnership
       v-if="location && node && 'nodeType' in node && node.nodeType"
       :key="node.id"

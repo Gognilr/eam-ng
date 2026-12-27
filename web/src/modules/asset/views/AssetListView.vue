@@ -4,7 +4,7 @@ import AssetLabelButton from "../components/AssetLabelButton.vue";
 import { labelTarget, useLabelBatch } from "../use-label-batch";
 import { computed, ref, toRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useQuery } from "@tanstack/vue-query";
+import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { assetPageSize, listAssets, type AssetListKind } from "@/api/asset";
 import { localRegisteredRoute } from "@/app/router";
 import PageList from "@/components/PageList/PageList.vue";
@@ -30,10 +30,11 @@ const page = computed(() => {
   return typeof raw === "string" && /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : 1;
 });
 const readable = computed(() => allowed.value && !issue.value && route.path === assetLists[props.kind].path);
+const cache = useQueryClient();
 const list = useQuery({
   queryKey: computed(() => ["asset", "list", props.kind, page.value, equipment.value ? filters.value : undefined] as const),
-  queryFn: async ({ queryKey: [, , kind, current, criteria] }) => {
-    const result = await listAssets(kind, current, criteria);
+  queryFn: async ({ queryKey: [, , kind, current, criteria], signal }) => {
+    const result = await listAssets(kind, current, criteria, signal);
     if (result.kind === "equipment" && criteria?.history && result.items?.some((row) =>
       !isAssetId(row.id) || !isAssetId(row.installationId) || !isAssetId(row.locationId) || !row.installedAt)) {
       throw new Error("未能核对实物与安装记录，请重新读取。");
@@ -50,13 +51,21 @@ const { remember: rememberLedgerReturn } = useLedgerReturn(root, computed(() => 
 const rows = computed(() => {
   const source = data.value;
   if (source?.kind === "equipment") {
-    return (source.items ?? []).map((item) => ({
-      ...item,
-      // 同一台设备可能多次装回原位。行键不能用设备 ID，档案链接却必须用设备 ID。
-      id: item.installationId ?? item.id, number: item.equipCode, label: labelTarget("equipment", item),
-      tag: filters.value.history ? item.tagNo || "未提供位号" : currentTag(item),
-      target: destination(item.id, filters.value.history ? item.installationId : undefined),
-    }));
+    return (source.items ?? []).map((item) => {
+      // 当前安装查询不接纳历史段。仅保留异常行的位置，不提供实物链接或制签对象。
+      if (filters.value.locationId && !filters.value.history
+        && (!isAssetId(item.id) || !isAssetId(item.locationId) || item.installationId != null
+          || item.installedAt != null || item.removedAt != null)) {
+        return { unverified: true, tag: "未能核对当前安装" };
+      }
+      return {
+        ...item,
+        // 同一台设备可能多次装回原位。行键不能用设备 ID，档案链接却必须用设备 ID。
+        id: item.installationId ?? item.id, number: item.equipCode, label: labelTarget("equipment", item),
+        tag: filters.value.history ? item.tagNo || "未提供位号" : currentTag(item),
+        target: destination(item.id, filters.value.history ? item.installationId : undefined),
+      };
+    });
   }
   return (source?.items ?? []).map((change) => ({
     ...change, number: change.docNo, target: destination(change.id),
@@ -86,8 +95,21 @@ const tooLong = computed(() => keyword.value.length > keywordLimit);
 function submit(): void {
   if (tooLong.value) return;
   if (page.value === 1 && keyword.value === (filters.value.q ?? "")) {
-    if (readable.value && !list.isFetching.value) void list.refetch();
+    if (readable.value && !list.isFetching.value) refresh();
   } else apply({ ...filters.value, q: keyword.value });
+}
+function refresh() {
+  void list.refetch();
+  // 刷新时一起核对所选位置，旧组和附属关系随原位置详情撤下。
+  if (equipment.value && filters.value.locationId && canLocate.value) {
+    void cache.refetchQueries({ queryKey: ["asset", "ledger-node", "location", filters.value.locationId], exact: true });
+  }
+}
+function locate(locationId: string) {
+  if (!canLocate.value || !readable.value || !isAssetId(locationId)) return;
+  if (filters.value.locationId === locationId && !filters.value.history && page.value === 1) {
+    refresh();
+  } else apply({ ...filters.value, locationId, history: false });
 }
 function changePage(current: number): void {
   if (equipment.value) apply(filters.value, current);
@@ -117,6 +139,7 @@ function destination(id?: string, installationId?: string): string | undefined {
         :label-scope="labelScope"
         :selected="filters.locationId"
         @select="select('location', $event)"
+        @locate="locate"
       />
       <LedgerTree
         v-if="canClassify"
@@ -151,7 +174,7 @@ function destination(id?: string, installationId?: string): string | undefined {
         <el-button
           v-if="readable"
           :loading="list.isFetching.value"
-          @click="list.refetch()"
+          @click="refresh"
         >
           刷新
         </el-button>
@@ -208,7 +231,7 @@ function destination(id?: string, installationId?: string): string | undefined {
         :loading="list.isFetching.value"
         :paused="list.isPaused.value"
         :error="list.error.value"
-        @retry="list.refetch()"
+        @retry="refresh"
       >
         <div
           v-if="data?.kind === 'equipment'"
@@ -253,8 +276,11 @@ function destination(id?: string, installationId?: string): string | undefined {
           <template #cell-equipmentCode="{ value }">
             <span class="font-mono">{{ value || '未提供' }}</span>
           </template>
-          <template #cell-tag="{ value }">
+          <template #cell-tag="{ value, row }">
             <span class="font-mono">{{ value }}</span>
+            <small v-if="filters.locationId && !filters.history && !row.unverified">
+              {{ row.locationId === filters.locationId ? "所选位置" : "下级位置" }}
+            </small>
           </template>
           <template #cell-interval="{ row }">
             <div class="interval">
@@ -268,8 +294,9 @@ function destination(id?: string, installationId?: string): string | undefined {
             </div>
           </template>
           <template #cell-condition="{ row }">
+            <span v-if="row.unverified">请刷新核对</span>
             <span
-              v-if="filters.history && row.removedAt"
+              v-else-if="filters.history && row.removedAt"
               class="removed"
             >已拆下 · 状态请查履历</span>
             <span
@@ -331,6 +358,7 @@ function destination(id?: string, installationId?: string): string | undefined {
 .ledger :deep(.data-table td) { height: 42px; padding-block: 5px; vertical-align: middle; }
 .ledger :deep(.data-table-wrap:not(.with-labels) td:nth-child(3)), .ledger :deep(.with-labels td:nth-child(4)) { white-space: nowrap; }
 .with-labels input { width: 16px; height: 16px; accent-color: var(--c-ink); cursor: pointer; }
+.ledger small { display: block; color: var(--c-text-2); font-size: 12px; }
 .interval { display: grid; line-height: 1.4; font-size: 12px; white-space: nowrap; }
 .removed { color: var(--c-text-2); }
 .uncertain { color: var(--c-warn-text); }

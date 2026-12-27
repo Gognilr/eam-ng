@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useQuery } from "@tanstack/vue-query";
-import { listLedgerNodes, type LedgerTreeKind } from "@/api/asset";
-import { isAssetId } from "../use-ledger-filters";
+import type { LedgerTreeKind } from "@/api/asset";
+import { ledgerChildren } from "../use-ledger-children";
 import AssetReadState from "./AssetReadState.vue";
 import { labelTarget, type LabelBatch } from "../use-label-batch";
 
@@ -23,27 +23,18 @@ function toggle(id: string) {
   else opened.value.add(id);
 }
 
-const children = useQuery({
-  queryKey: computed(() => ["asset", "ledger-tree", props.kind, props.parentId] as const),
-  queryFn: async ({ queryKey: [, , kind, parentId] }) => {
-    const rows = await listLedgerNodes(kind, parentId);
-    return rows.map((row) => {
-      if (!isAssetId(row.id) || (row.parentId ?? undefined) !== parentId || row.id === parentId) {
-        throw new Error("未能核对层级，请重新读取。");
-      }
-      const tag = "tagNo" in row ? row.tagNo : undefined;
-      const name = row.name || row.code || "未提供名称";
-      return {
-        id: row.id, tag, name, label: tag ? tag + " " + name : name,
-        target: kind === "location" ? labelTarget("location", row) : undefined,
-        // hardcode-ok: 主数据标准第 5 节：三级分类为子类。主位号仍可有附属位号。
-        leaf: ("level" in row && row.level === 3) || ("nodeType" in row && row.nodeType === "SUB_TAG"),
-        stopped: ("enabled" in row && row.enabled === false) || ("status" in row && row.status === "DISABLED"),
-      };
-    });
-  },
-  staleTime: 0,
-});
+const children = useQuery(computed(() => ledgerChildren(props.kind, props.parentId)));
+const nodes = computed(() => children.data.value?.map((row) => {
+  const tag = "tagNo" in row ? row.tagNo : undefined;
+  const name = row.name || row.code || "未提供名称";
+  return {
+    id: row.id, tag, name, label: tag ? tag + " " + name : name,
+    target: props.kind === "location" ? labelTarget("location", row) : undefined,
+    // hardcode-ok: 主数据标准第 5 节：三级分类为子类。主位号仍可有附属位号。
+    leaf: ("level" in row && row.level === 3) || ("nodeType" in row && row.nodeType === "SUB_TAG"),
+    stopped: ("enabled" in row && row.enabled === false) || ("status" in row && row.status === "DISABLED"),
+  };
+}));
 // 收起或重读后不得保留不可见的子节点。
 function removeHidden() {
   const ids = new Set(children.data.value?.map((child) => child.id.toLowerCase()));
@@ -66,9 +57,9 @@ const chosen = computed({
     :error="children.error.value"
     @retry="children.refetch()"
   >
-    <ul v-if="children.isSuccess.value && children.data.value?.length">
+    <ul v-if="children.isSuccess.value && nodes?.length">
       <li
-        v-for="node in children.data.value"
+        v-for="node in nodes"
         :key="node.id"
       >
         <div

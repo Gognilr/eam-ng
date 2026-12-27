@@ -58,11 +58,11 @@ export function getChange(id: string, signal?: AbortSignal) {
 type LedgerQuery = NonNullable<paths["/api/v1/asset/equipments/ledger"]["get"]["parameters"]["query"]>;
 export type LedgerFilters = Pick<LedgerQuery, "q" | "locationId" | "classId" | "history">;
 
-export async function listAssets(kind: AssetListKind, page: number, filters: LedgerFilters = {}) {
+export async function listAssets(kind: AssetListKind, page: number, filters: LedgerFilters = {}, signal?: AbortSignal) {
   const params = { query: { page, size: assetPageSize } };
   if (kind === "equipment") {
     const pageData = await client.GET("/api/v1/asset/equipments/ledger", {
-      params: { query: { ...filters, ...params.query } },
+      params: { query: { ...filters, ...params.query } }, signal, cache: "no-store",
     }).then(unwrap);
     return { ...pageData, kind } as const;
   }
@@ -72,18 +72,24 @@ export async function listAssets(kind: AssetListKind, page: number, filters: Led
 
 export type LedgerTreeKind = "location" | "class";
 
-export function getLedgerNode(kind: LedgerTreeKind, id: string) {
+export function getLedgerNode(kind: LedgerTreeKind, id: string, signal?: AbortSignal) {
   const params = { path: { id } };
   return kind === "location"
-    ? client.GET("/api/v1/asset/locations/{id}", { params }).then(unwrap)
-    : client.GET("/api/v1/asset/classes/{id}", { params }).then(unwrap);
+    ? client.GET("/api/v1/asset/locations/{id}", { params, signal, cache: "no-store" }).then(unwrap)
+    : client.GET("/api/v1/asset/classes/{id}", { params, signal, cache: "no-store" }).then(unwrap);
 }
 
-export function listLedgerNodes(kind: LedgerTreeKind, parentId?: string) {
+export function listLedgerNodes(kind: LedgerTreeKind, parentId?: string, signal?: AbortSignal) {
   const params = { query: { parentId } };
   return kind === "location"
-    ? client.GET("/api/v1/asset/locations/tree", { params }).then(unwrap)
-    : client.GET("/api/v1/asset/classes/tree", { params }).then(unwrap);
+    ? client.GET("/api/v1/asset/locations/tree", { params, signal, cache: "no-store" }).then(unwrap)
+    : client.GET("/api/v1/asset/classes/tree", { params, signal, cache: "no-store" }).then(unwrap);
+}
+
+export function getPositionGroup(id: string, signal: AbortSignal) {
+  return client.GET("/api/v1/asset/position-groups/{id}", {
+    params: { path: { id } }, signal, cache: "no-store",
+  }).then(unwrap);
 }
 
 // B01 §4：新建只传申请事实，当前安装、状态和申请人由服务端冻结。
