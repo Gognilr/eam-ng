@@ -3830,6 +3830,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/inspection/tasks/{id}/execution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取本人本机可执行的点、适用项、上次值及动作 */
+        get: operations["inspection_field_task"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/inspection/checkpoints": {
         parameters: {
             query?: never;
@@ -4620,6 +4637,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inspection/tasks/{id}/execution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查看打卡、照片、设备状态、漏检原判和补交 */
+        get: operations["inspection_task_execution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/tasks/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按原窗口起点统计班组、岗位、路线或主要执行人，起含止不含 */
+        get: operations["inspection_task_statistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 指定实物、检查项和单测点的测量序列，起含止不含 */
+        get: operations["inspection_series"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inspection/routes/{id}/points": {
         parameters: {
             query?: never;
@@ -4671,6 +4739,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inspection/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按原任务或现场时间段分页查询检查项与测点，起含止不含 */
+        get: operations["inspection_record_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/records/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按终端记录编号回读原始发现 */
+        get: operations["inspection_record_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inspection/plans/targets": {
         parameters: {
             query?: never;
@@ -4697,6 +4799,23 @@ export interface paths {
         };
         /** 读取属地生效的巡检班次起点 */
         get: operations["inspection_plan_shifts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/penalties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按原任务或月份回查配置产生的扣分 */
+        get: operations["inspection_penalties"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5765,25 +5884,25 @@ export interface components {
             object?: boolean;
             float?: boolean;
             string?: boolean;
-            double?: boolean;
-            pojo?: boolean;
-            short?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            boolean?: boolean;
-            binary?: boolean;
-            int?: boolean;
-            bigDecimal?: boolean;
-            bigInteger?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            floatingPointNumber?: boolean;
-            integralNumber?: boolean;
             missingNode?: boolean;
             valueNode?: boolean;
+            floatingPointNumber?: boolean;
             container?: boolean;
-            number?: boolean;
+            bigDecimal?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            integralNumber?: boolean;
+            bigInteger?: boolean;
             long?: boolean;
+            number?: boolean;
+            int?: boolean;
+            double?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            binary?: boolean;
+            boolean?: boolean;
+            short?: boolean;
+            pojo?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -9151,6 +9270,62 @@ export interface components {
                 version?: number;
             } | null;
         };
+        CheckOptions: {
+            methods?: components["schemas"]["InspectionOption"][];
+            units?: components["schemas"]["InspectionOption"][];
+            phenomena?: components["schemas"]["InspectionOption"][];
+        };
+        FieldMachine: {
+            equipment?: components["schemas"]["EquipmentChoice"];
+            skipReason?: string;
+            items?: components["schemas"]["CheckItem"][];
+            lastValues?: components["schemas"]["LastReading"][];
+        };
+        FieldStop: {
+            /** Format: int32 */
+            seq?: number;
+            /** Format: uuid */
+            taskPointId?: string;
+            /** Format: uuid */
+            checkpointId?: string;
+            name?: string;
+            submitted?: boolean;
+            machines?: components["schemas"]["FieldMachine"][];
+            availableActions?: string[];
+        };
+        FieldTask: {
+            /** Format: uuid */
+            taskId?: string;
+            /** Format: int32 */
+            planVersion?: number;
+            /** Format: int32 */
+            version?: number;
+            status?: string;
+            /** Format: date-time */
+            windowStart?: string;
+            /** Format: date-time */
+            windowEnd?: string;
+            nfcRequired?: boolean;
+            options?: components["schemas"]["CheckOptions"];
+            stops?: components["schemas"]["FieldStop"][];
+            availableActions?: string[];
+        };
+        InspectionOption: {
+            code?: string;
+            name?: string;
+            /** @enum {string} */
+            defaultLevel?: "WARN" | "ALARM" | "URGENT";
+        };
+        LastReading: {
+            /** Format: uuid */
+            checkItemId?: string;
+            pointCode?: string;
+            valueNum?: number;
+            /** Format: int32 */
+            valueInt?: number;
+            /** Format: date-time */
+            recordAt?: string;
+        };
         PageResultCheckpointView: {
             items?: components["schemas"]["CheckpointView"][];
             /** Format: int64 */
@@ -9904,17 +10079,6 @@ export interface components {
             /** Format: uuid */
             eventId?: string;
         };
-        CheckOptions: {
-            methods?: components["schemas"]["InspectionOption"][];
-            units?: components["schemas"]["InspectionOption"][];
-            phenomena?: components["schemas"]["InspectionOption"][];
-        };
-        InspectionOption: {
-            code?: string;
-            name?: string;
-            /** @enum {string} */
-            defaultLevel?: "WARN" | "ALARM" | "URGENT";
-        };
         InspectionTaskView: {
             task?: components["schemas"]["TaskSummary"];
             snapshot?: components["schemas"]["TaskSnapshot"];
@@ -9989,6 +10153,120 @@ export interface components {
             minPointIntervalSec?: number;
             stops?: components["schemas"]["TaskStop"][];
         };
+        ExecutionHistory: {
+            /** Format: uuid */
+            taskId?: string;
+            /** Format: int32 */
+            version?: number;
+            actions?: components["schemas"]["InspectionAction"][];
+            machines?: components["schemas"]["MachineConfirmation"][];
+            assessments?: components["schemas"]["InspectionAssessment"][];
+            timeSuspect?: boolean;
+            /** Format: int32 */
+            nfcAbnormalCount?: number;
+            availableActions?: string[];
+        };
+        InspectionAction: {
+            /** Format: uuid */
+            opId?: string;
+            action?: string;
+            /** Format: int32 */
+            seq?: number;
+            /** Format: uuid */
+            taskPointId?: string;
+            /** Format: uuid */
+            personId?: string;
+            /** Format: uuid */
+            deviceId?: string;
+            /** Format: date-time */
+            deviceTime?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            timeSuspect?: boolean;
+            timing?: string;
+            reason?: string;
+            photoIds?: string[];
+        };
+        InspectionAssessment: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            /** Format: date-time */
+            assessedAt?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            timing?: string;
+            timeSuspect?: boolean;
+            missedPoints?: number[];
+            missedItems?: components["schemas"]["MissingItem"][];
+            /** Format: int32 */
+            nfcAbnormalCount?: number;
+            /** Format: int32 */
+            itemTotal?: number;
+            /** Format: int32 */
+            itemDone?: number;
+            penaltyEnabled?: boolean;
+        };
+        MachineConfirmation: {
+            /** Format: uuid */
+            opId?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            beforeState?: string;
+            equipState?: string;
+            /** Format: int32 */
+            equipmentVersion?: number;
+            runEvent?: string;
+            /** Format: int32 */
+            expected?: number;
+        };
+        MissingItem: {
+            /** Format: int32 */
+            seq?: number;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            checkItemId?: string;
+            pointCode?: string;
+        };
+        InspectionStatistics: {
+            /** Format: int64 */
+            scheduled?: number;
+            /** Format: int64 */
+            completed?: number;
+            /** Format: int64 */
+            completedOnTime?: number;
+            /** Format: int64 */
+            completedLate?: number;
+            /** Format: int64 */
+            originallyMissed?: number;
+            /** Format: int64 */
+            missedPoints?: number;
+            /** Format: int64 */
+            missedItems?: number;
+            /** Format: int64 */
+            abnormalTags?: number;
+            /** Format: int64 */
+            suspectTimes?: number;
+            /** Format: int64 */
+            delayedUploads?: number;
+        };
+        MeasureSeriesPoint: {
+            /** Format: uuid */
+            recordId?: string;
+            /** Format: date-time */
+            recordAt?: string;
+            /** Format: uuid */
+            taskId?: string;
+            /** Format: uuid */
+            checkItemId?: string;
+            pointCode?: string;
+            value?: number;
+            /** @enum {string} */
+            level?: "NORMAL" | "WARN" | "ALARM" | "URGENT";
+            timeSuspect?: boolean;
+            sameValueFlag?: boolean;
+        };
         PageResultRouteView: {
             items?: components["schemas"]["RouteView"][];
             /** Format: int64 */
@@ -10000,6 +10278,63 @@ export interface components {
         };
         PageResultEquipmentChoice: {
             items?: components["schemas"]["EquipmentChoice"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        InspectionReading: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            recordAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: uuid */
+            taskId?: string;
+            /** Format: uuid */
+            taskPointId?: string;
+            /** Format: int32 */
+            seq?: number;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            checkItemId?: string;
+            itemCode?: string;
+            /** @enum {string} */
+            itemType?: "OBSERVE" | "MEASURE" | "COUNT" | "TEXT" | "PHOTO";
+            pointCode?: string;
+            /** @enum {string} */
+            layer?: "PATROL" | "SPOT" | "PRECISION" | "CARE" | "CARE_JOINT";
+            equipState?: string;
+            valueNum?: number;
+            /** Format: int32 */
+            valueInt?: number;
+            valueText?: string;
+            observeResult?: string;
+            phenomenonCode?: string;
+            /** @enum {string} */
+            level?: "NORMAL" | "WARN" | "ALARM" | "URGENT";
+            leakKind?: string;
+            photoIds?: string[];
+            /** Format: uuid */
+            personId?: string;
+            /** Format: uuid */
+            deviceId?: string;
+            /** Format: uuid */
+            opId?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            /** Format: uuid */
+            unitId?: string;
+            timeSuspect?: boolean;
+            sameValueFlag?: boolean;
+            source?: string;
+        };
+        PageResultInspectionReading: {
+            items?: components["schemas"]["InspectionReading"][];
             /** Format: int64 */
             total?: number;
             /** Format: int64 */
@@ -10039,6 +10374,36 @@ export interface components {
         };
         InspectionShifts: {
             starts?: string[];
+        };
+        InspectionPenalty: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            taskId?: string;
+            /** Format: uuid */
+            assessmentId?: string;
+            missedKind?: string;
+            missedKey?: string;
+            targetKind?: string;
+            /** Format: uuid */
+            teamOrgId?: string;
+            /** Format: uuid */
+            personId?: string;
+            points?: number;
+            period?: string;
+            /** Format: uuid */
+            ruleVersionId?: string;
+            voided?: boolean;
+            voidReason?: string;
+        };
+        PageResultInspectionPenalty: {
+            items?: components["schemas"]["InspectionPenalty"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
         };
         PageResultGroupView: {
             items?: components["schemas"]["GroupView"][];
@@ -18050,6 +18415,28 @@ export interface operations {
             };
         };
     };
+    inspection_field_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldTask"];
+                };
+            };
+        };
+    };
     inspection_nfc_list: {
         parameters: {
             query?: {
@@ -19087,6 +19474,81 @@ export interface operations {
             };
         };
     };
+    inspection_task_execution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExecutionHistory"];
+                };
+            };
+        };
+    };
+    inspection_task_statistics: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                execOrgId?: string;
+                execPostId?: string;
+                routeId?: string;
+                executorId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InspectionStatistics"];
+                };
+            };
+        };
+    };
+    inspection_series: {
+        parameters: {
+            query: {
+                equipmentId: string;
+                itemCode: string;
+                pointCode?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MeasureSeriesPoint"][];
+                };
+            };
+        };
+    };
     inspection_route_points: {
         parameters: {
             query: {
@@ -19159,6 +19621,58 @@ export interface operations {
             };
         };
     };
+    inspection_record_list: {
+        parameters: {
+            query?: {
+                taskId?: string;
+                equipmentId?: string;
+                checkItemId?: string;
+                itemCode?: string;
+                pointCode?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultInspectionReading"];
+                };
+            };
+        };
+    };
+    inspection_record_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InspectionReading"];
+                };
+            };
+        };
+    };
     inspection_plan_targets: {
         parameters: {
             query: {
@@ -19202,6 +19716,31 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InspectionShifts"];
+                };
+            };
+        };
+    };
+    inspection_penalties: {
+        parameters: {
+            query?: {
+                taskId?: string;
+                period?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultInspectionPenalty"];
                 };
             };
         };

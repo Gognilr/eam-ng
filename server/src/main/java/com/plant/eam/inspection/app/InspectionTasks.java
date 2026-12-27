@@ -85,7 +85,7 @@ public class InspectionTasks {
                 .orElseThrow(InspectionAccess::missing);
     }
 
-    private boolean visible(UUID id) {
+    boolean visible(UUID id) {
         if (!access.checker.canRead(TASK, id)) return false;
         var snap = snapshot(id);
         return refs.visible(snap.definition(), snap.target());

@@ -5,6 +5,11 @@ import com.plant.eam.common.ErrorCode;
 import org.springframework.http.HttpStatus;
 
 public enum InspectionErrors implements ErrorCode {
+    WINDOW("INSP-005", "任务窗口未到或已超过允许补交时间", HttpStatus.CONFLICT),
+    TAG("INSP-006", "请核对任务打卡点、标签或异常照片及说明", HttpStatus.CONFLICT),
+    PHOTO("INSP-007", "请补齐本人本机上传的现场照片", HttpStatus.UNPROCESSABLE_ENTITY),
+    STAGE("INSP-008", "当前任务或点位不能办理此操作，请刷新任务", HttpStatus.CONFLICT),
+    STATE("INSP-009", "设备状态已变化，请核对设备和启停登记", HttpStatus.CONFLICT),
     SHIFTS("INSP-001", "巡检班次配置缺失或不符合计划，请核对班首和班内偏移", HttpStatus.UNPROCESSABLE_ENTITY),
     EVENT_SOURCE("INSP-002", "缺少可核实的人工装置开停车窗口来源，不能启用事件计划", HttpStatus.CONFLICT),
     TARGET("INSP-003", "巡检引用已变化、停用或缺少有效检查项，请核对计划", HttpStatus.CONFLICT),

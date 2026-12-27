@@ -174,7 +174,7 @@ class InspectionAccess {
                                 id,
                                 user == null ? null : user.userId(),
                                 user == null ? null : user.getUsername(),
-                                "巡检配置变更",
+                                "INSP_TASK".equals(type) ? "巡检任务执行与判定" : "巡检配置变更",
                                 detail))
                 == null) throw new BizException(CommonErrors.INTERNAL_ERROR);
     }

@@ -121,7 +121,7 @@ class TaskMaterial {
         }
     }
 
-    private TaskEquipment refresh(TaskEquipment m) {
+    TaskEquipment refresh(TaskEquipment m) {
         var e = m.machine();
         var ref =
                 new InspectionAssetApi.Machine(
