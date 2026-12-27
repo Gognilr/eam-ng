@@ -33,3 +33,12 @@ export const changeRoutes: RouteRecordRaw[] = [
     meta: { menuPath: "/asset/changes", pageCode: "asset.change.detail" },
   },
 ];
+
+export const verificationRoutes: RouteRecordRaw[] = [
+  {
+    path: "asset/verify-records",
+    name: "asset-verification-review",
+    component: () => import("./views/VerificationReviewView.vue"),
+    meta: { pageCode: "asset.verification.list" },
+  },
+];

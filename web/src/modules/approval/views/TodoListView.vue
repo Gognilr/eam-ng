@@ -10,11 +10,13 @@ import { delegationTimeFormat, delegationTimeForSave, showBeijingDelegationTime 
 import { isCancel, isUuid } from "../input";
 import PendingApprovals from "../components/PendingApprovals.vue";
 import ApprovalHistoryTable from "../components/ApprovalHistoryTable.vue";
+import { useVerificationAccess, verificationPath } from "@/modules/asset/verification-access";
 
 type WorkbenchTab = "todo" | "done" | "cc" | "delegations";
 
 const queryClient = useQueryClient();
 const route = useRoute();
+const { allowed: canReviewVerification } = useVerificationAccess();
 const targeted = computed(() => route.query.taskId !== undefined);
 const count = ref<number>();
 const activeTab = ref<WorkbenchTab>("todo");
@@ -161,6 +163,12 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
         class="count"
       >{{ count }} 项待办</span>
     </header>
+
+    <p v-if="canReviewVerification" class="tool-toolbar">
+      <router-link :to="verificationPath">
+        现场核对复核
+      </router-link>
+    </p>
 
     <el-tabs
       v-model="activeTab"

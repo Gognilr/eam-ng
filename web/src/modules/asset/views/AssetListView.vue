@@ -20,11 +20,13 @@ import LedgerParameters from "../components/LedgerParameters.vue";
 import { cellKey, heading, numeric } from "../ledger-parameters";
 import { useLedgerQuery } from "../use-ledger-query";
 import { useLedgerReturn } from "../use-ledger-return";
+import { useVerificationAccess, verificationPath } from "../verification-access";
 
 const props = defineProps<{ kind: AssetListKind }>();
 const route = useRoute();
 const router = useRouter();
 const allowed = useAssetAccess(toRef(props, "kind"));
+const { allowed: canReviewVerification } = useVerificationAccess();
 const ledger = useLedgerFilters();
 const { form, canLocate, canClassify, issue, filters, apply, select, reset } = ledger;
 const equipment = computed(() => props.kind === "equipment");
@@ -160,6 +162,12 @@ function destination(id?: string, installationId?: string): string | undefined {
           v-if="equipment && enabled && !filters.history"
           @updated="list.refetch()"
         />
+        <router-link
+          v-if="equipment && allowed && canReviewVerification"
+          :to="verificationPath"
+        >
+          现场核对复核
+        </router-link>
         <router-link
           v-if="equipment && allowed && localRegisteredRoute('/search')"
           to="/search?types=EQUIPMENT"
