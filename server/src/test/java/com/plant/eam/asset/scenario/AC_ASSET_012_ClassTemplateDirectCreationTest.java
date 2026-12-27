@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.github.kagkarlsson.scheduler.boot.config.DbSchedulerStarter;
 import com.plant.eam.asset.support.ClassificationCatalogFixtures;
 import com.plant.eam.audit.api.AuditApi;
 import com.plant.eam.audit.api.AuditCommand;
@@ -15,9 +16,12 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.node.ObjectNode;
 
 @DemoIntegrationTest
+// Q-683：仅本类阻止调度自动启动，避免后台巡检在两次全表计数间写入审计。
+@MockitoBean(types = DbSchedulerStarter.class, enforceOverride = true)
 @DisplayName("AC-ASSET-012 Q-476 平台直接创建精确模板，真实IAM/HTTP与嵌入PG")
 class AC_ASSET_012_ClassTemplateDirectCreationTest extends AuthzScenarioSupport {
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
