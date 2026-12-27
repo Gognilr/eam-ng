@@ -29,7 +29,10 @@ import androidx.compose.ui.unit.dp
 import com.plant.eam.app.device.CameraQrScanner
 import com.plant.eam.app.feature.inspection.data.ANOMALY_REPORT
 import com.plant.eam.app.feature.inspection.data.ANOMALY_VIEW
+import com.plant.eam.app.feature.inspection.data.WORK_CREATE
+import com.plant.eam.app.feature.inspection.data.WORK_VIEW
 import com.plant.eam.app.feature.inspection.ui.AnomalyScreen
+import com.plant.eam.app.feature.inspection.ui.RepairScreen
 import com.plant.eam.app.feature.inspection.ui.InspectionScreen
 import com.plant.eam.app.feature.scan.ui.AssetScanButton
 import com.plant.eam.app.feature.scan.ui.AssetScanScreen
@@ -43,6 +46,7 @@ import com.plant.eam.app.security.TerminalMode
 import com.plant.eam.feature.login.CameraPermissionGate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 @Composable
 fun EamAppShell(
@@ -76,6 +80,13 @@ fun EamAppShell(
         }
     val ticket = app.inspectionTicket?.takeIf { it.valid() && it.registration == registration && it.user == verifyUser }
     var inspecting by remember(ticket) { mutableStateOf<Boolean?>(null) }
+    var repairing by remember(ticket) { mutableStateOf(false) }
+    var workId by remember(ticket) { mutableStateOf<UUID?>(null) }
+    var anomalyId by remember(ticket) { mutableStateOf<UUID?>(null) }
+    val onRepair: (() -> Unit)? =
+        if (ticket != null && (if (ticket.epoch == null) WORK_VIEW else WORK_CREATE) in ticket.repairRights) {
+            { workId = null; repairing = true }
+        } else null
     var urgent by remember(ticket) { mutableStateOf<Boolean?>(null) }
     val anomalyRights = ticket?.anomalyRights.orEmpty()
     val onAnomalies: (() -> Unit)? =
@@ -125,9 +136,25 @@ fun EamAppShell(
                         )
                     }
 
+                    repairing && ticket != null -> {
+                        key(ticket, workId) {
+                            RepairScreen(app, ticket, workId, { id ->
+                                repairing = false
+                                anomalyId = id
+                                urgent = false
+                            }) { repairing = false }
+                        }
+                    }
+
                     urgent != null && ticket != null -> {
                         key(ticket, urgent) {
-                            AnomalyScreen(app, ticket, urgent == true) { urgent = null }
+                            AnomalyScreen(app, ticket, urgent == true, anomalyId, { id ->
+                                workId = id
+                                repairing = true
+                            }) {
+                                urgent = null
+                                anomalyId = null
+                            }
                         }
                     }
 
@@ -159,6 +186,7 @@ fun EamAppShell(
                             lastSyncAt = app.lastSuccessfulSync?.let(::formatInstant) ?: "尚无成功同步记录",
                             status = app.statusMessage,
                             minimumVersion = app.requiredAppVersion,
+                            onRepair = onRepair,
                             onAnomalies = onAnomalies,
                             onUrgent = onUrgent,
                             onInspect = onInspect,
@@ -175,6 +203,7 @@ fun EamAppShell(
                     offline != null -> {
                         OfflineShell(
                             status = app.statusMessage,
+                            onRepair = onRepair,
                             onAnomalies = onAnomalies,
                             onUrgent = onUrgent,
                             onInspect = onInspect,
@@ -249,6 +278,7 @@ private fun DashboardShell(
     lastSyncAt: String,
     status: String?,
     minimumVersion: String?,
+    onRepair: (() -> Unit)?,
     onAnomalies: (() -> Unit)?,
     onUrgent: (() -> Unit)?,
     onInspect: (() -> Unit)?,
@@ -276,6 +306,7 @@ private fun DashboardShell(
         minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
         if (onUrgent != null) AssetScanButton("紧急异常上报", onUrgent)
+        if (onRepair != null) AssetScanButton("报修与我的工单", onRepair)
         if (onAnomalies != null) AssetScanButton("巡检异常与复查", onAnomalies)
         if (onInspect != null) AssetScanButton("本班巡检与点检", onInspect)
         if (onBindTag != null) AssetScanButton("管理巡检点 NFC 标签", onBindTag)
@@ -293,6 +324,7 @@ private fun DashboardShell(
 @Composable
 private fun OfflineShell(
     status: String?,
+    onRepair: (() -> Unit)?,
     onAnomalies: (() -> Unit)?,
     onUrgent: (() -> Unit)?,
     onInspect: (() -> Unit)?,
@@ -307,9 +339,10 @@ private fun OfflineShell(
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
         if (onUrgent != null) AssetScanButton("紧急异常 · 仅本机，须电话通知", onUrgent)
+        if (onRepair != null) AssetScanButton("报修 · 仅存本机采集稿", onRepair)
         if (onAnomalies != null) AssetScanButton("巡检异常 · 下发资料与本机采集稿", onAnomalies)
         if (onInspect != null) AssetScanButton("本班巡检 · 仅存采集稿", onInspect)
-        if (onVerify == null && onInspect == null && onAnomalies == null) {
+        if (onVerify == null && onInspect == null && onAnomalies == null && onRepair == null) {
             Text(OFFLINE_NOTE)
         } else if (onVerify != null) {
             Text("仅能继续上次已核实的对象。草稿和照片只保存在本机。")

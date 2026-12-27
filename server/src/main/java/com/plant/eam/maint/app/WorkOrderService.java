@@ -7,6 +7,7 @@ import com.plant.eam.authz.api.*;
 import com.plant.eam.common.*;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.UserPrincipal;
+import com.plant.eam.contractor.api.ExecutionDirectory;
 import com.plant.eam.config.api.DictionaryApi;
 import com.plant.eam.config.api.NumberingApi;
 import com.plant.eam.lifecycle.api.*;
@@ -47,7 +48,12 @@ public class WorkOrderService {
             @NotBlank @Size(max = 500) String cause,
             @NotBlank @Size(max = 500) String measure,
             @NotBlank String repairResult,
-            @NotBlank String techStatus) {}
+            @NotBlank String techStatus,
+            @jakarta.validation.Valid FailureChoices.FailurePicks picks) {
+        public RepairRecord(String part,String mode,String cause,String measure,String repairResult,String techStatus) {
+            this(part,mode,cause,measure,repairResult,techStatus,null);
+        }
+    }
 
     public record WorkCommand(
             @NotNull @PositiveOrZero Integer version,
@@ -58,7 +64,14 @@ public class WorkOrderService {
             Boolean needShutdown,
             UUID execOrgId,
             @Positive @Digits(integer = 8, fraction = 2) BigDecimal estimatedHours,
-            @jakarta.validation.Valid RepairRecord record) {}
+            @jakarta.validation.Valid RepairRecord record,
+            UUID execContractorId) {
+        public WorkCommand(Integer version, String reason, String symptom, String repairMode,
+                BigDecimal estCostTotal, Boolean needShutdown, UUID execOrgId, BigDecimal estimatedHours,
+                RepairRecord record) {
+            this(version,reason,symptom,repairMode,estCostTotal,needShutdown,execOrgId,estimatedHours,record,null);
+        }
+    }
 
     public record UnitOption(UUID id, String name) {}
 
@@ -130,6 +143,9 @@ public class WorkOrderService {
     private final SideMaterialRecords materials;
     private final ApplicationEventPublisher events;
     private final StateLogApi states;
+    private final WorkOrigins origins;
+    private final FailureChoices choices;
+    private final ExecutionDirectory directory;
 
     public WorkOrderService(
             JdbcTemplate db,
@@ -153,7 +169,13 @@ public class WorkOrderService {
             TemporaryRepairs temporary,
             CompletionRecords records,
             SideMaterialRecords materials,
+            WorkOrigins origins,
+            FailureChoices choices,
+            ExecutionDirectory directory,
             ApplicationEventPublisher events) {
+        this.origins = origins;
+        this.choices = choices;
+        this.directory = directory;
         this.events = events;
         this.execution = execution;
         this.temporary = temporary;
@@ -202,13 +224,24 @@ public class WorkOrderService {
         return s == null || s.isBlank();
     }
 
-    UserPrincipal actor() {
+    UserPrincipal principal() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null
                 || !auth.isAuthenticated()
                 || !(auth.getPrincipal() instanceof UserPrincipal u)
+                || u.mustChangePassword()
                 || u.personId() == null
                 || u.orgUnitId() == null) throw denied();
+        return u;
+    }
+
+    boolean mayView() {
+        var u = principal();
+        return may(u,"maint:wo:view") && may(u,"asset:equipment:view") && may(u,"asset:location:view");
+    }
+
+    UserPrincipal actor() {
+        var u = principal();
         if (!permissions.has(u.userId(), "maint:wo:view")
                 || !permissions.has(u.userId(), "asset:equipment:view")
                 || !permissions.has(u.userId(), "asset:location:view")) throw denied();
@@ -226,6 +259,10 @@ public class WorkOrderService {
     }
 
     public WorkView create(FaultReport input) {
+        return create(input, "FAULT", "REPORT", null);
+    }
+
+    WorkView create(FaultReport input, String type, String source, String requestedPriority) {
         var u = actor();
         if (!may(u, "maint:wo:create") || !employed(u, u.orgUnitId())) throw denied();
         var now = OffsetDateTime.now(clock);
@@ -235,19 +272,20 @@ public class WorkOrderService {
                 || Set.of("SCRAPPED", "PENDING_SCRAP").contains(match.useStatus())) throw stale();
         var types =
                 db.queryForList(
-                        "select default_priority,number_rule_code,failure_counted from maint.wo_type where code='FAULT' and enabled for share");
+                        "select default_priority,number_rule_code,failure_counted from maint.wo_type where code=? and enabled",type);
         if (types.size() != 1) throw missing("故障类型及编号规则");
         var config = types.getFirst();
-        String priority = (String) config.get("default_priority");
+        String priority = blank(requestedPriority) ? (String) config.get("default_priority") : requestedPriority;
+        dictionary.requireEnabledForReference("WO_PRIORITY",priority);
         var pin = rules.pin(RULES);
         if (!pin.keySet().containsAll(RULES)) throw missing("工单规则版本");
-        var no = numbers.next((String) config.get("number_rule_code"), Map.of("wo.type", "FAULT"));
+        var no = numbers.next((String) config.get("number_rule_code"), Map.of("wo.type", type));
         var id =
                 db.queryForObject(
                         """
  insert into maint.work_order(created_at,created_by,updated_at,updated_by,doc_no,status,wo_type_code,priority_code,source_type,applicant_id,applicant_org_id,
  equipment_id,location_id,installation_id,occurred_at,equipment_code,tag_no,owner_org_id,specialty_code,domain_code,pinned,symptom,failure_counted)
- values(?,?,?,?,?,'DRAFT','FAULT',?,'REPORT',?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?) returning id
+ values(?,?,?,?,?,'DRAFT',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?) returning id
  """,
                         UUID.class,
                         now,
@@ -255,7 +293,9 @@ public class WorkOrderService {
                         now,
                         u.userId(),
                         no,
+                        type,
                         priority,
+                        source,
                         u.userId(),
                         u.orgUnitId(),
                         input.equipmentId,
@@ -367,7 +407,7 @@ public class WorkOrderService {
             String type,
             String source) {}
 
-    private State load(UUID id, boolean write) {
+    State load(UUID id, boolean write) {
         if (write) access.requireWrite("WO", id);
         else access.requireRead("WO", id);
         var values =
@@ -410,6 +450,7 @@ public class WorkOrderService {
     }
 
     private List<UnitOption> units(State row) {
+        if ("OUTSOURCE".equals(row.mode)) return List.of();
         return db
                 .queryForList(
                         "select org_id from maint.exec_unit where enabled and specialty_code=? order by org_id",
@@ -422,7 +463,14 @@ public class WorkOrderService {
                 .toList();
     }
 
+    UUID contractor(UUID id) {
+        return db.queryForObject("select exec_contractor_id from maint.work_order where id=?",UUID.class,id);
+    }
+
     private boolean registered(State row) {
+        if ("OUTSOURCE".equals(row.mode)) {
+            return directory.assigned(row.id,contractor(row.id),row.owner,row.specialty,row.unit);
+        }
         return row.unit != null
                 && Boolean.TRUE.equals(
                         db.queryForObject(
@@ -436,7 +484,8 @@ public class WorkOrderService {
         var a = new ArrayList<String>();
         var doc = ownership.scopeOf(row.id).orElseThrow(WorkOrderService::absent);
         if (!scopes.scopeOf(u.userId(), "WO", true).includesDocument(row.id, doc, true)) return a;
-        boolean own = row.applicant.equals(u.userId()) && may(u, "maint:wo:create");
+        boolean own = row.applicant.equals(u.userId()) && may(u, "maint:wo:create")
+                && employed(u,u.orgUnitId());
         boolean local = may(u, "maint:wo:territory") && employed(u, row.owner);
         boolean expert =
                 may(u, "maint:wo:evaluate")
@@ -455,7 +504,10 @@ public class WorkOrderService {
                     if (own) a.add("submit");
                 } else if (row.status.equals("PENDING_TERRITORY")) {
                     if (local) a.add("territory-confirm");
-                } else if (expert) a.add("evaluate");
+                } else if (expert) {
+                    a.add("evaluate");
+                    a.add("reject");
+                }
             }
             case "PENDING_DISPATCH" -> {
                 if (may(u, "maint:wo:dispatch")) a.add("dispatch");
@@ -484,6 +536,7 @@ public class WorkOrderService {
             a.add("reassign");
         boolean worker =
                 u.userId().equals(row.worker)
+                        && !"OUTSOURCE".equals(row.mode)
                         && may(u, "maint:wo:execute")
                         && registered(row)
                         && employed(u, row.unit);
@@ -558,7 +611,9 @@ public class WorkOrderService {
                                 steps,
                                 handoff(r) != null
                                         ? "已完成本轮确认，等待原申请人本人提交审批。"
-                                        : execution.blocked(r, a)),
+                                        : "OUTSOURCE".equals(r.mode) && "PREPARING".equals(r.status)
+                                                ? "驻厂接单已记录，外委开工及许可条件需由责任岗继续办理。"
+                                                : execution.blocked(r, a)),
                 id);
     }
 
@@ -576,7 +631,7 @@ public class WorkOrderService {
                 .toList();
     }
 
-    private Map<String, Object> evaluate(State r, String name) {
+    private Facts facts(State r) {
         var asset = archive.get(r.device);
         var facts = new HashMap<String, Object>();
         facts.put("wo.type", r.type);
@@ -592,12 +647,31 @@ public class WorkOrderService {
         if (r.mode != null) facts.put("wo.repairMode", r.mode);
         if (r.amount != null) facts.put("wo.estCostTotal", r.amount);
         if (r.shutdown != null) facts.put("wo.needShutdown", r.shutdown);
-        return rules.evaluateAndLog(name, r.pins.get(name), new Facts(facts), "WO", r.id).outputs();
+        return new Facts(facts);
+    }
+
+    private Map<String,Object> evaluate(State r, String name) {
+        return rules.evaluateAndLog(name, r.pins.get(name), facts(r), "WO", r.id).outputs();
+    }
+
+    Map<String,Object> preview(State r, String name) {
+        return rules.evaluate(name,r.pins.get(name),facts(r)).outputs();
+    }
+
+    // Q-604 只有能依法停在下一确认岗时才自动送出，跳过两岗不意味着事实齐备。
+    boolean readyToSubmit(UUID id) {
+        var r = load(id,true);
+        var stage = preview(r,"MAINT_STAGE");
+        if (!"NONE".equals(preview(r,"MAINT_PROJECT_BOUNDARY").get("action"))) return false;
+        boolean canConfirmShutdown = Boolean.TRUE.equals(stage.get("TERRITORY_CONFIRM")) || r.shutdown != null;
+        boolean canEvaluate = Boolean.TRUE.equals(stage.get("EVALUATION"))
+                || r.amount != null && r.amount.signum()==0 && "SELF".equals(r.mode);
+        return canConfirmShutdown && canEvaluate;
     }
 
     // Q-654 同阶段的最后一条正式办理原件才是交接依据，不能拿以前的评估跨版本送审。
     private String handoff(State r) {
-        if (!Set.of("PENDING_TERRITORY", "PENDING_EVALUATION").contains(r.status)) return null;
+        if (!"SELF".equals(r.mode) || !Set.of("PENDING_TERRITORY", "PENDING_EVALUATION").contains(r.status)) return null;
         return db
                 .queryForList(
                         """
@@ -634,12 +708,13 @@ public class WorkOrderService {
             return "PENDING_TERRITORY";
         if (!action.equals("evaluate") && Boolean.TRUE.equals(stage.get("EVALUATION")))
             return "PENDING_EVALUATION";
-        if (r.amount == null || !"SELF".equals(r.mode) || r.shutdown == null)
+        if (r.amount == null || r.mode == null || (!"SELF".equals(r.mode)
+                && !("OUTSOURCE".equals(r.mode) && "evaluate".equals(action))) || r.shutdown == null)
             throw missing("请由维修专业岗确认方式及费用、属地生产岗确认停机");
         if (!action.equals("evaluate") && r.amount.signum() != 0) throw missing("非零费用须有正式评估");
         if (Boolean.TRUE.equals(stage.get("APPROVAL"))) {
             if (!actor().userId().equals(r.applicant)) {
-                if (action.equals("evaluate") || action.equals("territory-confirm"))
+                if ("SELF".equals(r.mode) && (action.equals("evaluate") || action.equals("territory-confirm")))
                     return r.status;
                 throw missing("审批只能由原申请人发起，当前办理岗不得代提");
             }
@@ -688,11 +763,15 @@ public class WorkOrderService {
         var hours = sla.get("completeHours");
         if (hours != null && (!(hours instanceof Number h) || h.longValue() <= 0))
             throw missing("完成时限");
+        var reminder = sla.get("remindBeforeMin");
+        if (reminder!=null && (!(reminder instanceof Number lead) || lead.longValue()<0
+                || lead.longValue()>Integer.MAX_VALUE)) throw missing("临期提醒配置");
         db.update(
-                "update maint.work_order set submitted_at=?,response_due_at=?,finish_due_at=? where id=?",
+                "update maint.work_order set submitted_at=?,response_due_at=?,finish_due_at=?,remind_before_min=? where id=?",
                 now,
                 now.plusMinutes(response.longValue()),
                 hours == null ? null : now.plusHours(((Number) hours).longValue()),
+                reminder==null ? null : ((Number) reminder).intValue(),
                 r.id);
         return stops;
     }
@@ -714,18 +793,24 @@ public class WorkOrderService {
         var c =
                 new WorkCommand(
                         input.version(), null, null, null, null, null, null, null, input.record());
-        return apply(id, "complete", c, input);
+        return apply(id, "complete", c, input, false);
     }
 
     public WorkView act(UUID id, String action, WorkCommand c) {
-        return apply(id, action, c, null);
+        return apply(id, action, c, null, false);
+    }
+
+    // 拒单会移除原执行组织。仅回传已写版本，不能靠原组织范围再查详情。
+    int actForReceipt(UUID id, String action, WorkCommand command) {
+        apply(id,action,command,null,true);
+        return command.version()+1;
     }
 
     private WorkView apply(
             UUID id,
             String action,
             WorkCommand c,
-            TemporaryRepairs.TemporaryCompletion temporaryInput) {
+            TemporaryRepairs.TemporaryCompletion temporaryInput, boolean receiptOnly) {
         var u = actor();
         State r = load(id, true);
         if (temporaryInput != null) {
@@ -744,7 +829,12 @@ public class WorkOrderService {
         Boolean pauseStopsClock = null;
         if (Set.of("return", "cancel", "refuse", "reassign").contains(action) && blank(c.reason))
             throw bad();
+        if (c.execContractorId != null && !"dispatch".equals(action)) throw bad();
         switch (action) {
+            case "reject" -> {
+                if (blank(c.reason)) throw bad();
+                target = "REJECTED";
+            }
             case "describe" -> {
                 if (blank(c.symptom)) throw bad();
                 db.update(
@@ -756,7 +846,8 @@ public class WorkOrderService {
                 if (action.equals("evaluate")
                         && (c.estimatedHours == null || c.estimatedHours.signum() <= 0))
                     throw bad();
-                if (!"SELF".equals(c.repairMode)
+                if ((!"SELF".equals(c.repairMode)
+                                && !("evaluate".equals(action) && "OUTSOURCE".equals(c.repairMode)))
                         || c.estCostTotal == null
                         || c.estCostTotal.signum() < 0) throw bad();
                 db.update(
@@ -775,10 +866,13 @@ public class WorkOrderService {
                 if (action.equals("territory-confirm")) target = route(load(id, true), action);
             }
             case "submit" -> {
-                if (!occurrences
-                        .require(r.device, r.place, r.occurrence)
-                        .installationId()
-                        .equals(r.hist)) throw stale();
+                origins.require(r);
+                var installation = occurrences.require(r.device,r.place,r.occurrence);
+                if (!installation.installationId().equals(r.hist)
+                        || !r.owner.equals(installation.ownerOrgId())
+                        || !r.specialty.equals(installation.specialtyCode())
+                        || Set.of("SCRAPPED","PENDING_SCRAP").contains(installation.useStatus())) throw stale();
+                dictionary.requireEnabledForReference("WO_PRIORITY",r.priority);
                 if (!"DRAFT".equals(r.status)
                         && !c.equals(
                                 new WorkCommand(
@@ -791,13 +885,22 @@ public class WorkOrderService {
             case "dispatch", "reassign" -> {
                 if (action.equals("reassign") && Objects.equals(c.execOrgId, r.unit)) throw stale();
                 var recommendation = evaluate(r, "MAINT_DISPATCH");
-                if (c.execOrgId == null
-                        || !units(r).stream().anyMatch(o -> o.id().equals(c.execOrgId)))
-                    throw missing("当前可用的执行单位");
-                if (!"ORG".equals(recommendation.get("execUnitKind"))) throw missing("本轮仅接内部执行单位");
+                var kind = recommendation.get("execUnitKind");
+                if ("OUTSOURCE".equals(r.mode)) {
+                    if (c.execContractorId == null || c.execOrgId == null
+                            || directory.choices(id,r.owner,r.specialty).stream().noneMatch(o ->
+                                    o.id().equals(c.execContractorId) && c.execOrgId.equals(o.linkedOrgId())))
+                        throw missing("当前可用的驻厂单位及组织映射。无账号外委接单责任待确认");
+                } else {
+                    if (c.execContractorId != null || c.execOrgId == null
+                            || units(r).stream().noneMatch(o -> o.id().equals(c.execOrgId)))
+                        throw missing("当前可用的执行单位");
+                    if (kind != null && !"ORG".equals(kind)) throw missing("请核对维修方式和单位类别");
+                }
                 db.update(
-                        "update maint.work_order set exec_org_id=?,dispatcher_id=?,executor_id=null,taken_at=null where id=?",
+                        "update maint.work_order set exec_org_id=?,exec_contractor_id=?,dispatcher_id=?,executor_id=null,taken_at=null where id=?",
                         c.execOrgId,
+                        c.execContractorId,
                         u.userId(),
                         id);
                 target = "PENDING_TAKE";
@@ -812,7 +915,7 @@ public class WorkOrderService {
             }
             case "refuse", "return" -> {
                 db.update(
-                        "update maint.work_order set exec_org_id=null,executor_id=null,dispatcher_id=null,taken_at=null where id=?",
+                        "update maint.work_order set exec_org_id=null,exec_contractor_id=null,executor_id=null,dispatcher_id=null,taken_at=null where id=?",
                         id);
                 if (action.equals("refuse")) {
                     target = "PENDING_DISPATCH";
@@ -911,8 +1014,25 @@ public class WorkOrderService {
                         r.version)
                 != 1) throw stale();
         log(id, r.version + 1, action, u, now, r.status, target, c, pauseStopsClock);
+        if ("complete".equals(action)) choices.complete(u,r,c.record());
+        var event = switch (action) {
+            case "submit" -> "DRAFT".equals(r.status) ? "maint.work-order.submitted" : null;
+            case "dispatch", "reassign" -> "maint.work-order.dispatched";
+            case "take" -> "maint.work-order.taken";
+            default -> null;
+        };
+        if (event!=null) {
+            var variables = new LinkedHashMap<String,Object>();
+            variables.put("ownerOrgId",r.owner);
+            var recipient = "take".equals(action) ? r.unit : "submit".equals(action) ? null : c.execOrgId;
+            if (recipient!=null) variables.put("execOrgId",recipient);
+            var eventId = db.queryForObject("select id from maint.wo_action where wo_id=? and version=?",
+                    UUID.class,id,r.version+1);
+            notify.publishEvent(new NotifyEventCommand(eventId,event,variables,"WO",id));
+        }
+        origins.changed(id, r.version + 1, action);
         if ("CLOSED".equals(target)) events.publishEvent(new WorkOrderClosed(id, r.device, now));
-        return get(id);
+        return receiptOnly ? null : get(id);
     }
 
     public CompletionRecords.CompletionLogView logs(UUID id) {

@@ -19,13 +19,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class AnomalyQueryService {
     private final InspectionAccess access;
     private final AnomalyStore store;
+    private final AnomalyRepair repair;
     private final AnomalyAccess visibility;
     private final InspectionTasks tasks;
     private final com.plant.eam.asset.api.LocationApi locations;
     private final NamedParameterJdbcTemplate query;
 
     AnomalyQueryService(InspectionAccess access, AnomalyStore store, AnomalyAccess visibility, InspectionTasks tasks,
-            com.plant.eam.asset.api.LocationApi locations) {
+            com.plant.eam.asset.api.LocationApi locations, AnomalyRepair repair) {
+        this.repair = repair;
         this.locations = locations;
         this.access = access;
         this.store = store;
@@ -41,7 +43,13 @@ public class AnomalyQueryService {
     private List<String> actions(State s) {
         var allowed = permission(HANDLE) && visibility.allowed(s,true)
                 ? AnomalyRules.actions(s.status(),s.dual(),s.requested()) : List.<String>of();
-        return access.actor().deviceId()==null ? allowed : allowed.stream().filter(AnomalySync.FIELD_ACTIONS::contains).toList();
+        if (access.actor().deviceId()==null) {
+            var result = new ArrayList<>(allowed);
+            result.remove("to-repair");
+            if (permission(HANDLE) && repair.offer(s)) result.add("to-repair");
+            return List.copyOf(result);
+        }
+        return allowed.stream().filter(AnomalySync.FIELD_ACTIONS::contains).toList();
     }
 
     private boolean due(State s, OffsetDateTime now) {
@@ -160,7 +168,7 @@ public class AnomalyQueryService {
         var summary = summary(s,originals,access.now());
         var occurrences = occurrences(key,originals);
         var history = actions(key);
-        var branches = store.branches(key).stream().filter(this::linked).toList();
+        var branches = store.branches(key).stream().filter(this::linked).map(repair::project).flatMap(Optional::stream).toList();
         visibility.require(s,false);
         if (store.get(key,false).version()!=s.version()) throw changed();
         if (access.require(VIEW)!=user || originals!=permission(FieldAccess.RECORD)

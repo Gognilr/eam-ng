@@ -1,0 +1,15 @@
+[
+  {"code":"FAULT_MODE/SEAL_FAILURE","name":"密封失效","content":{"typeCode":"FAULT_MODE","code":"SEAL_FAILURE","name":"密封失效","parentCode":null,"sort":0,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MODE/BEARING_DAMAGE","name":"轴承损坏","content":{"typeCode":"FAULT_MODE","code":"BEARING_DAMAGE","name":"轴承损坏","parentCode":null,"sort":1,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MODE/MISALIGNMENT","name":"对中不良","content":{"typeCode":"FAULT_MODE","code":"MISALIGNMENT","name":"对中不良","parentCode":null,"sort":2,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MODE/IMPELLER_WEAR","name":"叶轮磨损","content":{"typeCode":"FAULT_MODE","code":"IMPELLER_WEAR","name":"叶轮磨损","parentCode":null,"sort":3,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MODE/COKING","name":"结焦","content":{"typeCode":"FAULT_MODE","code":"COKING","name":"结焦","parentCode":null,"sort":4,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MODE/EROSION","name":"冲刷磨损","content":{"typeCode":"FAULT_MODE","code":"EROSION","name":"冲刷磨损","parentCode":null,"sort":5,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MODE/CORROSION_PERFORATION","name":"腐蚀穿孔","content":{"typeCode":"FAULT_MODE","code":"CORROSION_PERFORATION","name":"腐蚀穿孔","parentCode":null,"sort":6,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MODE/FATIGUE_CRACK","name":"疲劳裂纹","content":{"typeCode":"FAULT_MODE","code":"FATIGUE_CRACK","name":"疲劳裂纹","parentCode":null,"sort":7,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MODE/WINDING_BURNOUT","name":"绕组烧损","content":{"typeCode":"FAULT_MODE","code":"WINDING_BURNOUT","name":"绕组烧损","parentCode":null,"sort":8,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MODE/CONTACT_FAILURE","name":"接触不良","content":{"typeCode":"FAULT_MODE","code":"CONTACT_FAILURE","name":"接触不良","parentCode":null,"sort":9,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MODE/DRIFT","name":"漂移","content":{"typeCode":"FAULT_MODE","code":"DRIFT","name":"漂移","parentCode":null,"sort":10,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MODE/BLOCKAGE","name":"堵塞","content":{"typeCode":"FAULT_MODE","code":"BLOCKAGE","name":"堵塞","parentCode":null,"sort":11,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"FAULT_MODE/OTHER","name":"其他","content":{"typeCode":"FAULT_MODE","code":"OTHER","name":"其他","parentCode":null,"sort":12,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}}
+]

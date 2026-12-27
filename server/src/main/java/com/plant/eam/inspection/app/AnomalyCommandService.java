@@ -24,6 +24,7 @@ public class AnomalyCommandService {
     private final InspectionAccess access;
     private final AnomalyAccess visibility;
     private final AnomalyStore store;
+    private final AnomalyRepair repair;
     private final AnomalyIntake intake;
     private final AnomalyPhotos photos;
     private final InspectionPhotos mobile;
@@ -34,7 +35,8 @@ public class AnomalyCommandService {
 
     AnomalyCommandService(InspectionAccess access, AnomalyAccess visibility, AnomalyStore store,
             AnomalyIntake intake, AnomalyPhotos photos, InspectionPhotos mobile, InspectionReceipts receipts,
-            FieldAccess field, CheckItemStore items, DictionaryApi dictionaries) {
+            FieldAccess field, CheckItemStore items, DictionaryApi dictionaries, AnomalyRepair repair) {
+        this.repair = repair;
         this.access = access;
         this.visibility = visibility;
         this.store = store;
@@ -170,6 +172,7 @@ public class AnomalyCommandService {
         if (request.replay()!=null) {
             var old = store.get(request.replay().id(),true);
             visibility.require(old,true);
+            if ("to-repair".equals(in.action()) && !repair.allowed(old)) throw missing();
             return new Plan(in,user,by,List.of(),request,null,old,null);
         }
         var ids = in.photos().stream().map(AnomalyPhoto::fileId).toList();
@@ -182,7 +185,7 @@ public class AnomalyCommandService {
         var s = store.get(in.id(),true);
         visibility.require(s,true);
         if (in.handle().version()!=s.version()) throw changed();
-        if (!AnomalyRules.actions(s.status(),s.dual(),s.requested()).contains(in.action())) throw AnomalyRules.stage();
+        if ("to-repair".equals(in.action()) ? !repair.offer(s) : !AnomalyRules.actions(s.status(),s.dual(),s.requested()).contains(in.action())) throw AnomalyRules.stage();
         var next = AnomalyRules.transition(s.status(),in.action(),in.handle().comment(),!ids.isEmpty(),
                 in.handle().observeUntil(),now);
         return new Plan(in,user,by,ids,request,null,s,next);
@@ -214,7 +217,8 @@ public class AnomalyCommandService {
                 h.observeUntil(),plan.photos(),s.occurrence());
         access.record("anomaly."+in.action(),DOC,s.id(),plan.user(),
                 Map.of("from",s.status(),"to",plan.next(),"version",s.version()+1));
-        return new AnomalyReceipt(s.id(),s.version()+1,b.received(),false);
+        if ("to-repair".equals(in.action())) repair.confirm(s.id());
+        return new AnomalyReceipt(s.id(),store.get(s.id(),false).version(),b.received(),false);
     }
 
     private AnomalyReceipt commit(Plan plan) {

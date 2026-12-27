@@ -7,7 +7,7 @@ import com.plant.eam.common.security.NoDataScope;
 import com.plant.eam.inspection.domain.AnomalyRules;
 import com.plant.eam.lifecycle.api.*;
 import com.plant.eam.lifecycle.spi.*;
-import com.plant.eam.maint.api.WorkOrderClosed;
+import com.plant.eam.maint.api.*;
 import java.time.OffsetDateTime;
 import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
@@ -19,10 +19,12 @@ import org.springframework.transaction.annotation.*;
 @NoDataScope(reason = "平台关联先核双端范围和处置权，回写只接受有效 SOURCE 对应的准确目标和时间，不能由调用方指定异常状态")
 class AnomalyLifecycle implements DocSummaryProvider, DocLinkPermissionProvider {
     private final AnomalyStore store;
+    private final ObjectProvider<WorkOrderApi> work;
     private final ObjectProvider<InspectionAccess> access;
     private final AnomalyAccess visibility;
 
-    AnomalyLifecycle(AnomalyStore store, ObjectProvider<InspectionAccess> access, AnomalyAccess visibility) {
+    AnomalyLifecycle(AnomalyStore store, ObjectProvider<InspectionAccess> access, AnomalyAccess visibility, ObjectProvider<WorkOrderApi> work) {
+        this.work = work;
         this.store = store;
         this.access = access;
         this.visibility = visibility;
@@ -78,7 +80,14 @@ class AnomalyLifecycle implements DocSummaryProvider, DocLinkPermissionProvider 
             store.retireUnsent(s.id());
             store.request(s.id(),s.occurrence(),"HAZARD","SOURCE",origin);
         }
-        // 草稿不作为已提交的有效处理。R12 需确认提交后才发办理关联。
+        if ("WO".equals(e.toType())) {
+            var original = work.getObject().visible(e.toId()).orElseThrow(InspectionAccess::missing);
+            if (!original.docNo().equals(e.toNo()) || "DRAFT".equals(original.status())
+                    || !e.toId().equals(store.db.queryForObject(
+                            "select pending_wo_id from inspection.anomaly_branch where id=?",
+                            UUID.class,branch.orElseThrow(InspectionAccess::missing).id()))) throw missing();
+        }
+        // 只有已受理的正式工单才能建立 SOURCE。
         if (branch.isPresent() && "DRAFT".equals(branch.get().request())) throw AnomalyRules.stage();
         written(store.db.update("""
                 update inspection.anomaly_branch set target_id=?,target_no=?,linked_at=?,stage='LINKED'
@@ -99,6 +108,21 @@ class AnomalyLifecycle implements DocSummaryProvider, DocLinkPermissionProvider 
 
     @EventListener
     @Transactional(propagation=Propagation.MANDATORY)
+    public void progress(WorkOrderProgress e) {
+        if (e.at()==null || e.workOrderId()==null || !work.getObject().proven(e)) return;
+        var s = store.get(e.anomalyId(),true);
+        if (!e.equipmentId().equals(s.target().equipment())) return;
+        var rows = store.db.query("""
+                select work_version from inspection.anomaly_branch
+                where id=? and anomaly_id=? and target_type='WO' and active and target_id=?
+                  and pending_wo_id=target_id and target_no=? for update
+                """,(r,n) -> r.getObject(1,Integer.class),e.branchId(),s.id(),e.workOrderId(),e.docNo());
+        if (rows.size()!=1 || !AnomalyRules.newerWorkVersion(rows.getFirst(),e.version())) return;
+        update("WO",e.workOrderId(),e.docNo(),e.status(),e.at(),e.equipmentId(),e.version());
+    }
+
+    @EventListener
+    @Transactional(propagation=Propagation.MANDATORY)
     public void closed(WorkOrderClosed event) {
         update("WO",event.workOrderId(),null,"CLOSED",event.closedAt(),event.equipmentId());
     }
@@ -111,11 +135,17 @@ class AnomalyLifecycle implements DocSummaryProvider, DocLinkPermissionProvider 
     }
 
     private void update(String type, UUID target, String number, String stage, OffsetDateTime at, UUID equipment) {
+        update(type,target,number,stage,at,equipment,null);
+    }
+
+    private void update(String type, UUID target, String number, String stage, OffsetDateTime at, UUID equipment,
+            Integer version) {
         if (at==null || target==null || stage==null) return;
         for (var key : store.db.queryForList("""
                 select anomaly_id from inspection.anomaly_branch where target_type=? and target_id=? and active
+                    and (pending_wo_id is null) = ?
                 order by anomaly_id
-                """,UUID.class,type,target)) {
+                """,UUID.class,type,target,version==null)) {
             var s = store.get(key,true);
             if (equipment!=null && !equipment.equals(s.target().equipment())) continue;
             if (!"HANDLING".equals(s.status()) || !s.dual() && !target.equals(s.handling())) continue;
@@ -123,16 +153,16 @@ class AnomalyLifecycle implements DocSummaryProvider, DocLinkPermissionProvider 
                     && target.equals(b.targetId())).findFirst();
             if (candidate.isEmpty()) continue;
             var b = candidate.get();
-            if (number!=null && !number.equals(b.targetNo()) || at.isBefore(b.linkedAt())
-                    || b.stateAt()!=null && !at.isAfter(b.stateAt())
+            if (number!=null && !number.equals(b.targetNo()) || version==null && (at.isBefore(b.linkedAt())
+                    || b.stateAt()!=null && !at.isAfter(b.stateAt()))
                     || AnomalyRules.response(type,b.stage(),false)!=null) continue;
             var response = AnomalyRules.response(type,stage,s.dual());
             String next = response==null ? s.status() : response;
             boolean returned = "PENDING".equals(next);
             var now = access.getObject().now();
             written(store.db.update("""
-                    update inspection.anomaly_branch set stage=?,state_at=?,active=? where id=? and active
-                    """,stage,at,!returned,b.id()));
+                    update inspection.anomaly_branch set stage=?,state_at=?,active=?,work_version=? where id=? and active
+                    """,stage,at,!returned,version,b.id()));
             written(store.db.update("""
                     update inspection.anomaly set status=?,version=version+1,updated_at=?,updated_by=null,
                         handling_doc_type=case when ? then null else handling_doc_type end,

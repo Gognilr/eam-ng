@@ -14,6 +14,7 @@
             "file::spi",
             "notify::api",
             "maint::api",
+            "maint::spi",
             "lifecycle::api",
             "lifecycle::spi",
             "rule::api",

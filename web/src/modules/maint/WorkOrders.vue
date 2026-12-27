@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { useInspectionRead } from "../inspection/requests";
 import { listDictionaries } from "@/api/attr";
 import { client, unwrap } from "@/api/client";
 import { getEquipmentInstallations } from "@/api/equipment-history";
@@ -46,6 +47,7 @@ const labels: Record<string, string> = {
   "confirm-shutdown": "确认停机需求",
   "territory-confirm": "属地确认",
   evaluate: "确认内部评估",
+  reject: "评估驳回",
   submit: "提交",
   take: "接单",
   dispatch: "派工",
@@ -74,10 +76,12 @@ const states: Record<string, string> = {
   REJECTED: "已驳回",
 };
 let generation = 0;
+let lastDraft: { fingerprint: string; key: string } | undefined;
 watch(
   [() => auth.user, () => props.equipmentId, () => props.installationId],
   () => {
     generation++;
+    lastDraft = undefined;
     open.value = busy.value = false;
     orders.value = [];
     installs.value = [];
@@ -97,6 +101,33 @@ function blankRepair() {
   };
 }
 const repair = ref(blankRepair());
+const quickFields = [
+  { key: "part", name: "部位" }, { key: "mode", name: "故障模式" },
+  { key: "cause", name: "原因" }, { key: "measure", name: "措施" },
+] as const;
+type Field = typeof quickFields[number]["key"];
+const selectedPicks = ref<Model["FailurePicks"]>({});
+const quick = useInspectionRead(() => ["complete", "complete-temporary"].includes(op.value) ? current.value?.id : undefined,
+  (id, signal) => client.GET("/api/v1/maint/work-orders/{id}/failure-choices", {
+    signal, params: { path: { id } },
+  }).then(unwrap), false);
+function candidates(key: Field) {
+  return quick.data.value?.filter(c => c.kind === key.toUpperCase() && c.name && c.code) ?? [];
+}
+function pick(key: Field, event: Event) {
+  const code = (event.target as HTMLSelectElement).value;
+  const option = candidates(key).find(v => v.code === code);
+  selectedPicks.value[key] = option?.code;
+  repair.value[key] = option?.name ?? "";
+}
+function completion(): Model["RepairRecord"] {
+  const picks: Model["FailurePicks"] = {};
+  for (const { key } of quickFields) {
+    const code = selectedPicks.value[key];
+    if (code && candidates(key).some(v => v.code === code && v.name === repair.value[key])) picks[key] = code;
+  }
+  return Object.keys(picks).length ? { ...repair.value, picks } : { ...repair.value };
+}
 const links = ref<Model["FollowUpLink"][]>([]);
 const fact = ref("");
 const followReady = ref(false);
@@ -104,6 +135,7 @@ const selectedFact = computed(() =>
   links.value.find((x) => !x.parent && x.factId === fact.value),
 );
 function chooseFact() {
+  selectedPicks.value.part = selectedPicks.value.measure = undefined;
   repair.value.part = selectedFact.value?.part ?? "";
   repair.value.measure = selectedFact.value?.measure ?? "";
 }
@@ -134,6 +166,7 @@ function choose(cmd: string) {
   used.value = [];
   usage.value = undefined;
   repair.value = blankRepair();
+  selectedPicks.value = {};
   op.value = cmd;
   original.value = undefined;
   photoId.value = shutdownStart.value = shutdownEnd.value = "";
@@ -305,13 +338,19 @@ function report() {
     occurredAt: incident.value.replace(/T..:..$/, "$&:00") + "+08:00",
     symptom: symptom.value.trim(),
   };
+  const fingerprint = JSON.stringify(body);
+  if (lastDraft?.fingerprint !== fingerprint)
+    lastDraft = { fingerprint, key: crypto.randomUUID() };
+  const key = lastDraft.key;
   void run(
     () =>
       client
-        .POST("/api/v1/maint/work-orders", { body })
+        .POST("/api/v1/maint/desk", { body: { report: body, photos: [] },
+          params: { header: { "Idempotency-Key": key } } })
         .then(unwrap)
-        .then(read),
+        .then((receipt) => read({ id: receipt.id, version: receipt.appliedVersion })),
     (row) => {
+      lastDraft = undefined;
       symptom.value = incident.value = "";
       show(row);
     },
@@ -328,6 +367,7 @@ const explanation = computed(() =>
     "return",
     "cancel",
     "refuse",
+    "reject",
     "reassign",
     "describe",
     "log",
@@ -390,7 +430,7 @@ function perform() {
   if (action === "complete-temporary") {
     const body: Model["TemporaryCompletion"] = {
       version,
-      record: { ...repair.value },
+      record: completion(),
       newFact: fact.value === "new",
     };
     if (!body.newFact) body.factId = fact.value;
@@ -477,7 +517,7 @@ function perform() {
   if (action === "describe") body.symptom = text.value.trim();
   else if (explanation.value || action === "suspend")
     body.reason = text.value.trim();
-  if (action === "complete") body.record = { ...repair.value };
+  if (action === "complete") body.record = completion();
   if (action === "dispatch" || action === "reassign")
     body.execOrgId = unit.value;
   void run(
@@ -571,6 +611,10 @@ function perform() {
           {{ current.docNo }} · {{ current.equipmentCode }} ·
           {{ current.tagNo }}
         </h3>
+        <RouterLink v-if="current.id && $router?.hasRoute('maint.work-order.detail')"
+          :to="{ name: 'maint.work-order.detail', params: { id: current.id } }">
+          查看报修原件、来源和派工记录
+        </RouterLink>
         <p>{{ formatDateTime(current.occurredAt) }}　{{ current.symptom }}</p>
         <p>
           预估费用 {{ current.estCostTotal ?? "未确认" }}　停机需求
@@ -765,22 +809,38 @@ function perform() {
               </option>
               <option value="new">新处理，生成跟踪草稿</option>
             </select></label>
+            <p v-if="quick.failure.value" role="alert">{{ quick.failure.value }}</p>
+            <div v-for="field in quickFields" :key="field.key">
+              <label v-if="candidates(field.key).length && !(selectedFact && ['part','measure'].includes(field.key))">
+                常用{{ field.name }}
+                <select :value="selectedPicks[field.key] ?? ''" @change="pick(field.key, $event)">
+                  <option value="">手工填写</option>
+                  <option v-for="c in candidates(field.key)" :key="c.code" :value="c.code">
+                    {{ c.source === "BOM" ? "设备清单 · " : "" }}{{ c.parent ? c.parent + " · " : "" }}{{ c.name }}
+                  </option>
+                </select>
+              </label>
+            </div>
             <label>故障部位<input
               v-model="repair.part"
+              @input="selectedPicks.part = undefined"
               :readonly="!!selectedFact"
               maxlength="120"
             ></label>
             <label>故障模式<input
               v-model="repair.mode"
+              @input="selectedPicks.mode = undefined"
               maxlength="120"
             ></label>
             <label>原因<textarea
               v-model="repair.cause"
+              @input="selectedPicks.cause = undefined"
               maxlength="500"
             />
             </label>
             <label>处理措施<textarea
               v-model="repair.measure"
+              @input="selectedPicks.measure = undefined"
               :readonly="!!selectedFact"
               maxlength="500"
             />

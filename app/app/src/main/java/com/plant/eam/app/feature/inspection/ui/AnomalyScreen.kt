@@ -46,6 +46,7 @@ import com.plant.eam.app.feature.inspection.data.HANDLE
 import com.plant.eam.app.feature.inspection.data.InspectionEntry
 import com.plant.eam.app.feature.inspection.data.InspectionTicket
 import com.plant.eam.app.feature.inspection.data.URGENT
+import com.plant.eam.app.feature.inspection.data.WORK_VIEW
 import com.plant.eam.app.feature.inspection.data.description
 import com.plant.eam.app.feature.inspection.data.mobileHandling
 import com.plant.eam.app.feature.verify.data.VerificationStep
@@ -58,6 +59,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 internal val siteZone = ZoneId.of("Asia/Shanghai")
 private val siteTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(siteZone)
@@ -86,7 +88,7 @@ internal val actionText = mapOf(
 )
 
 @Composable
-internal fun AnomalyScreen(app: EamApplication, ticket: InspectionTicket, urgent: Boolean, exit: () -> Unit) {
+internal fun AnomalyScreen(app: EamApplication, ticket: InspectionTicket, urgent: Boolean, initial: UUID?, work: (UUID) -> Unit, exit: () -> Unit) {
     val activity = LocalContext.current as Activity
     val lifecycle = (activity as LifecycleOwner).lifecycle
     val scope = rememberCoroutineScope()
@@ -133,7 +135,7 @@ internal fun AnomalyScreen(app: EamApplication, ticket: InspectionTicket, urgent
         while (model.active()) {
             if (!entered && foreground) {
                 entered = true
-                if (urgent) model.begin(true) else model.home()
+                if (initial != null) model.open(initial) else if (urgent) model.begin(true) else model.home()
             }
             now = app.clock.instant()
             remaining = app.sessionRemainingMillis()
@@ -161,7 +163,7 @@ internal fun AnomalyScreen(app: EamApplication, ticket: InspectionTicket, urgent
             when (val page = model.page) {
                 AnomalyPage.Busy -> FieldText("正在核对本人、本机资料和原操作…")
                 is AnomalyPage.Home -> key(page) { AnomalyHome(page, model, now) }
-                is AnomalyPage.Detail -> key(page) { AnomalyDetails(page, model) }
+                is AnomalyPage.Detail -> key(page) { AnomalyDetails(page, model, work) }
                 is AnomalyPage.Editor -> AnomalyEditor(page, model, now)
                 is AnomalyPage.Notice -> {
                     FieldText(page.message, warning = true)
@@ -295,9 +297,11 @@ private fun branchText(row: AnomalyBranch): String {
         "URGENT" -> "紧急隐患"
         else -> if (row.targetType == "WO") "维修" else "隐患"
     }
+    if (row.stage == "SOURCE_DRAFT") return "$kind · 已留来源草稿，请设备员在管理端核对"
     if (row.stage == "SUPERSEDED") return "$kind · 原请求已结束"
     if (row.targetId == null || row.stage == "PENDING_CONNECTION") return "$kind · 待接，尚无单据回执"
     val status = when (row.stage) {
+        "WO_DRAFT" -> "草稿待确认，尚未提交"
         "LINKED" -> "已关联"
         "CLOSED" -> if (row.targetType == "WO") "工单已关闭" else "隐患已销号"
         "REJECTED" -> "已驳回"
@@ -307,13 +311,13 @@ private fun branchText(row: AnomalyBranch): String {
         "IN_PROGRESS" -> "执行中"
         "PENDING_ACCEPTANCE" -> "待验收"
         "NOT_HAZARD" -> "核实为非隐患"
-        else -> "进度待核对"
+        else -> workStates[row.stage] ?: "进度待核对"
     }
     return listOfNotNull(kind, row.targetNo, status).joinToString(" · ")
 }
 
 @Composable
-private fun AnomalyDetails(page: AnomalyPage.Detail, model: AnomalyViewModel) {
+private fun AnomalyDetails(page: AnomalyPage.Detail, model: AnomalyViewModel, work: (UUID) -> Unit) {
     val detail = page.data
     val row = checkNotNull(detail.anomaly)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -321,7 +325,12 @@ private fun AnomalyDetails(page: AnomalyPage.Detail, model: AnomalyViewModel) {
             Summary(row)
             row.handleDeadline?.let { FieldText("处置期限 ${moment(it)}") }
             if (row.escalated == true) FieldText("已记录超时升级，通知送达待确认", warning = true)
-            detail.branches.orEmpty().forEach { FieldText(branchText(it)) }
+            detail.branches.orEmpty().forEach { branch ->
+                FieldText(branchText(branch))
+                if (branch.targetType == "WO" && WORK_VIEW in model.ticket.repairRights) {
+                    branch.targetId?.let { id -> FieldButton("查回原工单") { work(id) } }
+                }
+            }
             FieldButton("刷新原异常") { model.open(checkNotNull(row.id)) }
             if (model.handle) {
                 detail.availableActions.orEmpty().filter { it in mobileHandling }.forEach { action ->

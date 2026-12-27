@@ -54,6 +54,10 @@ public final class AnomalyRules {
         };
     }
 
+    public static boolean newerWorkVersion(Integer previous, int version) {
+        return version >= 0 && (previous == null || version > previous);
+    }
+
     // 16 §4.1。工单转计划、隐患整改完成并不等同于销号。
     public static String response(String type, String status, boolean multiple) {
         if (multiple) return null;

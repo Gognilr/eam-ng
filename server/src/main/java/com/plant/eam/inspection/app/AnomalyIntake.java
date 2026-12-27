@@ -30,9 +30,11 @@ class AnomalyIntake {
     private final ApplicationEventPublisher events;
     private final AnomalyAccess visibility;
     private final AnomalyPhotos photos;
+    private final AnomalyRepair repair;
 
     AnomalyIntake(AnomalyStore store, InspectionAccess access, RuleEngine rules, NumberingApi numbers,
-            NotifyApi notify, ApplicationEventPublisher events, AnomalyAccess visibility, AnomalyPhotos photos) {
+            NotifyApi notify, ApplicationEventPublisher events, AnomalyAccess visibility, AnomalyPhotos photos, AnomalyRepair repair) {
+        this.repair = repair;
         this.store = store;
         this.access = access;
         this.rules = rules;
@@ -179,9 +181,11 @@ class AnomalyIntake {
         if (firstUrgent) {
             store.request(key,occurrence,"WO","EMERGENCY",b);
             store.request(key,occurrence,"HAZARD","URGENT",b);
+            repair.stage(key);
         } else if (p.autoRepairDraft() && (s==null || !s.dual()) && "PENDING".equals(next)
                 && (s==null || upgraded || recheck)) {
             store.request(key,occurrence,"WO","DRAFT",b);
+            repair.stage(key);
         }
         access.record("anomaly.found",DOC,key,access.actor(),Map.of("occurrenceId",occurrence,
                 "version",version,"level",f.level(),"source",f.source()));

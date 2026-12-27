@@ -117,7 +117,7 @@ class AnomalyStore {
                 on conflict(anomaly_id,target_type) where active do update
                     set request=excluded.request,requested_at=excluded.requested_at,
                         requested_by=excluded.requested_by,occurrence_id=excluded.occurrence_id
-                where anomaly_branch.target_id is null and
+                where anomaly_branch.target_id is null and anomaly_branch.pending_wo_id is null and
                     ((anomaly_branch.request='DRAFT' and excluded.request='TO_REPAIR')
                     or (anomaly_branch.request in ('DRAFT','TO_REPAIR') and excluded.request='EMERGENCY'))
                 """,key,occurrence,type,action,by.received(),by.user());

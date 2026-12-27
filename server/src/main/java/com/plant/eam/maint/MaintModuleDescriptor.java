@@ -22,6 +22,10 @@ class MaintModuleDescriptor implements EamModule {
     public Set<String> dependsOn() {
         return Set.of(
                 "config",
+                "contractor",
+                "schedule",
+                "search",
+                "iam",
                 "org",
                 "authz",
                 "asset",
@@ -47,11 +51,18 @@ class MaintModuleDescriptor implements EamModule {
                 new ModulePermissionDef("maint:wo:dispatch", "maint", "工单派工", "ACTION", null, 4),
                 new ModulePermissionDef("maint:wo:take", "maint", "接单或拒单", "ACTION", null, 5),
                 new ModulePermissionDef("maint:wo:return", "maint", "工单退回", "ACTION", null, 6),
-                new ModulePermissionDef("maint:wo:execute", "maint", "执行工单", "ACTION", null, 7));
+                new ModulePermissionDef("maint:wo:execute", "maint", "执行工单", "ACTION", null, 7),
+                new ModulePermissionDef("maint:case:view", code(), "故障案例查看", "ACTION", null, 8),
+                new ModulePermissionDef("maint:case:review", code(), "故障案例审核", "ACTION", null, 9),
+                new ModulePermissionDef("maint:config:edit", code(), "维修配置维护", "ACTION", null, 10));
     }
 
     public List<ModuleMenuDef> menus() {
-        return List.of();
+        return List.of(
+                new ModuleMenuDef("maint:wo:list", code(), null, "维修工单", "/maint/work-orders", null, "maint:wo:view", 330),
+                new ModuleMenuDef("maint:wo:mine", code(), null, "我的工单", "/maint/work-orders/mine", null, "maint:wo:view", 331),
+                new ModuleMenuDef("maint:case:list", code(), null, "故障库", "/maint/failures", null, "maint:case:view", 332),
+                new ModuleMenuDef("maint:config:phenomena", code(), null, "常见现象", "/maint/phenomena", null, "maint:config:edit", 333));
     }
 
     public List<ModuleRuleSetTypeDef> ruleSetTypes() {
@@ -60,6 +71,13 @@ class MaintModuleDescriptor implements EamModule {
 
     public List<ModuleDictionaryTypeDef> dictionaryTypes() {
         return List.of(
+                new ModuleDictionaryTypeDef("WO_PRIORITY", "工单优先级", false, true, null, List.of(
+                        new ModuleDictionaryItemDef("URGENT","紧急",null,0,null,null,null),
+                        new ModuleDictionaryItemDef("HIGH","高",null,1,null,null,null),
+                        new ModuleDictionaryItemDef("NORMAL","一般",null,2,null,null,null),
+                        new ModuleDictionaryItemDef("LOW","低",null,3,null,null,null))),
+                new ModuleDictionaryTypeDef("FAULT_MODE", "故障模式", false, true, null, List.of()),
+                new ModuleDictionaryTypeDef("WO_PHENOMENON", "故障现象", true, true, null, List.of()),
                 new ModuleDictionaryTypeDef(
                         "FAULT_CAUSE",
                         "故障原因",
@@ -102,7 +120,17 @@ class MaintModuleDescriptor implements EamModule {
     }
 
     public List<ModuleNotifyEventDef> notifyEvents() {
-        return List.of();
+        var owner = new ModuleNotifyVariableDef("ownerOrgId", RuleFactType.ORG, NotifyVariableSensitivity.BUSINESS);
+        var target = new ModuleNotifyVariableDef("execOrgId", RuleFactType.ORG, NotifyVariableSensitivity.BUSINESS, false);
+        var kind = new ModuleNotifyVariableDef("subject", RuleFactType.STRING, NotifyVariableSensitivity.BUSINESS);
+        var fields = List.of(owner,target);
+        return List.of(
+                new ModuleNotifyEventDef("maint.case.pending-review", NotifyCategory.TODO, List.of(owner), "WO", false),
+                new ModuleNotifyEventDef("maint.work-order.submitted", NotifyCategory.TODO, fields, "WO", false),
+                new ModuleNotifyEventDef("maint.work-order.dispatched", NotifyCategory.TODO, fields, "WO", false),
+                new ModuleNotifyEventDef("maint.work-order.taken", NotifyCategory.RESULT, fields, "WO", false),
+                new ModuleNotifyEventDef("maint.work-order.sla-warning", NotifyCategory.WARNING, List.of(owner,target,kind), "WO", false),
+                new ModuleNotifyEventDef("maint.work-order.sla-overdue", NotifyCategory.WARNING, List.of(owner,target,kind), "WO", false));
     }
 
     public List<ModuleDocTypeDef> docTypes() {
@@ -121,7 +149,7 @@ class MaintModuleDescriptor implements EamModule {
     }
 
     public List<ModuleJobDef> jobs() {
-        return List.of();
+        return List.of(new ModuleJobDef("maint.sla-check","每五分钟","维修响应与完成期限提醒",true));
     }
 
     public List<ModuleExtensionDef> extensions() {

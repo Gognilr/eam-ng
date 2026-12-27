@@ -142,6 +142,34 @@ internal class InspectionStore(
 
     fun local() = read<LocalReading>(drafts) { d, id -> d.owner == owner && d.id == id }.sortedByDescending { it.collected }
 
+    private val repairRows = root + "repair"
+
+    fun repairs() =
+        read<RepairEntry>(repairRows) { e, id -> e.owner == owner && e.key == id }.sortedByDescending { it.collected }
+
+    fun startRepair(input: RepairInput, online: Boolean): RepairEntry {
+        val at = clock.instant()
+        verify(input.photos, at)
+        return transaction {
+            val prior = repairs()
+            check(!online || prior.none { it.pending && it.input.subject == input.subject })
+            val value = repairEntry(owner, input, online, at, prior.size.toLong() + 1L)
+            persist(repairRows, value.key, Json.encodeToString(value))
+            value
+        }
+    }
+
+    fun updateRepair(entry: RepairEntry, op: VerificationAttempt, result: String? = null): RepairEntry =
+        transaction {
+            check(entry.pending && entry.owner == owner && repairs().single { it.key == entry.key } == entry)
+            val old = checkNotNull(entry.attempt)
+            check(op.opId == old.opId && op.at == old.at && op.seq == old.seq)
+            check(op.photoIndex in old.photoIndex..entry.input.photos.size)
+            val next = entry.copy(attempt = op, result = result)
+            persist(repairRows, entry.key, Json.encodeToString(next))
+            next
+        }
+
     fun anomalyDrafts() =
         read<LocalAnomaly>(root + "anomaly-draft") { d, id -> d.owner == owner && d.id == id }.sortedByDescending { it.collected }
 

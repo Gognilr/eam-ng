@@ -28,6 +28,7 @@ internal class InspectionTicket(
     val pulledAt: Instant,
     val epoch: String?,
     val anomalyRights: Set<String> = emptySet(),
+    val repairRights: Set<String> = emptySet(),
     val valid: () -> Boolean,
 )
 
@@ -87,12 +88,13 @@ internal class InspectionRepository(
         return checkNotNull(response.body())
     }
 
-    fun identity(admin: Boolean, anomaly: String? = null): Pair<String, Boolean> {
+    fun identity(admin: Boolean, anomaly: String? = null, repair: String? = null): Pair<String, Boolean> {
         val me = request { api.auth.me() }
         val reg = ticket.registration
         val rights = me.permissions.orEmpty().toSet()
         val allowed =
             when {
+                repair != null -> repair in ticket.repairRights && repair in rights && WORK_VIEW in rights
                 anomaly != null -> anomaly in ticket.anomalyRights && anomaly in rights
                 admin -> ticket.manage && InspectionAccess.MANAGE in rights
                 else -> ticket.execute && InspectionAccess.EXECUTE in rights
@@ -280,7 +282,7 @@ internal class InspectionRepository(
                     when {
                         anomalyPermission(entry.action) != null -> {
                             val result = when (entry.action) {
-                                URGENT -> "紧急异常已登记，抢修和隐患待接，通知未确认，请同时电话通知"
+                                URGENT -> "紧急异常已登记，抢修进度请查原异常。隐患与通知未确认，请同时电话通知"
                                 REPORT -> "异常已登记，后续处置请查异常台账"
                                 else -> "已记录现场处置，请核对最新状态"
                             }

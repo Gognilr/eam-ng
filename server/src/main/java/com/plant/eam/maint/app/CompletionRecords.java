@@ -44,7 +44,9 @@ public class CompletionRecords {
     }
 
     private List<WorkPhoto> photos(UUID order) {
-        return files.forDocument("WO", order).stream()
+        var reports = new HashSet<>(db.queryForList("select file_id from maint.wo_report_photo where wo_id=?",
+                UUID.class,order));
+        return files.forDocument("WO", order).stream().filter(f -> !reports.contains(f.id()))
                 .filter(
                         f ->
                                 "PHOTO".equals(f.category())

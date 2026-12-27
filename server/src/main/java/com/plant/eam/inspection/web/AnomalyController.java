@@ -56,7 +56,7 @@ public class AnomalyController {
 
     @PostMapping("/{id}/actions/to-repair")
     @PreAuthorize("hasAuthority('inspection:anomaly:handle')")
-    @Operation(operationId="inspection_anomaly_to_repair",summary="登记转报修请求，实际关联前保持待处置")
+    @Operation(operationId="inspection_anomaly_to_repair",summary="核对来源并转报修，正式提交后关联")
     public AnomalyReceipt toRepair(@PathVariable UUID id,
             @RequestHeader(value="Idempotency-Key",required=false) UUID key,
             @Valid @RequestBody AnomalyHandling request) {

@@ -73,6 +73,7 @@ final class MaintRules {
                                 fact("location.unitId", "装置", RuleFactType.LOCATION)),
                         out("execUnitKind", "单位类别", STRING, false),
                         out("execOrgId", "执行单位", ORG, false),
+                        out("execContractorId", "执行单位名录", STRING, false),
                         out("execLeaderId", "执行负责人", PERSON, false)),
                 type(
                         "MAINT_SLA",
@@ -81,6 +82,7 @@ final class MaintRules {
                         List.of(type, priority, critical),
                         out("responseMin", "响应分钟", INTEGER, true),
                         out("completeHours", "完成小时", INTEGER, false),
+                        out("remindBeforeMin", "提前提醒分钟", INTEGER, false),
                         out("pauseStopsClock", "暂停停止计时", BOOLEAN, true)),
                 type("MAINT_ACCEPT", "验收层级", MERGE, acceptance, out("levels", "验收层级", JSON, true)),
                 type(

@@ -177,7 +177,8 @@ internal class InspectionWindow(
                     break
                 }
                 check(pages.size == codes.size && pages.map { it.code }.toSet() == codes) { "巡检窗口未收齐" }
-                if (first.permissions.intersect(ANOMALY_RIGHTS) != response.permissions.intersect(ANOMALY_RIGHTS)) {
+                if (first.permissions.intersect(ANOMALY_RIGHTS + WORK_RIGHTS) != response.permissions.intersect(ANOMALY_RIGHTS + WORK_RIGHTS) ||
+                    first.modules["maint"] != response.modules["maint"]) {
                     rows.replace(emptyMap())
                     error("巡检同步期间异常权限已变化")
                 }

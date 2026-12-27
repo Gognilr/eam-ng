@@ -19,6 +19,7 @@ public class WorkOrderApproval {
     private final StateLogApi states;
     private final AuditApi audit;
     private final ObjectMapper json;
+    private final WorkOrigins origins;
 
     public WorkOrderApproval(
             JdbcTemplate db,
@@ -26,7 +27,8 @@ public class WorkOrderApproval {
             Clock clock,
             StateLogApi states,
             AuditApi audit,
-            ObjectMapper json) {
+            ObjectMapper json, WorkOrigins origins) {
+        this.origins = origins;
         this.db = db;
         this.proofs = proofs;
         this.clock = clock;
@@ -114,5 +116,6 @@ public class WorkOrderApproval {
                         "维修审批结果",
                         refs));
         proof.get().verify();
+        origins.changed(id,v + 1,action);
     }
 }

@@ -48,7 +48,7 @@ function submit() {
   const original = id.value;
   void write.submit({ original, action, body }, (key, signal) =>
     inspection.handleAnomaly(original, action, body, key, signal), () => {
-      notice.value = action === "to-repair" ? "转报修请求已登记，待维修系统承接。" : "已收到处置回执。";
+      notice.value = action === "to-repair" ? "已受理，请在报修分支核对实际单号和阶段。" : "已收到处置回执。";
       refresh();
     });
 }
@@ -82,7 +82,7 @@ function submit() {
         <form v-if="selected" @submit.prevent="submit">
           <fieldset class="inspection-stack" :disabled="write.busy.value">
             <legend>{{ actionLabels[selected] }}</legend>
-            <p v-if="selected === 'to-repair'">登记原异常及现场材料的转报修请求，工单号和审批进度以维修回执为准。</p>
+            <p v-if="selected === 'to-repair'">核对原发现、现场材料和实物后确认报修。需要补充判断时保留草稿，提交后才关联。</p>
             <label v-if="selected === 'observe'">复查时间（厂区时间）
               <input v-model="until" required type="datetime-local" /></label>
             <label>{{ selected === "invalidate" ? "误报原因" : "处理说明" }}
@@ -103,6 +103,8 @@ function submit() {
         <h2>报修与隐患</h2>
         <p v-if="!detail.branches?.length">暂无可查看的关联分支。</p>
         <div v-for="branch in detail.branches" :key="branch.id">
+          <RouterLink v-if="branch.targetType === 'WO' && branch.targetId && router.hasRoute('maint.work-order.detail')"
+            :to="{ name: 'maint.work-order.detail', params: { id: branch.targetId } }">查看工单</RouterLink>
           {{ branchLabel(branch) }} · {{ formatDateTime(branch.stateAt ?? branch.linkedAt ?? branch.requestedAt) }}
         </div>
       </section>

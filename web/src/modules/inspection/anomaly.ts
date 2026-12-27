@@ -28,8 +28,12 @@ export function branchLabel(branch: Schema["AnomalyBranch"]) {
   };
   const name = names[branch.request ?? ""] ?? (branch.targetType === "WO" ? "维修" : "隐患");
   if (branch.stage === "SUPERSEDED") return name + " · 原请求已结束";
+  if (branch.stage === "SOURCE_DRAFT") return name + " · 已留来源草稿，待核实物、权限和办理条件";
   if (!branch.targetId || branch.stage === "PENDING_CONNECTION") return name + " · 待接，尚无单据回执";
   const labels: Record<string, string> = {
+    WO_DRAFT: "草稿待确认，尚未提交", DRAFT: "已退回草稿", PENDING_TERRITORY: "待属地确认",
+    PENDING_EVALUATION: "待评估", PENDING_APPROVAL: "审批中", PENDING_DISPATCH: "待派工",
+    PENDING_TAKE: "待接单", PREPARING: "待开工", SUSPENDED: "暂停",
     LINKED: "已关联", CLOSED: branch.targetType === "WO" ? "工单已关闭" : "隐患已销号",
     REJECTED: "已驳回", VOIDED: "已作废", CANCELLED: "已撤销", RECTIFIED: "已整改，待销号",
     NOT_HAZARD: "核实为非隐患", IN_PROGRESS: "执行中", PENDING_ACCEPTANCE: "待验收",

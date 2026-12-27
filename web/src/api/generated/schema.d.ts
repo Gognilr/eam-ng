@@ -266,6 +266,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maint/class-phenomena/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 调整子类现象顺序或启停 */
+        put: operations["maint_phenomena_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lifecycle/doc-types/{code}": {
         parameters: {
             query?: never;
@@ -945,6 +962,41 @@ export interface paths {
         put?: never;
         /** 以可信身份提交脱敏反馈；不接受自报终端身份 */
         post: operations["ops_feedback_submit_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/maint/desk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按当前范围查本人或可见工单 */
+        get: operations["maint_field_list"];
+        put?: never;
+        /** 保存报修草稿，同号同内容可回读原回执 */
+        post: operations["maint_field_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/maint/desk/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 受控终端在线提交、接单和拒单 */
+        post: operations["maint_field_act"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1948,6 +2000,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maint/fault-cases/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按原单专业审编、发布、归档或设置典型 */
+        post: operations["maint_case_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/desk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按当前范围查本人或可见工单 */
+        get: operations["maint_desk_list"];
+        put?: never;
+        /** 保存报修草稿，同号同内容可回读原回执 */
+        post: operations["maint_desk_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/desk/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按原单版本办理，丢回执可用原请求恢复 */
+        post: operations["maint_desk_act"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/class-phenomena": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前子类常见现象及部位 */
+        get: operations["maint_phenomena_settings"];
+        put?: never;
+        /** 新增子类常见现象 */
+        post: operations["maint_phenomena_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lifecycle/links": {
         parameters: {
             query?: never;
@@ -2300,7 +2422,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 登记转报修请求，实际关联前保持待处置 */
+        /** 核对来源并转报修，正式提交后关联 */
         post: operations["inspection_anomaly_to_repair"];
         delete?: never;
         options?: never;
@@ -3933,6 +4055,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/maint/desk/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按当前授权回读原件、版本和可办动作 */
+        get: operations["maint_field_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/maint/desk/{id}/photos/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 核对本单报修照片并返回缩略图 */
+        get: operations["maint_field_photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/maint/desk/target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按实物编码或位号核对安装和可用字典 */
+        get: operations["maint_field_target"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/maint/desk/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按设备与选定现象查获权已发布案例 */
+        get: operations["maint_field_similar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/inspection/tasks/{id}/execution": {
         parameters: {
             query?: never;
@@ -4634,6 +4824,176 @@ export interface paths {
         };
         /** 查询有权查看的临时处理原单和跟踪工单 */
         get: operations["maint_follow_ups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/work-orders/{id}/failure-choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按工单实物查询部位、设备清单和故障字典 */
+        get: operations["maint_failure_choices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/phenomena": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按子类频率获取有效常见现象 */
+        get: operations["maint_phenomena"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/fault-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按原单范围及审编权查询案例 */
+        get: operations["maint_cases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/fault-cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 回读原件、审编历史和可办动作 */
+        get: operations["maint_case_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/fault-cases/{id}/photos/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按原工单附件授权查验最终完工照片 */
+        get: operations["maint_case_photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/fault-cases/recommend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 报修或评估时按子类和原选现象推荐已发布案例 */
+        get: operations["maint_case_recommend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/desk/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按当前授权回读原件、版本和可办动作 */
+        get: operations["maint_desk_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/desk/{id}/photos/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 核对本单报修照片并返回缩略图 */
+        get: operations["maint_desk_photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/desk/{id}/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 逐库核对当前授权机旁物料，不推算可领总量 */
+        get: operations["maint_desk_materials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maint/desk/target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按实物编码或位号核对安装和可用字典 */
+        get: operations["maint_desk_target"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6088,26 +6448,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
+            int?: boolean;
+            string?: boolean;
+            number?: boolean;
+            long?: boolean;
             short?: boolean;
-            double?: boolean;
-            pojo?: boolean;
+            boolean?: boolean;
             /** @deprecated */
             textual?: boolean;
-            boolean?: boolean;
             binary?: boolean;
+            double?: boolean;
+            pojo?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            bigInteger?: boolean;
             integralNumber?: boolean;
-            container?: boolean;
+            floatingPointNumber?: boolean;
             valueNode?: boolean;
             missingNode?: boolean;
-            floatingPointNumber?: boolean;
             bigDecimal?: boolean;
-            long?: boolean;
-            number?: boolean;
-            string?: boolean;
-            int?: boolean;
+            bigInteger?: boolean;
+            container?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -6493,6 +6853,50 @@ export interface components {
         NotifyPreference: {
             category?: string;
             channels?: string[];
+        };
+        FailureChange: {
+            /** Format: uuid */
+            classId: string;
+            code: string;
+            /** Format: int32 */
+            sort: number;
+            enabled: boolean;
+            /** Format: int32 */
+            version?: number;
+        };
+        DeskOption: {
+            code?: string;
+            name?: string;
+        };
+        FailureChoice: {
+            kind?: string;
+            code?: string;
+            name?: string;
+            source?: string;
+            parent?: string;
+            /** Format: int32 */
+            sort?: number;
+            /** Format: int32 */
+            uses?: number;
+        };
+        FailureSetting: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            /** Format: int32 */
+            sort?: number;
+            enabled?: boolean;
+            valid?: boolean;
+            /** Format: int32 */
+            version?: number;
+            /** Format: int32 */
+            uses?: number;
+        };
+        FailureSetup: {
+            settings?: components["schemas"]["FailureSetting"][];
+            remaining?: components["schemas"]["DeskOption"][];
+            parts?: components["schemas"]["FailureChoice"][];
         };
         DocTypeUpdateRequest: {
             numberRuleCode?: string;
@@ -7635,6 +8039,42 @@ export interface components {
             version?: number;
             availableActions?: components["schemas"]["FeedbackActionInfo"][];
         };
+        DraftWrite: {
+            report: components["schemas"]["FaultReport"];
+            priority?: string;
+            phenomenon?: string;
+            photos: components["schemas"]["ReportPhoto"][];
+        };
+        FaultReport: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: uuid */
+            locationId: string;
+            /** Format: uuid */
+            installationId: string;
+            /** Format: date-time */
+            occurredAt: string;
+            symptom: string;
+        };
+        ReportPhoto: {
+            /** Format: uuid */
+            fileId: string;
+            sha256?: string;
+        };
+        DeskReceipt: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            appliedVersion?: number;
+            /** Format: date-time */
+            receivedAt?: string;
+            replayed?: boolean;
+        };
+        FieldAction: {
+            /** Format: int32 */
+            version: number;
+            reason?: string;
+        };
         BindTagRequest: {
             /** Format: int32 */
             version: number;
@@ -8038,16 +8478,11 @@ export interface components {
             version?: number;
             resolution?: string;
         };
-        FaultReport: {
-            /** Format: uuid */
-            equipmentId: string;
-            /** Format: uuid */
-            locationId: string;
-            /** Format: uuid */
-            installationId: string;
-            /** Format: date-time */
-            occurredAt: string;
-            symptom: string;
+        FailurePicks: {
+            part?: string;
+            mode?: string;
+            cause?: string;
+            measure?: string;
         };
         RepairRecord: {
             part: string;
@@ -8056,6 +8491,7 @@ export interface components {
             measure: string;
             repairResult: string;
             techStatus: string;
+            picks?: components["schemas"]["FailurePicks"];
         };
         UnitOption: {
             /** Format: uuid */
@@ -8161,6 +8597,8 @@ export interface components {
             execOrgId?: string;
             estimatedHours?: number;
             record?: components["schemas"]["RepairRecord"];
+            /** Format: uuid */
+            execContractorId?: string;
         };
         TemporaryCompletion: {
             /** Format: int32 */
@@ -8169,6 +8607,33 @@ export interface components {
             newFact: boolean;
             /** Format: uuid */
             factId?: string;
+        };
+        CaseEdit: {
+            /** Format: int32 */
+            version: number;
+            title?: string;
+            tags?: string[];
+            comment?: string;
+            typical?: boolean;
+        };
+        CaseRow: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            orderId?: string;
+            docNo?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            classId?: string;
+            code?: string;
+            title?: string;
+            status?: string;
+            typical?: boolean;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            at?: string;
         };
         LinkCreateRequest: {
             fromType: string;
@@ -9515,6 +9980,81 @@ export interface components {
                 version?: number;
             } | null;
         };
+        DeskRow: {
+            /** Format: uuid */
+            id?: string;
+            docNo?: string;
+            status?: string;
+            type?: string;
+            priority?: string;
+            equipmentCode?: string;
+            tagNo?: string;
+            symptom?: string;
+            unit?: string;
+            /** Format: date-time */
+            responseDueAt?: string;
+            /** Format: date-time */
+            finishDueAt?: string;
+            /** Format: date-time */
+            takenAt?: string;
+            responseOverdue?: boolean;
+        };
+        PageResultDeskRow: {
+            items?: components["schemas"]["DeskRow"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        FieldOrder: {
+            row?: components["schemas"]["DeskRow"];
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            anomalyId?: string;
+            notice?: string;
+            reportPhotos?: string[];
+            steps?: components["schemas"]["FieldStep"][];
+            availableActions?: string[];
+        };
+        FieldStep: {
+            action?: string;
+            status?: string;
+            reason?: string;
+            /** Format: date-time */
+            at?: string;
+        };
+        ReportImage: {
+            mimeType?: string;
+            base64?: string;
+        };
+        RepairTarget: {
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            locationId?: string;
+            /** Format: uuid */
+            installationId?: string;
+            code?: string;
+            name?: string;
+            tag?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            phenomena?: components["schemas"]["DeskOption"][];
+            priorities?: components["schemas"]["DeskOption"][];
+        };
+        CaseHint: {
+            /** Format: uuid */
+            orderId?: string;
+            docNo?: string;
+            title?: string;
+            phenomenon?: string;
+            cause?: string;
+            measure?: string;
+            typical?: boolean;
+        };
         CheckOptions: {
             methods?: components["schemas"]["InspectionOption"][];
             units?: components["schemas"]["InspectionOption"][];
@@ -10330,6 +10870,98 @@ export interface components {
             parent?: boolean;
             part?: string;
             measure?: string;
+        };
+        PageResultCaseRow: {
+            items?: components["schemas"]["CaseRow"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        CaseDetail: {
+            row?: components["schemas"]["CaseRow"];
+            phenomenon?: string;
+            part?: string;
+            mode?: string;
+            cause?: string;
+            measure?: string;
+            /** Format: uuid */
+            completionId?: string;
+            tags?: string[];
+            photos?: string[];
+            history?: components["schemas"]["CaseHistory"][];
+            availableActions?: string[];
+        };
+        CaseHistory: {
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            actor?: string;
+            /** Format: date-time */
+            at?: string;
+            action?: string;
+            previousTitle?: string;
+            title?: string;
+            tags?: string[];
+            comment?: string;
+        };
+        CompanyChoice: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: uuid */
+            linkedOrgId?: string;
+        };
+        DeskDetail: {
+            order?: components["schemas"]["WorkView"];
+            type?: string;
+            priority?: string;
+            source?: string;
+            /** Format: uuid */
+            anomalyId?: string;
+            /** Format: uuid */
+            occurrenceId?: string;
+            unit?: string;
+            /** Format: uuid */
+            recommendedOrgId?: string;
+            /** Format: uuid */
+            recommendedCompanyId?: string;
+            companies?: components["schemas"]["CompanyChoice"][];
+            steps?: components["schemas"]["DeskStep"][];
+            reportPhotos?: string[];
+            /** Format: date-time */
+            takenAt?: string;
+            notice?: string;
+            availableActions?: string[];
+        };
+        DeskStep: {
+            /** Format: int32 */
+            version?: number;
+            action?: string;
+            status?: string;
+            reason?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: uuid */
+            actor?: string;
+            /** Format: uuid */
+            organization?: string;
+            unit?: string;
+            mode?: string;
+            estimate?: number;
+            hours?: number;
+            shutdown?: boolean;
+            description?: string;
+            /** Format: uuid */
+            approval?: string;
+        };
+        DeskMaterial: {
+            store?: string;
+            item?: string;
+            unit?: string;
+            quantity?: string;
         };
         TodoItem: {
             docType?: string;
@@ -12143,6 +12775,32 @@ export interface operations {
             };
         };
     };
+    maint_phenomena_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FailureChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FailureSetup"];
+                };
+            };
+        };
+    };
     lifecycle_doc_types_update: {
         parameters: {
             query?: never;
@@ -13700,6 +14358,87 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FeedbackView"];
+                };
+            };
+        };
+    };
+    maint_field_list: {
+        parameters: {
+            query?: {
+                mine?: boolean;
+                status?: string;
+                keyword?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultDeskRow"];
+                };
+            };
+        };
+    };
+    maint_field_draft: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeskReceipt"];
+                };
+            };
+        };
+    };
+    maint_field_act: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldAction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeskReceipt"];
                 };
             };
         };
@@ -15489,6 +16228,160 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["WorkView"];
+                };
+            };
+        };
+    };
+    maint_case_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseEdit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CaseRow"];
+                };
+            };
+        };
+    };
+    maint_desk_list: {
+        parameters: {
+            query?: {
+                mine?: boolean;
+                status?: string;
+                keyword?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultDeskRow"];
+                };
+            };
+        };
+    };
+    maint_desk_draft: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeskReceipt"];
+                };
+            };
+        };
+    };
+    maint_desk_act: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeskReceipt"];
+                };
+            };
+        };
+    };
+    maint_phenomena_settings: {
+        parameters: {
+            query: {
+                classId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FailureSetup"];
+                };
+            };
+        };
+    };
+    maint_phenomena_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FailureChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FailureSetup"];
                 };
             };
         };
@@ -19030,6 +19923,98 @@ export interface operations {
             };
         };
     };
+    maint_field_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldOrder"];
+                };
+            };
+        };
+    };
+    maint_field_photo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportImage"];
+                };
+            };
+        };
+    };
+    maint_field_target: {
+        parameters: {
+            query: {
+                code: string;
+                location?: boolean;
+                occurredAt?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RepairTarget"];
+                };
+            };
+        };
+    };
+    maint_field_similar: {
+        parameters: {
+            query: {
+                equipmentId: string;
+                phenomena: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CaseHint"][];
+                };
+            };
+        };
+    };
     inspection_field_task: {
         parameters: {
             query?: never;
@@ -19954,6 +20939,241 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FollowUpLink"][];
+                };
+            };
+        };
+    };
+    maint_failure_choices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FailureChoice"][];
+                };
+            };
+        };
+    };
+    maint_phenomena: {
+        parameters: {
+            query: {
+                classId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeskOption"][];
+                };
+            };
+        };
+    };
+    maint_cases: {
+        parameters: {
+            query?: {
+                orderId?: string;
+                classId?: string;
+                status?: string;
+                keyword?: string;
+                typical?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultCaseRow"];
+                };
+            };
+        };
+    };
+    maint_case_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CaseDetail"];
+                };
+            };
+        };
+    };
+    maint_case_photo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportImage"];
+                };
+            };
+        };
+    };
+    maint_case_recommend: {
+        parameters: {
+            query?: {
+                orderId?: string;
+                equipmentId?: string;
+                classId?: string;
+                phenomena?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CaseHint"][];
+                };
+            };
+        };
+    };
+    maint_desk_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeskDetail"];
+                };
+            };
+        };
+    };
+    maint_desk_photo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportImage"];
+                };
+            };
+        };
+    };
+    maint_desk_materials: {
+        parameters: {
+            query?: {
+                keyword?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeskMaterial"][];
+                };
+            };
+        };
+    };
+    maint_desk_target: {
+        parameters: {
+            query: {
+                code: string;
+                location?: boolean;
+                occurredAt?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RepairTarget"];
                 };
             };
         };

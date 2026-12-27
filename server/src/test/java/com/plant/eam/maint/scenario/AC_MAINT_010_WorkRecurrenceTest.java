@@ -93,6 +93,43 @@ class AC_MAINT_010_WorkRecurrenceTest extends MaintFixture {
         assertThat(row.get("repeat")).isEqualTo("false");
     }
 
+    @Test
+    @DisplayName("AC-SRCH-001 候选不能以查看权直读，审核发布后原单失权立即不可见")
+    void publishedCase() throws Exception {
+        authzJdbc.update("update maint.wo_type set failure_counted=true where code='FAULT'");
+        try {
+            var order = finish("密封");
+            close(order);
+            var id = authzJdbc.queryForObject("select id from maint.fault_case where source_wo_id=?", UUID.class, order);
+            var path = "/api/v1/maint/fault-cases/" + id;
+            grantUserPermission(users.authorUserId(), "maint:case:view");
+            session = login(users.authorUsername(),users.authorPassword());
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path).session(session))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
+            grantUserPermission(users.authorUserId(), "maint:case:review");
+            session = login(users.authorUsername(),users.authorPassword());
+            var approve = Map.of("version",0,"title","机械密封","tags",List.of("泵"));
+            var result = read(mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path + "/actions/approve")
+                    .session(session).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                    .contentType("application/json").content(objectMapper.writeValueAsString(approve)))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()));
+            assertThat(result.path("status").asText()).isEqualTo("APPROVED");
+            assertThat(result.path("cause").asText()).isEqualTo("磨损");
+            assertThat(authzJdbc.queryForObject("select count(*) from sys.srch_doc where doc_type='WO' and doc_id=? and enabled",
+                    Long.class,order)).isOne();
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path + "/actions/approve")
+                    .session(session).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                    .contentType("application/json").content(objectMapper.writeValueAsString(approve)))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict());
+            authzJdbc.update("delete from sys.auth_scope_rule where role_id=? and 'WO'=any(doc_types)",role);
+            authzJdbc.update("update sys.auth_version set version=version+1 where id=1");
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path).session(session))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
+        } finally {
+            authzJdbc.update("update maint.wo_type set failure_counted=false where code='FAULT'");
+        }
+    }
+
     private UUID previous(UUID id) {
         return authzJdbc.queryForObject(
                 "select rework_of_wo_id from maint.work_order where id=?", UUID.class, id);
