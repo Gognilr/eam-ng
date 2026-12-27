@@ -13,6 +13,12 @@ export function getEquipment(id: string, signal?: AbortSignal) {
   return client.GET("/api/v1/asset/equipments/{id}", { params: { path: { id } }, signal }).then(unwrap);
 }
 
+export function getEquipmentParameters(id: string, signal: AbortSignal) {
+  return client.GET("/api/v1/asset/equipments/{id}/parameters", {
+    params: { path: { id } }, signal, cache: "no-store",
+  }).then(unwrap);
+}
+
 export type ArchiveReference = "classId" | "modelId" | "manufacturerId";
 
 // W03 只保留已核对的名称和停用标记，不缓存目录联系人、模板参数或动作。

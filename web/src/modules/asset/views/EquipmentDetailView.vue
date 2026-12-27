@@ -12,6 +12,7 @@ import type { AssessmentResult } from "@/api/equipment-technical-assessment";
 import EquipmentManualUseStatus from "../components/EquipmentManualUseStatus.vue";
 import EquipmentTechnicalAssessment from "../components/EquipmentTechnicalAssessment.vue";
 import EquipmentBasicsEdit from "../components/EquipmentBasicsEdit.vue";
+import EquipmentParameters from "../components/EquipmentParameters.vue";
 import EquipmentArchiveReference from "../components/EquipmentArchiveReference.vue";
 import { getEquipmentInstallations } from "@/api/equipment-history";
 import { useAuthStore } from "@/app/stores/auth";
@@ -348,6 +349,10 @@ function retry() {
             @refresh="detail.refetch()"
           />
         </article>
+        <EquipmentParameters
+          :archive="{ id, version: record.version, attrVersionId: record.attrVersionId, revision }"
+          @refresh="detail.refetch()"
+        />
         <WorkOrders
           v-if="id && allowLocation && auth.can('maint:wo:view')"
           :key="id + '/' + installationId"
