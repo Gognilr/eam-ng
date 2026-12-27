@@ -16,6 +16,7 @@ import { importsRoutes } from "@/modules/imports/routes";
 import { printRoutes } from "@/modules/print/routes";
 import { searchRoutes } from "@/modules/search/routes";
 import { opsRoutes } from "@/modules/ops/routes";
+import { inspectionMenus, inspectionPlanRoutes, inspectionRouteRoutes, inspectionStandardRoutes, inspectionTaskRoutes } from "@/modules/inspection/routes";
 
 type AuthMenuItem = NonNullable<components["schemas"]["CurrentUser"]["menus"]>[number];
 
@@ -69,6 +70,10 @@ const routeSets: Record<string, RouteRecordRaw[]> = {
   "/print/templates": printRoutes,
   "/search": searchRoutes,
   "/ops": opsRoutes,
+  [inspectionMenus.standard]: inspectionStandardRoutes,
+  [inspectionMenus.route]: inspectionRouteRoutes,
+  [inspectionMenus.plan]: inspectionPlanRoutes,
+  [inspectionMenus.task]: inspectionTaskRoutes,
 };
 const removeMenuRoutes: Array<() => void> = [];
 let registeredMenuKey = "";

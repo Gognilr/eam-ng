@@ -1,0 +1,113 @@
+.inspection {
+  display: grid;
+  gap: 14px;
+  color: var(--c-text);
+}
+.inspection .inspection-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.inspection .inspection-stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.inspection .inspection-panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+}
+.inspection .inspection-panel > h1,
+.inspection .inspection-panel > h2,
+.inspection .inspection-panel > p {
+  margin: 0;
+}
+.inspection .inspection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+}
+.inspection .inspection-grid > label {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+}
+.inspection fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--c-line);
+  padding: 12px;
+}
+.inspection button,
+.inspection select,
+.inspection input:not([type="checkbox"]):not([type="radio"]),
+.inspection textarea {
+  padding: 5px 8px;
+  font: inherit;
+  color: inherit;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  box-sizing: border-box;
+}
+.inspection button {
+  cursor: pointer;
+}
+.inspection button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.inspection .inspection-primary {
+  background: var(--c-ink);
+  color: var(--c-surface);
+}
+.inspection .inspection-picker {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: fit-content(80%) auto auto;
+  justify-content: start;
+  align-items: center;
+}
+.inspection .inspection-picker > section {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+}
+.inspection .inspection-options {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+.inspection .inspection-options li {
+  margin-block: 4px;
+}
+.inspection .inspection-options li > button {
+  margin-inline-start: 6px;
+}
+.inspection .inspection-table {
+  overflow-x: auto;
+}
+.inspection table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.inspection td:first-child {
+  font-variant-numeric: tabular-nums;
+}
+.inspection th,
+.inspection td {
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--c-line);
+  vertical-align: top;
+}
+.inspection [role="alert"] {
+  color: var(--c-alarm);
+}
+.inspection .inspection-muted {
+  color: var(--c-text-2);
+}
+.inspection .inspection-back {
+  justify-self: start;
+}
