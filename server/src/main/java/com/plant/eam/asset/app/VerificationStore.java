@@ -102,30 +102,76 @@ class VerificationStore {
                 instant(r, "applied_at"));
     }
 
-    // 先在 SQL 按同条授权的三维组合、位置属地筛选。原件归属、实时位置及建议型号还要逐件核对。
-    List<Entry> candidates(String equipmentGrants, String locationGrants) {
+    // ScopeGrant.includesDocument：设备的三维来自同一条授权。历史和当前对象分别核对。
+    // 分页与总数使用同一条 SQL、同一可见集合。只为本页构造详情和动作。
+    record Window(List<Entry> rows, long total) {}
+
+    Window candidates(
+            String equipmentGrants,
+            String locationGrants,
+            String classGrants,
+            String status,
+            long offset,
+            int size) {
         return db.query(
                 """
-            select v.*,r.applicant_id,r.reviewer_id,r.result as approval_result,r.completion_id,l.applied_at
-            from asset.verify_record v
+            with eg as (
+                select * from jsonb_to_recordset(?::jsonb) g(all_organizations boolean,org_ids jsonb,
+                    all_specialties boolean,specialty_codes jsonb,all_domains boolean,domain_codes jsonb)
+            ), pg as (
+                select * from jsonb_to_recordset(?::jsonb) g(all_organizations boolean,org_ids jsonb)
+            ), cg as (
+                select * from jsonb_to_recordset(?::jsonb) g(all_organizations boolean,
+                    all_specialties boolean,specialty_codes jsonb,all_domains boolean,domain_codes jsonb)
+            ), visible as materialized (
+                select v.id,v.verified_at from asset.verify_record v
+                left join asset.equipment e on e.id=v.equipment_id
+                left join asset.location p on p.id=v.location_id
+                left join asset.location cp on cp.id=e.location_id
+                left join asset.model m on m.id=(v.proposed_changes->>'modelId')::uuid
+                left join asset.equip_class c on c.id=m.class_id
+                where (?::text is null or v.status=?)
+                  and (v.equipment_id is null or (e.id is not null
+                    and exists(select 1 from eg g where (g.all_organizations or jsonb_exists(g.org_ids,e.owner_org_id::text))
+                        and (g.all_specialties or jsonb_exists(g.specialty_codes,e.specialty_code))
+                        and (g.all_domains or jsonb_exists(g.domain_codes,e.domain_code)))
+                    and exists(select 1 from eg g where (g.all_organizations or jsonb_exists(g.org_ids,v.original->>'owner'))
+                        and (g.all_specialties or jsonb_exists(g.specialty_codes,v.original->>'specialty'))
+                        and (g.all_domains or jsonb_exists(g.domain_codes,v.original->>'domain')))))
+                  and (v.location_id is null or (p.id is not null
+                    and exists(select 1 from pg g where g.all_organizations or jsonb_exists(g.org_ids,p.effective_owner_org_id::text))
+                    and exists(select 1 from pg g where g.all_organizations or jsonb_exists(g.org_ids,v.original->>'locationOwner'))))
+                  and (e.location_id is null or (cp.id is not null and exists(select 1 from pg g
+                    where g.all_organizations or jsonb_exists(g.org_ids,cp.effective_owner_org_id::text))))
+                  and (v.proposed_changes->>'modelId' is null or (c.id is not null
+                    and (v.original->>'classification' is null or v.original->>'classification'=c.id::text)
+                    and exists(select 1 from cg g where g.all_organizations
+                        and (g.all_specialties or jsonb_exists(g.specialty_codes,c.specialty_code))
+                        and (g.all_domains or jsonb_exists(g.domain_codes,c.domain_code)))))
+            ), slice as (select id from visible order by verified_at desc,id desc offset ? limit ?)
+            select totals.n,v.*,r.applicant_id,r.reviewer_id,r.result as approval_result,r.completion_id,l.applied_at
+            from (select count(*) n from visible) totals left join slice on true
+            left join asset.verify_record v on v.id=slice.id
             left join asset.equipment_review r on r.id=v.review_id
             left join asset.equipment_review_line l on l.review_id=r.id and l.origin=concat('VERIFY/',v.id)
-            left join asset.equipment e on e.id=v.equipment_id
-            left join asset.location p on p.id=v.location_id
-            where (v.equipment_id is null or exists(
-               select 1 from jsonb_to_recordset(?::jsonb) g(all_organizations boolean,org_ids jsonb,
-                    all_specialties boolean,specialty_codes jsonb,all_domains boolean,domain_codes jsonb)
-               where (g.all_organizations or jsonb_exists(g.org_ids,e.owner_org_id::text))
-                 and (g.all_specialties or jsonb_exists(g.specialty_codes,e.specialty_code))
-                 and (g.all_domains or jsonb_exists(g.domain_codes,e.domain_code))))
-              and (v.location_id is null or exists(
-               select 1 from jsonb_to_recordset(?::jsonb) g(all_organizations boolean,org_ids jsonb)
-               where g.all_organizations or jsonb_exists(g.org_ids,p.effective_owner_org_id::text)))
             order by v.verified_at desc,v.id desc
             """,
-                this::row,
+                rs -> {
+                    var rows = new ArrayList<Entry>();
+                    long total = 0;
+                    while (rs.next()) {
+                        total = rs.getLong("n");
+                        if (rs.getObject("id") != null) rows.add(row(rs, rows.size()));
+                    }
+                    return new Window(rows, total);
+                },
                 equipmentGrants,
-                locationGrants);
+                locationGrants,
+                classGrants,
+                status,
+                status,
+                offset,
+                size);
     }
 
     private List<Entry> find(UUID id) {

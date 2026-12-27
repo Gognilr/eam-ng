@@ -2567,6 +2567,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/verify-records/{id}/actions/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 附意见驳回核对记录 */
+        post: operations["asset_verifyRecord_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/verify-records/{id}/actions/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 原申请人按已批准原件办理 */
+        post: operations["asset_verifyRecord_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/verify-records/{id}/actions/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 确认差异，重要变更整单转交原主档流程 */
+        post: operations["asset_verifyRecord_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset/replacements": {
         parameters: {
             query?: never;
@@ -3419,6 +3470,40 @@ export interface paths {
             cookie?: never;
         };
         get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/asset/verify-target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 现场终端按单码读取当前有权核对的实物或位置 */
+        get: operations["asset_verifyTarget_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/asset/verify-records/{entityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 原人原机读取现场草稿或已提交核对进度 */
+        get: operations["asset_verifyRecord_mine"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4604,6 +4689,40 @@ export interface paths {
         };
         /** 查询目标对象的已发布属性字段 */
         get: operations["attr_fields_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/verify-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按范围和核对状态查询现场单 */
+        get: operations["asset_verifyRecord_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/verify-records/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 现场差异、证据和当前可办动作 */
+        get: operations["asset_verifyRecord_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9374,6 +9493,119 @@ export interface components {
             /** Format: int64 */
             version?: number;
             reason: string;
+        };
+        VerificationReviewParams: {
+            /** Format: int32 */
+            version: number;
+            comment?: string;
+        };
+        VerificationPhoto: {
+            /** Format: uuid */
+            fileId: string;
+            capturedAt: string;
+        };
+        VerificationProposal: {
+            name?: string;
+            /** Format: uuid */
+            modelId?: string;
+            serialNo?: string;
+            useStatus?: string;
+            techStatus?: string;
+        };
+        VerificationRecordView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            version: number;
+            target: components["schemas"]["VerificationTarget"];
+            equipCode?: string;
+            locationCode?: string;
+            tagNo?: string;
+            /** @enum {string} */
+            result: "MATCH" | "MISMATCH" | "NOT_FOUND" | "EXTRA";
+            original?: components["schemas"]["VerificationProposal"];
+            proposed?: components["schemas"]["VerificationProposal"];
+            /** Format: date-time */
+            installedAt?: string;
+            /** Format: date-time */
+            verifiedAt: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** @enum {string} */
+            status: "PENDING" | "CONFIRMED" | "REJECTED" | "REFERRED" | "APPLIED";
+            /** Format: date-time */
+            reviewedAt?: string;
+            reviewComment?: string;
+            /** Format: uuid */
+            reviewId?: string;
+            approvalResult?: string;
+            /** Format: int32 */
+            appliedVersion?: number;
+            photos: components["schemas"]["VerificationPhoto"][];
+            availableActions: components["schemas"]["ActionInfo"][];
+        };
+        VerificationTarget: {
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: int32 */
+            equipmentVersion?: number;
+            /** Format: uuid */
+            locationId?: string;
+            /** Format: int32 */
+            locationVersion?: number;
+            /** Format: uuid */
+            installationId?: string;
+        };
+        VerificationCompleteParams: {
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            reviewId: string;
+        };
+        VerificationTargetView: {
+            target: components["schemas"]["VerificationTarget"];
+            original?: components["schemas"]["VerificationProposal"];
+            equipCode?: string;
+            locationCode?: string;
+            tagNo?: string;
+            /** Format: date-time */
+            installedAt?: string;
+            /** Format: date-time */
+            asOf: string;
+            availableActions: components["schemas"]["ActionInfo"][];
+        };
+        VerificationMobileView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            entityId: string;
+            /** Format: int32 */
+            version: number;
+            target: components["schemas"]["VerificationTarget"];
+            /** @enum {string} */
+            result: "MATCH" | "MISMATCH" | "NOT_FOUND" | "EXTRA";
+            original?: components["schemas"]["VerificationProposal"];
+            proposed?: components["schemas"]["VerificationProposal"];
+            filledAt: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: uuid */
+            confirmationId?: string;
+            /** Format: date-time */
+            submittedAt?: string;
+            /** @enum {string} */
+            status: "DRAFT" | "PENDING" | "CONFIRMED" | "REJECTED" | "REFERRED" | "APPLIED";
+            photos: components["schemas"]["VerificationPhoto"][];
+            availableActions: components["schemas"]["ActionInfo"][];
+        };
+        PageResultVerificationRecordView: {
+            items?: components["schemas"]["VerificationRecordView"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
         };
     };
     responses: never;
@@ -14227,6 +14459,84 @@ export interface operations {
             };
         };
     };
+    asset_verifyRecord_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationReviewParams"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerificationRecordView"];
+                };
+            };
+        };
+    };
+    asset_verifyRecord_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationCompleteParams"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerificationRecordView"];
+                };
+            };
+        };
+    };
+    asset_verifyRecord_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationReviewParams"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerificationRecordView"];
+                };
+            };
+        };
+    };
     asset_replacement_create: {
         parameters: {
             query?: never;
@@ -15655,6 +15965,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CurrentUser"];
+                };
+            };
+        };
+    };
+    asset_verifyTarget_get: {
+        parameters: {
+            query: {
+                content: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerificationTargetView"];
+                };
+            };
+        };
+    };
+    asset_verifyRecord_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerificationMobileView"];
                 };
             };
         };
@@ -17203,6 +17557,52 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FieldIndexEntry"][];
+                };
+            };
+        };
+    };
+    asset_verifyRecord_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                status?: "PENDING" | "CONFIRMED" | "REJECTED" | "REFERRED" | "APPLIED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultVerificationRecordView"];
+                };
+            };
+        };
+    };
+    asset_verifyRecord_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerificationRecordView"];
                 };
             };
         };

@@ -1,4 +1,4 @@
-﻿<# Q-422：接续保留平台客户端生成，输入及输出限定本工作树，离线串行，不复制BODY日志。 #>
+<# Q-422：接续保留平台客户端生成，输入及输出限定本工作树，离线串行，不复制BODY日志。 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$Source,
@@ -29,7 +29,7 @@ if(-not (Test-Path -LiteralPath (Join-Path $AppProject 'gradlew.bat') -PathType 
 $destinationRoot=Assert-WorkspacePath (Join-Path $AppProject 'app\src\main\java\com\plant\eam\app\generated')
 $text=[IO.File]::ReadAllText($Source,[Text.Encoding]::UTF8)
 $document=$text | ConvertFrom-Json
-$paths=@('/mapi/v1/iam/auth/quick-login','/mapi/v1/iam/auth/login','/mapi/v1/iam/auth/refresh','/mapi/v1/iam/auth/logout','/mapi/v1/iam/auth/me','/mapi/v1/iam/auth/change-password','/mapi/v1/iam/devices/enroll','/mapi/v1/iam/devices/renew','/mapi/v1/iam/devices/wiped','/mapi/v1/sync/status','/mapi/v1/sync/pull','/mapi/v1/sync/push','/mapi/v1/file/uploads','/mapi/v1/file/uploads/{fileId}/chunks/{number}','/mapi/v1/file/uploads/{fileId}/complete','/mapi/v1/asset/scan')
+$paths=@('/mapi/v1/iam/auth/quick-login','/mapi/v1/iam/auth/login','/mapi/v1/iam/auth/refresh','/mapi/v1/iam/auth/logout','/mapi/v1/iam/auth/me','/mapi/v1/iam/auth/change-password','/mapi/v1/iam/devices/enroll','/mapi/v1/iam/devices/renew','/mapi/v1/iam/devices/wiped','/mapi/v1/sync/status','/mapi/v1/sync/pull','/mapi/v1/sync/push','/mapi/v1/file/uploads','/mapi/v1/file/uploads/{fileId}/chunks/{number}','/mapi/v1/file/uploads/{fileId}/complete','/mapi/v1/asset/scan','/mapi/v1/asset/verify-target','/mapi/v1/asset/verify-records/{entityId}')
 foreach($path in $paths) { if(-not $document.paths.PSObject.Properties[$path]) { throw "缺少移动接口：$path" } }
 $fields=@{EnrollmentResponse=@('deviceKind','mode','renewAt'); IamMobileTokenResponse=@('sharedSessionIdleSeconds'); PullResult=@('credentialsValidUntil','sharedSessionIdleSeconds')}
 foreach($schemaName in $fields.Keys) {
@@ -111,7 +111,9 @@ $appPathAllowList = @(
     '/mapi/v1/file/uploads',
     '/mapi/v1/file/uploads/{fileId}/chunks/{number}',
     '/mapi/v1/file/uploads/{fileId}/complete',
-    '/mapi/v1/asset/scan'
+    '/mapi/v1/asset/scan',
+    '/mapi/v1/asset/verify-target',
+    '/mapi/v1/asset/verify-records/{entityId}'
 )
 foreach ($path in $appPathAllowList) {
     if (-not $appSpec.paths.PSObject.Properties[$path]) { throw "OpenAPI 缺少 WP-1.17 客户端路径：$path" }
@@ -179,7 +181,7 @@ $generatedRoot = Join-Path $appGeneratorOutput 'src\main\kotlin\com\plant\eam\ap
 $generatedApiDir = Join-Path $generatedRoot 'api'
 $generatedModelDir = Join-Path $generatedRoot 'model'
 $generatedInfrastructureDir = Join-Path $generatedRoot 'infrastructure'
-$requiredApis = @('MobileAuthControllerApi.kt', 'MobileDeviceControllerApi.kt', 'MobileSyncControllerApi.kt', 'FileUploadControllerApi.kt', 'AssetScanControllerApi.kt')
+$requiredApis = @('MobileAuthControllerApi.kt', 'MobileDeviceControllerApi.kt', 'MobileSyncControllerApi.kt', 'FileUploadControllerApi.kt', 'AssetScanControllerApi.kt', 'VerificationControllerApi.kt')
 foreach ($apiFile in $requiredApis) {
     if (-not (Test-Path (Join-Path $generatedApiDir $apiFile))) { throw "Kotlin Generator 未生成要求的 API：$apiFile" }
 }

@@ -29,6 +29,7 @@ public class VerificationCommandService {
         EXTRA
     }
 
+    @io.swagger.v3.oas.annotations.media.Schema(name = "VerificationTarget")
     public record Target(
             UUID equipmentId,
             Integer equipmentVersion,
@@ -36,6 +37,7 @@ public class VerificationCommandService {
             Integer locationVersion,
             UUID installationId) {}
 
+    @io.swagger.v3.oas.annotations.media.Schema(name = "VerificationProposal")
     public record Proposal(
             String name, UUID modelId, String serialNo, String useStatus, String techStatus) {}
 
@@ -118,7 +120,7 @@ public class VerificationCommandService {
         return value.strip();
     }
 
-    private Submission validate(Submission input) {
+    static Submission validate(Submission input, Clock clock) {
         if (input == null
                 || input.opId() == null
                 || input.target() == null
@@ -171,11 +173,16 @@ public class VerificationCommandService {
     }
 
     public View submit(Submission request) {
+        return submit(request, null, null);
+    }
+
+    View submit(Submission request, UUID sourceId, Evidence frozen) {
         UUID user = actor(SUBMIT);
-        var input = validate(request);
+        var input = validate(request, clock);
         if (!access.readable(user, input, null)) throw missing();
         var previous = store.replay(user, input.opId());
         if (previous.isPresent()) {
+            if (sourceId != null) throw conflict();
             var row = previous.get();
             if (!access.readable(user, row.input(), row.evidence())) throw missing();
             if (!row.input().equals(input)) throw conflict();
@@ -183,14 +190,19 @@ public class VerificationCommandService {
             return view(user, row);
         }
         var evidence = access.capture(input, true);
+        if (frozen != null && !frozen.equals(evidence)) throw conflict();
+        requireDifference(input, evidence);
+        var id = sourceId == null ? ids.newId() : sourceId;
+        store.insert(id, user, OffsetDateTime.now(clock), input, evidence);
+        return finish(user, id, "submit", SUBMIT);
+    }
+
+    static void requireDifference(Submission input, Evidence evidence) {
         var old = evidence.values();
         if (input.result() == Result.MISMATCH
                 && !edits(input, old)
                 && !changed(input.proposed().useStatus(), old.useStatus())
                 && !changed(input.proposed().techStatus(), old.techStatus())) throw bad();
-        var id = ids.newId();
-        store.insert(id, user, OffsetDateTime.now(clock), input, evidence);
-        return finish(user, id, "submit", SUBMIT);
     }
 
     @Transactional(readOnly = true)
@@ -209,18 +221,30 @@ public class VerificationCommandService {
 
     @Transactional(readOnly = true)
     public List<View> list() {
+        return page(1, MAX_PAGE, null).items();
+    }
+
+    private static final int MAX_PAGE = 500;
+
+    @Transactional(readOnly = true)
+    public PageResult<View> page(int page, int size, String status) {
         var user = actor(REVIEW);
-        var visible = new ArrayList<View>();
+        if (page < 1 || size < 1 || size > MAX_PAGE) throw bad();
         var devices = access.readGrants(user, "EQUIPMENT", "asset:equipment:view");
         var places = access.readGrants(user, "ASSET_LOCATION", "asset:location:view");
-        for (var row : store.candidates(devices, places)) {
-            if (access.readable(user, row.input(), row.evidence())) visible.add(view(user, row));
+        var classes = access.readGrants(user, "ASSET_CLASS", "asset:class:view");
+        var window = store.candidates(devices, places, classes, status, (page - 1L) * size, size);
+        var visible = new ArrayList<View>();
+        for (var row : window.rows()) {
+            if (!access.readable(user, row.input(), row.evidence())) throw missing();
+            visible.add(view(user, row));
         }
         if (!user.equals(actor(REVIEW))
                 || !devices.equals(access.readGrants(user, "EQUIPMENT", "asset:equipment:view"))
-                || !places.equals(access.readGrants(user, "ASSET_LOCATION", "asset:location:view")))
+                || !places.equals(access.readGrants(user, "ASSET_LOCATION", "asset:location:view"))
+                || !classes.equals(access.readGrants(user, "ASSET_CLASS", "asset:class:view")))
             throw missing();
-        return List.copyOf(visible);
+        return new PageResult<>(visible, window.total(), page, size);
     }
 
     private boolean approved(Entry row) {
