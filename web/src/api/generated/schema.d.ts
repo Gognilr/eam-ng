@@ -4697,6 +4697,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/equipments/{id}/parameters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按设备自身原版本读取技术参数与获准的引用名称 */
+        get: operations["asset_equipment_parameters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset/equipments/{id}/installations": {
         parameters: {
             query?: never;
@@ -8987,6 +9004,25 @@ export interface components {
             data?: {
                 [key: string]: unknown;
             };
+        };
+        EquipmentParameterRow: {
+            groupName?: string | null;
+            name: string;
+            unit?: string | null;
+            /** @description 按原顺序的展示文本，数值保留存储精度，不可见或未填写时为空数组 */
+            values: string[];
+        };
+        EquipmentParameterView: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            version: number;
+            /**
+             * Format: uuid
+             * @description 可解释的原模板版本，缺失或不匹配时为空
+             */
+            attrVersionId?: string | null;
+            parameters: components["schemas"]["EquipmentParameterRow"][];
         };
         EquipmentInstallationSummary: {
             /** Format: uuid */
@@ -17197,6 +17233,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResultEquipmentEventRef"];
+                };
+            };
+        };
+    };
+    asset_equipment_parameters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentParameterView"];
                 };
             };
         };
