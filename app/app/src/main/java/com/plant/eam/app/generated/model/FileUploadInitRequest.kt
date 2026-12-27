@@ -29,14 +29,14 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param fileId 
- * @param category 
- * @param originalName 
- * @param totalSize 
- * @param expectedSha256 
- * @param deviceId 
+ *
+ * @param fileId
+ * @param category
+ * @param originalName
+ * @param totalSize
+ * @param expectedSha256
+ * @param deviceId
  */
 @Serializable
 
@@ -64,4 +64,3 @@ data class FileUploadInitRequest (
 
 
 }
-

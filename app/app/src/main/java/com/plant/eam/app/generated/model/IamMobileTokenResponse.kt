@@ -29,15 +29,15 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param accessToken 
- * @param refreshToken 
- * @param userId 
- * @param loginType 
- * @param accessExpiresAt 
- * @param refreshExpiresAt 
- * @param sharedSessionIdleSeconds 
+ *
+ * @param accessToken
+ * @param refreshToken
+ * @param userId
+ * @param loginType
+ * @param accessExpiresAt
+ * @param refreshExpiresAt
+ * @param sharedSessionIdleSeconds
  */
 @Serializable
 
@@ -68,4 +68,3 @@ data class IamMobileTokenResponse (
 
 
 }
-

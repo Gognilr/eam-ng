@@ -50,6 +50,18 @@ $modelPackage="$appPackage.model"
 $apiPackage="$appPackage.api"
 $requiredJdk='C:\Users\Administrator\.jdks\jdk-25.0.4.1+1'
 $sourceHash=(Get-FileHash -LiteralPath $Source -Algorithm SHA256).Hash
+# 清除 KDoc 尾部横向空白，沿用原换行风格，只留一个文件结尾换行。
+function Remove-KotlinDocTrailingWhitespace {
+    param([string]$Text)
+    $source = [regex]::Replace($Text, '(?ms)^[ \t]*/\*\*(?=\s).*?\*/(?:[ \t]+(?=\r?$))?', [System.Text.RegularExpressions.MatchEvaluator]{
+        param($block)
+        [regex]::Replace($block.Value, '(?m)[ \t]+(?=\r?$)', '')
+    })
+    $newline = [regex]::Match($Text, '\r\n|\n|\r').Value
+    if (-not $newline) { $newline = [string][char]10 }
+    return $source.TrimEnd([char[]]"`r`n") + $newline
+}
+
 function Get-SchemaReferenceNames {
     param([object]$Node)
     if ($null -eq $Node -or $Node -is [string]) { return }
@@ -204,6 +216,7 @@ foreach ($apiFile in $requiredApis) {
         "$appPackage.infrastructure.CollectionFormats"
     )
     $destination = Join-Path $apiDestination $apiFile
+    $contents = Remove-KotlinDocTrailingWhitespace -Text $contents
     [System.IO.File]::WriteAllText($destination, $contents, (New-Object System.Text.UTF8Encoding($false)))
     foreach ($match in [System.Text.RegularExpressions.Regex]::Matches($contents, 'import\s+' + [regex]::Escape($modelPackage) + '\.([A-Za-z0-9_]+)')) {
         Add-ModelClosure -Name $match.Groups[1].Value -Seen $modelSeen -Queue $modelQueue
@@ -215,6 +228,7 @@ while ($modelQueue.Count -gt 0) {
     $generatedFileSource = Join-Path $generatedModelDir "$name.kt"
     if (-not (Test-Path $generatedFileSource)) { throw "Kotlin Generator 缺少 API 依赖模型：$name" }
     $contents = [System.IO.File]::ReadAllText($generatedFileSource)
+    $contents = Remove-KotlinDocTrailingWhitespace -Text $contents
     [System.IO.File]::WriteAllText(
         (Join-Path $modelDestination "$name.kt"),
         $contents,

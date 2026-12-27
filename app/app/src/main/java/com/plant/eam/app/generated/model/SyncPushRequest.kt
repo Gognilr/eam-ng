@@ -29,9 +29,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param ops 
+ *
+ * @param ops
  * @param receiptVersion 回执协议版本，3 表示识别原终态及 PENDING_REVIEW。旧客户端升级后再提交
  */
 @Serializable
@@ -49,4 +49,3 @@ data class SyncPushRequest (
 
 
 }
-

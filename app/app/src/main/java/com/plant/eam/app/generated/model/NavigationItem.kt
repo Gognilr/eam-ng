@@ -29,16 +29,16 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param code 
- * @param parentCode 
- * @param name 
- * @param routePath 
- * @param icon 
- * @param permissionCode 
- * @param sort 
- * @param children 
+ *
+ * @param code
+ * @param parentCode
+ * @param name
+ * @param routePath
+ * @param icon
+ * @param permissionCode
+ * @param sort
+ * @param children
  */
 @Serializable
 
@@ -72,4 +72,3 @@ data class NavigationItem (
 
 
 }
-

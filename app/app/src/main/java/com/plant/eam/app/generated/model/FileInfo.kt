@@ -29,13 +29,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param id 
- * @param originalName 
- * @param mimeType 
- * @param category 
- * @param thumbnailUrl 
+ *
+ * @param id
+ * @param originalName
+ * @param mimeType
+ * @param category
+ * @param thumbnailUrl
  */
 @Serializable
 
@@ -60,4 +60,3 @@ data class FileInfo (
 
 
 }
-

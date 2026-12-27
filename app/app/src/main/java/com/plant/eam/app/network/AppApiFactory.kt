@@ -7,6 +7,7 @@ import com.plant.eam.app.generated.api.FileUploadControllerApi
 import com.plant.eam.app.generated.api.MobileAuthControllerApi
 import com.plant.eam.app.generated.api.MobileDeviceControllerApi
 import com.plant.eam.app.generated.api.MobileSyncControllerApi
+import com.plant.eam.app.generated.api.VerificationControllerApi
 import com.plant.eam.app.generated.infrastructure.Serializer
 import com.plant.eam.app.security.EnrollmentTrustConfig
 import com.plant.eam.app.security.TerminalRegistration
@@ -18,6 +19,7 @@ data class AppApiBundle(
     val sync: MobileSyncControllerApi,
     val files: FileUploadControllerApi,
     val assetScan: AssetScanControllerApi,
+    val verification: VerificationControllerApi,
 )
 
 /** 所有生成客户端共用相同的 HTTPS origin、私有根和可选终端 mTLS 身份。 */
@@ -67,6 +69,7 @@ class AppApiFactory(
             sync = retrofit.create(MobileSyncControllerApi::class.java),
             files = retrofit.create(FileUploadControllerApi::class.java),
             assetScan = retrofit.create(AssetScanControllerApi::class.java),
+            verification = retrofit.create(VerificationControllerApi::class.java),
         )
     }
 }

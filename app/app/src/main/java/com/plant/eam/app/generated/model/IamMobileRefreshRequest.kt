@@ -29,9 +29,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param refreshToken 
+ *
+ * @param refreshToken
  */
 @Serializable
 
@@ -44,4 +44,3 @@ data class IamMobileRefreshRequest (
 
 
 }
-

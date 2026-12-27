@@ -16,6 +16,10 @@ import com.plant.eam.app.database.EamDatabase
 import com.plant.eam.app.database.FileUploadEntity
 import com.plant.eam.app.database.RoomOfflineLoginAttemptStore
 import com.plant.eam.app.feature.scan.data.AssetScanRepository
+import com.plant.eam.app.feature.verify.data.RoomVerificationRows
+import com.plant.eam.app.feature.verify.data.VerificationAccess
+import com.plant.eam.app.feature.verify.data.VerificationStore
+import com.plant.eam.app.feature.verify.data.verificationSnapshot
 import com.plant.eam.app.generated.model.SyncDeviceStatusRequest
 import com.plant.eam.app.network.AppApiBundle
 import com.plant.eam.app.network.AppApiFactory
@@ -96,6 +100,15 @@ class EamApplication :
     private val syncSchedule by lazy { SyncWorkSchedule(syncQueue) }
     private var previouslyAuthenticated = false
     private var exampleSession by mutableStateOf(WeakReference<ActiveMobileSession>(null))
+    private var verificationSession by mutableStateOf(WeakReference<ActiveMobileSession>(null))
+    private var verificationRights by mutableStateOf(emptySet<String>())
+    private data class OfflineVerification(
+        val registration: TerminalRegistration,
+        val from: Instant,
+        val until: Instant,
+    )
+
+    private var offlineVerification by mutableStateOf<OfflineVerification?>(null)
     private var offlineIdleTimer: SharedSessionIdleTimer? = null
     private var idleExpiryRunnable: Runnable? = null
 
@@ -207,10 +220,29 @@ class EamApplication :
                 Duration.ofSeconds(requireNotNull(snapshot.sharedSessionIdleSeconds)),
                 monotonicClock,
             ).also(SharedSessionIdleTimer::authenticated)
+        val epoch = snapshot.verificationSnapshot(subject.userId, clock.instant())
+        if (epoch != null && registration.deviceKind in setOf("EX_PHONE", "EX_PAD")) {
+            val checkLogin = offlineGuard(subject.userId, registration)
+            val available =
+                runCatching {
+                    val store = verificationStore(subject.userId, registration, checkLogin)
+                    val form = store.resume(epoch) ?: return@runCatching false
+                    store.records().none { it.form == form && it.attempt != null }
+                }.getOrDefault(false)
+            if (available && checkLogin()) {
+                offlineVerification = OfflineVerification(registration, snapshot.synchronizedAt, snapshot.validUntil)
+            }
+        }
         scheduleIdleExpiry()
         syncQueue.cancel()
         stopMessagingService()
-        updateState(if (exampleAvailable(registration)) "已离线登录，示例单据不会自动上传" else "离线登录：仅显示本地已下载数据，等待联网")
+        updateState(
+            when {
+                offlineVerification != null -> "已离线登录，核对草稿不会自动上传"
+                exampleAvailable(registration) -> "已离线登录，示例单据不会自动上传"
+                else -> "离线登录：仅显示本地已下载数据，等待联网"
+            },
+        )
         return subject.userId
     }
 
@@ -244,6 +276,52 @@ class EamApplication :
         session.mode == registration.mode && sessions.active() === session && registrations.load() == registration &&
             clock.instant() < registration.notAfter && !isRemoteWipePending() && requiredAppVersion == null
 
+    internal fun canVerify(
+        session: ActiveMobileSession,
+        registration: TerminalRegistration,
+    ): Boolean =
+        verificationSession.get() === session &&
+            VerificationAccess.allowed(registration.deviceKind, registration.mode, true, verificationRights) &&
+            canScanAsset(session, registration)
+
+    internal fun canContinueVerification(
+        user: UUID,
+        registration: TerminalRegistration,
+    ): Boolean {
+        val grant = offlineVerification ?: return false
+        val now = clock.instant()
+        return grant.registration == registration && now >= grant.from && now < grant.until && offlineGuard(user, registration)()
+    }
+
+    internal fun verificationGuard(
+        session: ActiveMobileSession?,
+        user: UUID,
+        registration: TerminalRegistration,
+    ): () -> Boolean {
+        if (session == null) {
+            val login = offlineGuard(user, registration)
+            return { login() && canContinueVerification(user, registration) }
+        }
+        val grant = verificationSession
+        return { session.userId == user && verificationSession === grant && canVerify(session, registration) }
+    }
+
+    internal fun verificationStore(
+        user: UUID,
+        registration: TerminalRegistration,
+        current: () -> Boolean,
+    ) = VerificationStore(RoomVerificationRows(EamDatabase.get(this)), queueOwner(user, registration), clock, current)
+
+    internal fun verificationApi(
+        session: ActiveMobileSession,
+        registration: TerminalRegistration,
+        current: () -> Boolean,
+    ): AppApiBundle =
+        apiFactory.forRegisteredTerminal(this, registration) {
+            if (!current() || !canVerify(session, registration)) throw IOException("现场核对会话已变化")
+            session.accessToken
+        }
+
     internal fun assetScanRepository(
         session: ActiveMobileSession,
         registration: TerminalRegistration,
@@ -259,7 +337,7 @@ class EamApplication :
             }
         }
 
-    internal fun sessionRemainingMillis() = sessions.nextExpiryDelayMillis()
+    internal fun sessionRemainingMillis() = sessions.nextExpiryDelayMillis() ?: offlineIdleTimer?.remainingMillis()
 
     fun scheduleImmediateSync() {
         if (activeSession() != null) syncSchedule.triggerImmediately()
@@ -425,6 +503,21 @@ class EamApplication :
                     BuildConfig.VERSION_NAME,
                     registration.mode,
                 ).synchronize()
+            val activeRegistration = registrations.load()
+            if (activeRegistration != null &&
+                sessions.active() === session &&
+                activeRegistration.deviceNo == registration.deviceNo &&
+                !isRemoteWipePending()
+            ) {
+                val rights = pull.permissions.filter { it.startsWith("asset:") }.toSet()
+                val enabled = pull.modules["asset"] == true
+                val permitted = VerificationAccess.allowed(activeRegistration.deviceKind, activeRegistration.mode, enabled, rights)
+                val allowedSession = session.takeIf { permitted }
+                if (verificationSession.get() !== allowedSession || verificationRights != rights) {
+                    verificationRights = rights
+                    verificationSession = WeakReference(allowedSession)
+                }
+            }
             if (window != null && sessions.active() === session && registrations.load() == registration) {
                 exampleSession = WeakReference(session.takeIf { pull.modules["demo"] == true && "demo:request:create" in pull.permissions })
             }
@@ -724,6 +817,7 @@ class EamApplication :
     private fun clearOfflineSession(reschedule: Boolean = true) {
         offlineIdleTimer?.clear()
         offlineIdleTimer = null
+        offlineVerification = null
         activeOfflineUserId = null
         if (reschedule) scheduleIdleExpiry()
     }

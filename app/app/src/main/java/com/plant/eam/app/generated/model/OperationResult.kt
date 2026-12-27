@@ -29,12 +29,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param opId 
+ *
+ * @param opId
  * @param status APPLIED、REJECTED、RETRY、DUPLICATE 或 PENDING_REVIEW（保留资料，禁止自动重发）
- * @param code 
- * @param message 
+ * @param code
+ * @param message
  * @param originalStatus 重复操作的可核实原终态 APPLIED 或 REJECTED，其他值和缺失均保留待核对记录
  */
 @Serializable
@@ -62,4 +62,3 @@ data class OperationResult (
 
 
 }
-

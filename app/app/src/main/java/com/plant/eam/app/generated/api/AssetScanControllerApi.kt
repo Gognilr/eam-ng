@@ -13,11 +13,11 @@ interface AssetScanControllerApi {
     /**
      * GET mapi/v1/asset/scan
      * 本人在已认证终端按单码读取当前简卡
-     * 
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param content 
+     * @param content
      * @return [AssetScanView]
      */
     @GET("mapi/v1/asset/scan")

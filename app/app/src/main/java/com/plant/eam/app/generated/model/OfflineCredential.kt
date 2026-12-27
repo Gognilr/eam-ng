@@ -29,15 +29,15 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param userId 
- * @param name 
- * @param employeeNo 
- * @param qrHash 
- * @param cardHash 
- * @param cardSalt 
- * @param pinHash 
+ *
+ * @param userId
+ * @param name
+ * @param employeeNo
+ * @param qrHash
+ * @param cardHash
+ * @param cardSalt
+ * @param pinHash
  */
 @Serializable
 
@@ -68,4 +68,3 @@ data class OfflineCredential (
 
 
 }
-

@@ -14,8 +14,8 @@ import com.plant.eam.app.generated.model.IamDeviceRenewRequest
 interface MobileDeviceControllerApi {
     /**
      * POST mapi/v1/iam/devices/wiped
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
@@ -26,12 +26,12 @@ interface MobileDeviceControllerApi {
 
     /**
      * POST mapi/v1/iam/devices/enroll
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param iamDeviceEnrollRequest 
+     * @param iamDeviceEnrollRequest
      * @return [EnrollmentResponse]
      */
     @POST("mapi/v1/iam/devices/enroll")
@@ -39,12 +39,12 @@ interface MobileDeviceControllerApi {
 
     /**
      * POST mapi/v1/iam/devices/renew
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param iamDeviceRenewRequest 
+     * @param iamDeviceRenewRequest
      * @return [EnrollmentResponse]
      */
     @POST("mapi/v1/iam/devices/renew")

@@ -29,10 +29,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param id 
- * @param version 
+ *
+ * @param id
+ * @param version
  */
 @Serializable
 
@@ -48,4 +48,3 @@ data class SyncWindowedLocalItem (
 
 
 }
-

@@ -29,12 +29,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param id 
- * @param version 
- * @param syncSeq 
- * @param fields 
+ *
+ * @param id
+ * @param version
+ * @param syncSeq
+ * @param fields
  */
 @Serializable
 
@@ -56,4 +56,3 @@ data class DatasetRow (
 
 
 }
-

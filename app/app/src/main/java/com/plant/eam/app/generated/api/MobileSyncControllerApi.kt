@@ -16,12 +16,12 @@ import com.plant.eam.app.generated.model.SyncPushRequest
 interface MobileSyncControllerApi {
     /**
      * POST mapi/v1/sync/pull
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param syncPullRequest 
+     * @param syncPullRequest
      * @return [PullResult]
      */
     @POST("mapi/v1/sync/pull")
@@ -29,12 +29,12 @@ interface MobileSyncControllerApi {
 
     /**
      * POST mapi/v1/sync/push
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param syncPushRequest 
+     * @param syncPushRequest
      * @return [PushResult]
      */
     @POST("mapi/v1/sync/push")
@@ -42,12 +42,12 @@ interface MobileSyncControllerApi {
 
     /**
      * POST mapi/v1/sync/status
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param syncDeviceStatusRequest 
+     * @param syncDeviceStatusRequest
      * @return [Unit]
      */
     @POST("mapi/v1/sync/status")

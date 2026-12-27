@@ -31,16 +31,16 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param serverTime 
- * @param minAppVersion 
- * @param modules 
- * @param permissions 
- * @param credentials 
- * @param credentialsValidUntil 
- * @param sharedSessionIdleSeconds 
- * @param datasets 
+ *
+ * @param serverTime
+ * @param minAppVersion
+ * @param modules
+ * @param permissions
+ * @param credentials
+ * @param credentialsValidUntil
+ * @param sharedSessionIdleSeconds
+ * @param datasets
  */
 @Serializable
 
@@ -74,4 +74,3 @@ data class PullResult (
 
 
 }
-

@@ -17,12 +17,12 @@ import com.plant.eam.app.generated.model.IamMobileTokenResponse
 interface MobileAuthControllerApi {
     /**
      * POST mapi/v1/iam/auth/change-password
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param iamMobileChangePasswordRequest 
+     * @param iamMobileChangePasswordRequest
      * @return [Unit]
      */
     @POST("mapi/v1/iam/auth/change-password")
@@ -30,12 +30,12 @@ interface MobileAuthControllerApi {
 
     /**
      * POST mapi/v1/iam/auth/login
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param iamMobilePasswordLoginRequest 
+     * @param iamMobilePasswordLoginRequest
      * @return [IamMobileTokenResponse]
      */
     @POST("mapi/v1/iam/auth/login")
@@ -43,8 +43,8 @@ interface MobileAuthControllerApi {
 
     /**
      * POST mapi/v1/iam/auth/logout
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
@@ -55,8 +55,8 @@ interface MobileAuthControllerApi {
 
     /**
      * GET mapi/v1/iam/auth/me
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
@@ -67,12 +67,12 @@ interface MobileAuthControllerApi {
 
     /**
      * POST mapi/v1/iam/auth/quick-login
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param iamMobileQuickLoginRequest 
+     * @param iamMobileQuickLoginRequest
      * @return [IamMobileTokenResponse]
      */
     @POST("mapi/v1/iam/auth/quick-login")
@@ -80,12 +80,12 @@ interface MobileAuthControllerApi {
 
     /**
      * POST mapi/v1/iam/auth/refresh
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param iamMobileRefreshRequest 
+     * @param iamMobileRefreshRequest
      * @return [IamMobileTokenResponse]
      */
     @POST("mapi/v1/iam/auth/refresh")

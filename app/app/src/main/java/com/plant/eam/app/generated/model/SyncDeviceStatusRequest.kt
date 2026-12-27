@@ -29,12 +29,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param appVersion 
- * @param pendingOps 
- * @param pendingFiles 
- * @param conflicts 
+ *
+ * @param appVersion
+ * @param pendingOps
+ * @param pendingFiles
+ * @param conflicts
  */
 @Serializable
 
@@ -56,4 +56,3 @@ data class SyncDeviceStatusRequest (
 
 
 }
-

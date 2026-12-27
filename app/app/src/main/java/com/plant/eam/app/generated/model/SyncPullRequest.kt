@@ -30,12 +30,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param appVersion 
- * @param incremental 
- * @param windowed 
- * @param datasets 
+ *
+ * @param appVersion
+ * @param incremental
+ * @param windowed
+ * @param datasets
  */
 @Serializable
 
@@ -57,4 +57,3 @@ data class SyncPullRequest (
 
 
 }
-

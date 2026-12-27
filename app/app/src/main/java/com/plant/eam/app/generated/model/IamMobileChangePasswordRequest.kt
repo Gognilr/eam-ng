@@ -29,10 +29,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param currentPassword 
- * @param newPassword 
+ *
+ * @param currentPassword
+ * @param newPassword
  */
 @Serializable
 
@@ -48,4 +48,3 @@ data class IamMobileChangePasswordRequest (
 
 
 }
-

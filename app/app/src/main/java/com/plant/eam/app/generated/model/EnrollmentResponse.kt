@@ -29,16 +29,16 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param deviceNo 
- * @param deviceKind 
- * @param mode 
- * @param certificatePem 
- * @param certificateChainPem 
- * @param fingerprint 
- * @param notAfter 
- * @param renewAt 
+ *
+ * @param deviceNo
+ * @param deviceKind
+ * @param mode
+ * @param certificatePem
+ * @param certificateChainPem
+ * @param fingerprint
+ * @param notAfter
+ * @param renewAt
  */
 @Serializable
 
@@ -72,4 +72,3 @@ data class EnrollmentResponse (
 
 
 }
-

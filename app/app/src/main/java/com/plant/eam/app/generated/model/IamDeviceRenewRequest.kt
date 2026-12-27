@@ -29,9 +29,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param csrPem 
+ *
+ * @param csrPem
  */
 @Serializable
 
@@ -44,4 +44,3 @@ data class IamDeviceRenewRequest (
 
 
 }
-

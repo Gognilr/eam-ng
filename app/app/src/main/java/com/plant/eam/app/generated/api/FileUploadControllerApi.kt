@@ -14,12 +14,12 @@ import com.plant.eam.app.generated.model.FileUploadSessionView
 interface FileUploadControllerApi {
     /**
      * POST mapi/v1/file/uploads/{fileId}/complete
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param fileId 
+     * @param fileId
      * @return [FileInfo]
      */
     @POST("mapi/v1/file/uploads/{fileId}/complete")
@@ -27,12 +27,12 @@ interface FileUploadControllerApi {
 
     /**
      * POST mapi/v1/file/uploads
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param fileUploadInitRequest 
+     * @param fileUploadInitRequest
      * @return [FileUploadSessionView]
      */
     @POST("mapi/v1/file/uploads")
@@ -40,14 +40,14 @@ interface FileUploadControllerApi {
 
     /**
      * PUT mapi/v1/file/uploads/{fileId}/chunks/{number}
-     * 
-     * 
+     *
+     *
      * Responses:
      *  - 200: OK
      *
-     * @param fileId 
-     * @param number 
-     * @param body 
+     * @param fileId
+     * @param number
+     * @param body
      * @return [Unit]
      */
     @PUT("mapi/v1/file/uploads/{fileId}/chunks/{number}")

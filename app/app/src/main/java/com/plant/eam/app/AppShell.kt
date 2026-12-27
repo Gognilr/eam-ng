@@ -30,6 +30,7 @@ import com.plant.eam.app.device.CameraQrScanner
 import com.plant.eam.app.feature.scan.ui.AssetScanButton
 import com.plant.eam.app.feature.scan.ui.AssetScanScreen
 import com.plant.eam.app.feature.scan.ui.OFFLINE_NOTE
+import com.plant.eam.app.feature.verify.ui.VerificationScreen
 import com.plant.eam.app.login.LoginShell
 import com.plant.eam.app.login.PersonalLoginShell
 import com.plant.eam.app.login.RegistrationShell
@@ -61,6 +62,16 @@ fun EamAppShell(
     val canScan = session != null && registration != null && app.canScanAsset(session, registration)
     var scanOwner by remember(registration, canScan) { mutableStateOf<ActiveMobileSession?>(null) }
     val login = System.identityHashCode(session)
+    val verifyUser = session?.userId ?: offline
+    val canVerify =
+        when {
+            registration == null -> false
+            session != null -> app.canVerify(session, registration)
+            offline != null -> app.canContinueVerification(offline, registration)
+            else -> false
+        }
+    var verifying by remember(registration, login, offline, canVerify) { mutableStateOf(false) }
+    val onVerify: (() -> Unit)? = if (canVerify) ({ verifying = true }) else null
     var showingExample by remember(offline, registration, login, allowExample) { mutableStateOf(false) }
     var showingLicenses by remember { mutableStateOf(false) }
     var scanTarget by remember { mutableStateOf<ScanTarget?>(null) }
@@ -101,6 +112,12 @@ fun EamAppShell(
                         )
                     }
 
+                    verifying && canVerify && registration != null && verifyUser != null -> {
+                        key(registration, login, verifyUser) {
+                            VerificationScreen(app, session, verifyUser, registration, onExit = { verifying = false })
+                        }
+                    }
+
                     allowExample && showingExample -> {
                         key(offline, registration, login) {
                             OfflineExampleScreen(app) { showingExample = false }
@@ -117,6 +134,7 @@ fun EamAppShell(
                             lastSyncAt = app.lastSuccessfulSync?.let(::formatInstant) ?: "尚无成功同步记录",
                             status = app.statusMessage,
                             minimumVersion = app.requiredAppVersion,
+                            onVerify = onVerify,
                             onExample = if (allowExample) ({ showingExample = true }) else null,
                             onScan = if (canScan) ({ scanOwner = session }) else null,
                             onSync = app::scheduleImmediateSync,
@@ -128,6 +146,7 @@ fun EamAppShell(
                     offline != null -> {
                         OfflineShell(
                             status = app.statusMessage,
+                            onVerify = onVerify,
                             onExample = if (allowExample) ({ showingExample = true }) else null,
                             onLogout = onLogout,
                             onOpenLicenses = { showingLicenses = true },
@@ -198,6 +217,7 @@ private fun DashboardShell(
     lastSyncAt: String,
     status: String?,
     minimumVersion: String?,
+    onVerify: (() -> Unit)?,
     onExample: (() -> Unit)?,
     onScan: (() -> Unit)?,
     onSync: () -> Unit,
@@ -220,6 +240,7 @@ private fun DashboardShell(
         minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
         if (onScan != null) AssetScanButton("扫码查设备", onScan)
+        if (onVerify != null) AssetScanButton("现场核对", onVerify)
         if (onExample != null) {
             Button(onClick = onExample, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("本机记录与上传") }
         }
@@ -232,6 +253,7 @@ private fun DashboardShell(
 @Composable
 private fun OfflineShell(
     status: String?,
+    onVerify: (() -> Unit)?,
     onExample: (() -> Unit)?,
     onLogout: () -> Unit,
     onOpenLicenses: () -> Unit,
@@ -241,8 +263,13 @@ private fun OfflineShell(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
-        Text(OFFLINE_NOTE)
-        Text(if (onExample == null) "只能查看本机已下载的数据。" else "新单据和照片先保存在本机。联网后请本人确认上传。")
+        if (onVerify == null) {
+            Text(OFFLINE_NOTE)
+        } else {
+            Text("仅能继续上次已核实的对象。草稿和照片只保存在本机。")
+            AssetScanButton("继续现场核对", onVerify)
+        }
+        if (onExample != null) Text("新单据和照片先保存在本机。联网后请本人确认上传。")
         status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (onExample != null) {
             Button(onClick = onExample, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("离线填单与本机记录") }

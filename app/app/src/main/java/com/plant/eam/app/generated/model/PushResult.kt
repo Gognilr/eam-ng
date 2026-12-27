@@ -30,9 +30,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param results 
+ *
+ * @param results
  */
 @Serializable
 
@@ -45,4 +45,3 @@ data class PushResult (
 
 
 }
-

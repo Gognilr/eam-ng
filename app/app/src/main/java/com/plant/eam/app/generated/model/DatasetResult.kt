@@ -30,13 +30,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param code 
- * @param rows 
- * @param deletes 
- * @param cursor 
- * @param hasMore 
+ *
+ * @param code
+ * @param rows
+ * @param deletes
+ * @param cursor
+ * @param hasMore
  */
 @Serializable
 
@@ -61,4 +61,3 @@ data class DatasetResult (
 
 
 }
-

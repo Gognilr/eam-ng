@@ -29,20 +29,20 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
+ *
  *
  * @param asOf 本次在线查询时点
- * @param installation 
- * @param repairStatus 
- * @param inspectionStatus 
- * @param locationCode 
- * @param tagNo 
- * @param locationName 
- * @param equipCode 
- * @param equipmentName 
- * @param useStatus 
- * @param ownerOrgName 
- * @param specialtyCode 
+ * @param installation
+ * @param repairStatus
+ * @param inspectionStatus
+ * @param locationCode
+ * @param tagNo
+ * @param locationName
+ * @param equipCode
+ * @param equipmentName
+ * @param useStatus
+ * @param ownerOrgName
+ * @param specialtyCode
  * @param lastRepairAt 最近一次有效维修关闭履历的发生时间
  */
 @Serializable
@@ -93,7 +93,7 @@ data class AssetScanView (
 ) {
 
     /**
-     * 
+     *
      *
      * Values: INSTALLED,NOT_INSTALLED,REMOVED,VACANT
      */
@@ -105,7 +105,7 @@ data class AssetScanView (
         @SerialName(value = "VACANT") VACANT("VACANT");
     }
     /**
-     * 
+     *
      *
      * Values: RECORDED,NO_RECORD,NOT_APPLICABLE
      */
@@ -116,7 +116,7 @@ data class AssetScanView (
         @SerialName(value = "NOT_APPLICABLE") NOT_APPLICABLE("NOT_APPLICABLE");
     }
     /**
-     * 
+     *
      *
      * Values: SOURCE_UNAVAILABLE,NOT_APPLICABLE
      */
@@ -127,4 +127,3 @@ data class AssetScanView (
     }
 
 }
-

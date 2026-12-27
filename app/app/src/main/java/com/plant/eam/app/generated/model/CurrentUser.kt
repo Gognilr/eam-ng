@@ -30,19 +30,19 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param id 
- * @param username 
- * @param personId 
- * @param orgUnitId 
- * @param mustChangePassword 
- * @param permissions 
- * @param menus 
- * @param deviceId 
- * @param loginType 
- * @param deviceKind 
- * @param deviceMode 
+ *
+ * @param id
+ * @param username
+ * @param personId
+ * @param orgUnitId
+ * @param mustChangePassword
+ * @param permissions
+ * @param menus
+ * @param deviceId
+ * @param loginType
+ * @param deviceKind
+ * @param deviceMode
  */
 @Serializable
 
@@ -85,4 +85,3 @@ data class CurrentUser (
 
 
 }
-

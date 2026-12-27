@@ -29,11 +29,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param credentialType 
- * @param credential 
- * @param pin 
+ *
+ * @param credentialType
+ * @param credential
+ * @param pin
  */
 @Serializable
 
@@ -52,4 +52,3 @@ data class IamMobileQuickLoginRequest (
 
 
 }
-

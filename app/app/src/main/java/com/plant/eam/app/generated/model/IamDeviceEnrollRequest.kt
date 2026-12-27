@@ -29,13 +29,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
  *
- * @param enrollCode 
- * @param csrPem 
- * @param model 
- * @param androidVersion 
- * @param nfcSupported 
+ *
+ * @param enrollCode
+ * @param csrPem
+ * @param model
+ * @param androidVersion
+ * @param nfcSupported
  */
 @Serializable
 
@@ -60,4 +60,3 @@ data class IamDeviceEnrollRequest (
 
 
 }
-
