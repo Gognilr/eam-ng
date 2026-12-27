@@ -15,9 +15,12 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+// 在嵌入式 PostgreSQL 的 JVM 退出钩子停库前，让调度器完成收尾。
 @DemoIntegrationTest
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @DisplayName("AC-SYNC-001 内部维修原实物补传")
 class AC_SYNC_001_MaintenancePushTest extends MaintFixture {
     @Autowired SyncService sync;
