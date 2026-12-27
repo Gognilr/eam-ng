@@ -1,0 +1,23 @@
+[
+  {
+    "code": "INSP_ANOMALY_POLICY",
+    "name": "异常处置策略",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {
+          "seq": 1,
+          "name": "报警待设备员确认",
+          "condition": {"fact":"anomaly.level","op":"eq","value":"ALARM"},
+          "outputs": {"autoRepairDraft":true,"handleDeadlineMin":30,"requirePhoto":true}
+        },
+        {
+          "seq": 2,
+          "name": "预警由人工决定，紧急上报另走双线",
+          "condition": {"always":true},
+          "outputs": {"autoRepairDraft":false,"requirePhoto":true}
+        }
+      ]
+    }
+  }
+]

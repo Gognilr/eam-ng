@@ -228,6 +228,8 @@ class InspectionSubmission {
                     abnormal++;
                     events.publishEvent(new RecordFound(row.id(),a.at(),a.task().id(),a.id(),
                             m.machine().id(),row.checkItemId(),row.pointCode(),entry.result()));
+                } else if (entry.item().item().itemType() == CheckType.MEASURE) {
+                    events.publishEvent(new AnomalyEventListener.MeasurementSaved(row.id(),a.at()));
                 }
             }
         }

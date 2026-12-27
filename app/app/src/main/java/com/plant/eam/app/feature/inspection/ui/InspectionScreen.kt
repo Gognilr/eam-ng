@@ -281,6 +281,7 @@ private fun Tasks(view: FieldPage.Home, model: InspectionViewModel, now: Instant
             FieldText(sheet.title, strong = true)
             FieldText("${sheet.source} · 任务尾号 ${sheet.id.takeLast(8)}")
             Window(sheet, now)
+            model.openHints(sheet).forEach { FieldText(it, warning = true) }
             val last = view.entries.firstOrNull { it.entity == sheet.id }
             if (last != null) Receipt(last, model, now)
             if (view.entries.any { it.entity == sheet.id && it !== last && it.notice.contains("时间存疑") }) {

@@ -5,6 +5,9 @@ import com.plant.eam.common.ErrorCode;
 import org.springframework.http.HttpStatus;
 
 public enum InspectionErrors implements ErrorCode {
+    ANOMALY_STAGE("INSP-010", "当前异常状态或关联分支不允许此操作，请刷新", HttpStatus.CONFLICT),
+    POLICY("INSP-011", "异常处置策略未发布、未命中或输出无效，请核对配置", HttpStatus.UNPROCESSABLE_ENTITY),
+    EVIDENCE("INSP-012", "请核对现场照片、处理说明、误报原因或复查时间", HttpStatus.UNPROCESSABLE_ENTITY),
     WINDOW("INSP-005", "任务窗口未到或已超过允许补交时间", HttpStatus.CONFLICT),
     TAG("INSP-006", "请核对任务打卡点、标签或异常照片及说明", HttpStatus.CONFLICT),
     PHOTO("INSP-007", "请补齐本人本机上传的现场照片", HttpStatus.UNPROCESSABLE_ENTITY),

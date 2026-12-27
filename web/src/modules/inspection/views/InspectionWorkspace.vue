@@ -20,6 +20,9 @@ const views = {
   "task-detail": defineAsyncComponent(() => import("./TaskDetailView.vue")),
   records: defineAsyncComponent(() => import("./RecordListView.vue")),
   record: defineAsyncComponent(() => import("./RecordDetailView.vue")),
+  anomalies: defineAsyncComponent(() => import("./AnomalyListView.vue")),
+  "anomaly-detail": defineAsyncComponent(() => import("./AnomalyDetailView.vue")),
+  "anomaly-report": defineAsyncComponent(() => import("./AnomalyReportView.vue")),
 };
 const view = computed(() => views[route.meta.workspace as keyof typeof views]);
 const allowed = computed(() => {

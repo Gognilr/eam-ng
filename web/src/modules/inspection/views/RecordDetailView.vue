@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { inspection, type InspectionSchema as Schema } from "@/api/inspection";
 import { ApiError, httpStatus } from "@/api/problem";
 import { useAuthStore } from "@/app/stores/auth";
@@ -26,6 +26,7 @@ import { samePoint } from "../reading-series";
 import { pageSize, useInspectionRead } from "../requests";
 
 const route = useRoute();
+const router = useRouter();
 const auth = useAuthStore();
 const taskId = computed(() => (typeof route.params.id === "string" ? route.params.id : ""));
 const recordId = computed(() =>
@@ -113,6 +114,11 @@ function stateLabel(state?: string) {
     >
     <section class="inspection-panel">
       <h1>{{ entry ? readingName(entry.snapshot, entry.reading) : "巡检现场记录" }}</h1>
+      <RouterLink
+        v-if="entry?.reading.equipmentId && auth.can('inspection:anomaly:view') && router.hasRoute('inspection.anomaly.list')"
+        :to="{ name: 'inspection.anomaly.list', query: { equipmentId: entry.reading.equipmentId,
+          checkItemId: entry.reading.checkItemId, pointCode: entry.reading.pointCode } }"
+      >查看该项历次异常与复查</RouterLink>
       <p
         v-if="original.busy.value"
         role="status"

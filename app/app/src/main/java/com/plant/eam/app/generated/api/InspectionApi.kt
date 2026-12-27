@@ -7,12 +7,73 @@ import okhttp3.RequestBody
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+import com.plant.eam.app.generated.model.AnomalyDetail
+import com.plant.eam.app.generated.model.AnomalyTarget
+import com.plant.eam.app.generated.model.AnomalyThumbnail
 import com.plant.eam.app.generated.model.BindTagRequest
 import com.plant.eam.app.generated.model.FieldTask
+import com.plant.eam.app.generated.model.PageResultAnomalySummary
 import com.plant.eam.app.generated.model.PageResultCheckpointView
 import com.plant.eam.app.generated.model.TagBound
 
 interface InspectionApi {
+    /**
+     * GET mapi/v1/inspection/anomalies
+     * 受控终端查询可见异常和复查期限
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param equipmentId  (optional)
+     * @param status  (optional)
+     * @param page  (optional, default to 1)
+     * @param size  (optional, default to 20)
+     * @return [PageResultAnomalySummary]
+     */
+    @GET("mapi/v1/inspection/anomalies")
+    suspend fun inspectionFieldAnomalies(@Query("equipmentId") equipmentId: java.util.UUID? = null, @Query("status") status: kotlin.String? = null, @Query("page") page: kotlin.Int? = 1, @Query("size") size: kotlin.Int? = 20): Response<PageResultAnomalySummary>
+
+    /**
+     * GET mapi/v1/inspection/anomalies/{id}
+     * 受控终端读取各次发现、分支和现场动作
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @return [AnomalyDetail]
+     */
+    @GET("mapi/v1/inspection/anomalies/{id}")
+    suspend fun inspectionFieldAnomaly(@Path("id") id: java.util.UUID): Response<AnomalyDetail>
+
+    /**
+     * GET mapi/v1/inspection/anomalies/{id}/photos/{fileId}
+     * 读取本人当前可见异常原件中的照片缩略图
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param fileId
+     * @return [AnomalyThumbnail]
+     */
+    @GET("mapi/v1/inspection/anomalies/{id}/photos/{fileId}")
+    suspend fun inspectionFieldAnomalyPhoto(@Path("id") id: java.util.UUID, @Path("fileId") fileId: java.util.UUID): Response<AnomalyThumbnail>
+
+    /**
+     * GET mapi/v1/inspection/anomalies/target
+     * 受控终端按设备编码或位置位号查上报对象
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param code
+     * @param location  (optional, default to false)
+     * @return [AnomalyTarget]
+     */
+    @GET("mapi/v1/inspection/anomalies/target")
+    suspend fun inspectionFieldAnomalyTarget(@Query("code") code: kotlin.String, @Query("location") location: kotlin.Boolean? = false): Response<AnomalyTarget>
+
     /**
      * GET mapi/v1/inspection/tasks/{id}/execution
      * 读取本人本机可执行的点、适用项、上次值及动作

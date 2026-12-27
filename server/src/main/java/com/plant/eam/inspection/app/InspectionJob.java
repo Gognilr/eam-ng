@@ -13,6 +13,32 @@ import java.time.*;
 @Configuration(proxyBeanMethods = false)
 class InspectionJob {
     @Bean
+    RecurringTask<Void> inspectionAnomalyDeadline(ObjectProvider<AnomalyReminders> reminders) {
+        // hardcode-ok: B03 §11 异常超时任务每五分钟检查，时限取规则。
+        return Tasks.recurring("inspection.anomaly-deadline",Schedules.fixedDelay(Duration.ofMinutes(5)))
+                .execute((instance,context) -> remind(reminders.getObject(),false));
+    }
+
+    @Bean
+    RecurringTask<Void> inspectionObserveDue(ObjectProvider<AnomalyReminders> reminders) {
+        // hardcode-ok: B03 §11 每小时核对观察到期。
+        return Tasks.recurring("inspection.observe-due",Schedules.fixedDelay(Duration.ofHours(1)))
+                .execute((instance,context) -> remind(reminders.getObject(),true));
+    }
+
+    private void remind(AnomalyReminders service, boolean observation) {
+        RuntimeException failure = null;
+        for (var id : service.due(observation)) {
+            try {
+                service.remind(id,observation);
+            } catch (RuntimeException ex) {
+                if (failure==null) failure = ex;
+            }
+        }
+        if (failure!=null) throw failure;
+    }
+
+    @Bean
     RecurringTask<Void> inspectionTaskMissCheck(ObjectProvider<InspectionAssessmentService> assessments) {
         // hardcode-ok: B03 §11 每五分钟判定，逐任务事务，单项故障不能阻断其他任务。
         return Tasks.recurring("inspection.task-miss-check", Schedules.fixedDelay(Duration.ofMinutes(5)))

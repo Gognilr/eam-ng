@@ -7,6 +7,8 @@ export const inspectionMenus = {
   plan: "/inspection/plans",
   task: "/inspection/tasks",
   record: "/inspection/records",
+  anomaly: "/inspection/anomalies",
+  report: "/inspection/anomalies/new",
 } as const;
 
 function entry(
@@ -25,6 +27,16 @@ function entry(
   };
 }
 
+export const inspectionAnomalyRoutes = [
+  entry(inspectionMenus.anomaly, "inspection.anomaly.list", inspectionMenus.anomaly,
+    "inspection:anomaly:view", "anomalies"),
+  entry(inspectionMenus.anomaly + "/" + id, "inspection.anomaly.detail", inspectionMenus.anomaly,
+    "inspection:anomaly:view", "anomaly-detail"),
+];
+export const inspectionReportRoutes = [
+  entry(inspectionMenus.report, "inspection.anomaly.report", inspectionMenus.report,
+    "inspection:anomaly:report", "anomaly-report"),
+];
 export const inspectionStandardRoutes = [
   entry(
     inspectionMenus.standard,

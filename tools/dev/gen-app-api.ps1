@@ -29,7 +29,7 @@ if(-not (Test-Path -LiteralPath (Join-Path $AppProject 'gradlew.bat') -PathType 
 $destinationRoot=Assert-WorkspacePath (Join-Path $AppProject 'app\src\main\java\com\plant\eam\app\generated')
 $text=[IO.File]::ReadAllText($Source,[Text.Encoding]::UTF8)
 $document=$text | ConvertFrom-Json
-$paths=@('/mapi/v1/iam/auth/quick-login','/mapi/v1/iam/auth/login','/mapi/v1/iam/auth/refresh','/mapi/v1/iam/auth/logout','/mapi/v1/iam/auth/me','/mapi/v1/iam/auth/change-password','/mapi/v1/iam/devices/enroll','/mapi/v1/iam/devices/renew','/mapi/v1/iam/devices/wiped','/mapi/v1/sync/status','/mapi/v1/sync/pull','/mapi/v1/sync/push','/mapi/v1/file/uploads','/mapi/v1/file/uploads/{fileId}/chunks/{number}','/mapi/v1/file/uploads/{fileId}/complete','/mapi/v1/asset/scan','/mapi/v1/asset/verify-target','/mapi/v1/asset/verify-records/{entityId}','/mapi/v1/inspection/checkpoints','/mapi/v1/inspection/checkpoints/{id}/bind-nfc','/mapi/v1/inspection/tasks/{id}/execution')
+$paths=@('/mapi/v1/iam/auth/quick-login','/mapi/v1/iam/auth/login','/mapi/v1/iam/auth/refresh','/mapi/v1/iam/auth/logout','/mapi/v1/iam/auth/me','/mapi/v1/iam/auth/change-password','/mapi/v1/iam/devices/enroll','/mapi/v1/iam/devices/renew','/mapi/v1/iam/devices/wiped','/mapi/v1/sync/status','/mapi/v1/sync/pull','/mapi/v1/sync/push','/mapi/v1/file/uploads','/mapi/v1/file/uploads/{fileId}/chunks/{number}','/mapi/v1/file/uploads/{fileId}/complete','/mapi/v1/asset/scan','/mapi/v1/asset/verify-target','/mapi/v1/asset/verify-records/{entityId}','/mapi/v1/inspection/checkpoints','/mapi/v1/inspection/checkpoints/{id}/bind-nfc','/mapi/v1/inspection/tasks/{id}/execution','/mapi/v1/inspection/anomalies','/mapi/v1/inspection/anomalies/{id}','/mapi/v1/inspection/anomalies/target','/mapi/v1/inspection/anomalies/{id}/photos/{fileId}')
 foreach($path in $paths) { if(-not $document.paths.PSObject.Properties[$path]) { throw "缺少移动接口：$path" } }
 $fields=@{EnrollmentResponse=@('deviceKind','mode','renewAt'); IamMobileTokenResponse=@('sharedSessionIdleSeconds'); PullResult=@('credentialsValidUntil','sharedSessionIdleSeconds')}
 foreach($schemaName in $fields.Keys) {
@@ -128,7 +128,11 @@ $appPathAllowList = @(
     '/mapi/v1/asset/verify-records/{entityId}',
     '/mapi/v1/inspection/checkpoints',
     '/mapi/v1/inspection/checkpoints/{id}/bind-nfc',
-    '/mapi/v1/inspection/tasks/{id}/execution'
+    '/mapi/v1/inspection/tasks/{id}/execution',
+    '/mapi/v1/inspection/anomalies',
+    '/mapi/v1/inspection/anomalies/{id}',
+    '/mapi/v1/inspection/anomalies/target',
+    '/mapi/v1/inspection/anomalies/{id}/photos/{fileId}'
 )
 foreach ($path in $appPathAllowList) {
     if (-not $appSpec.paths.PSObject.Properties[$path]) { throw "OpenAPI 缺少 WP-1.17 客户端路径：$path" }

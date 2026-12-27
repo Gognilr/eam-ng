@@ -2,6 +2,8 @@ import { client, unwrap } from "./client";
 import type { components, paths } from "./generated/schema";
 
 export type InspectionSchema = components["schemas"];
+export type AnomalyQuery = NonNullable<paths["/api/v1/inspection/anomalies"]["get"]["parameters"]["query"]>;
+export type AnomalyAction = "to-repair" | "onsite-fixed" | "observe" | "recheck-ok" | "invalidate";
 export type PlanQuery = NonNullable<
   paths["/api/v1/inspection/plans"]["get"]["parameters"]["query"]
 >;
@@ -25,6 +27,18 @@ const write = (key: string, signal: AbortSignal) => ({
 });
 
 export const inspection = {
+  anomalies: (query: AnomalyQuery, signal: AbortSignal) =>
+    client.GET("/api/v1/inspection/anomalies", { ...read(signal), params: { query } }).then(unwrap),
+  anomaly: (id: string, signal: AbortSignal) =>
+    client.GET("/api/v1/inspection/anomalies/{id}", { ...read(signal), params: { path: { id } } }).then(unwrap),
+  anomalyTarget: (query: { code: string; location: boolean }, signal: AbortSignal) =>
+    client.GET("/api/v1/inspection/anomalies/target", { ...read(signal), params: { query } }).then(unwrap),
+  reportAnomaly: (body: Schema["AnomalyReport"], key: string, signal: AbortSignal) =>
+    client.POST("/api/v1/inspection/anomalies", { body, signal, params: { header: write(key, signal).header } }).then(unwrap),
+  handleAnomaly(id: string, action: AnomalyAction, body: Schema["AnomalyHandling"], key: string, signal: AbortSignal) {
+    const path = `/api/v1/inspection/anomalies/{id}/actions/${action}` as const;
+    return client.POST(path, { body, signal, params: { path: { id }, header: write(key, signal).header } }).then(unwrap);
+  },
   checkOptions: (signal: AbortSignal) =>
     client.GET("/api/v1/inspection/class-items/options", read(signal)).then(unwrap),
   standardEquipment: (page: number, size: number, signal: AbortSignal) =>

@@ -28,6 +28,154 @@ class AC_INSP_007_FieldUploadTest extends AuthzScenarioSupport {
     private String token;
     private long sequence;
 
+    private void configureAnomalies(DemoUsers users) throws Exception {
+        for (String p : List.of("inspection:anomaly:view","inspection:anomaly:handle","inspection:anomaly:report"))
+            grantUserPermission(users.authorUserId(),p);
+        authzJdbc.update("""
+                insert into sys.auth_scope_rule(id,role_id,access,doc_types,org_scope,org_ids,specialty_scope,domain_scope,version)
+                values(?,?,'WRITE',array['INSP_ANOMALY']::varchar(40)[],'SPECIFIED',array[?]::uuid[],'ALL','ALL',0)
+                """,UUID.randomUUID(),authorRoleId(users),users.authorOrgId());
+        var loader = getClass().getClassLoader();
+        try (var in = loader.getResourceAsStream("db/seed/default/config/number-rules.json")) {
+            for (var rule : objectMapper.readTree(in)) if ("INSP_ANOMALY".equals(rule.path("code").asString()))
+                authzJdbc.update("""
+                        insert into sys.cfg_number_rule(id,created_at,updated_at,version,code,name,segments,enabled)
+                        values(?,?,?,0,'INSP_ANOMALY','巡检异常',?::jsonb,true) on conflict(code) do nothing
+                        """,UUID.randomUUID(),OffsetDateTime.now(clock),OffsetDateTime.now(clock),
+                        rule.at("/content/segments").toString());
+        }
+        try (var in = loader.getResourceAsStream("db/seed/default/rule/INSP_ANOMALY_POLICY.json")) {
+            var policy = objectMapper.readTree(in).at("/0/content");
+            UUID set = UUID.randomUUID(), v = UUID.randomUUID();
+            var at = OffsetDateTime.now(clock).minusDays(1);
+            if (authzJdbc.update("""
+                    insert into sys.rule_set(id,created_at,updated_at,version,type_code,name)
+                    values(?,?,?,0,'INSP_ANOMALY_POLICY','虚构异常策略') on conflict do nothing
+                    """,set,at,at)==0) return;
+            authzJdbc.update("""
+                    insert into sys.rule_set_version(id,created_at,updated_at,version,rule_set_id,version_no,
+                      status,hit_policy,effective_from,published_at,change_note)
+                    values(?,?,?,0,?,1,'PUBLISHED','FIRST',?,?,'虚构策略')
+                    """,v,at,at,set,at,at);
+            for (var row : policy.path("rows"))
+                authzJdbc.update("""
+                        insert into sys.rule_row(id,created_at,updated_at,version,version_id,seq,name,condition,outputs,enabled)
+                        values(?,?,?,0,?,?,?,?::jsonb,?::jsonb,true)
+                        """,UUID.randomUUID(),at,at,v,row.path("seq").asInt(),row.path("name").asString(),
+                        row.path("condition").toString(),row.path("outputs").toString());
+            authzJdbc.update("update sys.rule_set set current_version_id=? where id=?",v,set);
+        }
+    }
+
+    @Nested
+    @DisplayName("AC-INSP-004 原任务同点发现合并，草稿只留一份待接事实")
+    class AC_INSP_004_OriginTest {
+        @Test
+        void mergeAndReplay() throws Exception {
+            var users = createDemoUsers();
+            configureAnomalies(users);
+            var first = issue(users,true);
+            terminal(users,"EX_PHONE");
+            var tasks = authzJdbc.queryForList("""
+                    select id from inspection.task where plan_id=(select plan_id from inspection.task where id=?)
+                    order by window_start limit 2
+                    """,UUID.class,first);
+            assertThat(tasks).hasSize(2);
+            int reading = 0;
+            for (var task : tasks) {
+                var now = OffsetDateTime.now(clock);
+                authzJdbc.update("""
+                        update inspection.task set window_start=?,window_end=?,
+                            snapshot=jsonb_set(snapshot,'{checks,0,items,0,item,countLevel}','"ALARM"')
+                        where id=?
+                        """,now.minusMinutes(++reading),now.plusMinutes(26),task);
+                var point = row(pull(Map.of()).get("insp.route"),task).at("/fields/stops/0/taskPointId").asString();
+                assertThat(push(operation(task,"insp.task.start",Map.of("planVersion",0),now))
+                        .path("status").asString()).isEqualTo("APPLIED");
+                assertThat(push(operation(task,"insp.point.checkin",Map.of("planVersion",0,"seq",1,
+                        "taskPointId",point,"nfcUid",uid),now)).path("status").asString()).isEqualTo("APPLIED");
+                var value = Map.of("id",UUID.randomUUID(),"checkItemId",item,"pointCode","A","valueInt",reading);
+                var op = operation(task,"insp.record.submit",Map.of("planVersion",0,"seq",1,"taskPointId",point,
+                        "machines",List.of(Map.of("equipmentId",equipment,"state","RUNNING","readings",List.of(value)))),now);
+                assertThat(push(op).path("status").asString()).isEqualTo("APPLIED");
+                assertThat(push(op).path("status").asString()).isEqualTo("DUPLICATE");
+            }
+            var anomaly = authzJdbc.queryForObject("""
+                    select id from inspection.anomaly where equipment_id=? and point_code='A' and occurrence_count=2
+                    and level='ALARM' and handle_deadline is not null and status='PENDING'
+                    """,UUID.class,equipment);
+            assertThat(authzJdbc.queryForObject("select count(*) from inspection.anomaly_occurrence where anomaly_id=?",
+                    Integer.class,anomaly)).isEqualTo(2);
+            assertThat(authzJdbc.queryForObject("""
+                    select count(*) from inspection.anomaly_branch where anomaly_id=? and request='DRAFT'
+                    and target_id is null and stage='PENDING_CONNECTION'
+                    """,Integer.class,anomaly)).isOne();
+            var window = mobile("sync/pull",Map.of("appVersion","1.0.0","datasets",List.of("insp.anomaly-open")));
+            assertThat(window.at("/datasets/0/rows").toString()).contains(anomaly.toString()).doesNotContain(uid);
+            var now = OffsetDateTime.now(clock);
+            var observe = operation(anomaly,"insp.anomaly.handle",Map.of("action","observe","version",1,
+                    "observeUntil",now.plusHours(2).toString(),"comment","虚构观察"),now);
+            assertThat(push(observe).path("status").asString()).isEqualTo("APPLIED");
+            assertThat(push(observe).path("status").asString()).isEqualTo("DUPLICATE");
+            var stale = operation(anomaly,"insp.anomaly.handle",Map.of("action","recheck-ok","version",1),now);
+            assertThat(push(stale).path("status").asString()).isEqualTo("REJECTED");
+            assertThat(authzJdbc.queryForObject("select status from inspection.anomaly where id=?",String.class,anomaly))
+                    .isEqualTo("OBSERVING");
+            var ok = operation(anomaly,"insp.anomaly.handle",Map.of("action","recheck-ok","version",2),now);
+            assertThat(push(ok).path("status").asString()).isEqualTo("APPLIED");
+            assertThat(authzJdbc.queryForObject("select status from inspection.anomaly where id=?",String.class,anomaly))
+                    .isEqualTo("CLOSED");
+            assertThat(authzJdbc.queryForList("""
+                    select action from inspection.anomaly_action where anomaly_id=? order by version
+                    """,String.class,anomaly)).containsExactly("RAISED","FOUND","observe","recheck-ok");
+            assertThat(authzJdbc.queryForObject("""
+                    select count(*) from inspection.anomaly_branch where anomaly_id=? and active
+                    """,Integer.class,anomaly)).isZero();
+        }
+    }
+
+    @Nested
+    @DisplayName("AC-INSP-006 紧急来源无打卡可报，未接入的双支不能记成功")
+    class AC_INSP_006_UrgentTest {
+        @Test
+        void withoutCheckin() throws Exception {
+            var users = createDemoUsers();
+            configureAnomalies(users);
+            issue(users);
+            var session = login(users.authorUsername(),users.authorPassword());
+            var blob = UUID.randomUUID();
+            var file = UUID.randomUUID();
+            String volume = "F"+file.toString().substring(0,8);
+            authzJdbc.update("insert into sys.file_volume(code,name,root_path,kind) values(?,'虚构卷','E:/unused-photo','LOCAL')",volume);
+            authzJdbc.update("""
+                    insert into sys.file_blob(id,sha256,size_bytes,mime_type,volume_code,rel_path)
+                    values(?,?,1,'image/png',?,'unused.png')
+                    """,blob,(file.toString()+blob).replace("-",""),volume);
+            authzJdbc.update("""
+                    insert into sys.file_object(id,blob_id,category,original_name,uploader_id,status)
+                    values(?,?,'PHOTO','虚构照片.png',?,'TEMP')
+                    """,file,blob,users.authorUserId());
+            var key = UUID.randomUUID();
+            var payload = Map.of("equipmentId",equipment,"level","URGENT","description","虚构现场紧急上报",
+                    "photos",List.of(Map.of("fileId",file)));
+            for (int n=0;n<2;n++) mockMvc.perform(post("/api/v1/inspection/anomalies").session(session)
+                    .with(csrf()).header("Idempotency-Key",key).contentType("application/json")
+                    .content(objectMapper.writeValueAsBytes(payload))).andExpect(status().isCreated());
+            var id = authzJdbc.queryForObject("""
+                    select id from inspection.anomaly where equipment_id=? and dual_branch and status='PENDING'
+                    and occurrence_count=1 and source='URGENT_BUTTON'
+                    """,UUID.class,equipment);
+            assertThat(authzJdbc.queryForList("""
+                    select target_type from inspection.anomaly_branch where anomaly_id=?
+                    and target_id is null and stage='PENDING_CONNECTION'
+                    """,String.class,id)).containsExactlyInAnyOrder("WO","HAZARD");
+            mockMvc.perform(post("/api/v1/inspection/anomalies/{id}/actions/onsite-fixed",id).session(session)
+                    .with(csrf()).contentType("application/json")
+                    .content(objectMapper.writeValueAsBytes(Map.of("version",0,"comment","不应绕过双支","photos",List.of()))))
+                    .andExpect(status().isConflict());
+        }
+    }
+
     private JsonNode mobile(String path, Object body) throws Exception {
         var request = post("/mapi/v1/" + path).with(r -> {
             r.setRemoteAddr("127.0.0.1");
@@ -85,7 +233,7 @@ class AC_INSP_007_FieldUploadTest extends AuthzScenarioSupport {
                 .andReturn().getResponse();
         assertThat(objectMapper.readTree(refused.getContentAsByteArray()).path("code").asString()).isEqualTo("SYNC-002");
         for (var code : List.of("insp.task.start","insp.point.checkin","insp.nfc.abnormal",
-                "insp.record.submit","insp.task.complete")) {
+                "insp.record.submit","insp.task.complete","insp.anomaly.report","insp.anomaly.urgent","insp.anomaly.handle")) {
             var providers = handlers.stream().filter(h -> code.equals(h.operationCode())).toList();
             assertThat(providers).hasSize(1);
             assertThat(providers.getFirst().allowedDeviceKinds()).containsExactlyInAnyOrder("EX_PHONE","EX_PAD");
@@ -94,6 +242,8 @@ class AC_INSP_007_FieldUploadTest extends AuthzScenarioSupport {
             assertThat(rejected.path("status").asString()).isEqualTo("REJECTED");
             assertThat(rejected.path("code").asString()).isEqualTo("SYNC-003");
             assertThat(authzJdbc.queryForObject("select count(*) from inspection.execution where op_id=?",
+                    Integer.class,op.get("opId"))).isZero();
+            assertThat(authzJdbc.queryForObject("select count(*) from inspection.anomaly_action where op_id=?",
                     Integer.class,op.get("opId"))).isZero();
         }
         terminal(users,"EX_PHONE");

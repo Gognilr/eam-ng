@@ -16,7 +16,7 @@ import java.time.OffsetDateTime;
 import java.util.*;
 import tools.jackson.databind.ObjectMapper;
 
-/** 四集共享任务号，不按路线号或检查项号覆盖其他任务冻结的旧版本。 */
+/** 现场数据集共享任务号，不按路线号或检查项号覆盖其他任务冻结的旧版本。 */
 final class InspectionPayload {
     private InspectionPayload() {}
 
@@ -120,7 +120,7 @@ final class InspectionPayload {
         return fields;
     }
 
-    private static Map<String,Object> base(Task task) {
+    static Map<String,Object> base(Task task) {
         var fields = new LinkedHashMap<String,Object>();
         fields.put("taskId", task.id());
         fields.put("taskVersion", task.version());

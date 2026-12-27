@@ -22,7 +22,8 @@ private const val TASKS = "insp.task"
 private const val ROUTES = "insp.route"
 private const val CHECKS = "insp.equip-item"
 private const val VALUES = "insp.last-value"
-private val codes = setOf(TASKS, ROUTES, CHECKS, VALUES)
+private const val OPEN = "insp.anomaly-open"
+private val codes = setOf(TASKS, ROUTES, CHECKS, VALUES, OPEN)
 private const val PAGE_LIMIT = 1000
 private const val PAGE_GUARD = 100_000
 
@@ -58,13 +59,22 @@ internal class RoomInspectionRows(
         }
 
     // 离线登录只续本人最近一次完整下载。只要窗口发生替换，旧凭据就不能再打开它。
-    fun authorizeSnapshot(epoch: String) =
+    fun authorizeSnapshot(epoch: String, rights: Set<String> = emptySet()) =
         transaction {
-            dao.upsertRows(listOf(DatasetRowEntity(prefix + "access", "epoch", 1, null, epoch, clock.instant())))
+            val value = (listOf(epoch) + rights.sorted()).joinToString("\n")
+            dao.upsertRows(listOf(DatasetRowEntity(prefix + "access", "epoch", 1, null, value, clock.instant())))
+        }
+
+    fun snapshotRights(epoch: String): Set<String> =
+        transaction {
+            val lines = dao.rows(prefix + "access").singleOrNull()?.rowJson?.lines().orEmpty()
+            if (epoch.isEmpty() || lines.firstOrNull() != epoch) return@transaction emptySet()
+            // 旧快照只曾给已下发任务的执行人，不从中推导任何异常权限。
+            if (lines.size == 1) setOf(InspectionAccess.EXECUTE) else lines.drop(1).toSet()
         }
 
     fun hasSnapshot(epoch: String): Boolean =
-        transaction { epoch.isNotEmpty() && dao.rows(prefix + "access").singleOrNull()?.rowJson == epoch }
+        InspectionAccess.EXECUTE in snapshotRights(epoch)
 
     override fun replace(next: Map<String, List<DownloadedDatasetRow>>) {
         transaction {
@@ -95,6 +105,7 @@ internal class InspectionPacket(
     val route: JsonObject?,
     val checks: JsonObject?,
     val lastValues: JsonObject?,
+    val anomalies: JsonObject? = null,
 ) {
     override fun toString() = "巡检现场资料"
 }
@@ -114,12 +125,13 @@ internal fun inspectionPackets(rows: Map<String, List<DownloadedDatasetRow>>): L
         val materials = tasks.filterValues { it.getValue("hasMaterials").jsonPrimitive.boolean }.keys
         check(fields.getValue(ROUTES).keys == materials && fields.getValue(CHECKS).keys == materials)
         check(materials.containsAll(fields.getValue(VALUES).keys))
+        check(materials.containsAll(fields.getValue(OPEN).keys))
         return tasks.map { (id, task) ->
             fun part(code: String): JsonObject? =
                 fields.getValue(code)[id]?.also {
                     check(it["taskVersion"] == task["taskVersion"] && it["planVersion"] == task["planVersion"])
                 }
-            InspectionPacket(task, part(ROUTES), part(CHECKS), part(VALUES))
+            InspectionPacket(task, part(ROUTES), part(CHECKS), part(VALUES), part(OPEN))
         }
     } catch (_: RuntimeException) {
         // 解码异常可能包含原始 JSON 和现场标签，不能将其显示或写入日志。
@@ -127,7 +139,7 @@ internal fun inspectionPackets(rows: Map<String, List<DownloadedDatasetRow>>): L
     }
 }
 
-/** Q-212 续页时四集一起比对。某一集已收齐后仍可能因下一页换岗、撤回或开窗而变化。 */
+/** Q-212 续页时五集一起比对。某一集已收齐后仍可能因下一页换岗、撤回或开窗而变化。 */
 internal class InspectionWindow(
     private val gateway: MobileSyncGateway,
     private val rows: InspectionRows?,
@@ -165,9 +177,14 @@ internal class InspectionWindow(
                     break
                 }
                 check(pages.size == codes.size && pages.map { it.code }.toSet() == codes) { "巡检窗口未收齐" }
+                if (first.permissions.intersect(ANOMALY_RIGHTS) != response.permissions.intersect(ANOMALY_RIGHTS)) {
+                    rows.replace(emptyMap())
+                    error("巡检同步期间异常权限已变化")
+                }
                 check(response.sharedSessionIdleSeconds == first.sharedSessionIdleSeconds) { "巡检同步期间终端空闲策略已变化" }
                 pages.forEach { page -> applyPage(page, local.getValue(page.code)) }
                 if (pages.none { it.hasMore }) {
+                    if (ANOMALY_VIEW !in response.permissions) local.getValue(OPEN).clear()
                     val next = local.mapValues { it.value.values.toList() }
                     inspectionPackets(next)
                     guard()

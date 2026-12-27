@@ -2273,6 +2273,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inspection/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按可见实物、属地、测点和任一次发现时刻查询异常，起含止不含 */
+        get: operations["inspection_anomaly_list"];
+        put?: never;
+        /** 上报异常，紧急可仅报位置，回执只表示已登记 */
+        post: operations["inspection_anomaly_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/anomalies/{id}/actions/to-repair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记转报修请求，实际关联前保持待处置 */
+        post: operations["inspection_anomaly_to_repair"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/anomalies/{id}/actions/recheck-ok": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 确认复查正常并关闭 */
+        post: operations["inspection_anomaly_recheck_ok"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/anomalies/{id}/actions/onsite-fixed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 凭处理说明和照片关闭 */
+        post: operations["inspection_anomaly_onsite_fixed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/anomalies/{id}/actions/observe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记复查期限并列入观察 */
+        post: operations["inspection_anomaly_observe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/anomalies/{id}/actions/invalidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 说明误报原因并作废 */
+        post: operations["inspection_anomaly_invalidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports/jobs": {
         parameters: {
             query?: never;
@@ -3864,6 +3967,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/inspection/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 受控终端查询可见异常和复查期限 */
+        get: operations["inspection_field_anomalies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/inspection/anomalies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 受控终端读取各次发现、分支和现场动作 */
+        get: operations["inspection_field_anomaly"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/inspection/anomalies/{id}/photos/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取本人当前可见异常原件中的照片缩略图 */
+        get: operations["inspection_field_anomaly_photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/inspection/anomalies/target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 受控终端按设备编码或位置位号查上报对象 */
+        get: operations["inspection_field_anomaly_target"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/iam/auth/me": {
         parameters: {
             query?: never;
@@ -4892,6 +5063,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inspection/anomalies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询每次发现、处置历史、复查期限和可见关联分支 */
+        get: operations["inspection_anomaly_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/anomalies/target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按设备编码或位置位号查可上报对象及现象 */
+        get: operations["inspection_anomaly_target"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports/jobs/{id}": {
         parameters: {
             query?: never;
@@ -5883,26 +6088,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            string?: boolean;
-            missingNode?: boolean;
-            valueNode?: boolean;
-            floatingPointNumber?: boolean;
-            container?: boolean;
-            bigDecimal?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            integralNumber?: boolean;
-            bigInteger?: boolean;
-            long?: boolean;
-            number?: boolean;
-            int?: boolean;
+            short?: boolean;
             double?: boolean;
+            pojo?: boolean;
             /** @deprecated */
             textual?: boolean;
-            binary?: boolean;
             boolean?: boolean;
-            short?: boolean;
-            pojo?: boolean;
+            binary?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            bigInteger?: boolean;
+            integralNumber?: boolean;
+            container?: boolean;
+            valueNode?: boolean;
+            missingNode?: boolean;
+            floatingPointNumber?: boolean;
+            bigDecimal?: boolean;
+            long?: boolean;
+            number?: boolean;
+            string?: boolean;
+            int?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -8056,6 +8261,46 @@ export interface components {
             affected?: number;
             equipment?: components["schemas"]["AffectedEquipment"][];
         };
+        AnomalyPhoto: {
+            /** Format: uuid */
+            fileId: string;
+            sha256?: string;
+        };
+        AnomalyReport: {
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            locationId?: string;
+            /** Format: uuid */
+            checkItemId?: string;
+            /** Format: int32 */
+            itemVersion?: number;
+            pointCode?: string;
+            /** @enum {string} */
+            level: "WARN" | "ALARM" | "URGENT";
+            phenomenonCode?: string;
+            description: string;
+            /** Format: date-time */
+            foundAt?: string;
+            photos?: components["schemas"]["AnomalyPhoto"][];
+        };
+        AnomalyReceipt: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            receivedAt?: string;
+            replayed?: boolean;
+        };
+        AnomalyHandling: {
+            /** Format: int32 */
+            version: number;
+            comment?: string;
+            /** Format: date-time */
+            observeUntil?: string;
+            photos?: components["schemas"]["AnomalyPhoto"][];
+        };
         ImportAttachment: {
             /** Format: uuid */
             fileId?: string;
@@ -9334,6 +9579,177 @@ export interface components {
             page?: number;
             /** Format: int64 */
             size?: number;
+        };
+        AnomalySummary: {
+            /** Format: uuid */
+            id?: string;
+            docNo?: string;
+            /** Format: int32 */
+            version?: number;
+            status?: string;
+            /** @enum {string} */
+            level?: "WARN" | "ALARM" | "URGENT";
+            source?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            /** Format: uuid */
+            unitId?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            locationId?: string;
+            targetLabel?: string;
+            /** Format: uuid */
+            checkItemId?: string;
+            itemName?: string;
+            pointCode?: string;
+            phenomenonCode?: string;
+            description?: string;
+            /** Format: int32 */
+            occurrenceCount?: number;
+            /** Format: date-time */
+            firstFoundAt?: string;
+            /** Format: date-time */
+            lastFoundAt?: string;
+            /** Format: date-time */
+            latestReceivedAt?: string;
+            latestValue?: string;
+            latestPhotoIds?: string[];
+            /** Format: date-time */
+            handleDeadline?: string;
+            escalated?: boolean;
+            /** Format: date-time */
+            observeUntil?: string;
+            recheckDue?: boolean;
+            dualBranch?: boolean;
+            availableActions?: string[];
+        };
+        PageResultAnomalySummary: {
+            items?: components["schemas"]["AnomalySummary"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        AnomalyAction: {
+            /** Format: int32 */
+            version?: number;
+            action?: string;
+            fromStatus?: string;
+            toStatus?: string;
+            /** Format: uuid */
+            personId?: string;
+            /** Format: date-time */
+            actedAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            timeSuspect?: boolean;
+            comment?: string;
+            /** Format: date-time */
+            observeUntil?: string;
+            photoIds?: string[];
+            /** Format: uuid */
+            occurrenceId?: string;
+        };
+        AnomalyBranch: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            occurrenceId?: string;
+            targetType?: string;
+            request?: string;
+            stage?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            /** Format: uuid */
+            targetId?: string;
+            targetNo?: string;
+            /** Format: date-time */
+            linkedAt?: string;
+            /** Format: date-time */
+            stateAt?: string;
+            active?: boolean;
+        };
+        AnomalyDetail: {
+            anomaly?: components["schemas"]["AnomalySummary"];
+            occurrences?: components["schemas"]["AnomalyOccurrence"][];
+            history?: components["schemas"]["AnomalyAction"][];
+            branches?: components["schemas"]["AnomalyBranch"][];
+            availableActions?: string[];
+        };
+        AnomalyOccurrence: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            recordId?: string;
+            /** Format: uuid */
+            taskId?: string;
+            /** Format: uuid */
+            opId?: string;
+            channel?: string;
+            source?: string;
+            /** Format: date-time */
+            foundAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            timeSuspect?: boolean;
+            /** @enum {string} */
+            level?: "WARN" | "ALARM" | "URGENT";
+            /** @enum {string} */
+            originalLevel?: "NORMAL" | "WARN" | "ALARM" | "URGENT";
+            value?: string;
+            unitCode?: string;
+            /** Format: int32 */
+            itemVersion?: number;
+            phenomenonCode?: string;
+            description?: string;
+            photoIds?: string[];
+            photoMissing?: boolean;
+            /** Format: uuid */
+            personId?: string;
+            policy?: components["schemas"]["AnomalyPolicy"];
+            trend?: components["schemas"]["TrendEvidence"];
+        };
+        AnomalyPolicy: {
+            /** Format: uuid */
+            versionId?: string;
+            matchedRows?: string[];
+            autoRepairDraft?: boolean;
+            /** Format: int32 */
+            handleDeadlineMin?: number;
+            requirePhoto?: boolean;
+            defaultPriority?: string;
+        };
+        TrendEvidence: {
+            reason?: string;
+            /** Format: int32 */
+            riseCount?: number;
+            ratePct?: number;
+            recordIds?: string[];
+        };
+        AnomalyThumbnail: {
+            mimeType?: string;
+            base64?: string;
+        };
+        AnomalyItem: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            name?: string;
+            points?: components["schemas"]["MeasuringPoint"][];
+        };
+        AnomalyTarget: {
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            locationId?: string;
+            code?: string;
+            name?: string;
+            items?: components["schemas"]["AnomalyItem"][];
+            phenomena?: components["schemas"]["InspectionOption"][];
         };
         VerificationTargetView: {
             target: components["schemas"]["VerificationTarget"];
@@ -15729,6 +16145,205 @@ export interface operations {
             };
         };
     };
+    inspection_anomaly_list: {
+        parameters: {
+            query?: {
+                ownerOrgId?: string;
+                unitId?: string;
+                equipmentId?: string;
+                checkItemId?: string;
+                pointCode?: string;
+                status?: string;
+                level?: "WARN" | "ALARM" | "URGENT";
+                from?: string;
+                to?: string;
+                keyword?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultAnomalySummary"];
+                };
+            };
+        };
+    };
+    inspection_anomaly_report: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnomalyReport"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyReceipt"];
+                };
+            };
+        };
+    };
+    inspection_anomaly_to_repair: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnomalyHandling"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyReceipt"];
+                };
+            };
+        };
+    };
+    inspection_anomaly_recheck_ok: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnomalyHandling"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyReceipt"];
+                };
+            };
+        };
+    };
+    inspection_anomaly_onsite_fixed: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnomalyHandling"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyReceipt"];
+                };
+            };
+        };
+    };
+    inspection_anomaly_observe: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnomalyHandling"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyReceipt"];
+                };
+            };
+        };
+    };
+    inspection_anomaly_invalidate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnomalyHandling"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyReceipt"];
+                };
+            };
+        };
+    };
     create_2: {
         parameters: {
             query?: never;
@@ -18461,6 +19076,99 @@ export interface operations {
             };
         };
     };
+    inspection_field_anomalies: {
+        parameters: {
+            query?: {
+                equipmentId?: string;
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultAnomalySummary"];
+                };
+            };
+        };
+    };
+    inspection_field_anomaly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyDetail"];
+                };
+            };
+        };
+    };
+    inspection_field_anomaly_photo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyThumbnail"];
+                };
+            };
+        };
+    };
+    inspection_field_anomaly_target: {
+        parameters: {
+            query: {
+                code: string;
+                location?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyTarget"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -19830,6 +20538,51 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResultEquipmentChoice"];
+                };
+            };
+        };
+    };
+    inspection_anomaly_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyDetail"];
+                };
+            };
+        };
+    };
+    inspection_anomaly_target: {
+        parameters: {
+            query: {
+                code: string;
+                location?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyTarget"];
                 };
             };
         };

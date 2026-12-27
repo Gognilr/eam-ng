@@ -27,6 +27,7 @@ internal class InspectionTicket(
     val manage: Boolean,
     val pulledAt: Instant,
     val epoch: String?,
+    val anomalyRights: Set<String> = emptySet(),
     val valid: () -> Boolean,
 )
 
@@ -57,6 +58,7 @@ private fun safeReason(code: String?) =
         "INSP-007" -> "照片不完整或归属不符"
         "INSP-008" -> "任务或点位已变化"
         "INSP-009" -> "实物状态或启停版本已变化"
+        "INSP-010", "INSP-011", "INSP-012" -> "请核对异常状态、依据、策略及处置要求"
         "SYNC-001" -> "原时间或身份无法证明，不得重签"
         "SYNC-004" -> "终端或数据范围不可核实"
         "SYNC-005" -> "操作号与原件不一致"
@@ -85,12 +87,16 @@ internal class InspectionRepository(
         return checkNotNull(response.body())
     }
 
-    fun identity(admin: Boolean): Pair<String, Boolean> {
+    fun identity(admin: Boolean, anomaly: String? = null): Pair<String, Boolean> {
         val me = request { api.auth.me() }
         val reg = ticket.registration
         val rights = me.permissions.orEmpty().toSet()
         val allowed =
-            if (admin) ticket.manage && InspectionAccess.MANAGE in rights else ticket.execute && InspectionAccess.EXECUTE in rights
+            when {
+                anomaly != null -> anomaly in ticket.anomalyRights && anomaly in rights
+                admin -> ticket.manage && InspectionAccess.MANAGE in rights
+                else -> ticket.execute && InspectionAccess.EXECUTE in rights
+            }
         if (!allowed || !InspectionAccess.controlled(reg.deviceKind, reg.mode) ||
             me.id != ticket.user || me.orgUnitId == null || me.personId == null || me.deviceId == null ||
             me.mustChangePassword != false || me.deviceKind != reg.deviceKind || me.deviceMode != reg.mode.name ||
@@ -185,16 +191,52 @@ internal class InspectionRepository(
             send(entry)
         }
 
+    fun anomalyPage(page: Int, status: String?) =
+        request { api.inspection.inspectionFieldAnomalies(status = status, page = page) }
+
+    fun anomalyDetail(id: UUID) = request { api.inspection.inspectionFieldAnomaly(id) }
+
+    fun anomalyTarget(code: String, location: Boolean) = request { api.inspection.inspectionFieldAnomalyTarget(code, location) }
+
+    fun anomalyPhoto(id: UUID, file: UUID) = request { api.inspection.inspectionFieldAnomalyPhoto(id, file) }
+
+    fun submitAnomaly(input: AnomalyInput, at: Instant): InspectionEntry =
+        exclusive {
+            identity(false, checkNotNull(anomalyPermission(input.operation)))
+            val entry = store.freeze(
+                input.entity.toString(), input.version, input.operation, 0, input.payload, input.photos,
+                emptyMap(), at, input.code,
+            )
+            send(entry)
+        }
+
     fun recover(original: InspectionEntry): InspectionEntry =
         exclusive {
             check(original.action != BIND && original.attempt.retryAt <= clock.millis())
-            identity(false)
+            identity(false, anomalyPermission(original.action))
             store.requireCurrent(original)
             send(original)
         }
 
     // 未发的分片与明确 RETRY 要求原版本和动作仍在。已发未知可在状态前进后核对同号原件。
     private fun recheck(entry: InspectionEntry) {
+        val right = anomalyPermission(entry.action)
+        if (right != null) {
+            identity(false, right)
+            if (entry.dispatched && entry.attempt.step in setOf(VerificationStep.PUSH, VerificationStep.REVIEW)) return
+            if (entry.action == HANDLE) {
+                val detail = anomalyDetail(UUID.fromString(entry.entity))
+                val action = entry.payload.getValue("action").jsonPrimitive.content
+                val anomaly = detail.anomaly ?: throw InspectionChanged()
+                if (anomaly.version != entry.version || anomaly.id.toString() != entry.entity ||
+                    action !in mobileHandling || action !in detail.availableActions.orEmpty()
+                ) throw InspectionChanged()
+            } else {
+                val target = anomalyTarget(checkNotNull(entry.referenceCode), "equipmentId" !in entry.payload)
+                if (!entry.sameTarget(target)) throw InspectionChanged()
+            }
+            return
+        }
         val task = field(entry.entity)
         if (task.planVersion != entry.payload.getValue("planVersion").jsonPrimitive.int) throw InspectionChanged()
         val point = task.stops?.singleOrNull { it.seq == entry.stop }
@@ -236,6 +278,14 @@ internal class InspectionRepository(
                 VerificationStep.REJECTED -> safeReason(reply?.code)
                 VerificationStep.APPLIED ->
                     when {
+                        anomalyPermission(entry.action) != null -> {
+                            val result = when (entry.action) {
+                                URGENT -> "紧急异常已登记，抢修和隐患待接，通知未确认，请同时电话通知"
+                                REPORT -> "异常已登记，后续处置请查异常台账"
+                                else -> "已记录现场处置，请核对最新状态"
+                            }
+                            if (reply?.message?.contains("时间存疑") == true) "$result · 终端时间存疑" else result
+                        }
                         reply?.message?.contains("时间存疑") == true -> "终端时间存疑，收件待核对，不计作正常完成"
                         reply?.message?.contains("连续同值") == true -> "已收件，连续同值请核对"
                         else -> "已收件，原判及迟传请核对班组记录"

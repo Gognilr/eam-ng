@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** P4 的一个 pull 事务内四集共用同一时点和授权原件，下一页重新取权。 */
+/** P4 的一个 pull 事务内共用同一时点和授权原件，下一页重新取权。 */
 @Component
 @NoDataScope(reason = "候选限任务写范围、本班或本人在任岗位和交叠时间窗；逐项核验原件、现对象与本机，提交前再核")
 class InspectionWindow {
@@ -36,10 +36,11 @@ class InspectionWindow {
     private final ParamApi params;
     private final OrgQueryApi org;
     private final TerminalCapabilityApi terminal;
+    private final AnomalyQueryService anomalies;
 
     InspectionWindow(InspectionAccess access, FieldAccess field, ExecutionStore store,
             TaskMaterial material, InspectionSubmission submissions, ParamApi params,
-            OrgQueryApi org, TerminalCapabilityApi terminal) {
+            OrgQueryApi org, TerminalCapabilityApi terminal, AnomalyQueryService anomalies) {
         this.access = access;
         this.field = field;
         this.store = store;
@@ -48,6 +49,7 @@ class InspectionWindow {
         this.params = params;
         this.org = org;
         this.terminal = terminal;
+        this.anomalies = anomalies;
     }
 
     private int hours(String code) {
@@ -100,6 +102,7 @@ class InspectionWindow {
         final InspectionSubmission.History history = new InspectionSubmission.History();
         final Map<TaskEquipment,TaskEquipment> refreshed = new HashMap<>();
         final Map<ReadingKey,List<LastReading>> values = new HashMap<>();
+        final Map<Task,List<AnomalyQueryService.Open>> open = new LinkedHashMap<>();
 
         Pull(SyncExecutionContext context) {
             this.context = context;
@@ -142,14 +145,22 @@ class InspectionWindow {
 
         Map<UUID,Row> project(String code) {
             var result = new LinkedHashMap<UUID,Row>();
+            var marked = new HashSet<UUID>();
             for (var entry : allowed) {
                 if (!entry.materials() && !TASKS.equals(code)) continue;
                 var task = entry.task();
                 var fields = switch (code) {
                     case TASKS -> InspectionPayload.summary(task, entry.candidate().plan(), entry.actions(), entry.materials());
-                    case ROUTES -> InspectionPayload.route(task, actor, entry.actions());
+                    case InspectionDatasets.ROUTES -> InspectionPayload.route(task, actor, entry.actions());
                     case CHECKS -> InspectionPayload.checks(task, entry.machines());
                     case READINGS -> readings(entry);
+                    case ANOMALIES -> {
+                        var rows = open.computeIfAbsent(task, t -> anomalies.window(t,now,marked));
+                        if (rows.isEmpty()) yield null;
+                        var payload = InspectionPayload.base(task);
+                        payload.put("anomalies",rows);
+                        yield payload;
+                    }
                     default -> throw bad();
                 };
                 if (fields != null)
@@ -163,6 +174,10 @@ class InspectionWindow {
             if (readOnly || field.verified(context) != actor) throw denied();
             for (var entry : allowed) field.require(entry.task(), actor, entry.task().plan().nfcRequired());
             submissions.recheck(history);
+            var marked = new HashSet<UUID>();
+            open.forEach((task,rows) -> {
+                if (!rows.equals(anomalies.window(task,now,marked))) throw changed();
+            });
             if (access.actor() != actor) throw denied();
         }
     }

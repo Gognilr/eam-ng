@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import com.plant.eam.app.database.EamDatabase
 import com.plant.eam.app.database.FileUploadEntity
 import com.plant.eam.app.database.RoomOfflineLoginAttemptStore
+import com.plant.eam.app.feature.inspection.data.ANOMALY_RIGHTS
 import com.plant.eam.app.feature.inspection.data.InspectionAccess
 import com.plant.eam.app.feature.inspection.data.InspectionPacket
 import com.plant.eam.app.feature.inspection.data.InspectionStore
@@ -248,12 +249,13 @@ class EamApplication :
             val checkLogin = offlineGuard(subject.userId, registration)
             val owner = inspectionOwner(subject.userId, registration)
             val cached = RoomInspectionRows(EamDatabase.get(this), owner, clock, checkLogin)
-            if (runCatching { cached.hasSnapshot(epoch) }.getOrDefault(false) && checkLogin()) {
+            val held = runCatching { cached.snapshotRights(epoch) }.getOrDefault(emptySet())
+            if (held.isNotEmpty() && checkLogin()) {
                 val userId = subject.userId
                 val from = snapshot.synchronizedAt
                 val expires = minOf(snapshot.validUntil, snapshot.credentials.single { it.userId == userId }.expiresAt)
                 inspectionTicket =
-                    InspectionTicket(userId, registration, true, false, from, epoch) {
+                    InspectionTicket(userId, registration, InspectionAccess.EXECUTE in held, false, from, epoch, held.intersect(ANOMALY_RIGHTS)) {
                         val now = clock.instant()
                         checkLogin() && now >= from && now < expires
                     }
@@ -657,14 +659,16 @@ class EamApplication :
                 inspection.delivered && inspectionGrant === grant && activeTerminal(session, renewed) &&
                     pull.modules["inspection"] == true && "inspection:task:execute" in pull.permissions
             val manage = pull.modules["inspection"] == true && InspectionAccess.MANAGE in pull.permissions
-            if ((grant.ready || manage) && InspectionAccess.controlled(renewed.deviceKind, renewed.mode)) {
+            val anomalies = if (pull.modules["inspection"] == true) pull.permissions.intersect(ANOMALY_RIGHTS) else emptySet()
+            if ((grant.ready || manage || anomalies.isNotEmpty()) && InspectionAccess.controlled(renewed.deviceKind, renewed.mode)) {
                 val epoch =
-                    if (grant.ready && renewed.mode == TerminalMode.SHARED) {
+                    if ((grant.ready || anomalies.isNotEmpty()) && renewed.mode == TerminalMode.SHARED) {
                         activeOfflineSnapshot()?.verificationSnapshot(session.userId, clock.instant())
                     } else {
                         null
                     }
-                if (epoch != null) inspectionRows(grant, session, database)?.authorizeSnapshot(epoch)
+                val snapshotRights = if (grant.ready) anomalies + InspectionAccess.EXECUTE else anomalies
+                if (epoch != null) inspectionRows(grant, session, database)?.authorizeSnapshot(epoch, snapshotRights)
                 val ticket =
                     InspectionTicket(
                         session.userId,
@@ -673,6 +677,7 @@ class EamApplication :
                         manage,
                         java.time.OffsetDateTime.parse(pull.serverTime).toInstant(),
                         null,
+                        anomalies,
                     ) {
                         inspectionGrant === grant && grant.session.get() === session &&
                             activeTerminal(session, renewed) && requiredAppVersion == null

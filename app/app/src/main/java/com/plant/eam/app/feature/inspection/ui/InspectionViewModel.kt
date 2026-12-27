@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.plant.eam.app.EamApplication
 import com.plant.eam.app.device.WatermarkLocation
+import com.plant.eam.app.feature.inspection.data.ANOMALY_VIEW
 import com.plant.eam.app.feature.inspection.data.BIND
 import com.plant.eam.app.feature.inspection.data.CHECK_IN
 import com.plant.eam.app.feature.inspection.data.CheckpointPage
@@ -23,7 +24,9 @@ import com.plant.eam.app.feature.inspection.data.RouteSheet
 import com.plant.eam.app.feature.inspection.data.RouteStop
 import com.plant.eam.app.feature.inspection.data.START
 import com.plant.eam.app.feature.inspection.data.SUBMIT
+import com.plant.eam.app.feature.inspection.data.anomalyPermission
 import com.plant.eam.app.feature.inspection.data.description
+import com.plant.eam.app.feature.inspection.data.openFindings
 import com.plant.eam.app.feature.inspection.data.sheet
 import com.plant.eam.app.feature.verify.data.PlateMeta
 import com.plant.eam.app.feature.verify.data.PlateShot
@@ -203,9 +206,16 @@ internal class InspectionViewModel(
         }
     }
 
+    fun openHints(sheet: RouteSheet): List<String> =
+        if (ANOMALY_VIEW in ticket.anomalyRights) {
+            packets[sheet.id]?.openFindings(sheet).orEmpty().map { it.label }
+        } else {
+            emptyList()
+        }
+
     private fun home(message: String? = null): FieldPage.Home {
         val sheets = downloaded.map { (id, frozen) -> latest[id] ?: frozen }.sortedBy { it.start }
-        val entries = store.entries().filter { it.action != BIND }
+        val entries = store.entries().filter { it.action != BIND && anomalyPermission(it.action) == null }
         val drafts = store.local().filter { it.task in packets }
         return FieldPage.Home(sheets, entries, drafts, message)
     }

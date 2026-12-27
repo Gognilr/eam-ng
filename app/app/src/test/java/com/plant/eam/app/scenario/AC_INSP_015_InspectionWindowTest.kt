@@ -19,7 +19,7 @@ import java.util.UUID
 
 @DisplayName("AC-INSP-015 巡检窗口按原人原机整轮收齐，换班和撤权隔离")
 class AC_INSP_015_InspectionWindowTest {
-    private val codes = setOf("insp.task", "insp.route", "insp.equip-item", "insp.last-value")
+    private val codes = setOf("insp.task", "insp.route", "insp.equip-item", "insp.last-value", "insp.anomaly-open")
     private val id = UUID.randomUUID().toString()
     private val request = MobilePullRequest("1.0.0", emptyMap(), emptyMap())
     private var current = true
@@ -50,10 +50,10 @@ class AC_INSP_015_InspectionWindowTest {
         "2026-12-27T08:00:00+08:00",
         "1.0.0",
         mapOf("inspection" to true),
-        if (allowed) setOf("inspection:task:execute") else emptySet(),
+        if (allowed) setOf("inspection:task:execute", "inspection:anomaly:view") else emptySet(),
         null,
         codes.map { code ->
-            val json = """{"taskId":"$id","taskVersion":1,"planVersion":0,"hasMaterials":true}"""
+            val json = """{"taskId":"$id","taskVersion":1,"planVersion":0,"hasMaterials":true,"anomalies":[]}"""
             val row = DownloadedDatasetRow(id, 15L, 1L, json)
             DownloadedDatasetPage(
                 code,
@@ -89,7 +89,8 @@ class AC_INSP_015_InspectionWindowTest {
         val window = InspectionWindow(gateway { page(false) }, rows) { current }
         window.pull(request)
         assertTrue(window.delivered)
-        assertEquals(4, held.size)
+        assertEquals(5, held.size)
+        assertEquals(id, held.getValue("insp.anomaly-open").single().id)
         val revoked = InspectionWindow(gateway { page(false, remove = true, allowed = false) }, rows) { current }
         revoked.pull(request)
         assertFalse(revoked.delivered)

@@ -27,6 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.plant.eam.app.device.CameraQrScanner
+import com.plant.eam.app.feature.inspection.data.ANOMALY_REPORT
+import com.plant.eam.app.feature.inspection.data.ANOMALY_VIEW
+import com.plant.eam.app.feature.inspection.ui.AnomalyScreen
 import com.plant.eam.app.feature.inspection.ui.InspectionScreen
 import com.plant.eam.app.feature.scan.ui.AssetScanButton
 import com.plant.eam.app.feature.scan.ui.AssetScanScreen
@@ -73,6 +76,11 @@ fun EamAppShell(
         }
     val ticket = app.inspectionTicket?.takeIf { it.valid() && it.registration == registration && it.user == verifyUser }
     var inspecting by remember(ticket) { mutableStateOf<Boolean?>(null) }
+    var urgent by remember(ticket) { mutableStateOf<Boolean?>(null) }
+    val anomalyRights = ticket?.anomalyRights.orEmpty()
+    val onAnomalies: (() -> Unit)? =
+        if (ANOMALY_VIEW in anomalyRights || ANOMALY_REPORT in anomalyRights) ({ urgent = false }) else null
+    val onUrgent: (() -> Unit)? = if (ANOMALY_REPORT in anomalyRights) ({ urgent = true }) else null
     val onInspect: (() -> Unit)? = if (ticket?.execute == true) ({ inspecting = false }) else null
     val onBindTag: (() -> Unit)? = if (ticket?.manage == true && session != null) ({ inspecting = true }) else null
     var verifying by remember(registration, login, offline, canVerify) { mutableStateOf(false) }
@@ -117,6 +125,12 @@ fun EamAppShell(
                         )
                     }
 
+                    urgent != null && ticket != null -> {
+                        key(ticket, urgent) {
+                            AnomalyScreen(app, ticket, urgent == true) { urgent = null }
+                        }
+                    }
+
                     inspecting != null && ticket != null -> {
                         key(ticket, inspecting) {
                             InspectionScreen(app, ticket, inspecting == true) { inspecting = null }
@@ -145,6 +159,8 @@ fun EamAppShell(
                             lastSyncAt = app.lastSuccessfulSync?.let(::formatInstant) ?: "尚无成功同步记录",
                             status = app.statusMessage,
                             minimumVersion = app.requiredAppVersion,
+                            onAnomalies = onAnomalies,
+                            onUrgent = onUrgent,
                             onInspect = onInspect,
                             onVerify = onVerify,
                             onExample = if (allowExample) ({ showingExample = true }) else null,
@@ -159,6 +175,8 @@ fun EamAppShell(
                     offline != null -> {
                         OfflineShell(
                             status = app.statusMessage,
+                            onAnomalies = onAnomalies,
+                            onUrgent = onUrgent,
                             onInspect = onInspect,
                             onVerify = onVerify,
                             onExample = if (allowExample) ({ showingExample = true }) else null,
@@ -209,7 +227,7 @@ fun EamAppShell(
 }
 
 @Composable
-private fun QrScanScreen(
+internal fun QrScanScreen(
     onCancel: () -> Unit,
     onError: (String) -> Unit,
     onPayload: (String) -> Unit,
@@ -231,6 +249,8 @@ private fun DashboardShell(
     lastSyncAt: String,
     status: String?,
     minimumVersion: String?,
+    onAnomalies: (() -> Unit)?,
+    onUrgent: (() -> Unit)?,
     onInspect: (() -> Unit)?,
     onVerify: (() -> Unit)?,
     onExample: (() -> Unit)?,
@@ -255,6 +275,8 @@ private fun DashboardShell(
         status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
+        if (onUrgent != null) AssetScanButton("紧急异常上报", onUrgent)
+        if (onAnomalies != null) AssetScanButton("巡检异常与复查", onAnomalies)
         if (onInspect != null) AssetScanButton("本班巡检与点检", onInspect)
         if (onBindTag != null) AssetScanButton("管理巡检点 NFC 标签", onBindTag)
         if (onScan != null) AssetScanButton("扫码查设备", onScan)
@@ -271,6 +293,8 @@ private fun DashboardShell(
 @Composable
 private fun OfflineShell(
     status: String?,
+    onAnomalies: (() -> Unit)?,
+    onUrgent: (() -> Unit)?,
     onInspect: (() -> Unit)?,
     onVerify: (() -> Unit)?,
     onExample: (() -> Unit)?,
@@ -282,8 +306,10 @@ private fun OfflineShell(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
+        if (onUrgent != null) AssetScanButton("紧急异常 · 仅本机，须电话通知", onUrgent)
+        if (onAnomalies != null) AssetScanButton("巡检异常 · 下发资料与本机采集稿", onAnomalies)
         if (onInspect != null) AssetScanButton("本班巡检 · 仅存采集稿", onInspect)
-        if (onVerify == null && onInspect == null) {
+        if (onVerify == null && onInspect == null && onAnomalies == null) {
             Text(OFFLINE_NOTE)
         } else if (onVerify != null) {
             Text("仅能继续上次已核实的对象。草稿和照片只保存在本机。")

@@ -6,10 +6,20 @@ import com.plant.eam.app.feature.inspection.data.FieldCapture
 import com.plant.eam.app.feature.inspection.data.InspectionStore
 import com.plant.eam.app.feature.inspection.data.RouteSheet
 import com.plant.eam.app.feature.inspection.data.RouteStop
+import com.plant.eam.app.feature.inspection.data.URGENT
+import com.plant.eam.app.feature.inspection.data.fieldHandling
 import com.plant.eam.app.feature.inspection.data.fieldPayload
+import com.plant.eam.app.feature.inspection.data.fieldReport
+import com.plant.eam.app.feature.inspection.data.sameTarget
 import com.plant.eam.app.feature.verify.data.PlateShot
 import com.plant.eam.app.feature.verify.data.VerificationRows
 import com.plant.eam.app.feature.verify.data.VerificationStep
+import com.plant.eam.app.generated.model.AnomalyDetail
+import com.plant.eam.app.generated.model.AnomalySummary
+import com.plant.eam.app.generated.model.AnomalyTarget
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -43,6 +53,60 @@ class AC_INSP_015_FieldRecoveryTest {
         }
 
     private fun store(owner: String = "person-one|terminal-a") = InspectionStore(storage, owner, clock) { current }
+
+    @Test
+    @DisplayName("AC-INSP-006 离线紧急照片和说明只保留本机，恢复后仍无操作号或送达回执")
+    fun urgentDraftOnly() {
+        val shot = PlateShot.capture(at, ByteArray(64) { 3 })
+        store().retain(shot)
+        store().collectAnomaly("模拟位号", true, "URGENT", "虚构烟雾", listOf(shot.meta), at)
+        val saved = store().anomalyDrafts().single()
+        assertEquals("URGENT", saved.level)
+        assertEquals("模拟位号", saved.code)
+        assertArrayEquals(shot.bytes, store().photo(saved.photos.single()))
+        assertTrue(store().entries().isEmpty())
+        assertTrue(store("other|device").anomalyDrafts().isEmpty())
+    }
+
+    @Test
+    @DisplayName("AC-INSP-006 在线仅位置紧急上报保留原号和水印照片摘要，不借用打卡凭据")
+    fun onlineUrgentTargetAndEvidence() {
+        val location = UUID.randomUUID()
+        val target = AnomalyTarget(locationId = location, code = "TEST-LOC")
+        val shot = PlateShot.capture(at, ByteArray(64) { 7 })
+        store().retain(shot)
+        val input = fieldReport(target, "URGENT", null, null, null, "模拟紧急现象", listOf(shot.meta))
+        assertEquals(location, input.entity)
+        assertEquals(URGENT, input.operation)
+        assertFalse(input.payload.keys.any { it in setOf("foundAt", "taskPointId", "nfcUid", "equipmentId") })
+        val ref = input.payload.getValue("photos").jsonArray.single().jsonObject
+        assertEquals(shot.meta.fileId, ref.getValue("fileId").jsonPrimitive.content)
+        assertEquals(shot.meta.sha256, ref.getValue("sha256").jsonPrimitive.content)
+        val frozen = store().freeze(
+            input.entity.toString(), input.version, input.operation, 0, input.payload, input.photos, emptyMap(), at, input.code,
+        )
+        assertEquals(frozen, store().entries().single())
+        assertTrue(frozen.sameTarget(target))
+        assertFalse(frozen.sameTarget(target.copy(locationId = UUID.randomUUID())))
+        assertThrows(IllegalStateException::class.java) {
+            fieldReport(target, "WARN", null, null, null, "位置不能代替设备", emptyList())
+        }
+    }
+
+    @Test
+    @DisplayName("AC-INSP-011 现场处置按服务器动作和原版本，空说明、无照片和越权动作均不能冻结")
+    fun onsiteEvidence() {
+        val detail = AnomalyDetail(
+            anomaly = AnomalySummary(id = UUID.randomUUID(), version = 8),
+            availableActions = listOf("onsite-fixed"),
+        )
+        val photos = listOf(PlateShot.capture(at, ByteArray(64) { 8 }).meta)
+        val entry = fieldHandling(detail, "onsite-fixed", "模拟处理完成", null, photos)
+        assertEquals(8, entry.version)
+        assertThrows(IllegalStateException::class.java) { fieldHandling(detail, "onsite-fixed", " ", null, photos) }
+        assertThrows(IllegalStateException::class.java) { fieldHandling(detail, "onsite-fixed", "已处理", null, emptyList()) }
+        assertThrows(IllegalStateException::class.java) { fieldHandling(detail, "recheck-ok", "已处理", null, photos) }
+    }
 
     @Test
     fun localCollectionIsNeverAnOperation() {

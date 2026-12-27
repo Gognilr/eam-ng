@@ -110,7 +110,7 @@ public class InspectionRecords implements InspectionQueryApi {
                 (int)actions.stream().filter(a -> ExecutionInput.DAMAGE.equals(a.action())).count(),List.of());
     }
 
-    private InspectionReading row(ResultSet r, int index) throws SQLException {
+    static InspectionReading mapReading(ResultSet r, int index) throws SQLException {
         return new InspectionReading(r.getObject("id",UUID.class),r.getObject("record_at",OffsetDateTime.class),
                 r.getObject("received_at",OffsetDateTime.class),r.getObject("task_id",UUID.class),
                 r.getObject("task_point_id",UUID.class),r.getInt("seq"),r.getObject("equipment_id",UUID.class),
@@ -133,7 +133,7 @@ public class InspectionRecords implements InspectionQueryApi {
                 select r.* from inspection.record_key k join inspection.record r
                   on r.id=k.id and r.record_at=k.record_at and r.task_id=k.task_id
                 where k.id=? and k.task_id=?
-                """,this::row,id,task).stream().findFirst().orElseThrow(InspectionAccess::missing);
+                """,InspectionRecords::mapReading,id,task).stream().findFirst().orElseThrow(InspectionAccess::missing);
         require(task);
         if (access.require(RECORD) != actor) throw denied();
         return row;
@@ -179,7 +179,7 @@ public class InspectionRecords implements InspectionQueryApi {
                 and (cast(:start as timestamptz) is null or record_at>=:start)
                 and (cast(:end as timestamptz) is null or record_at<:end)
                 order by record_at desc,id desc limit :limit offset :offset
-                """,p,this::row);
+                """,p,InspectionRecords::mapReading);
         for (var id : rows.stream().map(InspectionReading::taskId).distinct().toList()) require(id);
         recheck(allowed);
         if (actor != allowed.actor()) throw denied();

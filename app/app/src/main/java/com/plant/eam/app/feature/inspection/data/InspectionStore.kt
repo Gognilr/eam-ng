@@ -20,6 +20,20 @@ import java.time.Instant
 import java.util.Base64
 
 @Serializable
+internal data class LocalAnomaly(
+    val id: String,
+    val owner: String,
+    val code: String,
+    val location: Boolean,
+    val level: String,
+    val description: String,
+    val photos: List<PlateMeta>,
+    val collected: String,
+) {
+    override fun toString() = "本机异常采集稿"
+}
+
+@Serializable
 internal data class LocalReading(
     val id: String,
     val owner: String,
@@ -52,6 +66,7 @@ internal data class InspectionEntry(
     val equipment: Map<String, Int>,
     val notice: String = "",
     val dispatched: Boolean = false,
+    val referenceCode: String? = null,
 ) {
     override fun toString() = "巡检原操作"
 
@@ -127,6 +142,26 @@ internal class InspectionStore(
 
     fun local() = read<LocalReading>(drafts) { d, id -> d.owner == owner && d.id == id }.sortedByDescending { it.collected }
 
+    fun anomalyDrafts() =
+        read<LocalAnomaly>(root + "anomaly-draft") { d, id -> d.owner == owner && d.id == id }.sortedByDescending { it.collected }
+
+    fun collectAnomaly(
+        code: String,
+        location: Boolean,
+        level: String,
+        description: String,
+        photos: List<PlateMeta>,
+        at: Instant,
+    ): LocalAnomaly {
+        check(code.isNotBlank() && description.isNotBlank() && level in setOf("WARN", "ALARM", "URGENT"))
+        verify(photos, at)
+        val draft = LocalAnomaly(newId(at), owner, code, location, level, description, photos, at.toString())
+        return transaction {
+            persist(root + "anomaly-draft", draft.id, Json.encodeToString(draft))
+            draft
+        }
+    }
+
     fun photo(meta: PlateMeta): ByteArray {
         guard()
         val parts = rows.read(root + meta.fileId).mapIndexed { index, row ->
@@ -183,6 +218,7 @@ internal class InspectionStore(
         photos: List<PlateMeta>,
         equipment: Map<String, Int>,
         at: Instant,
+        referenceCode: String? = null,
     ): InspectionEntry {
         verify(photos, at)
         return transaction {
@@ -190,7 +226,7 @@ internal class InspectionStore(
             check(previous.none { it.entity == entity && it.pending })
             val step = if (photos.isEmpty()) VerificationStep.PUSH else VerificationStep.PARTS
             val op = VerificationAttempt(newId(at), at.toString(), (previous.firstOrNull()?.attempt?.seq ?: 0) + 1L, step)
-            val entry = InspectionEntry(owner, entity, version, action, stop, payload, photos, op, equipment)
+            val entry = InspectionEntry(owner, entity, version, action, stop, payload, photos, op, equipment, referenceCode = referenceCode)
             persist(ledger, op.opId, Json.encodeToString(entry))
             entry
         }
