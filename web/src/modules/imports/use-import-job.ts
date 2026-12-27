@@ -6,6 +6,7 @@ import { ApiError, errorMessage } from "@/api/problem";
 import { useAuthStore } from "@/app/stores/auth";
 import { requireImportWorkbook } from "./workbook-download";
 
+export const criticalityDefinition = "T12_CRITICALITY";
 export const equipmentDefinition = "T07_EQUIPMENT";
 
 type ImportInput = {
@@ -60,12 +61,15 @@ export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: strin
       if (!current()) return;
       if (failure instanceof ApiError) {
         fields.value = failure.problem?.errors ?? {};
+        error.value = errorMessage(failure);
         // 读权限已失效时不再保留任务详情和下载入口，不推测范围外对象是否存在。
         if ([401, 403, 404].includes(failure.status)) {
           job.value = undefined;
           readbackId.value = "";
+          if (input.value.defCode === criticalityDefinition) {
+            error.value += " 请核对当前授权并刷新定义。若已发出确认，请先核对原回执和评估历史，勿重复提交。";
+          }
         }
-        error.value = errorMessage(failure);
         if (failure.problem?.code === "IMP-001") {
           error.value += "。请按当前参数重新下载模板，保留原表头，从第 3 行填入数据。";
         }
@@ -137,6 +141,8 @@ export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: strin
   function update(action: "refresh" | "confirm" | "submit-review") {
     const id = job.value?.id ?? readbackId.value;
     const version = job.value?.version;
+    const definition = input.value.defCode;
+    const operator = auth.user;
     if (!id || active.value) return;
     if (action !== "refresh" && (version === undefined
       || !job.value?.availableActions?.some((item) => item.code === action))) return;
@@ -157,7 +163,9 @@ export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: strin
         if (current()) receive(response, id);
       } finally {
         // 分批失败和确认响应丢失都可能已有写入，不能沿用缓存的台账或搜索。
-        if (input.value.defCode === equipmentDefinition && current()) {
+        // 离开向导也可能完成写入。仅使原会话的查询失效，不接收迟到的任务内容。
+        if ((definition === equipmentDefinition && current())
+          || (definition === criticalityDefinition && operator === auth.user)) {
           for (const key of ["asset", "search", "command-search"]) {
             void cache.invalidateQueries({ queryKey: [key] });
           }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import type { ImportJob } from "@/api/imports";
-import { equipmentDefinition } from "../use-import-job";
+import { criticalityDefinition, equipmentDefinition } from "../use-import-job";
 import ImportRows from "./ImportRows.vue";
 
 const props = defineProps<{
@@ -15,9 +15,10 @@ const emit = defineEmits<{ submitReview: []; confirm: []; refresh: []; errors: [
 const checking = ref(false);
 const review = ref<HTMLElement>();
 const equipment = computed(() => props.job.defCode === equipmentDefinition);
+const criticality = computed(() => props.job.defCode === criticalityDefinition);
 const offered = computed(() => !props.readOnly && props.job.availableActions?.some((item) => item.code === "confirm"));
 // 旧定义可能未提供逐行计划，不能把默认 0 当成“整批无变动”。
-const hasPlan = computed(() => equipment.value || [props.job.predictedCreated, props.job.predictedUpdated,
+const hasPlan = computed(() => equipment.value || criticality.value || [props.job.predictedCreated, props.job.predictedUpdated,
   props.job.predictedReplayed].some((value) => (value ?? 0) > 0));
 const blocked = computed(() => {
   const job = props.job;
@@ -121,7 +122,10 @@ function apply(): void {
       role="alert"
       class="tool-error"
     >
-      导入中断。已提交的批次保留，系统不会自动重试。请先核对回执和台账，修正后重新预校验。
+      导入中断。已提交的批次保留，系统不会自动重试。
+      <template v-if="!criticality">
+        请先核对回执和台账，修正后重新预校验。
+      </template>
     </p>
     <p
       v-else-if="preflight && job.errorRows"
@@ -158,6 +162,23 @@ function apply(): void {
     <p v-else-if="equipment && job.resultFileId">
       请下载结果保存设备编码、位号和版本。原样回读的记录不是本次写入。
     </p>
+    <template v-if="criticality">
+      <p v-if="preflight && !job.errorRows">
+        预览只列原表输入。请核对位号、五项分数、评估人工号和日期。等级由服务器计算，确认成功才生效。
+      </p>
+      <p v-if="job.status === 'FAILED'">
+        先核对回执、设备档案和评估历史。核实当前版本、安装和评估人后，修正未提交行并重新预校验、确认。
+      </p>
+      <p v-if="job.resultFileId">
+        下载结果，按设备编码、位号和评估日期核对等级、加权得分、定级依据及写后版本。
+      </p>
+      <p v-if="job.status === 'DONE' && !job.resultFileId">
+        当前未提供结果文件，请刷新任务或核对查看权限，再查设备档案和评估历史。
+      </p>
+      <p v-if="preflight ? job.predictedReplayed : job.replayedRows">
+        原样回读沿用原成功回执，不重复追加评估，也不重新定级。
+      </p>
+    </template>
     <div
       v-if="checking && offered && !blocked"
       ref="review"
@@ -173,6 +194,9 @@ function apply(): void {
       </p>
       <p v-if="equipment">
         确认时会重新检查设备版本和安装关系；换装或调拨冲突不会覆盖现役设备。
+      </p>
+      <p v-if="criticality">
+        确认时重新核对实物与安装、版本、评估人、最新评估、分类策略、模型和授权。新增评估将同步当前等级和设备版本，保留原历史。
       </p>
       <p>按批次提交。如果中途失败，已提交批次不会撤回。</p>
       <div class="tool-toolbar">
@@ -202,7 +226,7 @@ function apply(): void {
 </template>
 
 <style scoped>
-.report { display: grid; min-width: 0; gap: 14px; padding: 18px; }
+.report { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 14px; padding: 18px; }
 h2, p { margin: 0; }
 h2 { font-size: 16px; }
 h2 span { margin-left: 12px; font-size: 14px; font-weight: normal; }
@@ -210,7 +234,7 @@ p { line-height: 1.6; overflow-wrap: anywhere; }
 .tool-summary { padding-block: 12px; gap: 16px 36px; }
 .tool-summary dd { font-size: 18px; text-align: right; }
 .tool-summary dt { font-size: 13px; margin-bottom: 4px; }
-.review { padding: 14px 16px; display: grid; gap: 8px; background: var(--c-ink-bg); border: 1px solid var(--c-ink); }
+.review { min-width: 0; grid-template-columns: minmax(0, 1fr); padding: 14px 16px; display: grid; gap: 8px; background: var(--c-ink-bg); border: 1px solid var(--c-ink); }
 .review:focus { outline: 2px solid var(--c-ink); outline-offset: 2px; }
 .tool-toolbar .el-button + .el-button { margin-left: 0; }
 </style>

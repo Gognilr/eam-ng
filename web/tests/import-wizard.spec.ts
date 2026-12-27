@@ -18,6 +18,12 @@ vi.mock("@/api/imports", () => ({
 }));
 
 const equipment = "T07_EQUIPMENT";
+const criticality = "T12_CRITICALITY";
+const registration = "T09_SPECIAL_REGISTRATION";
+const modeFields = [
+  { code: "mode", name: "导入方式", type: "CODE", required: true },
+  { code: "batchCode", name: "T07 建库批次", type: "TEXT", required: false },
+] as const;
 const preview = {
   id: "job-a", defCode: equipment, status: "VALIDATED", statusName: "预校验完成", version: 7,
   totalRows: 2, errorRows: 0, predictedCreated: 1, predictedUpdated: 0, predictedReplayed: 1,
@@ -75,6 +81,10 @@ beforeEach(async () => {
   vi.mocked(importDefinitions).mockResolvedValue([
     { code: equipment, name: "设备", params: [
       { code: "classId", type: "UUID", required: true }, { code: "mode", required: true }, { code: "batchCode" },
+    ] },
+    { code: criticality, name: "设备关键性评估", params: [...modeFields] },
+    { code: registration, name: "特种设备登记", params: [
+      { code: "kindCode", name: "特种设备种类", type: "CODE", required: true }, ...modeFields,
     ] },
     { code: "T03_QUAL", name: "资格", attachmentCategories: ["CERT"] },
   ]);
@@ -278,5 +288,144 @@ describe("设备导入向导", () => {
       defCode: "T03_QUAL", sourceFileId: "sheet", params: {},
       attachments: [{ fileId: "attachment", category: "CERT" }],
     });
+  });
+});
+
+const assessment = {
+  ...preview, defCode: criticality,
+  preview: [{ sheetName: "评估", rowNumber: 3, values: {
+    equipmentVersion: 0, tagNo: "P-117", equipCode: "EQ0000117", assessorEmpNo: "0009",
+    assessmentDate: "2026-12-01", sScore: 5, template_demo: "内部标记",
+  } }],
+} satisfies ImportJob;
+
+async function appendAssessment(job: ImportJob = assessment) {
+  await choose(criticality);
+  await app.get('input[value="UPDATE"]').setValue(true);
+  await file("追加.xlsx");
+  vi.mocked(createImport).mockResolvedValueOnce(job);
+  await click("预校验");
+}
+
+describe("AC-ASSET-004/006 T12 设备关键性评估", () => {
+  it("本人同批首建复用原批次，切换追加清除批次、工作簿及确认", async () => {
+    await choose(criticality);
+    await app.get('input[value="INITIAL"]').setValue(true);
+    expect(button("下载模板")?.attributes("disabled")).toBeDefined();
+    expect(app.text()).toContain("本人同批 T07");
+    expect(app.text()).toContain("编码和版本留空");
+    await app.get('input[aria-label="建库批次"]').setValue("原批-1");
+    await click("下载模板");
+    expect(downloadFile).toHaveBeenCalledWith("/api/v1/imports/defs/T12_CRITICALITY/template?mode=INITIAL&batchCode="
+      + encodeURIComponent("原批-1"), expect.any(String), expect.anything());
+    await file("首建.xlsx");
+    vi.mocked(createImport).mockResolvedValueOnce({ ...preview, defCode: criticality });
+    await click("预校验");
+    expect(createImport).toHaveBeenCalledWith({
+      defCode: criticality, sourceFileId: "source", params: { mode: "INITIAL", batchCode: "原批-1" }, attachments: [],
+    });
+    await click("确认导入");
+    expect(app.get('[aria-label="确认写入范围"]').text()).toContain("原批-1");
+    await app.get('input[value="UPDATE"]').setValue(true);
+    expect(button("确认写入")).toBeUndefined();
+    expect(button("预校验")?.attributes("disabled")).toBeDefined();
+    expect(importClasses).not.toHaveBeenCalled();
+    await click("下载模板");
+    expect(downloadFile).toHaveBeenLastCalledWith("/api/v1/imports/defs/T12_CRITICALITY/template?mode=UPDATE",
+      expect.any(String), expect.anything());
+    expect(confirmImport).not.toHaveBeenCalled();
+  });
+
+  it("只显示返回的原表、问题、动作，按表名和原行号取版本，撤回可见性后清掉原值", async () => {
+    await appendAssessment({
+      ...assessment, errorRows: 1, availableActions: [], errorFileId: "bad",
+      rowIssues: [{ sheetName: "评估", rowNumber: 3, columnKey: "equipmentVersion", message: "请核对原设备" },
+        { sheetName: "另表", rowNumber: 3, columnKey: "assessmentDate", message: "请核对日期" }],
+    });
+    expect(createImport).toHaveBeenCalledWith({
+      defCode: criticality, sourceFileId: "source", params: { mode: "UPDATE" }, attachments: [],
+    });
+    const rows = app.get('[aria-label="导入问题明细"]').findAll("tbody tr");
+    expect(rows[0]?.text()).toContain("设备版本");
+    expect(rows[0]?.text()).toContain("版本 0");
+    expect(rows[1]?.text()).not.toContain("P-117");
+    expect(app.get('[aria-label="工作簿预览"]').text()).toContain("评估人工号");
+    expect(app.text()).toContain("0009");
+    expect(app.text()).not.toMatch(/内部标记|A级|A 级/);
+    expect(button("确认导入")).toBeUndefined();
+    await click("下载错误行");
+    vi.mocked(importJob).mockResolvedValueOnce({ ...assessment, errorRows: 1, availableActions: [], preview: [] });
+    await click("刷新任务");
+    expect(app.text()).not.toMatch(/P-117|0009|请核对原设备/);
+    expect(button("下载错误行")).toBeUndefined();
+    expect(confirmImport).not.toHaveBeenCalled();
+  });
+
+  it("确认丢响应使旧台账、档案和历史失效，原任务部分成功仅回读，重传不自动确认", async () => {
+    const keys = [["asset", "list", "equipment"], ["asset", "equipment", "pump"], ["asset", "equipment", "pump", "timeline"]];
+    for (const key of keys) cache.setQueryData(key, "旧值");
+    await appendAssessment();
+    await click("确认导入");
+    expect(app.get('[aria-label="确认写入范围"]').text()).toContain("追加评估");
+    vi.mocked(confirmImport).mockRejectedValueOnce(new TypeError());
+    await click("确认写入");
+    for (const key of keys) expect(cache.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(button("确认导入")).toBeUndefined();
+    vi.mocked(importJob).mockResolvedValueOnce({
+      ...assessment, status: "FAILED", statusName: "失败", availableActions: [],
+      totalRows: 501, createdRows: 499, replayedRows: 1, failedRows: 1,
+    });
+    await click("刷新任务");
+    expect(app.text()).toContain("499");
+    expect(app.text()).toContain("评估历史");
+    await file("修正.xlsx");
+    vi.mocked(createImport).mockResolvedValueOnce({ ...assessment, id: "other", availableActions: [] });
+    await click("预校验");
+    expect(button("确认导入")).toBeUndefined();
+    expect(confirmImport).toHaveBeenCalledExactlyOnceWith("job-a", 7);
+  });
+
+  it("切换授权时丢弃迟到的预览，定义按新授权重读", async () => {
+    let finish!: (job: ImportJob) => void;
+    vi.mocked(createImport).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    await appendAssessment();
+    expect(createImport).toHaveBeenCalledTimes(1);
+    vi.mocked(importDefinitions).mockResolvedValue([]);
+    useAuthStore().setUser({ id: "operator-b", permissions: [] });
+    finish(assessment);
+    await flushPromises();
+    await vi.waitFor(() => expect(app.text()).toContain("没有可用的导入定义"));
+    expect(app.text()).not.toContain("P-117");
+    expect(button("确认导入")).toBeUndefined();
+  });
+
+  it("同一账号授权变更重取定义，缺少批次参数时不凭旧定义生成模板", async () => {
+    await appendAssessment();
+    await click("确认导入");
+    vi.mocked(importDefinitions).mockResolvedValue([{ code: criticality, params: [modeFields[0]] }]);
+    useAuthStore().setUser({ id: "00000000-0000-4000-8000-000000000401", permissions: [] });
+    await vi.waitFor(() => expect(importDefinitions).toHaveBeenCalledTimes(2));
+    await flushPromises();
+    await choose(criticality);
+    expect(app.text()).toContain("评估模板参数不完整");
+    expect(button("确认写入")).toBeUndefined();
+    expect(button("下载模板")?.attributes("disabled")).toBeDefined();
+    expect(app.text()).not.toContain("P-117");
+    expect(confirmImport).not.toHaveBeenCalled();
+  });
+
+  it("切换到 T09 沿用定义中的种类和参数，不带入评估数据", async () => {
+    await appendAssessment();
+    await choose(registration);
+    expect(app.text()).not.toContain("P-117");
+    await app.get('input[aria-label="特种设备种类"]').setValue("DEMO");
+    await app.get('input[aria-label="导入方式"]').setValue("UPDATE");
+    await file("登记.xlsx");
+    vi.mocked(createImport).mockResolvedValueOnce({ ...preview, defCode: registration });
+    await click("预校验");
+    expect(createImport).toHaveBeenLastCalledWith({
+      defCode: registration, sourceFileId: "source", params: { mode: "UPDATE", kindCode: "DEMO" }, attachments: [],
+    });
+    expect(confirmImport).not.toHaveBeenCalled();
   });
 });

@@ -7,23 +7,29 @@ import { useAuthStore } from "@/app/stores/auth";
 import EquipmentImportOptions from "../components/EquipmentImportOptions.vue";
 import ImportReport from "../components/ImportReport.vue";
 import { forgetImportReceipt, importReceiptId, recentImportReceipt, rememberImportReceipt } from "../receipt-link";
-import { equipmentDefinition, useImportJob } from "../use-import-job";
+import { criticalityDefinition, equipmentDefinition, useImportJob } from "../use-import-job";
 
 const auth = useAuthStore();
 const recentReceipt = ref(recentImportReceipt(auth.user));
+const revision = ref(0);
 const definitions = useQuery({
-  queryKey: ["imports", "defs"], queryFn: importDefinitions,
+  queryKey: computed(() => ["imports", "defs", auth.user?.id, revision.value]),
+  enabled: computed(() => Boolean(auth.user?.id)),
+  queryFn: importDefinitions,
   refetchOnMount: "always", refetchOnReconnect: false,
 });
 const code = ref("");
 const selected = computed(() => definitions.data.value?.find((item) => item.code === code.value));
 const equipment = computed(() => code.value === equipmentDefinition);
+const criticality = computed(() => code.value === criticalityDefinition);
+const hasMode = computed(() => equipment.value || criticality.value);
 // 导入定义声明的设备子类必须来自当前授权树，不要求用户手工抄 UUID。
 const classPicker = computed(() => equipment.value || selected.value?.params?.some((param) =>
   param.code === "classId" && param.required && param.type === "UUID",
 ));
 const otherFields = computed(() => equipment.value ? [] : selected.value?.params?.filter(
-  (param) => !classPicker.value || param.code !== "classId",
+  (param) => (!classPicker.value || param.code !== "classId")
+    && (!criticality.value || (param.code !== "mode" && param.code !== "batchCode")),
 ));
 const equipmentClass = ref<ImportClass>();
 const mode = ref("");
@@ -34,13 +40,20 @@ const attachments = ref<File[]>([]);
 const category = ref("");
 const fileKey = ref(0);
 const batchInvalid = computed(() => mode.value === "INITIAL" && !/^[A-Za-z0-9_.\p{Script=Han}-]{1,64}$/u.test(batch.value));
+const assessmentParams = computed(() => selected.value?.params?.some((p) => p.code === "mode" && p.type === "CODE")
+  && selected.value.params.some((p) => p.code === "batchCode" && p.type === "TEXT"));
 const ready = computed(() => {
   if (!selected.value || !definitions.isSuccess.value || definitions.isPaused.value) return false;
   if (classPicker.value && !equipmentClass.value?.id) return false;
-  if (equipment.value) return !!mode.value && !batchInvalid.value;
+  if (criticality.value && !assessmentParams.value) return false;
+  if (hasMode.value && (!mode.value || batchInvalid.value)) return false;
   return !otherFields.value?.some((field) => field.required && !params.value[field.code ?? ""]?.trim());
 });
 const scope = computed(() => {
+  if (criticality.value) {
+    const kind = mode.value === "INITIAL" ? "同批首建 · T07 批次 " + batch.value : "按永久设备编码追加评估";
+    return [selected.value?.name, kind].join(" · ");
+  }
   if (!equipment.value) return [selected.value?.name ?? code.value, equipmentClass.value?.name].filter(Boolean).join(" · ");
   const kind = mode.value === "INITIAL" ? "建库批次 " + batch.value : "按设备编码更新";
   return [equipmentClass.value?.name, equipmentClass.value?.code, kind].filter(Boolean).join(" · ");
@@ -48,12 +61,11 @@ const scope = computed(() => {
 const input = computed(() => {
   const values: Record<string, string> = {};
   if (classPicker.value) values.classId = equipmentClass.value?.id ?? "";
-  if (equipment.value) {
+  if (hasMode.value) {
     values.mode = mode.value;
     if (mode.value === "INITIAL") values.batchCode = batch.value;
-  } else {
-    Object.assign(values, params.value);
   }
+  Object.assign(values, params.value);
   return {
     defCode: code.value, params: values, workbook: workbook.value,
     attachments: attachments.value, category: category.value,
@@ -84,6 +96,7 @@ watch(code, () => {
   clearFiles();
 }, { flush: "sync" });
 watch(() => auth.user, (user, previous) => {
+  revision.value++;
   forgetImportReceipt(previous);
   forgetImportReceipt(user);
   recentReceipt.value = undefined;
@@ -190,10 +203,12 @@ function pickAttachments(event: Event): void {
             </el-select>
           </el-form-item>
           <EquipmentImportOptions
-            v-if="classPicker"
+            v-if="classPicker || (criticality && assessmentParams)"
+            :key="code"
             v-model="equipmentClass"
             v-model:mode="mode"
             v-model:batch="batch"
+            :criticality="criticality"
             :equipment="equipment"
             :disabled="locked"
             :batch-invalid="batchInvalid"
@@ -228,6 +243,13 @@ function pickAttachments(event: Event): void {
             />
           </el-form-item>
         </el-form>
+        <p
+          v-if="criticality && !assessmentParams"
+          role="alert"
+          class="tool-error"
+        >
+          评估模板参数不完整，请刷新定义后重新选择。
+        </p>
         <div
           v-if="selected"
           :key="fileKey"
@@ -242,6 +264,10 @@ function pickAttachments(event: Event): void {
               :disabled="locked || !ready"
               @change="pickWorkbook"
             >
+            <span
+              v-if="criticality && workbook"
+              class="workbook-name"
+            >{{ workbook.name }}</span>
             <span
               v-if="fieldError('sourceFileId')"
               class="tool-error"
@@ -352,7 +378,8 @@ h2 { font-size: 16px; }
 .settings :deep(.el-form-item__label) { color: var(--c-text-2); }
 .instruction { color: var(--c-text-2); line-height: 1.6; font-size: 13px; }
 .files { display: flex; flex-wrap: wrap; gap: 14px 32px; padding-top: 14px; border-top: 1px solid var(--c-line); align-items: flex-end; }
-.files label { display: grid; gap: 6px; max-width: 100%; color: var(--c-text-2); }
+.files label { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 6px; max-width: 100%; color: var(--c-text-2); }
+.workbook-name { max-width: min(100%, 48ch); overflow-wrap: anywhere; }
 .files input { font-size: 13px; max-width: 100%; min-width: 0; }
 .files input::file-selector-button { height: 32px; margin-right: 8px; padding-inline: 12px; border-radius: 3px; border: 1px solid var(--c-line-strong); background: var(--c-surface-2); color: inherit; cursor: pointer; }
 .files .el-select { width: min(100%, 180px); }

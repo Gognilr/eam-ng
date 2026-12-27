@@ -4,7 +4,8 @@ import { useQuery } from "@tanstack/vue-query";
 import { importClasses, type ImportClass } from "@/api/imports";
 import { errorMessage } from "@/api/problem";
 
-defineProps<{
+const props = defineProps<{
+  criticality: boolean;
   disabled: boolean;
   equipment: boolean;
   fieldError: (key: string) => string | undefined;
@@ -24,7 +25,7 @@ function select(index: number, item?: ImportClass): void {
 
 const levels = labels.map((label, index) => {
   const parent = computed(() => ids.value[index - 1] || undefined);
-  const enabled = computed(() => index === 0 || Boolean(parent.value));
+  const enabled = computed(() => !props.criticality && (index === 0 || Boolean(parent.value)));
   const query = useQuery({
     queryKey: computed(() => ["imports", "classes", index, parent.value] as const),
     queryFn: ({ queryKey }) => importClasses(queryKey[3]),
@@ -58,7 +59,7 @@ const levels = labels.map((label, index) => {
 
 <template>
   <div
-    v-for="(level, index) in levels"
+    v-for="(level, index) in (criticality ? [] : levels)"
     :key="level.label"
     class="class-field"
   >
@@ -105,7 +106,7 @@ const levels = labels.map((label, index) => {
     >{{ fieldError('classId') }}</span>
   </div>
   <div
-    v-if="equipment"
+    v-if="equipment || criticality"
     class="mode-row"
   >
     <fieldset :disabled="disabled">
@@ -122,7 +123,7 @@ const levels = labels.map((label, index) => {
           name="mode"
           value="INITIAL"
         >
-        首次建库 / 原批重试
+        {{ criticality ? '同批首次建库' : '首次建库 / 原批重试' }}
       </label>
       <label>
         <input
@@ -131,7 +132,7 @@ const levels = labels.map((label, index) => {
           name="mode"
           value="UPDATE"
         >
-        按设备编码更新
+        {{ criticality ? '已有实物追加评估' : '按设备编码更新' }}
       </label>
       <span
         v-if="fieldError('mode')"
@@ -170,7 +171,20 @@ const levels = labels.map((label, index) => {
     </label>
   </div>
   <p class="instruction">
-    <template v-if="!equipment">
+    <template v-if="criticality">
+      <template v-if="mode === 'INITIAL'">
+        填本人同批 T07 建库批次和原表位号，设备编码和版本留空。
+      </template>
+      <template v-else-if="mode === 'UPDATE'">
+        按永久设备编码、当前设备版本和位号追加评估，不填批次。请先核实在装实物。
+      </template>
+      <template v-else>
+        先选导入方式。
+      </template>
+      切换方式或批次后请重新下载模板。保留表头和模板校验列，从第 3 行填写五项分数。评估人工号按文本填写，保留前导零。
+      评估日期按上海自然日填写，每台每天一份。追加日期须晚于最新评估，不能填未来日期。
+    </template>
+    <template v-else-if="!equipment">
       请按所选子类填写。切换子类后请重新下载模板。
     </template>
     <template v-else-if="mode === 'INITIAL'">

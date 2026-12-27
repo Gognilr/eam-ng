@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { ImportJob } from "@/api/imports";
-import { equipmentDefinition } from "../use-import-job";
+import { criticalityDefinition, equipmentDefinition } from "../use-import-job";
 
 const props = defineProps<{ job: ImportJob }>();
-const names = new Map([
+const equipmentNames = new Map([
   ["tagNo", "核对位号"], ["equipCode", "设备编码"], ["version", "设备版本"], ["name", "设备名称"],
   ["manufacturerName", "制造商"], ["modelName", "型号编号"], ["serialNo", "出厂编号"],
   ["manufactureDate", "出厂日期"], ["commissionDate", "投用日期"], ["useStatus", "使用状态"],
@@ -12,15 +12,23 @@ const names = new Map([
   ["seCatalogCode", "特种设备品种"], ["assetCategoryCode", "资产分类"],
   ["finAssetNo", "财务资产编号"], ["remark", "备注"],
 ]);
+const assessmentNames = new Map([
+  ["tagNo", "核对位号"], ["equipCode", "永久设备编码"], ["equipmentVersion", "设备版本"],
+  ["sScore", "安全影响 S"], ["eScore", "环保影响 E"], ["pScore", "生产影响 P"],
+  ["mScore", "维修难度与成本 M"], ["fScore", "故障频率 F"],
+  ["assessorEmpNo", "评估人工号"], ["assessmentDate", "评估日期"],
+]);
+const criticality = computed(() => props.job.defCode === criticalityDefinition);
 const equipment = computed(() => props.job.defCode === equipmentDefinition);
+const names = computed(() => criticality.value ? assessmentNames : equipment.value ? equipmentNames : undefined);
 const issues = computed(() => props.job.rowIssues?.map((issue) => ({
-  ...issue, source: equipment.value ? original(issue.sheetName, issue.rowNumber) : [],
+  ...issue, source: names.value ? original(issue.sheetName, issue.rowNumber) : [],
 })));
 function original(sheet?: string, number?: number) {
   if (!sheet || number == null) return [];
   const values = props.job.preview?.find((row) => row.sheetName === sheet && row.rowNumber === number)?.values;
   if (!values) return [];
-  return ([["tagNo", "位号"], ["equipCode", "编码"], ["version", "版本"]] as const)
+  return ([["tagNo", "位号"], ["equipCode", "编码"], [criticality.value ? "equipmentVersion" : "version", "版本"]] as const)
     .flatMap(([key, label]) => {
       const value = values[key];
       return value == null || value === "" ? [] : [label + " " + String(value)];
@@ -28,17 +36,21 @@ function original(sheet?: string, number?: number) {
 }
 const columns = computed(() => {
   const keys = new Set(props.job.preview?.flatMap((row) => Object.keys(row.values ?? {})));
-  if (!equipment.value) return [...keys].filter((key) => !key.startsWith("template_"));
+  const labels = names.value;
+  if (!labels) return [...keys].filter((key) => !key.startsWith("template_"));
   // JSON 对象键的顺序不等于模板表头顺序。先排出位号、永久编码和版本，再放动态参数。
-  return [...names.keys()].filter((key) => keys.has(key)).concat(
-    [...keys].filter((key) => !names.has(key) && !key.startsWith("template_")),
+  return [...labels.keys()].filter((key) => keys.has(key)).concat(
+    [...keys].filter((key) => !labels.has(key) && !key.startsWith("template_")),
   );
 });
 function heading(key?: string) {
   if (!key) return "整行";
   if (key.startsWith("template_")) return "模板版本";
-  if (!equipment.value) return key;
-  return names.get(key) ?? (key.startsWith("attr.") ? "参数 · " + key.slice("attr.".length) : key);
+  if (!names.value) return key;
+  return names.value.get(key) ?? (key.startsWith("attr.") ? "参数 · " + key.slice("attr.".length) : key);
+}
+function numeric(key: string) {
+  return key === "version" || (criticality.value && (key === "equipmentVersion" || key.endsWith("Score")));
 }
 function display(key: string, value: unknown) {
   if (value == null || value === "") return "—";
@@ -60,7 +72,7 @@ function display(key: string, value: unknown) {
       aria-label="导入问题明细"
       tabindex="0"
     >
-      <table>
+      <table :class="{ assessment: criticality }">
         <thead>
           <tr>
             <th scope="col">
@@ -114,7 +126,10 @@ function display(key: string, value: unknown) {
       v-if="job.errorFileId"
       class="page-note"
     >
-      <template v-if="equipment">
+      <template v-if="criticality">
+        按工作表、行号和字段核对错误行。请核实当前实物、安装和评估历史后，用对应模板重新预校验。
+      </template>
+      <template v-else-if="equipment">
         错误工作簿保留原表和处理提示，不含实时差异。请先核对台账和安装履历，资料维护用最新模板重新预校验。
       </template>
       <template v-else>
@@ -149,7 +164,7 @@ function display(key: string, value: unknown) {
               v-for="column in columns"
               :key="column"
               scope="col"
-              :class="{ number: column === 'version' }"
+              :class="{ number: numeric(column) }"
             >
               {{ heading(column) }}
             </th>
@@ -168,7 +183,7 @@ function display(key: string, value: unknown) {
               v-for="column in columns"
               :key="column"
               class="font-mono"
-              :class="{ number: column === 'version' }"
+              :class="{ number: numeric(column) }"
             >
               {{ display(column, row.values?.[column]) }}
             </td>
@@ -193,4 +208,12 @@ tr:hover td { background: var(--c-surface-2); }
 .reason { width: 55%; min-width: 240px; line-height: 1.6; }
 .source { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 162px; margin-top: 4px; color: var(--c-text-2); }
 .preview td:not(.number) { min-width: 120px; max-width: 380px; }
+@media (max-width: 600px) {
+  .assessment { table-layout: fixed; }
+  .assessment :is(th, td) { padding-inline: 6px; }
+  .assessment th:first-child { width: 23%; }
+  .assessment .number { width: 16%; }
+  .assessment th:nth-child(3) { width: 26%; }
+  .assessment :is(.reason, .source) { min-width: 0; width: auto; }
+}
 </style>
