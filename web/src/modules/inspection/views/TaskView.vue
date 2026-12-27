@@ -4,18 +4,18 @@ import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "@/app/stores/auth";
 import { flattenMenuTree } from "@/app/router";
 import PageList from "@/components/PageList/PageList.vue";
-import { inspection, type TaskQuery } from "@/api/inspection";
+import { inspection, type StatisticsQuery, type TaskQuery } from "@/api/inspection";
 import { formatDateTime } from "@/utils/date-time";
 import ReferencePicker from "../components/ReferencePicker.vue";
-import { frequencies, itemTypes, layers, taskStates } from "../labels";
+import { factoryDayRange } from "../execution-facts";
+import { taskStates } from "../labels";
 import { queryPage, queryText } from "../navigation";
-import { equipmentLabel, named, type Choice } from "../references";
+import { named, type Choice } from "../references";
 import { pageSize, useInspectionRead } from "../requests";
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
-const id = computed(() => (typeof route.params.id === "string" ? route.params.id : undefined));
 const page = computed(() => queryPage(route.query));
 const from = ref(queryText(route.query, "from"));
 const to = ref(queryText(route.query, "to"));
@@ -27,6 +27,13 @@ const post = ref(named(queryText(route.query, "post")));
 const routeTarget = ref(named(queryText(route.query, "route")));
 const validation = ref("");
 const plan = computed(() => queryText(route.query, "plan"));
+const filterUnit = computed(() => queryText(route.query, "unit"));
+const filterTeam = computed(() => queryText(route.query, "team"));
+const filterPost = computed(() => queryText(route.query, "post"));
+const filterRoute = computed(() => queryText(route.query, "route"));
+const filterFrom = computed(() => queryText(route.query, "from"));
+const filterTo = computed(() => queryText(route.query, "to"));
+const filterStatus = computed(() => taskStatus(queryText(route.query, "status")));
 const planMenu = computed(
   () =>
     auth.can("inspection:plan:edit") &&
@@ -45,53 +52,47 @@ function taskStatus(value: string): TaskQuery["status"] {
 }
 
 const list = useInspectionRead(
-  (): TaskQuery | undefined =>
-    id.value
-      ? undefined
-      : {
-          page: page.value,
-          size: pageSize,
-          planId: plan.value || undefined,
-          unitId: queryText(route.query, "unit") || undefined,
-          execOrgId: queryText(route.query, "team") || undefined,
-          execPostId: queryText(route.query, "post") || undefined,
-          routeId: queryText(route.query, "route") || undefined,
-          status: taskStatus(queryText(route.query, "status")),
-          from: queryText(route.query, "from") || undefined,
-          to: queryText(route.query, "to") || undefined,
-        },
+  (): TaskQuery => ({
+    page: page.value,
+    size: pageSize,
+    planId: plan.value || undefined,
+    unitId: filterUnit.value || undefined,
+    execOrgId: filterTeam.value || undefined,
+    execPostId: filterPost.value || undefined,
+    routeId: filterRoute.value || undefined,
+    status: filterStatus.value,
+    from: filterFrom.value || undefined,
+    to: filterTo.value || undefined,
+  }),
   inspection.tasks,
 );
-const detail = useInspectionRead(() => id.value, inspection.task);
-const originalPlan = computed(() => detail.data.value?.snapshot?.definition);
-const task = computed(() => detail.data.value?.task);
-const pointNames = computed(
-  () =>
-    new Map(
-      (detail.data.value?.snapshot?.target?.stops ?? []).map((stop) => [stop.seq, stop.name]),
-    ),
-);
-const deviceNames = computed(() => {
-  const machines =
-    detail.data.value?.snapshot?.target?.stops?.flatMap((stop) => stop.equipment ?? []) ?? [];
-  return new Map(
-    machines.map((row) => [
-      row.machine?.equipmentId,
-      row.machine ? equipmentLabel(row.machine) : "设备名称暂不可用",
-    ]),
-  );
+const summaryQuery = computed((): StatisticsQuery | undefined => {
+  const dates = factoryDayRange(filterFrom.value, filterTo.value);
+  if (!dates || plan.value || filterUnit.value || filterStatus.value) return;
+  return {
+    ...dates,
+    execOrgId: filterTeam.value || undefined,
+    execPostId: filterPost.value || undefined,
+    routeId: filterRoute.value || undefined,
+  };
 });
-const orgs = useInspectionRead(
-  () => (task.value ? true : undefined),
-  (_, signal) => inspection.orgs(signal),
-  false,
-);
-const posts = useInspectionRead(() => task.value?.execPostOrgId, inspection.posts, false);
-const assignee = computed(() =>
-  task.value?.execPostId
-    ? posts.data.value?.find((row) => row.id === task.value?.execPostId)?.name
-    : orgs.data.value?.find((row) => row.id === task.value?.execOrgId)?.name,
-);
+const summary = useInspectionRead(() => summaryQuery.value, inspection.statistics);
+const metrics = {
+  scheduled: "排定任务（扣除撤回）",
+  completed: "已收件交单",
+  completedLate: "超时完成",
+  originallyMissed: "原判漏检",
+  missedPoints: "漏点",
+  missedItems: "缺项",
+  abnormalTags: "标签异常",
+  suspectTimes: "时钟存疑",
+  delayedUploads: "迟到同步",
+} as const;
+
+function refresh() {
+  list.refresh();
+  summary.refresh();
+}
 
 function apply(reset = false) {
   validation.value = "";
@@ -120,13 +121,20 @@ function apply(reset = false) {
 <template>
   <div class="inspection-stack">
     <PageList
-      v-if="!id"
-      title="巡检任务"
+      title="班组巡检进度"
       :page="page"
       :page-size="pageSize"
       :total="list.data.value?.total ?? 0"
       @page-change="router.replace({ query: { ...route.query, page: $event } })"
     >
+      <template #toolbar>
+        <button
+          type="button"
+          @click="refresh"
+        >
+          刷新进度
+        </button>
+      </template>
       <template #filters>
         <form
           class="inspection-stack"
@@ -187,7 +195,20 @@ function apply(reset = false) {
               @select="routeTarget = $event"
               @clear="routeTarget = undefined"
             />
-            <p v-else>可从获权任务原版按其路线继续查询。</p>
+            <div
+              v-else
+              class="inspection-line"
+            >
+              <span v-if="routeTarget">当前按任务原路线查询。</span>
+              <span v-else>可从获权任务原版按其路线继续查询。</span>
+              <button
+                v-if="routeTarget"
+                type="button"
+                @click="routeTarget = undefined"
+              >
+                清除路线
+              </button>
+            </div>
             <ReferencePicker
               kind="team"
               caption="班组"
@@ -239,6 +260,48 @@ function apply(reset = false) {
           </div>
         </form>
       </template>
+      <section
+        class="inspection-stack"
+        aria-label="班组汇总"
+      >
+        <p>进度来自服务器已接收的数据。终端待同步数量暂不可见。</p>
+        <p
+          v-if="summary.busy.value"
+          role="status"
+        >
+          正在读取班组汇总…
+        </p>
+        <p
+          v-else-if="summary.failure.value"
+          role="alert"
+        >
+          {{ summary.failure.value }}
+          <button
+            type="button"
+            @click="summary.refresh"
+          >
+            重试汇总
+          </button>
+        </p>
+        <dl
+          v-else-if="summary.data.value"
+          class="inspection-facts"
+        >
+          <div
+            v-for="(label, key) in metrics"
+            :key="key"
+          >
+            <dt>{{ label }}</dt>
+            <dd>{{ summary.data.value[key] ?? "未确认" }}</dd>
+          </div>
+        </dl>
+        <p
+          v-else
+          class="inspection-muted"
+        >
+          选择完整日期范围查看汇总。计划、装置或状态筛选仅适用于任务列表。
+        </p>
+      </section>
       <p
         v-if="list.busy.value"
         role="status"
@@ -287,7 +350,10 @@ function apply(reset = false) {
                 {{ formatDateTime(row.windowStart, "—") }} 至
                 {{ formatDateTime(row.windowEnd, "—") }}
               </td>
-              <td>{{ row.status ? taskStates[row.status] : "—" }}</td>
+              <td>
+                {{ row.status ? (taskStates[row.status] ?? "未确认") : "未确认" }}
+                <span v-if="row.suspicious"> · 可疑</span>
+              </td>
               <td>
                 {{ row.pointDone ?? "—" }} / {{ row.pointTotal ?? "—" }} 点 ·
                 {{ row.itemDone ?? "—" }} / {{ row.itemTotal ?? "—" }} 项
@@ -297,124 +363,5 @@ function apply(reset = false) {
         </table>
       </div>
     </PageList>
-    <template v-else>
-      <RouterLink
-        :to="{ path: '/inspection/tasks', query: route.query }"
-        class="inspection-back"
-        >返回巡检任务列表</RouterLink
-      >
-      <section class="inspection-panel">
-        <h1>{{ task?.planName ?? "巡检任务详情" }}</h1>
-        <p
-          v-if="detail.busy.value"
-          role="status"
-        >
-          正在读取任务原版…
-        </p>
-        <p
-          v-else-if="detail.failure.value"
-          role="alert"
-        >
-          {{ detail.failure.value }}
-          <button
-            type="button"
-            @click="detail.refresh"
-          >
-            重新读取
-          </button>
-        </p>
-        <template v-else-if="task">
-          <div class="inspection-line">
-            <strong>{{ task.status ? taskStates[task.status] : "状态暂不可用" }}</strong>
-            <span>原计划版本 {{ task.planVersion ?? "—" }}</span>
-            <span v-if="task.layer">{{ layers[task.layer] }}</span>
-            <RouterLink
-              v-if="planMenu && task.planId"
-              :to="{ path: '/inspection/plans/' + task.planId }"
-              >查看来源计划</RouterLink
-            >
-          </div>
-          <p>
-            工厂时间 · {{ formatDateTime(task.windowStart, "—") }} 至
-            {{ formatDateTime(task.windowEnd, "—") }}
-          </p>
-          <nav
-            class="inspection-line"
-            aria-label="按任务原引用查询"
-          >
-            <RouterLink
-              v-if="task.targetKind === 'ROUTE' && task.targetId"
-              :to="{ path: '/inspection/tasks', query: { route: task.targetId } }"
-              >查询原路线的任务</RouterLink
-            >
-            <RouterLink
-              v-if="task.execOrgId"
-              :to="{ path: '/inspection/tasks', query: { team: task.execOrgId } }"
-              >查询原班组的任务</RouterLink
-            >
-            <RouterLink
-              v-if="task.execPostId"
-              :to="{ path: '/inspection/tasks', query: { post: task.execPostId } }"
-              >查询原岗位的任务</RouterLink
-            >
-          </nav>
-          <p>原分派{{ task.execPostId ? "岗位" : "班组" }} · {{ assignee ?? "名称暂不可用" }}</p>
-          <p v-if="task.startedAt || task.completedAt">
-            开始 · {{ formatDateTime(task.startedAt, "—") }} / 完成 ·
-            {{ formatDateTime(task.completedAt, "—") }}
-          </p>
-          <p v-if="task.withdrawnAt">
-            撤回 · {{ formatDateTime(task.withdrawnAt) }} ·
-            {{ task.withdrawReason ?? "未返回原因" }}
-          </p>
-          <p v-if="task.suspicious">服务端已标记为可疑任务。</p>
-          <p v-if="originalPlan">
-            原目标 · {{ detail.data.value?.snapshot?.target?.name ?? "名称暂不可用" }} · 版本
-            {{ originalPlan.targetVersion }} · {{ frequencies[originalPlan.frequency.kind] }} ·
-            {{ originalPlan.windowMinutes }} 分钟
-          </p>
-          <p>
-            打卡 {{ task.pointDone ?? "—" }} / {{ task.pointTotal ?? "—" }} · 检查
-            {{ task.itemDone ?? "—" }} / {{ task.itemTotal ?? "—" }} · 异常
-            {{ task.abnormalCount ?? "—" }}
-          </p>
-          <fieldset v-if="detail.data.value?.points?.length">
-            <legend>原打卡点</legend>
-            <ol>
-              <li
-                v-for="point in detail.data.value.points"
-                :key="point.id"
-              >
-                {{ pointNames.get(point.seq) ?? "点位名称暂不可用" }}
-                · {{ point.status === "PENDING" ? "待打卡" : (point.status ?? "—") }}
-                <span v-if="point.checkinAt"> · {{ formatDateTime(point.checkinAt) }}</span>
-                <span v-if="point.tooFast"> · 间隔可疑</span>
-              </li>
-            </ol>
-          </fieldset>
-          <fieldset v-if="detail.data.value?.snapshot?.checks?.length">
-            <legend>原设备与检查项</legend>
-            <ul>
-              <li
-                v-for="entry in detail.data.value.snapshot.checks"
-                :key="entry.equipmentId"
-              >
-                {{ deviceNames.get(entry.equipmentId) ?? "设备名称暂不可用" }}
-                <span v-if="entry.skipReason"> · {{ entry.skipReason }}</span>
-                <ul v-if="entry.items?.length">
-                  <li
-                    v-for="item in entry.items"
-                    :key="item.id"
-                  >
-                    {{ item.item?.name }} · {{ item.item ? itemTypes[item.item.itemType] : "—" }} ·
-                    版本 {{ item.version ?? "—" }}
-                  </li>
-                </ul>
-              </li>
-            </ul>
-          </fieldset>
-        </template>
-      </section>
-    </template>
   </div>
 </template>

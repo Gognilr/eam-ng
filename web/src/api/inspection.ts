@@ -8,6 +8,12 @@ export type PlanQuery = NonNullable<
 export type TaskQuery = NonNullable<
   paths["/api/v1/inspection/tasks"]["get"]["parameters"]["query"]
 >;
+export type StatisticsQuery =
+  paths["/api/v1/inspection/tasks/statistics"]["get"]["parameters"]["query"];
+export type RecordQuery = NonNullable<
+  paths["/api/v1/inspection/records"]["get"]["parameters"]["query"]
+>;
+export type SeriesQuery = paths["/api/v1/inspection/series"]["get"]["parameters"]["query"];
 export type CatalogQuery = { page?: number; size?: number; q?: string; enabled?: boolean };
 export type Catalog = "routes" | "checkpoints" | "obj-groups";
 type Schema = InspectionSchema;
@@ -264,5 +270,30 @@ export const inspection = {
   task: (id: string, signal: AbortSignal) =>
     client
       .GET("/api/v1/inspection/tasks/{id}", { ...read(signal), params: { path: { id } } })
+      .then(unwrap),
+  statistics: (query: StatisticsQuery, signal: AbortSignal) =>
+    client
+      .GET("/api/v1/inspection/tasks/statistics", { ...read(signal), params: { query } })
+      .then(unwrap),
+  execution: (id: string, signal: AbortSignal) =>
+    client
+      .GET("/api/v1/inspection/tasks/{id}/execution", { ...read(signal), params: { path: { id } } })
+      .then(unwrap),
+  records: (query: RecordQuery, signal: AbortSignal) =>
+    client.GET("/api/v1/inspection/records", { ...read(signal), params: { query } }).then(unwrap),
+  record: (id: string, signal: AbortSignal) =>
+    client
+      .GET("/api/v1/inspection/records/{id}", { ...read(signal), params: { path: { id } } })
+      .then(unwrap),
+  series: (query: SeriesQuery, signal: AbortSignal) =>
+    client.GET("/api/v1/inspection/series", { ...read(signal), params: { query } }).then(unwrap),
+  photo: (id: string, signal: AbortSignal) =>
+    client
+      .GET("/api/v1/file/files/{id}/content", {
+        ...read(signal),
+        parseAs: "blob",
+        redirect: "error",
+        params: { path: { id } },
+      })
       .then(unwrap),
 };

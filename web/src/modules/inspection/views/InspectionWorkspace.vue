@@ -17,6 +17,9 @@ const views = {
   plans: defineAsyncComponent(() => import("./PlanListView.vue")),
   plan: defineAsyncComponent(() => import("./PlanDetailView.vue")),
   tasks: defineAsyncComponent(() => import("./TaskView.vue")),
+  "task-detail": defineAsyncComponent(() => import("./TaskDetailView.vue")),
+  records: defineAsyncComponent(() => import("./RecordListView.vue")),
+  record: defineAsyncComponent(() => import("./RecordDetailView.vue")),
 };
 const view = computed(() => views[route.meta.workspace as keyof typeof views]);
 const allowed = computed(() => {
@@ -25,6 +28,7 @@ const allowed = computed(() => {
     !!auth.user?.id &&
     typeof permission === "string" &&
     auth.can(permission) &&
+    (route.name !== "inspection.task.record" || auth.can("inspection:task:view")) &&
     flattenMenuTree(auth.user.menus).some((menu) => menu.routePath === route.meta.menuPath)
   );
 });

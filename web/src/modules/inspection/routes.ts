@@ -6,6 +6,7 @@ export const inspectionMenus = {
   route: "/inspection/routes",
   plan: "/inspection/plans",
   task: "/inspection/tasks",
+  record: "/inspection/records",
 } as const;
 
 function entry(
@@ -14,12 +15,13 @@ function entry(
   menuPath: string,
   permission: string,
   workspace: string,
+  pageCode = name,
 ): RouteRecordRaw {
   return {
     path: path.slice(1),
     name,
     component: () => import("./views/InspectionWorkspace.vue"),
-    meta: { menuPath, pageCode: name, inspectionPermission: permission, workspace },
+    meta: { menuPath, pageCode, inspectionPermission: permission, workspace },
   };
 }
 
@@ -113,12 +115,37 @@ export const inspectionTaskRoutes = [
     inspectionMenus.task,
     "inspection:task:view",
     "tasks",
+    "inspection.task.board",
   ),
   entry(
     inspectionMenus.task + "/" + id,
     "inspection.task.detail",
     inspectionMenus.task,
     "inspection:task:view",
-    "tasks",
+    "task-detail",
+  ),
+  entry(
+    inspectionMenus.task + "/" + id + "/records/" + id.replace(":id", ":recordId"),
+    "inspection.task.record",
+    inspectionMenus.task,
+    "inspection:record:view",
+    "record",
+    "inspection.record.detail",
+  ),
+];
+export const inspectionRecordRoutes = [
+  entry(
+    inspectionMenus.record,
+    "inspection.record.list",
+    inspectionMenus.record,
+    "inspection:record:view",
+    "records",
+  ),
+  entry(
+    inspectionMenus.record + "/" + id.replace(":id", ":recordId"),
+    "inspection.record.detail",
+    inspectionMenus.record,
+    "inspection:record:view",
+    "record",
   ),
 ];

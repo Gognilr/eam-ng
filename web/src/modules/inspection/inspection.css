@@ -111,3 +111,32 @@
 .inspection .inspection-back {
   justify-self: start;
 }
+.inspection .inspection-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+.inspection .inspection-facts dt {
+  color: var(--c-text-2);
+}
+.inspection .inspection-facts dd {
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.inspection .inspection-photo {
+  max-width: min(100%, 640px);
+  max-height: 400px;
+  object-fit: contain;
+  justify-self: start;
+}
+.inspection .inspection-trend {
+  margin: 0;
+}
+.inspection .inspection-trend svg {
+  display: block;
+  width: min(100%, 620px);
+}
+.inspection .inspection-trend svg text {
+  font-size: 11px;
+}

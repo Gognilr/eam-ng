@@ -5,8 +5,8 @@ export function queryText(query: LocationQuery, key: string): string {
   return typeof value === "string" ? value : "";
 }
 
-export function queryPage(query: LocationQuery): number {
-  const page = Number(queryText(query, "page"));
+export function queryPage(query: LocationQuery, key = "page"): number {
+  const page = Number(queryText(query, key));
   return Number.isSafeInteger(page) && page > 0 ? page : 1;
 }
 
