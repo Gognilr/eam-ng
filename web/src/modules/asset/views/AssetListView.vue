@@ -4,8 +4,8 @@ import AssetLabelButton from "../components/AssetLabelButton.vue";
 import { labelTarget, useLabelBatch } from "../use-label-batch";
 import { computed, ref, toRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useQuery, useQueryClient } from "@tanstack/vue-query";
-import { assetPageSize, listAssets, type AssetListKind } from "@/api/asset";
+import { useQueryClient } from "@tanstack/vue-query";
+import { assetPageSize, type AssetListKind } from "@/api/asset";
 import { localRegisteredRoute } from "@/app/router";
 import PageList from "@/components/PageList/PageList.vue";
 import SearchForm from "@/components/SearchForm/SearchForm.vue";
@@ -16,13 +16,17 @@ import EquipmentState from "../components/EquipmentState.vue";
 import LedgerTree from "../components/LedgerTree.vue";
 import { assetLists, changeStates, changeTypes, currentTag, describeCode, useAssetAccess } from "../presentation";
 import { isAssetId, useLedgerFilters } from "../use-ledger-filters";
+import LedgerParameters from "../components/LedgerParameters.vue";
+import { cellKey, heading, numeric } from "../ledger-parameters";
+import { useLedgerQuery } from "../use-ledger-query";
 import { useLedgerReturn } from "../use-ledger-return";
 
 const props = defineProps<{ kind: AssetListKind }>();
 const route = useRoute();
 const router = useRouter();
 const allowed = useAssetAccess(toRef(props, "kind"));
-const { form, canLocate, canClassify, issue, filters, apply, select, reset } = useLedgerFilters();
+const ledger = useLedgerFilters();
+const { form, canLocate, canClassify, issue, filters, apply, select, reset } = ledger;
 const equipment = computed(() => props.kind === "equipment");
 const showTrees = computed(() => equipment.value && allowed.value && (canLocate.value || canClassify.value));
 const page = computed(() => {
@@ -31,21 +35,9 @@ const page = computed(() => {
 });
 const readable = computed(() => allowed.value && !issue.value && route.path === assetLists[props.kind].path);
 const cache = useQueryClient();
-const list = useQuery({
-  queryKey: computed(() => ["asset", "list", props.kind, page.value, equipment.value ? filters.value : undefined] as const),
-  queryFn: async ({ queryKey: [, , kind, current, criteria], signal }) => {
-    const result = await listAssets(kind, current, criteria, signal);
-    if (result.kind === "equipment" && criteria?.history && result.items?.some((row) =>
-      !isAssetId(row.id) || !isAssetId(row.installationId) || !isAssetId(row.locationId) || !row.installedAt)) {
-      throw new Error("未能核对实物与安装记录，请重新读取。");
-    }
-    return result;
-  },
-  enabled: readable,
-  staleTime: 0,
-});
-const data = computed(() => readable.value && list.isSuccess.value && !list.isPaused.value && !list.isFetching.value
-  && list.data.value?.kind === props.kind && list.data.value.page === page.value ? list.data.value : undefined);
+const { verified, session, enabled, list, data, detail, confirming, error, submitParameters } =
+  useLedgerQuery(toRef(props, "kind"), page, readable, ledger);
+const columns = computed(() => detail.value?.columns ?? []);
 const root = ref<HTMLElement>();
 const { remember: rememberLedgerReturn } = useLedgerReturn(root, computed(() => data.value?.kind === "equipment"));
 const rows = computed(() => {
@@ -78,6 +70,7 @@ const equipmentColumns = computed(() => [
   { key: "name", label: "设备名称" }, { key: "number", label: "实物编码" },
   ...(filters.value.history ? [{ key: "interval", label: "安装区间（北京时间）" }] : []),
   { key: "condition", label: "使用状态 / 技术状况" },
+  ...columns.value.map((f) => ({ key: cellKey(f), label: heading(f) })),
 ]);
 const changeColumns = [
   { key: "number", label: "申请单号" }, { key: "change", label: "变动类型" },
@@ -95,7 +88,7 @@ const tooLong = computed(() => keyword.value.length > keywordLimit);
 function submit(): void {
   if (tooLong.value) return;
   if (page.value === 1 && keyword.value === (filters.value.q ?? "")) {
-    if (readable.value && !list.isFetching.value) refresh();
+    if (enabled.value && !list.isFetching.value) refresh();
   } else apply({ ...filters.value, q: keyword.value });
 }
 function refresh() {
@@ -143,8 +136,10 @@ function destination(id?: string, installationId?: string): string | undefined {
       />
       <LedgerTree
         v-if="canClassify"
+        :key="session"
         kind="class"
         :selected="filters.classId"
+        @verified="verified = $event"
         @select="select('class', $event)"
       />
     </aside>
@@ -162,7 +157,7 @@ function destination(id?: string, installationId?: string): string | undefined {
           :items="batch.items"
         />
         <EquipmentApplication
-          v-if="equipment && readable && !filters.history"
+          v-if="equipment && enabled && !filters.history"
           @updated="list.refetch()"
         />
         <router-link
@@ -172,7 +167,7 @@ function destination(id?: string, installationId?: string): string | undefined {
           全文检索
         </router-link>
         <el-button
-          v-if="readable"
+          v-if="enabled"
           :loading="list.isFetching.value"
           @click="refresh"
         >
@@ -218,6 +213,38 @@ function destination(id?: string, installationId?: string): string | undefined {
         >
           尚未提交，当前结果仍按{{ filters.q ? '“' + filters.q + '”' : '原条件' }}查询。
         </p>
+        <p
+          v-if="canClassify && enabled && !filters.history && !filters.classId"
+          class="page-note"
+        >
+          选择设备子类后，可按参数筛选、排序和设置显示列。
+        </p>
+        <p
+          v-if="confirming"
+          role="alert"
+          class="tool-error"
+        >
+          模板已变化或上次查询未能核对。原参数已清空，请核对字段和单位后确认。
+        </p>
+        <LedgerParameters
+          v-if="detail?.settings?.fields.length"
+          :settings="detail.settings"
+          :confirming="confirming"
+          @submit="submitParameters"
+        />
+        <p
+          v-else-if="detail"
+          class="page-note"
+        >
+          该子类暂无可用参数。
+          <button
+            v-if="confirming"
+            type="button"
+            @click="submitParameters(detail.settings)"
+          >
+            确认并查询
+          </button>
+        </p>
       </template>
       <p
         v-if="issue"
@@ -225,12 +252,18 @@ function destination(id?: string, installationId?: string): string | undefined {
       >
         {{ issue }}
       </p>
+      <p
+        v-else-if="(allowed && !enabled) || confirming"
+        role="status"
+      >
+        {{ confirming ? "确认参数后显示查询结果。" : "请先核对所选分类。" }}
+      </p>
       <AssetReadState
         v-else
         :allowed="allowed"
         :loading="list.isFetching.value"
         :paused="list.isPaused.value"
-        :error="list.error.value"
+        :error="error"
         @retry="refresh"
       >
         <div
@@ -249,8 +282,18 @@ function destination(id?: string, installationId?: string): string | undefined {
           v-if="rows.length"
           :columns="equipment ? equipmentColumns : changeColumns"
           :rows="rows"
-          :class="{ 'with-labels': batch.enabled }"
+          :class="{ 'with-labels': batch.enabled, 'with-parameters': columns.length }"
         >
+          <template
+            v-for="f in columns"
+            :key="cellKey(f)"
+            #[`cell-${cellKey(f)}`]="{ value }"
+          >
+            <span
+              :class="{ measurement: numeric(f) }"
+              :data-heading="heading(f)"
+            >{{ value }}</span>
+          </template>
           <template #cell-label="{ value }">
             <input
               v-if="value && typeof value === 'object' && 'code' in value"
@@ -332,47 +375,4 @@ function destination(id?: string, installationId?: string): string | undefined {
   </section>
 </template>
 
-<style scoped>
-.tool-page :deep(.data-table) { font-size: 13px; }
-.tool-page :deep(.data-table td) { overflow-wrap: anywhere; }
-.tool-page :deep(.data-table th) { white-space: nowrap; }
-.tool-page :deep(.page-list-heading), .tool-page :deep(.page-list-toolbar) { flex-wrap: wrap; padding-block: 5px; }
-.ledger { align-items: start; grid-template-columns: minmax(0, 1fr); }
-.ledger.with-trees { grid-template-columns: clamp(206px, 18vw, 272px) minmax(0, 1fr); }
-.ledger aside { display: grid; gap: 12px; min-width: 0; }
-.ledger :deep(.page-list-title) { font: 700 24px var(--font-heading); }
-.ledger :deep(.page-list-heading) { min-height: 60px; }
-.ledger :deep(.page-list-toolbar) { font-size: 13px; gap: 16px; }
-.ledger-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; font-size: 13px; }
-.ledger-filters :deep(.search-form) { flex: 1 1 300px; min-width: 0; }
-.ledger-filters :deep(.search-field) { flex: 1; }
-.ledger-filters :deep(.search-field input) { min-width: 0; width: 100%; border-radius: 3px; border-color: var(--c-line-strong); font-size: 14px; }
-.ledger-filters :deep(button[type=submit]) { border-radius: 3px; background: var(--c-ink); border-color: var(--c-ink); font-size: 13px; }
-.reset { min-height: 34px; padding: 0 13px; border: 1px solid var(--c-line-strong); border-radius: 3px; background: transparent; color: inherit; cursor: pointer; }
-.ledger-filters > label { display: flex; gap: 6px; align-items: center; min-height: 34px; margin-inline: 8px; cursor: pointer; }
-.ledger-filters input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--c-ink); }
-.scope { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 12px; color: var(--c-text-2); font-size: 12px; }
-.scope span:first-child { color: var(--c-text); }
-.scope strong { margin-left: 5px; font-size: 14px; }
-.ledger :deep(.data-table th) { background: var(--c-surface-2); }
-.ledger :deep(.data-table td) { height: 42px; padding-block: 5px; vertical-align: middle; }
-.ledger :deep(.data-table-wrap:not(.with-labels) td:nth-child(3)), .ledger :deep(.with-labels td:nth-child(4)) { white-space: nowrap; }
-.with-labels input { width: 16px; height: 16px; accent-color: var(--c-ink); cursor: pointer; }
-.ledger small { display: block; color: var(--c-text-2); font-size: 12px; }
-.interval { display: grid; line-height: 1.4; font-size: 12px; white-space: nowrap; }
-.removed { color: var(--c-text-2); }
-.uncertain { color: var(--c-warn-text); }
-.ledger .page-note { overflow-wrap: anywhere; }
-@media (max-width: 1080px) {
-  .ledger.with-trees { grid-template-columns: minmax(0, 1fr); }
-  .ledger aside { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
-}
-@media (max-width: 480px) {
-  .ledger :deep(.with-labels .data-table) { table-layout: fixed; }
-  .ledger :deep(.with-labels .data-table :is(th, td)) { padding-inline: 2px; white-space: normal; }
-  .ledger :deep(.with-labels th:first-child) { width: 34px; }
-  .ledger :deep(.with-labels th:nth-child(4)) { width: 82px; }
-  .ledger :deep(.with-labels th:last-child) { width: 61px; }
-  .ledger :deep(.with-labels .equipment-state) { display: grid; gap: 2px; }
-}
-</style>
+<style scoped src="../ledger.css"></style>

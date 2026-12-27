@@ -1,0 +1,74 @@
+.tool-page :deep(.data-table) { font-size: 13px; }
+.tool-page :deep(.data-table td) { overflow-wrap: anywhere; }
+.tool-page :deep(.data-table th) { white-space: nowrap; }
+.tool-page :deep(.page-list-heading), .tool-page :deep(.page-list-toolbar) { flex-wrap: wrap; padding-block: 5px; }
+.ledger { align-items: start; grid-template-columns: minmax(0, 1fr); }
+.ledger.with-trees { grid-template-columns: clamp(206px, 18vw, 272px) minmax(0, 1fr); }
+.ledger aside { display: grid; gap: 12px; min-width: 0; }
+.ledger :deep(.page-list-title) { font: 700 24px var(--font-heading); }
+.ledger :deep(.page-list-heading) { min-height: 60px; }
+.ledger :deep(.page-list-toolbar) { font-size: 13px; gap: 16px; }
+.ledger-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; font-size: 13px; }
+.ledger-filters :deep(.search-form) { flex: 1 1 300px; min-width: 0; }
+.ledger-filters :deep(.search-field) { flex: 1; }
+.ledger-filters :deep(.search-field input) { min-width: 0; width: 100%; border-radius: 3px; border-color: var(--c-line-strong); font-size: 14px; }
+.ledger-filters :deep(button[type=submit]) { border-radius: 3px; background: var(--c-ink); border-color: var(--c-ink); font-size: 13px; }
+.reset { min-height: 34px; padding: 0 13px; border: 1px solid var(--c-line-strong); border-radius: 3px; background: transparent; color: inherit; cursor: pointer; }
+.ledger-filters > label { display: flex; gap: 6px; align-items: center; min-height: 34px; margin-inline: 8px; cursor: pointer; }
+.ledger-filters input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--c-ink); }
+.scope { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 12px; color: var(--c-text-2); font-size: 12px; }
+.scope span:first-child { color: var(--c-text); }
+.scope strong { margin-left: 5px; font-size: 14px; }
+.ledger :deep(.data-table th) { background: var(--c-surface-2); }
+.ledger :deep(.data-table td) { height: 42px; padding-block: 5px; vertical-align: middle; }
+.ledger :deep(.data-table-wrap:not(.with-labels) td:nth-child(3)), .ledger :deep(.with-labels td:nth-child(4)) { white-space: nowrap; }
+.with-labels input { width: 16px; height: 16px; accent-color: var(--c-ink); cursor: pointer; }
+.ledger small { display: block; color: var(--c-text-2); font-size: 12px; }
+.interval { display: grid; line-height: 1.4; font-size: 12px; white-space: nowrap; }
+.removed { color: var(--c-text-2); }
+.uncertain { color: var(--c-warn-text); }
+.ledger .page-note { overflow-wrap: anywhere; }
+@media (max-width: 1080px) {
+  .ledger.with-trees { grid-template-columns: minmax(0, 1fr); }
+  .ledger aside { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+}
+@media (max-width: 480px) {
+  .ledger :deep(.with-labels:not(.with-parameters) .data-table) { table-layout: fixed; }
+  .ledger :deep(.with-labels:not(.with-parameters) .data-table :is(th, td)) { padding-inline: 2px; white-space: normal; }
+  .ledger :deep(.with-labels:not(.with-parameters) th:first-child) { width: 34px; }
+  .ledger :deep(.with-labels:not(.with-parameters) th:nth-child(4)) { width: 82px; }
+  .ledger :deep(.with-labels:not(.with-parameters) th:last-child) { width: 61px; }
+  .ledger :deep(.with-labels .equipment-state) { display: grid; gap: 2px; }
+}
+/* 参数列可独立横向滚动。实物编码抵达可视区左边后固定，不随长参数移出。 */
+.ledger :deep(.with-parameters td) { min-width: 5em; }
+.ledger :deep(.with-parameters.with-labels :is(th, td):first-child) { width: 42px; min-width: 42px; }
+.ledger :deep(.with-parameters .equipment-state) { min-width: 7.5em; }
+.ledger :deep(.with-parameters th) { max-width: 24em; white-space: normal; overflow-wrap: anywhere; }
+.ledger :deep(.with-parameters th:nth-child(-n+4)) { white-space: nowrap; }
+.measurement { display: block; text-align: right; font-family: var(--font-mono); }
+.ledger :deep(.with-parameters td:has(.measurement)) { white-space: nowrap; }
+@media (min-width: 761px) {
+  .ledger :deep(.with-parameters:not(.with-labels) :is(th, td):nth-child(3)),
+  .ledger :deep(.with-parameters.with-labels :is(th, td):nth-child(4)) {
+    position: sticky; left: 0; background: var(--c-surface-2);
+  }
+}
+
+/* 小屏按实物分行，每项保留参数名和单位。 */
+@media (max-width: 760px) {
+  .ledger :deep(.with-parameters :is(table, tbody)) { display: block; }
+  .ledger :deep(.with-parameters thead) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ledger :deep(.with-parameters tr) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    padding-block: 8px; border-top: 1px solid var(--c-line-strong);
+  }
+  .ledger :deep(.with-parameters td) { height: auto; min-width: 0; border: 0; padding: 4px 0; }
+  .ledger :deep(.with-parameters.with-labels td:first-child) { grid-column: 1 / -1; width: auto; }
+  .ledger :deep(.with-parameters.with-labels td:first-child input) { vertical-align: middle; margin: 0 6px 0 0; }
+  .ledger :deep(.with-parameters.with-labels td:first-child:has(input))::after { content: "勾选制签"; font-size: 12px; color: var(--c-text-2); }
+  .ledger :deep(.with-parameters td:has([data-heading])) { grid-column: 1 / -1; }
+  .ledger :deep(.with-parameters .equipment-state) { display: flex; justify-content: flex-end; gap: 8px; min-width: 0; }
+  [data-heading] { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; white-space: normal; text-align: right; }
+  [data-heading]::before { content: attr(data-heading); color: var(--c-text-2); font: 12px var(--font-body); text-align: left; }
+}

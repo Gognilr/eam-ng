@@ -1,8 +1,9 @@
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useQueryClient } from "@tanstack/vue-query";
 import type { LedgerFilters, LedgerTreeKind } from "@/api/asset";
 import { useAuthStore } from "@/app/stores/auth";
+import type { Selection } from "./ledger-parameters";
 import { assetLists } from "./presentation";
 
 const path = assetLists.equipment.path;
@@ -11,7 +12,8 @@ export function isAssetId(value: unknown): value is string {
   return typeof value === "string" && uuid.test(value);
 }
 
-type SearchText = { url: string; q: string; draft: string };
+type Parameters = { selection?: Selection; confirm?: boolean };
+type SearchText = { url: string; q: string; draft: string; parameters: Parameters };
 
 export function useLedgerFilters() {
   const auth = useAuthStore();
@@ -25,14 +27,16 @@ export function useLedgerFilters() {
   // 按导航记录区分“原列表 → 设备档案 → 该位置现装设备”中的两份列表。
   const form = ref({ q: "" });
   const submitted = ref("");
+  const parameters = shallowRef<Parameters>({});
+  const revision = ref(0);
   const uiKey = ["equipment-ledger-text"] as const;
   // 账号/权限快照改变时由 Q-289 统一清空。看档案超过默认缓存期也不能丢失原检索词。
   cache.setQueryDefaults(uiKey, { gcTime: Infinity });
   const entryKey = () => [...uiKey, router.options.history.state.position] as const;
   let activeKey = entryKey();
   let activeUrl = "";
-  function remember(url: string, q: string) {
-    cache.setQueryData<SearchText>(activeKey, { url, q, draft: form.value.q });
+  function remember(url: string, q: string, state = parameters.value) {
+    cache.setQueryData<SearchText>(activeKey, { url, q, draft: form.value.q, parameters: state });
   }
   function save() {
     if (activeUrl) remember(activeUrl, submitted.value);
@@ -46,11 +50,15 @@ export function useLedgerFilters() {
     activeKey = entryKey();
     activeUrl = url;
     const saved = cache.getQueryData<SearchText>(activeKey);
+    if (saved) cache.removeQueries({ queryKey: activeKey, exact: true });
+    parameters.value = saved?.url === url ? saved.parameters : {};
     submitted.value = saved?.url === url ? saved.q : "";
     form.value = { q: saved?.url === url ? saved.draft : "" };
   }, { immediate: true, flush: "sync" });
   onBeforeUnmount(save);
   watch(() => auth.user, () => {
+    parameters.value = {};
+    revision.value++;
     submitted.value = "";
     form.value = { q: "" };
   }, { deep: true, flush: "sync" });
@@ -77,16 +85,20 @@ export function useLedgerFilters() {
       q: submitted.value || undefined,
     };
   });
-  function apply(next: LedgerFilters, page = 1) {
+  function apply(next: LedgerFilters, page = 1, state = parameters.value) {
+    if (next.history || next.classId !== filters.value.classId) state = {};
     const query = {
       locationId: next.locationId, classId: next.classId, history: next.history ? "true" : undefined,
       page: page > 1 ? String(page) : undefined,
     };
     const url = router.resolve({ path, query }).fullPath;
-    if (url === route.fullPath) submitted.value = next.q ?? "";
-    else {
+    if (url === route.fullPath) {
+      if (parameters.value !== state) revision.value++;
+      parameters.value = state;
+      submitted.value = next.q ?? "";
+    } else {
       // 与页码一起切换，避免提交新词时先请求旧页。
-      remember(url, next.q ?? "");
+      remember(url, next.q ?? "", state);
       void router.replace({ path, query });
     }
   }
@@ -97,5 +109,5 @@ export function useLedgerFilters() {
     form.value = { q: "" };
     apply({});
   }
-  return { form, canLocate, canClassify, issue, filters, apply, select, reset };
+  return { parameters, revision, form, canLocate, canClassify, issue, filters, apply, select, reset };
 }

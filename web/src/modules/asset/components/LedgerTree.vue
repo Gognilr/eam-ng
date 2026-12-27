@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { getLedgerNode, type LedgerTreeKind } from "@/api/asset";
 import { isAssetId } from "../use-ledger-filters";
@@ -11,7 +11,11 @@ import AssetLabelButton from "./AssetLabelButton.vue";
 import { labelTarget, useLabelBatch } from "../use-label-batch";
 
 const props = defineProps<{ kind: LedgerTreeKind; selected?: string; labelScope?: string }>();
-defineEmits<{ select: [id?: string]; locate: [id: string] }>();
+const emit = defineEmits<{
+  select: [id?: string];
+  locate: [id: string];
+  verified: [node?: { id: string; level: number } | null];
+}>();
 const location = computed(() => props.kind === "location");
 const batch = useLabelBatch("location", computed(() => location.value ? props.labelScope : undefined));
 const title = computed(() => location.value ? "位置树" : "设备分类");
@@ -30,6 +34,12 @@ const selectedNode = useQuery({
 });
 const node = computed(() => selectedNode.isSuccess.value && !selectedNode.isFetching.value
   && !selectedNode.isPaused.value && selectedNode.data.value?.id === props.selected ? selectedNode.data.value : undefined);
+// 仅通知已复核的分类层级。读取期间撤回旧节点，失败与等待分开处理。
+watch([node, selectedNode.isError], ([row, failed]) => {
+  if (location.value) return;
+  emit("verified", row && "level" in row && row.level && isAssetId(row.id)
+    ? { id: row.id, level: row.level } : failed || row ? null : undefined);
+}, { immediate: true });
 const ancestors = computed(() => {
   const path = node.value?.path?.split("/").filter(isAssetId) ?? [];
   return path.at(-1) === props.selected ? path.slice(0, -1) : [];

@@ -70,6 +70,24 @@ export async function listAssets(kind: AssetListKind, page: number, filters: Led
   return { ...pageData, kind } as const;
 }
 
+// B01 §8。只有已校验的数值条件使用原始 JSON 数字，其他文本仍由 JSON.stringify 转义。
+export function searchLedger(
+  body: components["schemas"]["EquipmentLedgerSearch"], numericFacts: Set<string>, signal: AbortSignal,
+) {
+  function exact(text: string): unknown {
+    if (!("rawJSON" in JSON) || typeof JSON.rawJSON !== "function")
+      throw new Error("浏览器无法准确提交数值，请使用新版浏览器。");
+    return JSON.rawJSON(text);
+  }
+  return client.POST("/api/v1/asset/equipments/ledger/search", {
+    body, signal, cache: "no-store",
+    bodySerializer: (data) => JSON.stringify(data, function (this: { fact?: string }, key, value: unknown) {
+      if (key !== "value" || !this.fact || !numericFacts.has(this.fact)) return value;
+      return Array.isArray(value) ? value.map(exact) : exact(String(value));
+    }),
+  }).then(unwrap);
+}
+
 export type LedgerTreeKind = "location" | "class";
 
 export function getLedgerNode(kind: LedgerTreeKind, id: string, signal?: AbortSignal) {
