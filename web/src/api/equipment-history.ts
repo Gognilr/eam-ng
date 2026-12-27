@@ -9,6 +9,12 @@ export function getEquipmentInstallations(id: string, page: number, installation
   }).then(unwrap);
 }
 
+export function getCriticalityHistory(id: string, page: number, signal: AbortSignal) {
+  return client.GET("/api/v1/asset/equipments/{id}/criticality", {
+    params: { path: { id }, query: { page, size: assetPageSize } },
+    signal, cache: "no-store",
+  }).then(unwrap);
+}
 
 export function voidEquipmentEvent(
   equipmentId: string, eventId: string, body: components["schemas"]["EquipmentEventVoidRequest"],

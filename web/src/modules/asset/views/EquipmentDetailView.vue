@@ -12,6 +12,7 @@ import type { AssessmentResult } from "@/api/equipment-technical-assessment";
 import EquipmentManualUseStatus from "../components/EquipmentManualUseStatus.vue";
 import EquipmentTechnicalAssessment from "../components/EquipmentTechnicalAssessment.vue";
 import EquipmentBasicsEdit from "../components/EquipmentBasicsEdit.vue";
+import EquipmentCriticalityHistory from "../components/EquipmentCriticalityHistory.vue";
 import EquipmentParameters from "../components/EquipmentParameters.vue";
 import EquipmentArchiveReference from "../components/EquipmentArchiveReference.vue";
 import { getEquipmentInstallations } from "@/api/equipment-history";
@@ -302,7 +303,7 @@ function retry() {
               <dt>财务资产编号</dt><dd>{{ record.finAssetNo || '未提供' }}</dd>
             </div>
             <div>
-              <dt>关键性</dt><dd>{{ record.criticality || '未评定' }}</dd>
+              <dt>当前关键性</dt><dd>{{ record.criticality || '未提供' }}</dd>
             </div>
             <div>
               <dt>特种设备</dt><dd>{{ record.specialEquipment == null ? '未提供' : record.specialEquipment ? '是' : '否' }}</dd>
@@ -349,6 +350,14 @@ function retry() {
             @refresh="detail.refetch()"
           />
         </article>
+        <EquipmentCriticalityHistory
+          v-if="auth.can('asset:criticality:edit') && assetUuid(auth.user?.id)"
+          :key="[revision, id, installationId, record.version].join('/')"
+          :equipment-id="id"
+          :revision="revision"
+          :version="record.version"
+          :historical="!!selected"
+        />
         <EquipmentParameters
           :archive="{ id, version: record.version, attrVersionId: record.attrVersionId, revision }"
           @refresh="detail.refetch()"
