@@ -186,6 +186,10 @@ public class AnomalyCommandService {
         visibility.require(s,true);
         if (in.handle().version()!=s.version()) throw changed();
         if ("to-repair".equals(in.action()) ? !repair.offer(s) : !AnomalyRules.actions(s.status(),s.dual(),s.requested()).contains(in.action())) throw AnomalyRules.stage();
+        if (s.dual() && "to-repair".equals(in.action())) {
+            if (in.handle().observeUntil()!=null) throw bad();
+            return new Plan(in,user,by,ids,request,null,s,s.status());
+        }
         var next = AnomalyRules.transition(s.status(),in.action(),in.handle().comment(),!ids.isEmpty(),
                 in.handle().observeUntil(),now);
         return new Plan(in,user,by,ids,request,null,s,next);
@@ -197,14 +201,15 @@ public class AnomalyCommandService {
         var in = plan.input();
         var h = in.handle();
         String mode = switch (in.action()) {
-            case "to-repair" -> "REPAIR";
+            case "to-repair" -> s.dual() ? "DUAL" : "REPAIR";
             case "observe","recheck-ok" -> "OBSERVE";
             case "onsite-fixed" -> "ONSITE";
             case "invalidate" -> "INVALID";
             default -> throw bad();
         };
-        if ("to-repair".equals(in.action())) store.request(s.id(),s.occurrence(),"WO","TO_REPAIR",b);
-        else store.retireUnsent(s.id());
+        if ("to-repair".equals(in.action())) {
+            if (!s.dual()) store.request(s.id(),s.occurrence(),"WO","TO_REPAIR",b);
+        } else store.retireUnsent(s.id());
         boolean terminal = Set.of("CLOSED","INVALID").contains(plan.next());
         written(store.db.update("""
                 update inspection.anomaly set status=?,version=version+1,updated_at=?,updated_by=?,handling_mode=?,

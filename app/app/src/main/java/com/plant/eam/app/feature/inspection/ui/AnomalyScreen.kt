@@ -310,6 +310,11 @@ private fun branchText(row: AnomalyBranch): String {
         "RECTIFIED" -> "已整改，待销号"
         "IN_PROGRESS" -> "执行中"
         "PENDING_ACCEPTANCE" -> "待验收"
+        "DRAFT" -> if (row.targetType == "HAZARD") "初报已存，待补证或分派核实人" else "已退回草稿"
+        "PENDING_VERIFY" -> "待核实"
+        "PENDING_RECTIFY" -> "待整改"
+        "PENDING_MAJOR_CONFIRM" -> "待重大确认"
+        "DUPLICATE" -> "核实为重复上报"
         "NOT_HAZARD" -> "核实为非隐患"
         else -> workStates[row.stage] ?: "进度待核对"
     }

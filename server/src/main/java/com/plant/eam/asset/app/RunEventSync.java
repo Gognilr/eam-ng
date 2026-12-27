@@ -42,6 +42,15 @@ class RunEventSync implements SyncOperationHandler {
         return Set.of("EX_PHONE", "EX_PAD");
     }
 
+    void online() {
+        var user=access.actor();
+        if (user.loginType()==null || !Set.of("QR_PIN","CARD_PIN","PASSWORD").contains(user.loginType())) throw denied();
+        var device=mobile.currentTerminal();
+        if (device==null) throw denied();
+        terminal(new SyncExecutionContext(user.userId(),user.personId(),user.orgUnitId(),user.deviceId(),
+                device.ownerOrgId(),device.ownerUserId(),user.loginType(),user.deviceKind(),user.deviceMode()));
+    }
+
     private void terminal(SyncExecutionContext context) {
         var user = access.actor();
         if (context == null || user.deviceId() == null || user.personId() == null

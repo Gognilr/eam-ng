@@ -159,6 +159,9 @@ class AnomalyIntake {
                 store.json.writeValueAsString(p),f.trend()==null ? null : store.json.writeValueAsString(f.trend())));
     }
 
+    record UrgentSource(UUID key,UUID occurrence,UUID actor,String criticality)
+            implements org.springframework.transaction.support.TransactionSynchronization {}
+
     AnomalyReceipt accept(Prepared prepared) {
         var f = prepared.finding();
         var p = prepared.policy();
@@ -197,9 +200,12 @@ class AnomalyIntake {
                     f.level(),f.source(),b.at()));
         if (firstUrgent) {
             notify.publishEvent(new NotifyEventCommand(store.ids.newId(),UrgentReported.TYPE,variables,DOC,key));
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new UrgentSource(key,occurrence,b.user(),f.criticality()));
             events.publishEvent(new UrgentReported(key,occurrence,f.target().equipment(),f.target().location(),
                     f.target().owner(),f.phenomenon(),f.description(),f.photos(),b.person(),b.at(),b.received()));
         }
-        return new AnomalyReceipt(key,version,b.received(),false);
+        // 同事务内的双线接收方可以追加新的异常版本，回执返回实际已保存的版本。
+        return new AnomalyReceipt(key,firstUrgent ? store.get(key,false).version() : version,b.received(),false);
     }
 }

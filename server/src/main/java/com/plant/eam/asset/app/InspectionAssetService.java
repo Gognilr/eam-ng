@@ -18,9 +18,16 @@ class InspectionAssetService implements InspectionAssetApi {
     private final JdbcTemplate db;
     private final LocationMaintenanceService locations;
     private final AssetReferenceLockApi locks;
+    private final RunEventAccess runtime;
+    private final RunEventStore events;
+    private final java.time.Clock clock;
 
     InspectionAssetService(
-            JdbcTemplate db, LocationMaintenanceService locations, AssetReferenceLockApi locks) {
+            JdbcTemplate db, LocationMaintenanceService locations, AssetReferenceLockApi locks,
+            RunEventAccess runtime, RunEventStore events, java.time.Clock clock) {
+        this.runtime=runtime;
+        this.events=events;
+        this.clock=clock;
         this.db = db;
         this.locations = locations;
         this.locks = locks;
@@ -89,6 +96,24 @@ class InspectionAssetService implements InspectionAssetApi {
                         owner,
                         unit)
                 .isEmpty();
+    }
+
+    public boolean switchReady(UUID equipment,boolean outgoing) {
+        runtime.requireMobileScope(equipment);
+        var access=runtime.read(equipment);
+        var e=access.parent();
+        var line=events.timeline(equipment);
+        runtime.unchanged(access);
+        return access.writable() && !line.needsReview() && outgoing==line.runningAt(clock.instant())
+                && (outgoing ? "RUNNING".equals(e.useStatus()) : "STANDBY".equals(e.useStatus()) && !e.usageBlocked());
+    }
+
+    public UUID lockInstallation(UUID equipment, UUID location) {
+        var rows = db.queryForList("""
+                select id from asset.install_hist where equipment_id=? and location_id=? and removed_at is null for share
+                """,UUID.class,equipment,location);
+        if (rows.size()!=1) throw new BizException(CommonErrors.VERSION_CONFLICT);
+        return rows.getFirst();
     }
 
     public Optional<Use> lockUse(Machine m) {

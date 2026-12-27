@@ -52,7 +52,7 @@ class TaskMaterial {
         if (id != null) require(organizations.lockActive(id) && org.hasType(id, "TEAM"));
     }
 
-    private void verify(PlanDefinition d, TaskTarget target, boolean issued) {
+    void verify(PlanDefinition d, TaskTarget target, boolean issued) {
         require(organizations.lockActive(d.ownerOrgId()));
         team(d.execOrgId());
         team(target.teamOrgId());
@@ -165,6 +165,8 @@ class TaskMaterial {
 
     TaskEquipment refresh(TaskEquipment m) {
         var e = m.machine();
+        if (m.installationId()!=null)
+            require(m.installationId().equals(assets.lockInstallation(e.equipmentId(),m.locationId())));
         var use = assets.lockUse(reference(m)).orElseThrow(() -> new BizException(TARGET));
         var machine =
                 new EquipmentChoice(
@@ -177,7 +179,7 @@ class TaskMaterial {
                         use.state(),
                         use.version());
         return new TaskEquipment(
-                machine, m.locationId(), m.unitId(), m.specialtyCode(), m.domainCode());
+                machine, m.locationId(), m.unitId(), m.specialtyCode(), m.domainCode(),m.installationId());
     }
 
     private TaskChecks checks(PlanDefinition d, EquipmentChoice machine) {

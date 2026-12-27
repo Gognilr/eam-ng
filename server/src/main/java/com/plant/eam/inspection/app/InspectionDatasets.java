@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Configuration;
 /** Q-212：冻结资料及开放异常随本人的任务集合变化，均以任务编号比对窗口。 */
 @Configuration(proxyBeanMethods = false)
 public class InspectionDatasets {
+    static final String SPECIALS = "insp.special-subtask";
     static final String TASKS = "insp.task";
     static final String ROUTES = "insp.route";
     static final String CHECKS = "insp.equip-item";
@@ -20,9 +21,11 @@ public class InspectionDatasets {
     static final String ANOMALIES = "insp.anomaly-open";
 
     public static final List<ModuleSyncDatasetDef> DEFINITIONS = List.of(
-            definition(TASKS, "本人班组或岗位的日常巡检任务", "planId", "name", "layer", "targetKind",
+            new ModuleSyncDatasetDef(SPECIALS,SyncDatasetKind.WINDOWED,"本人单位专项检查清单",
+                    Set.of("subtaskId","version","name","dueAt","items","completed"),Set.of("EX_PAD","EX_PHONE")),
+            definition(TASKS, "本人班组或岗位的巡检和主备切换任务", "planId", "name", "layer", "targetKind",
                     "targetId", "targetVersion", "windowStart", "windowEnd", "status", "nfcRequired",
-                    "hasMaterials", "availableActions"),
+                    "hasMaterials", "availableActions","shiftCode","shiftStart","shiftEnd"),
             definition(ROUTES, "按任务冻结的现场点位和设备", "code", "name", "stops"),
             definition(CHECKS, "任务实物及冻结的检查项与字典", "machines", "options"),
             definition(READINGS, "任务适用测点上次可见的读数", "readings"),
@@ -64,6 +67,11 @@ public class InspectionDatasets {
             }
             return new Page(changes, deletes, null, false, true);
         }
+    }
+
+    @Bean
+    SyncDatasetProvider specialSubtaskWindow(InspectionWindow window) {
+        return new Provider(SPECIALS, window);
     }
 
     @Bean

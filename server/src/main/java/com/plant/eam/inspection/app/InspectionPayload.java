@@ -66,6 +66,12 @@ final class InspectionPayload {
         fields.put("targetVersion", task.plan().targetVersion());
         fields.put("windowStart", task.start());
         fields.put("windowEnd", task.end());
+        var shift=InspectionTasks.shift(task.start(),task.snapshot().shiftStarts());
+        if (shift!=null) {
+            fields.put("shiftCode",shift.code());
+            fields.put("shiftStart",shift.start());
+            fields.put("shiftEnd",shift.end());
+        }
         fields.put("status", task.status());
         fields.put("nfcRequired", task.plan().nfcRequired());
         fields.put("hasMaterials", materials);

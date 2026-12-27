@@ -14,6 +14,8 @@ class InspectionScopes {
         public Optional<DocumentScope> scopeOf(UUID id) {
             var owners =
                     switch (docType) {
+                        case "SPECIAL_CHECK" -> db.queryForList("select org_id from inspection.special_subtask where id=?",UUID.class,id);
+                        case "INSP_CARE" -> db.queryForList("select owner_org_id from inspection.care_unit where id=?",UUID.class,id);
                         case "INSP_CHECKPOINT" ->
                                 db.queryForList(
                                         "select owner_org_id from inspection.checkpoint where id=?",
@@ -48,6 +50,11 @@ class InspectionScopes {
                     .findFirst();
         }
     }
+
+    @Bean
+    DocScopeApi specialTaskScope(JdbcTemplate db) { return new Ownership("SPECIAL_CHECK",db); }
+    @Bean
+    DocScopeApi careUnitScope(JdbcTemplate db) { return new Ownership("INSP_CARE",db); }
 
     @Bean
     DocScopeApi inspectionPlanScope(JdbcTemplate db) {

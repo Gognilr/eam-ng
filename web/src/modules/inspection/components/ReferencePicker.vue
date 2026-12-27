@@ -19,7 +19,7 @@ const page = ref(1);
 const search = ref("");
 const submitted = ref("");
 const canSearchServer = computed(() =>
-  ["checkpoint", "task-route", "plan-route", "plan-group"].includes(props.kind),
+  ["person", "checkpoint", "task-route", "plan-route", "plan-group"].includes(props.kind),
 );
 const canSearchLocal = computed(() => ["org", "team", "post", "switch"].includes(props.kind));
 const { data, busy, failure, refresh } = useInspectionRead(

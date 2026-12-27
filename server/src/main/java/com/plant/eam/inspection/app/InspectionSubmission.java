@@ -156,7 +156,7 @@ class InspectionSubmission {
         return prior.target().stops().stream().flatMap(s -> s.equipment().stream())
                         .anyMatch(e -> ref.equals(TaskMaterial.reference(e)))
                 && prior.checks().stream().filter(c -> ref.id().equals(c.equipmentId()))
-                        .flatMap(c -> c.items().stream()).anyMatch(old -> old.id().equals(item.id())
+                        .flatMap(c -> c.items().stream()).anyMatch(old -> old.id().equals(item.id()) && old.version()==item.version()
                                 && old.item().itemType() == item.item().itemType()
                                 && old.item().code().equals(item.item().code())
                                 && Objects.equals(old.item().unitCode(),item.item().unitCode())
@@ -248,12 +248,12 @@ class InspectionSubmission {
                 insert into inspection.record(id,record_at,received_at,task_id,task_point_id,seq,equipment_id,
                     check_item_id,item_code,item_type,point_code,layer,equip_state,value_num,value_int,value_text,
                     observe_result,phenomenon_code,level,leak_kind,photo_ids,person_id,device_id,op_id,owner_org_id,
-                    unit_id,time_suspect,same_value_flag)
-                values(?,?,?,?,?,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?,?, cast(? as uuid[]),?,?,?,?,?,?,?)
+                    unit_id,time_suspect,same_value_flag,item_version,unit_code)
+                values(?,?,?,?,?,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?,?, cast(? as uuid[]),?,?,?,?,?,?,?,?,?)
                 """,r.id(),a.at(),a.received(),a.task().id(),a.input().point(),a.input().seq(),m.machine().id(),
                 r.checkItemId(),item.code(),item.itemType().name(),r.pointCode(),item.layer().name(),m.machine().state().name(),
                 r.valueNum(),r.valueInt(),r.valueText(),r.observeResult(),r.phenomenonCode(),entry.result().name(),
                 Objects.toString(item.leakKind(),null),photos,a.actor().personId(),a.actor().deviceId(),a.id(),
-                a.task().plan().ownerOrgId(),m.equipment().unitId(),a.suspect(),same));
+                a.task().plan().ownerOrgId(),m.equipment().unitId(),a.suspect(),same,entry.item().version(),item.unitCode()));
     }
 }

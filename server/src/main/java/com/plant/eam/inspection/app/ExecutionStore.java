@@ -62,10 +62,12 @@ class ExecutionStore {
     static BizException stage() { return new BizException(InspectionErrors.STAGE); }
     static OffsetDateTime micros(OffsetDateTime at) { return at.truncatedTo(ChronoUnit.MICROS); }
 
-    Task load(UUID id, boolean lock) {
+    Task load(UUID id, boolean lock) { return load(id,lock,false); }
+
+    Task load(UUID id, boolean lock, boolean switching) {
         if (lock && db.queryForList("""
-                select id from inspection.task where id=? and not risk_check and target_kind<>'SWITCH' for update
-                """,UUID.class,id).isEmpty()) throw missing();
+                select id from inspection.task where id=? and not risk_check and (target_kind='SWITCH')=? for update
+                """,UUID.class,id,switching).isEmpty()) throw missing();
         Map<Integer,Point> points = new LinkedHashMap<>();
         for (var p : db.query("""
                 select p.id,p.checkpoint_id,p.seq,p.nfc_uid,p.status,p.checkin_at,p.person_id,p.device_id,e.actor_id
@@ -82,12 +84,12 @@ class ExecutionStore {
         return db.query("""
                 select plan_version,version,status,snapshot,window_start,window_end,started_at,executor_id,time_suspect,
                 (select max(device_time) from inspection.execution where task_id=t.id and not time_suspect)
-                from inspection.task t where id=? and not risk_check and target_kind<>'SWITCH'
+                from inspection.task t where id=? and not risk_check and (target_kind='SWITCH')=?
                 """,(r,n) -> new Task(id,r.getInt(1),r.getInt(2),r.getString(3),
                         json.readValue(r.getString(4), TaskSnapshot.class),r.getObject(5,OffsetDateTime.class),
                         r.getObject(6,OffsetDateTime.class),r.getObject(7,OffsetDateTime.class),
                         r.getObject(8,UUID.class),r.getBoolean(9),Map.copyOf(points),submitted,
-                        r.getObject(10,OffsetDateTime.class)),id).stream().findFirst().orElseThrow(InspectionAccess::missing);
+                        r.getObject(10,OffsetDateTime.class)),id,switching).stream().findFirst().orElseThrow(InspectionAccess::missing);
     }
 
     void requirePoint(Task task, int seq, UUID pointId) {

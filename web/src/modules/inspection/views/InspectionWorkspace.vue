@@ -11,6 +11,9 @@ const route = useRoute();
 const denied = ref(false);
 const revision = ref(0);
 const views = {
+  special: defineAsyncComponent(() => import("./SpecialView.vue")),
+  care: defineAsyncComponent(() => import("./CareView.vue")),
+  hazard: defineAsyncComponent(() => import("./HazardView.vue")),
   standard: defineAsyncComponent(() => import("./StandardView.vue")),
   catalog: defineAsyncComponent(() => import("./CatalogListView.vue")),
   "catalog-detail": defineAsyncComponent(() => import("./CatalogDetailView.vue")),
@@ -55,12 +58,12 @@ provide(inspectionAccessLost, () => {
       v-if="!allowed || denied"
       role="alert"
     >
-      巡检入口当前不可用，请从已获权的菜单进入。
+      当前入口不可用，请从已获权的菜单进入。
     </p>
     <component
       :is="view"
       v-else-if="view"
-      :key="route.path + '/' + revision"
+      :key="route.fullPath + '/' + revision"
     />
   </div>
 </template>

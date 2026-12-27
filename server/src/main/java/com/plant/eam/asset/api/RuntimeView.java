@@ -24,7 +24,10 @@ public record RuntimeView(
         @Schema(requiredMode = REQUIRED) BigDecimal cumulativeHours,
         @Schema(requiredMode = REQUIRED) List<RuntimeDay> days,
         @Schema(requiredMode = REQUIRED) List<RuntimeMonth> months,
+        @Schema(requiredMode = REQUIRED) List<RuntimeSegment> segments,
         @Schema(requiredMode = REQUIRED) List<ActionInfo> availableActions) {
+    public record RuntimeSegment(UUID startId, OffsetDateTime start, UUID stopId, OffsetDateTime stop,
+            UUID conflictId, OffsetDateTime conflict,OffsetDateTime from,OffsetDateTime to) {}
     public record RuntimeDay(@Schema(requiredMode = REQUIRED) LocalDate day, @Schema(requiredMode = REQUIRED) long runMicros, @Schema(requiredMode = REQUIRED) BigDecimal runHours, @Schema(requiredMode = REQUIRED) int startCount) {}
 
     public record RuntimeMonth(@Schema(requiredMode = REQUIRED) String month, @Schema(requiredMode = REQUIRED) long runMicros, @Schema(requiredMode = REQUIRED) BigDecimal runHours, @Schema(requiredMode = REQUIRED) int startCount) {}

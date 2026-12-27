@@ -11,9 +11,15 @@ import com.plant.eam.app.generated.model.AnomalyDetail
 import com.plant.eam.app.generated.model.AnomalyTarget
 import com.plant.eam.app.generated.model.AnomalyThumbnail
 import com.plant.eam.app.generated.model.BindTagRequest
+import com.plant.eam.app.generated.model.CareInput
+import com.plant.eam.app.generated.model.FieldResult
 import com.plant.eam.app.generated.model.FieldTask
+import com.plant.eam.app.generated.model.InspectionDesk
 import com.plant.eam.app.generated.model.PageResultAnomalySummary
 import com.plant.eam.app.generated.model.PageResultCheckpointView
+import com.plant.eam.app.generated.model.SpecialInput
+import com.plant.eam.app.generated.model.SwitchCommand
+import com.plant.eam.app.generated.model.SwitchTask
 import com.plant.eam.app.generated.model.TagBound
 
 interface InspectionApi {
@@ -88,6 +94,60 @@ interface InspectionApi {
     suspend fun inspectionFieldTask(@Path("id") id: java.util.UUID): Response<FieldTask>
 
     /**
+     * GET mapi/v1/inspection/care-units
+     * 特护参数及联合检查原件
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [InspectionDesk]
+     */
+    @GET("mapi/v1/inspection/care-units")
+    suspend fun inspectionMcareDesk(): Response<InspectionDesk>
+
+    /**
+     * POST mapi/v1/inspection/care-units/{id}/actions/record
+     * 批量核齐并登记本次特护
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param idempotencyKey
+     * @param careInput
+     * @return [FieldResult]
+     */
+    @POST("mapi/v1/inspection/care-units/{id}/actions/record")
+    suspend fun inspectionMcareRecord(@Path("id") id: java.util.UUID, @Header("Idempotency-Key") idempotencyKey: java.util.UUID, @Body careInput: CareInput): Response<FieldResult>
+
+    /**
+     * GET mapi/v1/inspection/special-checks
+     * 原单位清单和授权进度
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [InspectionDesk]
+     */
+    @GET("mapi/v1/inspection/special-checks")
+    suspend fun inspectionMspecialDesk(): Response<InspectionDesk>
+
+    /**
+     * POST mapi/v1/inspection/special-subtasks/{id}/actions/record
+     * 现场逐项登记结果及照片
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param idempotencyKey
+     * @param specialInput
+     * @return [FieldResult]
+     */
+    @POST("mapi/v1/inspection/special-subtasks/{id}/actions/record")
+    suspend fun inspectionMspecialRecord(@Path("id") id: java.util.UUID, @Header("Idempotency-Key") idempotencyKey: java.util.UUID, @Body specialInput: SpecialInput): Response<FieldResult>
+
+    /**
      * POST mapi/v1/inspection/checkpoints/{id}/bind-nfc
      * 在线管理员绑定受控终端所读标签
      *
@@ -115,5 +175,32 @@ interface InspectionApi {
      */
     @GET("mapi/v1/inspection/checkpoints")
     suspend fun inspectionNfcList(@Query("q") q: kotlin.String? = null, @Query("page") page: kotlin.Int? = 1, @Query("size") size: kotlin.Int? = 20): Response<PageResultCheckpointView>
+
+    /**
+     * POST mapi/v1/inspection/switches/{id}/actions/complete
+     * 核实原安装和状态后同事务登记两台启停
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param idempotencyKey
+     * @param switchCommand
+     * @return [SwitchTask]
+     */
+    @POST("mapi/v1/inspection/switches/{id}/actions/complete")
+    suspend fun inspectionSwitchComplete(@Path("id") id: java.util.UUID, @Header("Idempotency-Key") idempotencyKey: java.util.UUID, @Body switchCommand: SwitchCommand): Response<SwitchTask>
+
+    /**
+     * GET mapi/v1/inspection/switches
+     * 当前切换任务整窗替换
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [kotlin.collections.List<SwitchTask>]
+     */
+    @GET("mapi/v1/inspection/switches")
+    suspend fun inspectionSwitchWindow(): Response<kotlin.collections.List<SwitchTask>>
 
 }

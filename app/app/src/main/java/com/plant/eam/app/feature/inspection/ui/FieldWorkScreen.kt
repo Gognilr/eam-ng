@@ -1,0 +1,782 @@
+@file:Suppress("ktlint:standard:function-naming")
+
+package com.plant.eam.app.feature.inspection.ui
+
+import android.app.Activity
+import android.graphics.BitmapFactory
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import com.plant.eam.app.EamApplication
+import com.plant.eam.app.QrScanScreen
+import com.plant.eam.app.device.FieldPhotoCapture
+import com.plant.eam.app.device.QrRoute
+import com.plant.eam.app.device.WatermarkLocation
+import com.plant.eam.app.feature.inspection.data.CARE_RECORD
+import com.plant.eam.app.feature.inspection.data.FieldEntry
+import com.plant.eam.app.feature.inspection.data.FieldInput
+import com.plant.eam.app.feature.inspection.data.FieldRepository
+import com.plant.eam.app.feature.inspection.data.HAZARD_REPORT
+import com.plant.eam.app.feature.inspection.data.HAZARD_VIEW
+import com.plant.eam.app.feature.inspection.data.InspectionAccess
+import com.plant.eam.app.feature.inspection.data.InspectionChanged
+import com.plant.eam.app.feature.inspection.data.InspectionTicket
+import com.plant.eam.app.feature.inspection.data.RUN_RECORD
+import com.plant.eam.app.feature.inspection.data.fieldInput
+import com.plant.eam.app.feature.scan.data.assetRoute
+import com.plant.eam.app.feature.verify.data.PlateMeta
+import com.plant.eam.app.feature.verify.data.PlateShot
+import com.plant.eam.app.feature.verify.data.verificationSnapshot
+import com.plant.eam.app.generated.infrastructure.Serializer
+import com.plant.eam.app.generated.model.AnomalyPhoto
+import com.plant.eam.app.generated.model.CareInput
+import com.plant.eam.app.generated.model.CareValue
+import com.plant.eam.app.generated.model.FieldRun
+import com.plant.eam.app.generated.model.HazardDecision
+import com.plant.eam.app.generated.model.HazardDesk
+import com.plant.eam.app.generated.model.HazardPhoto
+import com.plant.eam.app.generated.model.HazardReport
+import com.plant.eam.app.generated.model.InspectionDesk
+import com.plant.eam.app.generated.model.RunEventCreate
+import com.plant.eam.app.generated.model.SpecialInput
+import com.plant.eam.app.generated.model.SwitchCommand
+import com.plant.eam.app.generated.model.SwitchTask
+import com.plant.eam.app.network.MobileHttpResponseException
+import com.plant.eam.feature.login.CameraPermissionGate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+
+private class FieldDraft {
+    var id by mutableStateOf("")
+    var code by mutableStateOf("")
+    var location by mutableStateOf(false)
+    var outgoing by mutableStateOf<UUID?>(null)
+    var incoming by mutableStateOf<UUID?>(null)
+    var confirmed by mutableStateOf(false)
+    var uid by mutableStateOf<String?>(null)
+    var text by mutableStateOf("")
+    var selection by mutableStateOf("")
+    var category by mutableStateOf<String?>(null)
+    var level by mutableStateOf<String?>(null)
+    var seq by mutableStateOf(0)
+    var layer by mutableStateOf("")
+    var action by mutableStateOf("")
+    var values by mutableStateOf<Map<String, String>>(emptyMap())
+    var photos by mutableStateOf<Map<String, List<PlateMeta>>>(emptyMap())
+    var capture by mutableStateOf<String?>(null)
+    var preview by mutableStateOf<PlateMeta?>(null)
+    var scan by mutableStateOf(false)
+    var occurred by mutableStateOf<OffsetDateTime?>(null)
+    var original by mutableStateOf<UUID?>(null)
+
+    fun switchTo(key: String) {
+        id = key
+        outgoing = null
+        incoming = null
+        confirmed = false
+        uid = null
+        photos = emptyMap()
+        values = emptyMap()
+        text = ""
+        selection = ""
+        code = ""
+        category = null
+        level = null
+        seq = 0
+        layer = ""
+        action = ""
+        occurred = null
+        preview = null
+        location = false
+        original = null
+    }
+
+    fun attachments(slot: String) = photos[slot].orEmpty().map { AnomalyPhoto(UUID.fromString(it.fileId), it.sha256) }
+
+    fun hazardPhotos() = photos["hazard"].orEmpty().map { HazardPhoto(UUID.fromString(it.fileId), it.sha256) }
+}
+
+private class FieldData {
+    var runs by mutableStateOf<FieldRun?>(null)
+    var switches by mutableStateOf<List<SwitchTask>>(emptyList())
+    var special by mutableStateOf<InspectionDesk?>(null)
+    var care by mutableStateOf<InspectionDesk?>(null)
+    var hazards by mutableStateOf<HazardDesk?>(null)
+    var own by mutableStateOf<Pair<UUID, UUID>?>(null)
+    var ledger by mutableStateOf<List<FieldEntry>>(emptyList())
+}
+
+@Composable
+internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit: () -> Unit) {
+    val activity = LocalContext.current as Activity
+    val lifecycle = (activity as LifecycleOwner).lifecycle
+    val scope = rememberCoroutineScope()
+    val active = remember { AtomicBoolean(true) }
+    var foreground by remember { mutableStateOf(lifecycle.currentState == Lifecycle.State.RESUMED) }
+    val current = { active.get() && foreground && app.inspectionTicket === ticket && ticket.valid() }
+    val store = remember { app.inspectionStore(ticket, current) }
+    val repository = remember { lazy { FieldRepository(ticket, app.inspectionApi(ticket, current), store, app.clock, current) } }
+    val offline = ticket.epoch != null
+    val rights = ticket.fieldRights
+    var data by remember { mutableStateOf(FieldData()) }
+    var draft by remember { mutableStateOf(FieldDraft()) }
+    var page by remember { mutableStateOf("home") }
+    var busy by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("") }
+    var person by remember { mutableStateOf("") }
+    val now = { OffsetDateTime.ofInstant(app.clock.instant(), ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS) }
+
+    fun leave() {
+        active.set(false)
+        data = FieldData()
+        draft = FieldDraft()
+        person = ""
+        exit()
+    }
+
+    fun load(operation: () -> Unit) {
+        if (busy || !current()) return
+        busy = true
+        notice = ""
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { check(current()); operation(); check(current()) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                data = FieldData()
+                draft = FieldDraft()
+                page = "home"
+                val http = failure as? MobileHttpResponseException
+                if (failure is InspectionChanged || http != null && http.statusCode in setOf(401, 403, 426)) {
+                    withContext(Dispatchers.IO) {
+                        if (current()) runCatching { app.revokeInspection(ticket) }
+                        if (http != null && ticket.valid()) app.handleHttpFailure(http)
+                    }
+                    leave()
+                } else {
+                    notice = if (http?.statusCode == 409) {
+                        "版本、点位或启停顺序冲突。请重新读取原件，连续启动须明确确认上次停机时间。"
+                    } else {
+                        "本次未确认。请先核对原件与本机回执，缺失照片须补齐。"
+                    }
+                }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun home() {
+        draft = FieldDraft()
+        data = FieldData()
+        page = "home"
+    }
+
+    fun open(next: String, right: String) {
+        load {
+            check(right in rights)
+            val result = FieldData()
+            if (offline) {
+                check(next == "mine" && right == HAZARD_REPORT)
+                val snapshot = checkNotNull(app.activeOfflineSnapshot())
+                check(snapshot.verificationSnapshot(ticket.user, app.clock.instant()) == ticket.epoch)
+                person = snapshot.credentials.single { it.userId == ticket.user }.name
+            } else {
+                val repo = repository.value
+                person = repo.user(right)
+                when (next) {
+                    "switch" -> result.switches = repo.switches()
+                    "special" -> result.special = repo.special()
+                    "care" -> result.care = repo.care()
+                    "mine", "verify" -> {
+                        result.hazards = repo.hazards(next == "mine")
+                        if (result.hazards?.reports.orEmpty().any { "verify" in it.availableActions.orEmpty() }) {
+                            result.own = repo.ownResponsibility()
+                        }
+                    }
+                }
+                repo.user(right)
+            }
+            check(current())
+            draft = FieldDraft()
+            data = result
+            page = next
+        }
+    }
+
+    fun send(input: FieldInput) {
+        load {
+            if (!offline) repository.value.user(input.right)
+            val entry = store.startField(input, !offline)
+            val message = if (offline) "仅保存本人本机采集稿。联网后重新核对，尚未上报。" else repository.value.send(entry)
+            if (current()) {
+                home()
+                notice = message
+            }
+        }
+    }
+
+    fun back() {
+        when {
+            busy -> leave()
+            draft.preview != null -> draft.preview = null
+            draft.capture != null -> draft.capture = null
+            draft.scan -> draft.scan = false
+            page != "home" -> home()
+            else -> leave()
+        }
+    }
+    DisposableEffect(activity, ticket) {
+        val secure = WindowManager.LayoutParams.FLAG_SECURE
+        val prior = activity.window.attributes.flags and secure != 0
+        activity.window.addFlags(secure)
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> foreground = false
+                Lifecycle.Event.ON_RESUME -> foreground = true
+                Lifecycle.Event.ON_STOP -> leave()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            active.set(false)
+            lifecycle.removeObserver(observer)
+            if (!prior) activity.window.clearFlags(secure)
+        }
+    }
+    BackHandler { back() }
+    LaunchedEffect(ticket) {
+        while (active.get() && ticket.valid() && app.inspectionTicket === ticket) delay(1000)
+        if (active.get()) leave()
+    }
+    if (!current()) return
+    Surface(Modifier.fillMaxSize(), color = Color(0xFFF8F7F3), contentColor = Color(0xFF1C1D1A)) {
+        val slot = draft.capture
+        val preview = draft.preview
+        when {
+            busy -> FieldText("正在核对本人、本机和原件…")
+            preview != null -> {
+                var bitmap by remember(preview) { mutableStateOf<android.graphics.Bitmap?>(null) }
+                var failed by remember(preview) { mutableStateOf(false) }
+                LaunchedEffect(preview) {
+                    val decoded = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val bytes = store.photo(preview)
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        }.getOrNull()
+                    }
+                    if (current()) {
+                        bitmap = decoded
+                        failed = decoded == null
+                    }
+                }
+                Column(Modifier.safeDrawingPadding().padding(12.dp)) {
+                    FieldButton("返回核对") { draft.preview = null }
+                    if (failed) FieldText("照片缺失或损坏，请核对采集原件", warning = true)
+                    bitmap?.let { Image(it.asImageBitmap(), "本机采集照片", Modifier.fillMaxWidth()) }
+                }
+            }
+            slot != null -> CameraPermissionGate {
+                val document = draft.code.ifBlank { draft.id }
+                FieldPhotoCapture(
+                    app.clock,
+                    WatermarkLocation.Inspection(document, document),
+                    person,
+                    document,
+                    if (slot == "hazard") "隐患随手拍" else "现场检查",
+                    { at, bytes ->
+                        load {
+                            val shot = PlateShot.capture(at, bytes)
+                            store.retain(shot)
+                            draft.photos = draft.photos + (slot to (draft.photos[slot].orEmpty() + shot.meta))
+                            draft.capture = null
+                        }
+                    },
+                    { draft.capture = null },
+                )
+            }
+            draft.scan -> QrScanScreen({ draft.scan = false }, { draft.scan = false }) { raw ->
+                when (val route = assetRoute(raw)) {
+                    is QrRoute.Equipment -> { draft.code = route.code; draft.location = false }
+                    is QrRoute.Location -> { draft.code = route.code; draft.location = true }
+                    else -> draft.code = ""
+                }
+                draft.scan = false
+            }
+            else -> Column(
+                Modifier.safeDrawingPadding().imePadding().widthIn(max = 720.dp).fillMaxSize()
+                    .verticalScroll(rememberScrollState()).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FieldButton("返回") { back() }
+                if (notice.isNotEmpty()) FieldText(notice, warning = true)
+                when (page) {
+                    "home" -> {
+                        FieldText("现场办理", strong = true)
+                        if (InspectionAccess.EXECUTE in rights) {
+                            if (RUN_RECORD in rights) FieldButton("本班主备切换") { open("switch", InspectionAccess.EXECUTE) }
+                            FieldButton("本单位专项检查") { open("special", InspectionAccess.EXECUTE) }
+                        }
+                        if (RUN_RECORD in rights) FieldButton("实物启停与运行履历") { open("run", RUN_RECORD) }
+                        if (CARE_RECORD in rights) FieldButton("特护参数与联合检查") { open("care", CARE_RECORD) }
+                        if (HAZARD_REPORT in rights) FieldButton(if (offline) "随手拍 · 仅采集" else "随手拍与我的上报") { open("mine", HAZARD_REPORT) }
+                        if (HAZARD_VIEW in rights) FieldButton("隐患核实") { open("verify", HAZARD_VIEW) }
+                        FieldButton("本机回执与原号续传") {
+                            load {
+                                val rows = store.fieldEntries().filter { it.input.right in rights && (!offline || it.attempt == null) }
+                                if (!offline) rows.map { it.input.right }.distinct().forEach { repository.value.user(it) }
+                                data.ledger = rows.filterNot { entry ->
+                                    entry.attempt == null && rows.any { it.input.draftKey == entry.key && (it.pending || it.result != null) }
+                                }
+                                page = "ledger"
+                            }
+                        }
+                    }
+                    "ledger" -> data.ledger.forEach { entry ->
+                        FieldText(entry.collected + " · " + (entry.result ?: if (entry.attempt == null) "未上报" else if (entry.pending) "未确认" else "已拒绝"))
+                        if (entry.pending && !offline) FieldButton("按原号续传") {
+                            load {
+                                val message = repository.value.send(entry)
+                                home()
+                                notice = message
+                            }
+                        }
+                        if (entry.attempt == null && !offline && entry.input.action == "hazard") FieldButton("重新核对采集稿") {
+                            load {
+                                val repo = repository.value
+                                person = repo.user(HAZARD_REPORT)
+                                val captured = Serializer.kotlinxSerializationJson.decodeFromString<HazardReport>(entry.input.body)
+                                val fresh = FieldData()
+                                fresh.hazards = repo.hazards(true)
+                                data = fresh
+                                draft = FieldDraft().apply {
+                                    this.original = UUID.fromString(entry.key)
+                                    code = captured.code.orEmpty()
+                                    location = captured.location == true
+                                    text = captured.description.orEmpty()
+                                    occurred = captured.foundAt
+                                    photos = mapOf("hazard" to entry.input.photos)
+                                }
+                                page = "mine"
+                            }
+                        }
+                    }
+                    "run" -> RunForm(data.runs, draft, now, { code ->
+                        load {
+                            repository.value.user(RUN_RECORD)
+                            data.runs = repository.value.machine(code)
+                            draft = FieldDraft()
+                        }
+                    }, ::send)
+                    "switch" -> SwitchForm(data.switches, draft, now, ::send)
+                    "special" -> SpecialForm(data.special, draft, now, ::send)
+                    "care" -> CareForm(data.care, draft, now, ::send)
+                    "mine", "verify" -> HazardForm(data.hazards, data.own, draft, page == "mine", offline, now, ::send)
+                }
+            }
+        }
+    }
+}
+
+private typealias SendField = (FieldInput) -> Unit
+private typealias FieldClock = () -> OffsetDateTime
+
+private fun factory(value: OffsetDateTime?): String =
+    value?.withOffsetSameInstant(ZoneOffset.ofHours(8))?.toLocalDateTime()?.toString()?.replace('T', ' ') ?: "—"
+
+private fun localTime(value: String) = runCatching {
+    java.time.LocalDateTime.parse(value.trim().replace(' ', 'T')).atOffset(ZoneOffset.ofHours(8))
+}.getOrNull()
+
+@Composable
+private fun Input(label: String, text: String, change: (String) -> Unit) {
+    OutlinedTextField(text, change, Modifier.fillMaxWidth(), label = { FieldText(label) })
+}
+
+@Composable
+private fun Photos(d: FieldDraft, slot: String) {
+    val values = d.photos[slot].orEmpty()
+    FieldButton("拍摄水印照片 · 已存 ${values.size} 张", enabled = d.code.isNotBlank() || d.id.isNotBlank()) {
+        d.capture = slot
+    }
+    values.forEachIndexed { index, photo ->
+        FieldButton("核对第 " + (index + 1) + " 张照片") { d.preview = photo }
+    }
+    if (values.isNotEmpty()) FieldButton("移除最后一张") { d.photos = d.photos + (slot to values.dropLast(1)) }
+}
+
+@Composable
+private fun Tag(d: FieldDraft) {
+    if (d.uid == null) ReadTag { d.uid = it } else FieldButton("已读取标签 · 重新读取") { d.uid = null }
+}
+
+@Composable
+private fun RunForm(run: FieldRun?, d: FieldDraft, now: FieldClock, lookup: (String) -> Unit, send: SendField) {
+    FieldText("实物启停", strong = true)
+    if (run == null) {
+        FieldButton("扫描实物码") { d.scan = true }
+        Input("实物编码", d.code) { d.code = it; d.location = false }
+        FieldButton("读取当前状态", enabled = !d.location && d.code.isNotBlank()) { lookup(d.code) }
+        return
+    }
+    val runtime = run.runtime ?: return
+    FieldText("${run.code} · ${run.name} · " + if (runtime.running) "运行中" else "未运行", strong = true)
+    FieldText("近 24 小时运行 ${runtime.runHours} 小时，累计 ${runtime.cumulativeHours} 小时")
+    if (runtime.needsReview) FieldText("存在断点，须核对启停原件后补录。", warning = true)
+    runtime.segments.forEach {
+        FieldText(factory(it.start) + " 至 " + if (it.conflict == null) factory(it.stop) else "连续启动冲突 " + factory(it.conflict))
+        if (it.conflict != null) FieldText("冲突原件 " + it.startId + " 与 " + it.conflictId, warning = true)
+    }
+    run.recent.orEmpty().forEach {
+        FieldText(factory(it.occurredAt) + (if (it.eventType.value == "START") " 启动" else " 停止") +
+            if (it.voided) " · 已作废 " + it.voidReason.orEmpty() else "")
+    }
+    runtime.availableActions.forEach { action ->
+        if (action.code == "start" || action.code == "stop") FieldButton(action.name.orEmpty()) {
+            d.selection = action.code.orEmpty()
+            d.confirmed = false
+            d.text = ""
+        }
+    }
+    if (d.selection.isBlank()) return
+    val start = d.selection == "start"
+    val conflict = start && runtime.running && !runtime.needsReview
+    Input("实际发生时间（工厂时间，留空为当前）", d.values["at"].orEmpty()) { d.values = mapOf("at" to it); d.confirmed = false }
+    if (conflict) {
+        FieldText("已有启动记录。请核对上次实际停止时间，系统将补记停止。", warning = true)
+        Input("上次停止时间 YYYY-MM-DD HH:mm", d.text) { d.text = it; d.confirmed = false }
+        FieldButton(if (d.confirmed) "已确认上次停止" else "确认补记上次停止") { d.confirmed = !d.confirmed }
+    }
+    val at = d.values["at"].orEmpty()
+    val inferred = if (conflict) localTime(d.text) else null
+    FieldButton(
+        if (start) "登记本机启动" else "登记本机停止",
+        main = true,
+        enabled = (at.isBlank() || localTime(at) != null) && (!conflict || d.confirmed && inferred != null),
+    ) {
+        val input = RunEventCreate(
+            runtime.equipmentId, runtime.equipmentVersion,
+            if (start) RunEventCreate.EventType.START else RunEventCreate.EventType.STOP,
+            localTime(at) ?: now(), confirmed = conflict && d.confirmed, inferredStopAt = inferred,
+        )
+        send(fieldInput("run", runtime.equipmentId.toString(), input, RUN_RECORD))
+    }
+}
+
+@Composable
+private fun SwitchForm(tasks: List<SwitchTask>, d: FieldDraft, now: FieldClock, send: SendField) {
+    if (tasks.isEmpty()) FieldText("当前窗口没有可见的切换任务")
+    tasks.forEach { row ->
+        FieldText(row.name.orEmpty() + " · " + factory(row.windowStart) + " 至 " + factory(row.windowEnd), strong = true)
+        val machines = row.machines.orEmpty()
+        row.receipt?.let { receipt ->
+            FieldText("切出 " + machines.find { it.equipmentId == receipt.outgoing }?.equipCode + " · 运行 → 备用")
+            FieldText("切入 " + machines.find { it.equipmentId == receipt.incoming }?.equipCode + " · 备用 → 运行")
+            FieldText("发生 " + factory(receipt.occurredAt) + " · 接收 " + factory(receipt.receivedAt) + " · 操作人 " + receipt.personId)
+            when (receipt.timing) {
+                "LATE" -> FieldText("超时完成", warning = true)
+                "DELAYED_UPLOAD" -> FieldText("现场窗内完成，迟到上传")
+                else -> Unit
+            }
+        }
+        if ("complete" !in row.availableActions.orEmpty() || row.id == null || row.version == null) {
+            if (row.receipt == null) FieldText("暂无可办动作，请核对窗口、当前装机状态和启停原件。")
+            return@forEach
+        }
+        FieldButton("选择现场实物") { d.switchTo(row.id.toString()) }
+        if (row.id.toString() == d.id) {
+            machines.forEach { machine ->
+                FieldText("${machine.equipCode} · ${machine.tagNo} · ${machine.name} · ${machine.useStatus}")
+                FieldButton(if (machine.equipmentId == d.outgoing) "已选切出" else "切出此机") {
+                    d.outgoing = machine.equipmentId
+                    d.confirmed = false
+                }
+                FieldButton(if (machine.equipmentId == d.incoming) "已选切入" else "切入此机") {
+                    d.incoming = machine.equipmentId
+                    d.confirmed = false
+                }
+            }
+            val out = machines.singleOrNull { it.equipmentId == d.outgoing }
+            val into = machines.singleOrNull { it.equipmentId == d.incoming }
+            if (row.nfcRequired == true) {
+                FieldText("原打卡点 " + row.checkpoint)
+                Tag(d)
+            }
+            if (out != null && into != null && d.outgoing != d.incoming) {
+                FieldButton(if (d.confirmed) "已核实两机现状" else "确认 ${out.equipCode} 正在运行、${into.equipCode} 处于备用") {
+                    d.confirmed = !d.confirmed
+                }
+                FieldButton("确认现场切出停止、切入启动", main = true, enabled = d.confirmed && (row.nfcRequired != true || d.uid != null)) {
+                    val command = SwitchCommand(
+                        checkNotNull(row.version), checkNotNull(out.equipmentId), checkNotNull(into.equipmentId),
+                        checkNotNull(out.version), checkNotNull(into.version), checkNotNull(out.useStatus), checkNotNull(into.useStatus),
+                        "STANDBY", "RUNNING", now(), row.taskPointId, d.uid,
+                    )
+                    send(fieldInput("switch", d.id, command, InspectionAccess.EXECUTE))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpecialForm(desk: InspectionDesk?, d: FieldDraft, now: FieldClock, send: SendField) {
+    if (desk?.tasks.isNullOrEmpty()) FieldText("当前单位没有专项任务")
+    desk?.tasks.orEmpty().forEach { task ->
+        FieldText("${task.name} · ${task.orgName} · 截止 " + factory(task.dueAt), strong = true)
+        task.items.orEmpty().forEachIndexed { index, line ->
+            val seq = index + 1
+            val record = task.results.orEmpty().firstOrNull { it.seq == seq }
+            FieldText("$seq. $line")
+            if (record != null) {
+                FieldText("${record.result} · ${record.note.orEmpty()} · ${factory(record.occurredAt)}")
+            } else if ("record" in task.availableActions.orEmpty()) {
+                FieldButton("逐项检查") { d.switchTo(task.id.toString()); d.seq = seq }
+                if (d.id == task.id.toString() && d.seq == seq) {
+                    if (task.checkpoint != null) {
+                        FieldText("打卡点 " + task.checkpoint)
+                        Tag(d)
+                    }
+                    if (task.checkpoint == null || d.uid != null) {
+                        listOf("OK" to "正常", "NA" to "不适用", "ISSUE" to "发现问题").forEach { (key, label) ->
+                            FieldButton(label, main = d.selection == key) { d.selection = key }
+                        }
+                        val issue = d.selection == "ISSUE"
+                        if (issue) {
+                            FieldButton("扫描实物") { d.scan = true }
+                            Input("设备编码", d.code) { d.code = it; d.location = false }
+                            listOf("WARN" to "预警", "ALARM" to "报警", "URGENT" to "紧急").forEach { (key, label) ->
+                                FieldButton(label, main = d.level == key) { d.level = key }
+                            }
+                        }
+                        Input("现场说明", d.text) { d.text = it }
+                        Photos(d, "special")
+                        FieldButton(
+                            "保存检查结果",
+                            enabled = d.selection.isNotBlank() && (task.checkpoint == null || d.uid != null) &&
+                                (!issue || d.code.isNotBlank() && !d.location && d.text.isNotBlank() && d.level != null),
+                        ) {
+                            val input = SpecialInput(
+                                checkNotNull(task.version), seq, d.selection, now(), d.attachments("special"), d.text,
+                                if (issue) d.code else null, d.uid, if (issue) SpecialInput.Severity.valueOf(checkNotNull(d.level)) else null,
+                            )
+                            send(fieldInput("special", d.id, input, InspectionAccess.EXECUTE, d.photos["special"].orEmpty()))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CareForm(desk: InspectionDesk?, d: FieldDraft, now: FieldClock, send: SendField) {
+    if (desk?.units.isNullOrEmpty()) FieldText("当前没有分派的特护机组")
+    desk?.units.orEmpty().forEach { unit ->
+        FieldText("${unit.equipment?.equipCode} · ${unit.equipment?.name}", strong = true)
+        unit.history.orEmpty().firstOrNull()?.let { last ->
+            FieldText("上次记录 " + factory(last.occurredAt))
+            last.readings.orEmpty().forEach { row ->
+                FieldText("${row.original?.item?.name} ${row.reading?.pointCode.orEmpty()} · ${row.reading?.value.orEmpty()} ${row.original?.item?.unitCode.orEmpty()}")
+            }
+        }
+        unit.availableActions.orEmpty().filter { it == "CARE" || it == "CARE_JOINT" }.forEach { action ->
+            FieldButton(if (action == "CARE") "操作记录" else "联合检查") {
+                d.switchTo(unit.id.toString())
+                d.layer = action
+                d.code = unit.equipment?.equipCode.orEmpty()
+            }
+        }
+        if (d.id != unit.id.toString() || d.layer.isEmpty()) return@forEach
+        val values = mutableListOf<CareValue>()
+        var complete = true
+        for (original in unit.items.orEmpty()) {
+            val item = original.item ?: continue
+            if (item.layer.value != d.layer) continue
+            val points = item.points.map { it.code to it.name }.ifEmpty { listOf("" to "") }
+            for ((point, name) in points) {
+                val key = "${original.id}/$point"
+                val title = "${item.name} $name · ${item.refTag.orEmpty()} ${item.unitCode.orEmpty()}"
+                val text = d.values[key].orEmpty()
+                when (item.itemType.value) {
+                    "OBSERVE" -> {
+                        FieldText(title)
+                        FieldButton("正常", main = text == "NORMAL") { d.values = d.values + (key to "NORMAL") }
+                        unit.options?.phenomena.orEmpty().filter { opt ->
+                            item.phenomena.isEmpty() || item.phenomena.any { it.code == opt.code }
+                        }.forEach { opt ->
+                            FieldButton(opt.name.orEmpty(), main = text == opt.code) { d.values = d.values + (key to checkNotNull(opt.code)) }
+                        }
+                    }
+                    "PHOTO" -> FieldText(title)
+                    else -> Input(title, text) { d.values = d.values + (key to it) }
+                }
+                if (item.photoRule.value != "NEVER" || item.itemType.value == "PHOTO") Photos(d, key)
+                if (if (item.itemType.value == "PHOTO") d.photos[key].isNullOrEmpty() else text.isBlank()) complete = false
+                values.add(CareValue(checkNotNull(original.id), checkNotNull(original.version), d.attachments(key), point.ifEmpty { null }, text.ifEmpty { null }))
+            }
+        }
+        FieldButton("保存 ${values.size} 项原值", main = true, enabled = values.isNotEmpty() && complete) {
+            val body = CareInput(checkNotNull(unit.version), checkNotNull(unit.equipment?.version), CareInput.Layer.valueOf(d.layer), now(), values)
+            send(fieldInput("care", d.id, body, CARE_RECORD, d.photos.values.flatten()))
+        }
+    }
+}
+
+@Composable
+private fun HazardChoices(desk: HazardDesk?, d: FieldDraft, verify: Boolean) {
+    if (!desk?.categories.isNullOrEmpty()) FieldText("隐患类别")
+    desk?.categories.orEmpty().forEach { entry ->
+        FieldButton(entry.name.orEmpty(), main = d.category == entry.code) { d.category = entry.code }
+    }
+    if (!desk?.levels.isNullOrEmpty()) FieldText(if (verify) "核实等级" else "建议等级（选填）")
+    desk?.levels.orEmpty().forEach { entry ->
+        FieldButton(entry.name.orEmpty(), main = d.level == entry.code) { d.level = entry.code }
+    }
+}
+
+@Composable
+private fun HazardForm(
+    desk: HazardDesk?,
+    own: Pair<UUID, UUID>?,
+    d: FieldDraft,
+    mine: Boolean,
+    offline: Boolean,
+    now: FieldClock,
+    send: SendField,
+) {
+    if (mine && d.action.isEmpty() && (offline || "report" in desk?.availableActions.orEmpty())) {
+        FieldText(if (offline) "随手拍 · 仅本人本机暂存" else "隐患初报", strong = true)
+        if (d.original == null && d.photos["hazard"].isNullOrEmpty()) {
+            FieldButton("扫描设备或位置") { d.scan = true }
+            FieldButton("实物", main = !d.location) { d.location = false; d.code = "" }
+            FieldButton("位置", main = d.location) { d.location = true; d.code = "" }
+            Input(if (d.location) "位置编码" else "实物编码", d.code) { d.code = it }
+        } else {
+            FieldText((if (d.location) "位置 " else "设备 ") + d.code)
+            d.occurred?.let { FieldText("原采集时间 " + factory(it)) }
+        }
+        Photos(d, "hazard")
+        Input("描述现场情况", d.text) { d.text = it }
+        HazardChoices(desk, d, false)
+        FieldButton(
+            if (offline) "保存采集稿" else "确认对象和照片并上报",
+            main = true,
+            enabled = d.text.isNotBlank() && d.code.isNotBlank() && !d.photos["hazard"].isNullOrEmpty(),
+        ) {
+            val body = HazardReport(d.hazardPhotos(), d.code.trim(), d.location, d.text, d.category, d.level, d.occurred ?: now())
+            val entry = fieldInput("hazard", d.code.trim(), body, HAZARD_REPORT, d.photos["hazard"].orEmpty())
+            send(entry.copy(draftKey = d.original?.toString()))
+        }
+    }
+    if (offline) return
+    if (desk?.reports.isNullOrEmpty()) FieldText("当前没有可见原件")
+    desk?.reports.orEmpty().forEach { row ->
+        val status = when (row.status) {
+            "DRAFT" -> if (row.photoIds.isNullOrEmpty()) "待补照片" else "待分派核实人"
+            "PENDING_VERIFY" -> "待核实"
+            "NOT_HAZARD" -> "不属隐患"
+            "DUPLICATE" -> "重复上报"
+            "PENDING_MAJOR_CONFIRM" -> "待重大确认"
+            "PENDING_RECTIFY" -> "待整改"
+            else -> row.status.orEmpty()
+        }
+        FieldText(row.no.orEmpty() + " · " + status, strong = true)
+        FieldText(row.description.orEmpty())
+        FieldText("发现 " + factory(row.foundAt) + " · 接收 " + factory(row.receivedAt))
+        FieldText("原照片 " + row.photoIds.orEmpty().size + " 张 · " + (row.levelCode ?: row.suggestedLevel ?: "等级未定"))
+        row.reason?.let { FieldText("核实意见 " + it) }
+        row.measures?.let { FieldText("措施 " + it + " · 截止 " + factory(row.dueAt)) }
+        val id = row.id?.toString() ?: return@forEach
+        val version = row.version ?: return@forEach
+        val actions = mapOf("report" to "补证上报", "verify" to "核实隐患", "reject-not-hazard" to "不属隐患", "mark-duplicate" to "重复上报")
+        for (key in row.availableActions.orEmpty()) {
+            val label = actions[key] ?: continue
+            FieldButton(label) {
+                d.switchTo(id)
+                d.action = key
+            }
+        }
+        if (d.id != id || d.action !in row.availableActions.orEmpty()) return@forEach
+        val body = when (d.action) {
+            "report" -> {
+                Photos(d, "hazard")
+                if (row.photoIds.isNullOrEmpty() && d.photos["hazard"].isNullOrEmpty()) return@forEach
+                HazardDecision(version, d.hazardPhotos())
+            }
+            "reject-not-hazard" -> {
+                Input("不属于隐患的原因", d.text) { d.text = it }
+                if (d.text.isBlank()) return@forEach
+                HazardDecision(version, emptyList(), reason = d.text)
+            }
+            "mark-duplicate" -> {
+                FieldText("选择已核对的原单")
+                val choices = desk?.reports.orEmpty().filter { it.id != row.id && it.id != null }
+                for (candidate in choices) {
+                    FieldButton(candidate.no.orEmpty(), main = d.selection == candidate.id.toString()) { d.selection = candidate.id.toString() }
+                }
+                val original = choices.singleOrNull { it.id.toString() == d.selection }?.id ?: return@forEach
+                HazardDecision(version, emptyList(), duplicateOf = original)
+            }
+            "verify" -> {
+                HazardChoices(desk, d, true)
+                Input("整改措施", d.text) { d.text = it }
+                Input("整改期限（工厂时间，例如 2027-01-08 14:30）", d.values["due"].orEmpty()) { d.values = d.values + ("due" to it) }
+                FieldButton("临时措施", main = d.selection == "temporary") { d.selection = "temporary" }
+                FieldButton("非临时措施", main = d.selection == "regular") { d.selection = "regular" }
+                FieldText("指定其他责任人请在网页核实。")
+                if (own == null) return@forEach
+                FieldButton("指定本人和所在单位负责", main = d.confirmed) { d.confirmed = !d.confirmed }
+                val due = localTime(d.values["due"].orEmpty()) ?: return@forEach
+                if (!d.confirmed || d.selection.isEmpty() || d.category == null || d.level == null || d.text.isBlank()) return@forEach
+                HazardDecision(
+                    version, emptyList(), categoryCode = d.category, levelCode = d.level, respOrgId = own.first,
+                    respPersonId = own.second, dueAt = due, measures = d.text, temporary = d.selection == "temporary",
+                )
+            }
+            else -> return@forEach
+        }
+        FieldButton("确认" + actions[d.action], main = true) {
+            val right = if (d.action == "report") HAZARD_REPORT else HAZARD_VIEW
+            send(fieldInput(d.action, id, body, right, d.photos["hazard"].orEmpty()))
+        }
+    }
+}

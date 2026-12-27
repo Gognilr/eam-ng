@@ -142,6 +142,42 @@ internal class InspectionStore(
 
     fun local() = read<LocalReading>(drafts) { d, id -> d.owner == owner && d.id == id }.sortedByDescending { it.collected }
 
+    private val fieldRows = root + "field-work"
+
+    fun fieldEntries() =
+        read<FieldEntry>(fieldRows) { e, id -> e.owner == owner && e.key == id }.sortedByDescending { it.collected }
+
+    fun startField(input: FieldInput, online: Boolean): FieldEntry {
+        val now = clock.instant()
+        verify(input.photos, now)
+        require(online || input.action == "hazard")
+        return transaction {
+            val prior = fieldEntries()
+            check(!online || prior.none { it.pending && it.input.subject == input.subject && it.input.action == input.action })
+            input.draftKey?.let { source ->
+                val draft = prior.single { it.key == source && it.owner == owner && it.attempt == null }
+                check(online && input.action == "hazard" && draft.input.action == input.action && draft.input.subject == input.subject)
+                check(prior.none { it.input.draftKey == source && it.attempt?.step != VerificationStep.REJECTED })
+            }
+            val key = newId(now)
+            val step = if (input.photos.isEmpty()) VerificationStep.PUSH else VerificationStep.PARTS
+            val op = if (online) VerificationAttempt(key, now.toString(), prior.size + 1L, step) else null
+            val entry = FieldEntry(owner, key, now.toString(), input, op)
+            persist(fieldRows, key, Json.encodeToString(entry))
+            entry
+        }
+    }
+
+    fun updateField(entry: FieldEntry, op: VerificationAttempt, result: String? = null): FieldEntry =
+        transaction {
+            check(entry.pending && entry.owner == owner && fieldEntries().single { it.key == entry.key } == entry)
+            val old = checkNotNull(entry.attempt)
+            check(op.opId == old.opId && op.at == old.at && op.seq == old.seq && op.photoIndex in old.photoIndex..entry.input.photos.size)
+            val next = entry.copy(attempt = op, result = result)
+            persist(fieldRows, entry.key, Json.encodeToString(next))
+            next
+        }
+
     private val repairRows = root + "repair"
 
     fun repairs() =

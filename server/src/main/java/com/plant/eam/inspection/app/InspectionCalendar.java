@@ -61,8 +61,7 @@ class InspectionCalendar {
 
     Schedule schedule(PlanDefinition d, OffsetDateTime since, OffsetDateTime until) {
         var f = d.frequency();
-        var shifts =
-                f.kind() == FrequencyKind.PER_SHIFT ? shifts(d.ownerOrgId()) : List.<String>of();
+        var shifts = shifts(d.ownerOrgId());
         var periods = windows.starts(d.validFrom(), d.validTo(), f, shifts, since, until);
         if (f.kind() != FrequencyKind.EVENT)
             return new Schedule(shifts, periods.stream().map(t -> new Window(t, null)).toList());

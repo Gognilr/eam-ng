@@ -68,9 +68,12 @@ const list = useInspectionRead(
 );
 const summaryQuery = computed((): StatisticsQuery | undefined => {
   const dates = factoryDayRange(filterFrom.value, filterTo.value);
-  if (!dates || plan.value || filterUnit.value || filterStatus.value) return;
+  if (!dates) return;
   return {
     ...dates,
+    planId: plan.value || undefined,
+    unitId: filterUnit.value || undefined,
+    status: filterStatus.value,
     execOrgId: filterTeam.value || undefined,
     execPostId: filterPost.value || undefined,
     routeId: filterRoute.value || undefined,
@@ -299,7 +302,7 @@ function apply(reset = false) {
           v-else
           class="inspection-muted"
         >
-          选择完整日期范围查看汇总。计划、装置或状态筛选仅适用于任务列表。
+          选择完整日期范围查看汇总。
         </p>
       </section>
       <p
@@ -347,6 +350,7 @@ function apply(reset = false) {
                 >
               </td>
               <td>
+                <span v-if="row.shift">班次 {{ row.shift.code }} 至 {{ formatDateTime(row.shift.end) }}<br /></span>
                 {{ formatDateTime(row.windowStart, "—") }} 至
                 {{ formatDateTime(row.windowEnd, "—") }}
               </td>

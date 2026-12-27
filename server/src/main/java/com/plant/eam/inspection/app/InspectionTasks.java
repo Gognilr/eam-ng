@@ -39,6 +39,16 @@ public class InspectionTasks {
         this.json = json;
     }
 
+    static ShiftWindow shift(OffsetDateTime at,List<String> clocks) {
+        if (clocks==null || clocks.isEmpty()) return null;
+        var date=at.atZoneSameInstant(ZONE).toLocalDate();
+        var bounds=new TreeSet<OffsetDateTime>();
+        for (int day=-1;day<=1;day++) for (var value:clocks)
+            bounds.add(date.plusDays(day).atTime(LocalTime.parse(value)).atZone(ZONE).toOffsetDateTime());
+        var start=bounds.floor(at.atZoneSameInstant(ZONE).toOffsetDateTime());
+        return new ShiftWindow(start.toLocalDate()+" "+start.toLocalTime(),start,bounds.higher(start));
+    }
+
     private TaskSummary summary(ResultSet r, int n) throws SQLException {
         return new TaskSummary(
                 r.getObject("id", UUID.class),
@@ -69,7 +79,8 @@ public class InspectionTasks {
                 r.getBoolean("suspicious"),
                 r.getObject("withdrawn_at", OffsetDateTime.class),
                 r.getString("withdraw_reason"),
-                r.getObject("event_id", UUID.class));
+                r.getObject("event_id", UUID.class),shift(r.getObject("window_start",OffsetDateTime.class),
+                        json.readValue(r.getString("snapshot"),TaskSnapshot.class).shiftStarts()));
     }
 
     private TaskSnapshot snapshot(UUID id) {
@@ -170,7 +181,7 @@ public class InspectionTasks {
                         coalesce(route_id,obj_group_id,position_group_id) as target_id,owner_org_id,unit_id,
                         exec_org_id,exec_post_id,exec_post_org_id,window_start,window_end,status,started_at,completed_at,
                         executor_id,point_total,point_done,item_total,item_done,abnormal_count,suspicious,withdrawn_at,
-                        withdraw_reason,event_id from inspection.task
+                        withdraw_reason,event_id,snapshot from inspection.task
                         where not risk_check and (:all or owner_org_id=any(cast(:orgs as uuid[])))
                         and (plan_id,plan_version) in (
                             select v.plan,v.version from jsonb_to_recordset(cast(:versions as jsonb)) as v(plan uuid,version integer))

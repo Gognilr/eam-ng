@@ -27,6 +27,19 @@ function entry(
   };
 }
 
+export const fieldRoutes = {
+  "/inspection/templates": [entry("/inspection/templates", "inspection.special.templates", "/inspection/templates", "inspection:special:edit", "special")],
+  "/inspection/special": [entry("/inspection/special", "inspection.special.detail", "/inspection/special", "inspection:special:issue", "special"),
+    entry("/inspection/special/" + id, "inspection.special.original", "/inspection/special", "inspection:special:issue", "special")],
+  "/inspection/special-progress": [entry("/inspection/special-progress", "inspection.special.progress", "/inspection/special-progress", "inspection:special:view", "special")],
+  "/inspection/assigned": [entry("/inspection/assigned", "inspection.special.assigned", "/inspection/assigned", "inspection:task:execute", "special")],
+  "/inspection/care": [entry("/inspection/care", "inspection.care.form", "/inspection/care", "inspection:care:record", "care"),
+    entry("/inspection/care/" + id, "inspection.care.original", "/inspection/care", "inspection:care:record", "care")],
+  "/inspection/care-units": [entry("/inspection/care-units", "inspection.care.units", "/inspection/care-units", "inspection:care:edit", "care")],
+  "/hazard/hazards": [entry("/hazard/hazards", "hazard.hazard.list", "/hazard/hazards", "hazard:hazard:view", "hazard"),
+    entry("/hazard/hazards/" + id, "hazard.hazard.detail", "/hazard/hazards", "hazard:hazard:view", "hazard")],
+  "/hazard/my-reports": [entry("/hazard/my-reports", "hazard.hazard.report", "/hazard/my-reports", "hazard:hazard:report", "hazard")],
+};
 export const inspectionAnomalyRoutes = [
   entry(inspectionMenus.anomaly, "inspection.anomaly.list", inspectionMenus.anomaly,
     "inspection:anomaly:view", "anomalies"),

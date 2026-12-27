@@ -13,6 +13,21 @@ import java.time.*;
 @Configuration(proxyBeanMethods = false)
 class InspectionJob {
     @Bean
+    RecurringTask<Void> specialOverdue(ObjectProvider<SpecialReminders> reminders) {
+        // hardcode-ok: B03 §11 每天工厂时间 08:00 复核专项子任务。
+        return Tasks.recurring("inspection.special-overdue",Schedules.daily(ZONE,LocalTime.of(8,0)))
+                .execute((instance,context)-> {
+                    var jobs=reminders.getObject();
+                    RuntimeException failure=null;
+                    for (var id:jobs.due()) {
+                        try { jobs.overdue(id); }
+                        catch (RuntimeException ex) { if (failure==null) failure=ex; }
+                    }
+                    if (failure!=null) throw failure;
+                });
+    }
+
+    @Bean
     RecurringTask<Void> inspectionAnomalyDeadline(ObjectProvider<AnomalyReminders> reminders) {
         // hardcode-ok: B03 §11 异常超时任务每五分钟检查，时限取规则。
         return Tasks.recurring("inspection.anomaly-deadline",Schedules.fixedDelay(Duration.ofMinutes(5)))

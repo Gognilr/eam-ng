@@ -1003,6 +1003,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/inspection/switches/{id}/actions/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 核实原安装和状态后同事务登记两台启停 */
+        post: operations["inspection_switchComplete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/inspection/special-subtasks/{id}/actions/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 现场逐项登记结果及照片 */
+        post: operations["inspection_mspecialRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/inspection/checkpoints/{id}/bind-nfc": {
         parameters: {
             query?: never;
@@ -1014,6 +1048,23 @@ export interface paths {
         put?: never;
         /** 在线管理员绑定受控终端所读标签 */
         post: operations["inspection_nfc_bind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/inspection/care-units/{id}/actions/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 批量核齐并登记本次特护 */
+        post: operations["inspection_mcareRecord"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1164,6 +1215,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/hazard/hazards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 核实工作台 */
+        get: operations["hazard_mhazards"];
+        put?: never;
+        /** 实名初报或转入异常原件 */
+        post: operations["hazard_mreport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/hazard/hazards/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 原核实人按版本办理 */
+        post: operations["hazard_mdecide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/file/uploads/{fileId}/complete": {
         parameters: {
             query?: never;
@@ -1222,6 +1308,24 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["initialize_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/asset/run-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按编码核实实物和启停原件 */
+        get: operations["fieldrun_lookup"];
+        put?: never;
+        /** 有权受控终端登记启停 */
+        post: operations["fieldrun_record"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2185,6 +2289,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inspection/special-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 保存专项模板 */
+        post: operations["inspection_createSpecialTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/special-templates/{id}/actions/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按责任单位下发专项检查 */
+        post: operations["inspection_issueSpecial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/special-subtasks/{id}/actions/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 现场逐项登记结果及照片 */
+        post: operations["inspection_specialRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/special-checks/{id}/actions/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 核对全部子任务后结束专项检查 */
+        post: operations["inspection_closeSpecial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inspection/routes": {
         parameters: {
             query?: never;
@@ -2389,6 +2561,58 @@ export interface paths {
         put?: never;
         /** 创建打卡点 */
         post: operations["inspection_checkpoint_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/care-units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 特护参数及联合检查原件 */
+        get: operations["inspection_careDesk"];
+        put?: never;
+        /** 按原实物和版本保存五方小组 */
+        post: operations["inspection_saveCare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/care-units/{id}/actions/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 批量核齐并登记本次特护 */
+        post: operations["inspection_careRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/care-units/{id}/actions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** INSP_CARE_XLS 按原参考位号逐行预检 */
+        post: operations["inspection_carePreview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2720,6 +2944,41 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["changePassword_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/hazards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 核实工作台 */
+        get: operations["hazard_hazards"];
+        put?: never;
+        /** 实名初报或转入异常原件 */
+        post: operations["hazard_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/hazards/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 原核实人按版本办理 */
+        post: operations["hazard_decide"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4140,6 +4399,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/inspection/switches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前切换任务整窗替换 */
+        get: operations["inspection_switchWindow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/inspection/special-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 原单位清单和授权进度 */
+        get: operations["inspection_mspecialDesk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/inspection/checkpoints": {
         parameters: {
             query?: never;
@@ -4149,6 +4442,23 @@ export interface paths {
         };
         /** 受控终端选择可管理的打卡点 */
         get: operations["inspection_nfc_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/inspection/care-units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 特护参数及联合检查原件 */
+        get: operations["inspection_mcareDesk"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4233,6 +4543,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/hazard/my-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人实名初报及进度 */
+        get: operations["hazard_mmine"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5168,6 +5495,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inspection/tasks/{id}/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取两台原实物和实际操作回执 */
+        get: operations["inspection_switchOriginal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inspection/tasks/{id}/execution": {
         parameters: {
             query?: never;
@@ -5194,6 +5538,23 @@ export interface paths {
         };
         /** 按原窗口起点统计班组、岗位、路线或主要执行人，起含止不含 */
         get: operations["inspection_task_statistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/special-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 原单位清单和授权进度 */
+        get: operations["inspection_specialDesk"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5423,6 +5784,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inspection/care-records/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 下载特护参数模板 */
+        get: operations["inspection_careTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inspection/anomalies/{id}": {
         parameters: {
             query?: never;
@@ -5565,6 +5943,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["csrf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/my-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人实名初报及进度 */
+        get: operations["hazard_mine"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6449,24 +6844,24 @@ export interface components {
             object?: boolean;
             float?: boolean;
             int?: boolean;
-            string?: boolean;
-            number?: boolean;
-            long?: boolean;
-            short?: boolean;
-            boolean?: boolean;
+            double?: boolean;
             /** @deprecated */
             textual?: boolean;
-            binary?: boolean;
-            double?: boolean;
+            boolean?: boolean;
+            short?: boolean;
             pojo?: boolean;
+            binary?: boolean;
+            string?: boolean;
+            long?: boolean;
+            number?: boolean;
+            missingNode?: boolean;
+            floatingPointNumber?: boolean;
+            integralNumber?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            integralNumber?: boolean;
-            floatingPointNumber?: boolean;
-            valueNode?: boolean;
-            missingNode?: boolean;
-            bigDecimal?: boolean;
             bigInteger?: boolean;
+            valueNode?: boolean;
+            bigDecimal?: boolean;
             container?: boolean;
             embeddedValue?: boolean;
         };
@@ -7073,6 +7468,10 @@ export interface components {
             validFrom: string;
             /** Format: date */
             validTo?: string;
+            /** Format: uuid */
+            switchCheckpointId?: string;
+            /** Format: int32 */
+            switchCheckpointVersion?: number;
             nfcRequired: boolean;
             enabled: boolean;
         };
@@ -8075,6 +8474,89 @@ export interface components {
             version: number;
             reason?: string;
         };
+        SwitchCommand: {
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            outgoing: string;
+            /** Format: uuid */
+            incoming: string;
+            /** Format: int32 */
+            outVersion: number;
+            /** Format: int32 */
+            inVersion: number;
+            beforeOut: string;
+            beforeIn: string;
+            afterOut: string;
+            afterIn: string;
+            /** Format: uuid */
+            taskPointId?: string;
+            uid?: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        SwitchReceipt: {
+            /** Format: uuid */
+            operationId?: string;
+            /** Format: uuid */
+            personId?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            timing?: string;
+            /** Format: uuid */
+            outgoing?: string;
+            /** Format: uuid */
+            incoming?: string;
+            beforeOut?: string;
+            beforeIn?: string;
+            afterOut?: string;
+            afterIn?: string;
+        };
+        SwitchTask: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            name?: string;
+            status?: string;
+            /** Format: date-time */
+            windowStart?: string;
+            /** Format: date-time */
+            windowEnd?: string;
+            /** Format: uuid */
+            taskPointId?: string;
+            checkpoint?: string;
+            nfcRequired?: boolean;
+            machines?: components["schemas"]["EquipmentChoice"][];
+            receipt?: components["schemas"]["SwitchReceipt"];
+            availableActions?: string[];
+        };
+        AnomalyPhoto: {
+            /** Format: uuid */
+            fileId: string;
+            sha256?: string;
+        };
+        SpecialInput: {
+            /** Format: int32 */
+            version: number;
+            /** Format: int32 */
+            seq: number;
+            result: string;
+            note?: string;
+            equipmentCode?: string;
+            /** Format: date-time */
+            occurredAt: string;
+            uid?: string;
+            photos: components["schemas"]["AnomalyPhoto"][];
+            /** @enum {string} */
+            severity?: "WARN" | "ALARM" | "URGENT";
+        };
+        FieldResult: {
+            /** Format: uuid */
+            id?: string;
+        };
         BindTagRequest: {
             /** Format: int32 */
             version: number;
@@ -8091,6 +8573,26 @@ export interface components {
             version?: number;
             /** Format: date-time */
             boundAt?: string;
+        };
+        CareInput: {
+            /** Format: int32 */
+            version: number;
+            /** Format: int32 */
+            equipmentVersion: number;
+            /** @enum {string} */
+            layer: "PATROL" | "SPOT" | "PRECISION" | "CARE" | "CARE_JOINT";
+            /** Format: date-time */
+            occurredAt: string;
+            values: components["schemas"]["CareValue"][];
+        };
+        CareValue: {
+            /** Format: uuid */
+            itemId: string;
+            /** Format: int32 */
+            version: number;
+            pointCode?: string;
+            value?: string;
+            photos: components["schemas"]["AnomalyPhoto"][];
         };
         IamDeviceRenewRequest: {
             csrPem: string;
@@ -8150,6 +8652,52 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        HazardPhoto: {
+            /** Format: uuid */
+            fileId: string;
+            sha256?: string;
+        };
+        HazardReport: {
+            code?: string;
+            location?: boolean;
+            description?: string;
+            categoryCode?: string;
+            suggestedLevel?: string;
+            /** Format: date-time */
+            foundAt?: string;
+            /** Format: uuid */
+            anomalyId?: string;
+            /** Format: int32 */
+            anomalyVersion?: number;
+            photos: components["schemas"]["HazardPhoto"][];
+            draft?: boolean;
+        };
+        HazardReceipt: {
+            /** Format: uuid */
+            id?: string;
+            no?: string;
+            status?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        HazardDecision: {
+            /** Format: int32 */
+            version: number;
+            reason?: string;
+            categoryCode?: string;
+            levelCode?: string;
+            /** Format: uuid */
+            respOrgId?: string;
+            /** Format: uuid */
+            respPersonId?: string;
+            /** Format: date-time */
+            dueAt?: string;
+            measures?: string;
+            temporary?: boolean;
+            /** Format: uuid */
+            duplicateOf?: string;
+            photos: components["schemas"]["HazardPhoto"][];
+        };
         FileInfo: {
             /** Format: uuid */
             id?: string;
@@ -8177,6 +8725,54 @@ export interface components {
             received?: number[];
             /** Format: date-time */
             expiresAt?: string;
+        };
+        RunEventCreate: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            version: number;
+            /** @enum {string} */
+            eventType: "START" | "STOP";
+            /**
+             * Format: date-time
+             * @description 发生时刻，缺省使用服务端当前时刻
+             */
+            occurredAt?: string;
+            remark?: string;
+            /** @description 仅在确认本次连续启动需要推断上次停止时传 true */
+            confirmed?: boolean;
+            /** Format: date-time */
+            inferredStopAt?: string;
+        };
+        RunEventView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            equipmentVersion: number;
+            /** Format: int32 */
+            version: number;
+            /** @enum {string} */
+            eventType: "START" | "STOP";
+            /** Format: date-time */
+            occurredAt: string;
+            /** @enum {string} */
+            source: "MANUAL" | "INSPECTION" | "SWITCH_TASK" | "IMPORT" | "INFERRED";
+            sourceDocType?: string;
+            /** Format: uuid */
+            sourceDocId?: string;
+            /** Format: date-time */
+            deviceTime?: string;
+            /** Format: date-time */
+            recordedAt: string;
+            remark?: string;
+            voided: boolean;
+            voidReason?: string;
+            /** Format: date-time */
+            voidedAt?: string;
+            needsReview: boolean;
+            availableActions: components["schemas"]["ActionInfo"][];
         };
         SyncReviewInput: {
             /** Format: int32 */
@@ -8661,6 +9257,24 @@ export interface components {
             testedAt?: string;
             summary?: components["schemas"]["JsonNode"];
         };
+        SpecialTemplateInput: {
+            /** Format: uuid */
+            ownerOrgId: string;
+            name: string;
+            items: string[];
+        };
+        SpecialIssue: {
+            scopeKind: string;
+            /** Format: uuid */
+            scopeId: string;
+            organizations: string[];
+            /** Format: date-time */
+            dueAt: string;
+            /** Format: uuid */
+            checkpointId?: string;
+            /** Format: int32 */
+            checkpointVersion?: number;
+        };
         PlanAction: {
             /** Format: int32 */
             version: number;
@@ -8726,10 +9340,23 @@ export interface components {
             affected?: number;
             equipment?: components["schemas"]["AffectedEquipment"][];
         };
-        AnomalyPhoto: {
+        CareMember: {
             /** Format: uuid */
-            fileId: string;
-            sha256?: string;
+            personId: string;
+            role: string;
+        };
+        CareTeamInput: {
+            equipmentCode: string;
+            team: components["schemas"]["CareMember"][];
+            /** Format: int32 */
+            version?: number;
+        };
+        CareImportRow: {
+            /** Format: int32 */
+            row?: number;
+            refTag?: string;
+            value?: string;
+            error?: string;
         };
         AnomalyReport: {
             /** Format: uuid */
@@ -9289,54 +9916,6 @@ export interface components {
             version: number;
             /** Format: uuid */
             reviewId: string;
-        };
-        RunEventCreate: {
-            /** Format: uuid */
-            equipmentId: string;
-            /** Format: int32 */
-            version: number;
-            /** @enum {string} */
-            eventType: "START" | "STOP";
-            /**
-             * Format: date-time
-             * @description 发生时刻，缺省使用服务端当前时刻
-             */
-            occurredAt?: string;
-            remark?: string;
-            /** @description 仅在确认本次连续启动需要推断上次停止时传 true */
-            confirmed?: boolean;
-            /** Format: date-time */
-            inferredStopAt?: string;
-        };
-        RunEventView: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            equipmentId: string;
-            /** Format: int32 */
-            equipmentVersion: number;
-            /** Format: int32 */
-            version: number;
-            /** @enum {string} */
-            eventType: "START" | "STOP";
-            /** Format: date-time */
-            occurredAt: string;
-            /** @enum {string} */
-            source: "MANUAL" | "INSPECTION" | "SWITCH_TASK" | "IMPORT" | "INFERRED";
-            sourceDocType?: string;
-            /** Format: uuid */
-            sourceDocId?: string;
-            /** Format: date-time */
-            deviceTime?: string;
-            /** Format: date-time */
-            recordedAt: string;
-            remark?: string;
-            voided: boolean;
-            voidReason?: string;
-            /** Format: date-time */
-            voidedAt?: string;
-            needsReview: boolean;
-            availableActions: components["schemas"]["ActionInfo"][];
         };
         RunEventVoidParams: {
             /** Format: uuid */
@@ -10111,6 +10690,99 @@ export interface components {
             /** Format: date-time */
             recordAt?: string;
         };
+        CareBatch: {
+            /** Format: uuid */
+            id?: string;
+            /** @enum {string} */
+            layer?: "PATROL" | "SPOT" | "PRECISION" | "CARE" | "CARE_JOINT";
+            /** Format: uuid */
+            personId?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            source?: string;
+            readings?: components["schemas"]["CareObservation"][];
+        };
+        CareObservation: {
+            original?: components["schemas"]["CheckItem"];
+            reading?: components["schemas"]["CareValue"];
+            /** @enum {string} */
+            level?: "NORMAL" | "WARN" | "ALARM" | "URGENT";
+            /** Format: uuid */
+            anomalyId?: string;
+        };
+        CareUnit: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            equipment?: components["schemas"]["EquipmentChoice"];
+            team?: components["schemas"]["CareMember"][];
+            items?: components["schemas"]["CheckItem"][];
+            options?: components["schemas"]["CheckOptions"];
+            history?: components["schemas"]["CareBatch"][];
+            availableActions?: string[];
+        };
+        InspectionDesk: {
+            availableActions?: string[];
+            templates?: components["schemas"]["SpecialTemplate"][];
+            tasks?: components["schemas"]["SpecialTask"][];
+            units?: components["schemas"]["CareUnit"][];
+        };
+        SpecialResult: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            seq?: number;
+            result?: string;
+            note?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: uuid */
+            personId?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            anomalyId?: string;
+            anomalyStatus?: string;
+            photos?: string[];
+        };
+        SpecialTask: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            checkId?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: int32 */
+            checkVersion?: number;
+            name?: string;
+            scopeKind?: string;
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            orgId?: string;
+            orgName?: string;
+            /** Format: date-time */
+            dueAt?: string;
+            checkpoint?: string;
+            items?: string[];
+            results?: components["schemas"]["SpecialResult"][];
+            closed?: boolean;
+            availableActions?: string[];
+        };
+        SpecialTemplate: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            name?: string;
+            items?: string[];
+            availableActions?: string[];
+        };
         PageResultCheckpointView: {
             items?: components["schemas"]["CheckpointView"][];
             /** Format: int64 */
@@ -10291,6 +10963,58 @@ export interface components {
             items?: components["schemas"]["AnomalyItem"][];
             phenomena?: components["schemas"]["InspectionOption"][];
         };
+        HazardChoice: {
+            code?: string;
+            name?: string;
+        };
+        HazardDesk: {
+            reports?: components["schemas"]["HazardView"][];
+            categories?: components["schemas"]["HazardChoice"][];
+            levels?: components["schemas"]["HazardChoice"][];
+            availableActions?: string[];
+        };
+        HazardView: {
+            /** Format: uuid */
+            id?: string;
+            no?: string;
+            /** Format: int32 */
+            version?: number;
+            status?: string;
+            source?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            locationId?: string;
+            /** Format: uuid */
+            reporterId?: string;
+            /** Format: date-time */
+            foundAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            description?: string;
+            photoIds?: string[];
+            /** Format: uuid */
+            anomalyId?: string;
+            /** Format: uuid */
+            occurrenceId?: string;
+            categoryCode?: string;
+            suggestedLevel?: string;
+            levelCode?: string;
+            /** Format: uuid */
+            respOrgId?: string;
+            /** Format: uuid */
+            respPersonId?: string;
+            /** Format: date-time */
+            dueAt?: string;
+            measures?: string;
+            temporary?: boolean;
+            reason?: string;
+            /** Format: uuid */
+            duplicateOf?: string;
+            availableActions?: string[];
+        };
         VerificationTargetView: {
             target: components["schemas"]["VerificationTarget"];
             original?: components["schemas"]["VerificationProposal"];
@@ -10352,6 +11076,74 @@ export interface components {
             lastRepairAt?: string;
             /** @enum {string} */
             inspectionStatus: "SOURCE_UNAVAILABLE" | "NOT_APPLICABLE";
+        };
+        FieldRun: {
+            /** Format: uuid */
+            equipmentId?: string;
+            code?: string;
+            name?: string;
+            useStatus?: string;
+            runtime?: components["schemas"]["RuntimeView"];
+            recent?: components["schemas"]["RunEventView"][];
+        };
+        RuntimeDay: {
+            /** Format: date */
+            day: string;
+            /** Format: int64 */
+            runMicros: number;
+            runHours: number;
+            /** Format: int32 */
+            startCount: number;
+        };
+        RuntimeMonth: {
+            month: string;
+            /** Format: int64 */
+            runMicros: number;
+            runHours: number;
+            /** Format: int32 */
+            startCount: number;
+        };
+        RuntimeSegment: {
+            /** Format: uuid */
+            startId?: string;
+            /** Format: date-time */
+            start?: string;
+            /** Format: uuid */
+            stopId?: string;
+            /** Format: date-time */
+            stop?: string;
+            /** Format: uuid */
+            conflictId?: string;
+            /** Format: date-time */
+            conflict?: string;
+            /** Format: date-time */
+            from?: string;
+            /** Format: date-time */
+            to?: string;
+        };
+        RuntimeView: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            equipmentVersion: number;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            running: boolean;
+            needsReview: boolean;
+            /** Format: int64 */
+            runMicros: number;
+            runHours: number;
+            /** Format: int32 */
+            startCount: number;
+            /** Format: int64 */
+            cumulativeMicros: number;
+            cumulativeHours: number;
+            days: components["schemas"]["RuntimeDay"][];
+            months: components["schemas"]["RuntimeMonth"][];
+            segments: components["schemas"]["RuntimeSegment"][];
+            availableActions: components["schemas"]["ActionInfo"][];
         };
         SyncReviewView: {
             /** Format: uuid */
@@ -11070,6 +11862,13 @@ export interface components {
             /** Format: int64 */
             size?: number;
         };
+        ShiftWindow: {
+            code?: string;
+            /** Format: date-time */
+            start?: string;
+            /** Format: date-time */
+            end?: string;
+        };
         TaskSummary: {
             /** Format: uuid */
             id?: string;
@@ -11126,6 +11925,7 @@ export interface components {
             withdrawReason?: string;
             /** Format: uuid */
             eventId?: string;
+            shift?: components["schemas"]["ShiftWindow"];
         };
         InspectionTaskView: {
             task?: components["schemas"]["TaskSummary"];
@@ -11147,6 +11947,8 @@ export interface components {
             unitId?: string;
             specialtyCode?: string;
             domainCode?: string;
+            /** Format: uuid */
+            installationId?: string;
         };
         TaskPointView: {
             /** Format: uuid */
@@ -11314,6 +12116,11 @@ export interface components {
             level?: "NORMAL" | "WARN" | "ALARM" | "URGENT";
             timeSuspect?: boolean;
             sameValueFlag?: boolean;
+            /** Format: int32 */
+            itemVersion?: number;
+            unitCode?: string;
+            /** Format: date-time */
+            receivedAt?: string;
         };
         PageResultRouteView: {
             items?: components["schemas"]["RouteView"][];
@@ -11380,6 +12187,9 @@ export interface components {
             timeSuspect?: boolean;
             sameValueFlag?: boolean;
             source?: string;
+            /** Format: int32 */
+            itemVersion?: number;
+            unitCode?: string;
         };
         PageResultInspectionReading: {
             items?: components["schemas"]["InspectionReading"][];
@@ -11796,46 +12606,6 @@ export interface components {
             page?: number;
             /** Format: int64 */
             size?: number;
-        };
-        RuntimeDay: {
-            /** Format: date */
-            day: string;
-            /** Format: int64 */
-            runMicros: number;
-            runHours: number;
-            /** Format: int32 */
-            startCount: number;
-        };
-        RuntimeMonth: {
-            month: string;
-            /** Format: int64 */
-            runMicros: number;
-            runHours: number;
-            /** Format: int32 */
-            startCount: number;
-        };
-        RuntimeView: {
-            /** Format: uuid */
-            equipmentId: string;
-            /** Format: int32 */
-            equipmentVersion: number;
-            /** Format: date-time */
-            from: string;
-            /** Format: date-time */
-            to: string;
-            running: boolean;
-            needsReview: boolean;
-            /** Format: int64 */
-            runMicros: number;
-            runHours: number;
-            /** Format: int32 */
-            startCount: number;
-            /** Format: int64 */
-            cumulativeMicros: number;
-            cumulativeHours: number;
-            days: components["schemas"]["RuntimeDay"][];
-            months: components["schemas"]["RuntimeMonth"][];
-            availableActions: components["schemas"]["ActionInfo"][];
         };
         PageResultRunEventView: {
             items?: components["schemas"]["RunEventView"][];
@@ -14443,6 +15213,62 @@ export interface operations {
             };
         };
     };
+    inspection_switchComplete: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SwitchTask"];
+                };
+            };
+        };
+    };
+    inspection_mspecialRecord: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecialInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldResult"];
+                };
+            };
+        };
+    };
     inspection_nfc_bind: {
         parameters: {
             query?: never;
@@ -14465,6 +15291,34 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TagBound"];
+                };
+            };
+        };
+    };
+    inspection_mcareRecord: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CareInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldResult"];
                 };
             };
         };
@@ -14669,6 +15523,81 @@ export interface operations {
             };
         };
     };
+    hazard_mhazards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardDesk"];
+                };
+            };
+        };
+    };
+    hazard_mreport: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HazardReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardReceipt"];
+                };
+            };
+        };
+    };
+    hazard_mdecide: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HazardDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardReceipt"];
+                };
+            };
+        };
+    };
     complete: {
         parameters: {
             query?: never;
@@ -14757,6 +15686,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FileUploadSessionView"];
+                };
+            };
+        };
+    };
+    fieldrun_lookup: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldRun"];
+                };
+            };
+        };
+    };
+    fieldrun_record: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunEventCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RunEventView"];
                 };
             };
         };
@@ -16574,6 +17551,114 @@ export interface operations {
             };
         };
     };
+    inspection_createSpecialTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecialTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldResult"];
+                };
+            };
+        };
+    };
+    inspection_issueSpecial: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecialIssue"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldResult"];
+                };
+            };
+        };
+    };
+    inspection_specialRecord: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecialInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldResult"];
+                };
+            };
+        };
+    };
+    inspection_closeSpecial: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldResult"];
+                };
+            };
+        };
+    };
     inspection_route_list: {
         parameters: {
             query?: {
@@ -17034,6 +18119,106 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CheckpointView"];
+                };
+            };
+        };
+    };
+    inspection_careDesk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InspectionDesk"];
+                };
+            };
+        };
+    };
+    inspection_saveCare: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CareTeamInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldResult"];
+                };
+            };
+        };
+    };
+    inspection_careRecord: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CareInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldResult"];
+                };
+            };
+        };
+    };
+    inspection_carePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CareImportRow"][];
                 };
             };
         };
@@ -17588,6 +18773,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    hazard_hazards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardDesk"];
+                };
+            };
+        };
+    };
+    hazard_report: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HazardReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardReceipt"];
+                };
+            };
+        };
+    };
+    hazard_decide: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HazardDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardReceipt"];
+                };
             };
         };
     };
@@ -20037,6 +21297,46 @@ export interface operations {
             };
         };
     };
+    inspection_switchWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SwitchTask"][];
+                };
+            };
+        };
+    };
+    inspection_mspecialDesk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InspectionDesk"];
+                };
+            };
+        };
+    };
     inspection_nfc_list: {
         parameters: {
             query?: {
@@ -20057,6 +21357,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResultCheckpointView"];
+                };
+            };
+        };
+    };
+    inspection_mcareDesk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InspectionDesk"];
                 };
             };
         };
@@ -20170,6 +21490,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CurrentUser"];
+                };
+            };
+        };
+    };
+    hazard_mmine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardDesk"];
                 };
             };
         };
@@ -21402,6 +22742,28 @@ export interface operations {
             };
         };
     };
+    inspection_switchOriginal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SwitchTask"];
+                };
+            };
+        };
+    };
     inspection_task_execution: {
         parameters: {
             query?: never;
@@ -21433,6 +22795,9 @@ export interface operations {
                 execPostId?: string;
                 routeId?: string;
                 executorId?: string;
+                planId?: string;
+                unitId?: string;
+                status?: string;
             };
             header?: never;
             path?: never;
@@ -21447,6 +22812,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InspectionStatistics"];
+                };
+            };
+        };
+    };
+    inspection_specialDesk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InspectionDesk"];
                 };
             };
         };
@@ -21762,6 +23147,26 @@ export interface operations {
             };
         };
     };
+    inspection_careTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     inspection_anomaly_detail: {
         parameters: {
             query?: never;
@@ -21955,6 +23360,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CsrfTokenResponse"];
+                };
+            };
+        };
+    };
+    hazard_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardDesk"];
                 };
             };
         };

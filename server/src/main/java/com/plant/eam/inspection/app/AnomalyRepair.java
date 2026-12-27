@@ -114,7 +114,9 @@ class AnomalyRepair implements RepairSource {
     }
 
     boolean offer(State s) {
-        if (!"PENDING".equals(s.status()) || !allowed(s)) return false;
+        if (!"PENDING".equals(s.status()) && !(s.dual() && "HANDLING".equals(s.status())) || !allowed(s)) return false;
+        if (s.dual() && store.branches(s.id()).stream().noneMatch(b->b.active() && "WO".equals(b.targetType())
+                && "EMERGENCY".equals(b.request()) && b.targetId()==null && pending(b.id())==null)) return false;
         if (!access.permissions.has(access.actor().userId(),FieldAccess.RECORD)
                 && Boolean.TRUE.equals(store.db.queryForObject("""
                         select exists(select 1 from inspection.anomaly_occurrence

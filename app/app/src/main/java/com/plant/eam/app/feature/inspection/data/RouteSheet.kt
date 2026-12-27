@@ -133,7 +133,7 @@ private fun equipment(
             item.points.map { p ->
                 val last = values.singleOrNull { it.checkItemId.toString() == item.id && it.pointCode == p.code }
                 val value = last?.valueNum?.toPlainString() ?: last?.valueInt?.toString()
-                val previous = value?.let { "$it ${item.unit} · ${checkNotNull(last?.recordAt).toLocalDateTime()}" }
+                val previous = value?.let { "$it ${item.unit} · ${checkNotNull(last?.recordAt).withOffsetSameInstant(java.time.ZoneOffset.ofHours(8)).toLocalDateTime()}" }
                 FieldRow(id, item, p, previous)
             }
         }
@@ -219,6 +219,7 @@ internal fun InspectionPacket.sheet(live: FieldTask? = null): RouteSheet {
         nfc,
         projected,
         if (live == null) task.strings("availableActions") else checkNotNull(live.availableActions),
-        "计划 v$plan · $kind $origin v${task.number("targetVersion")}",
+        listOfNotNull("计划 v$plan · $kind $origin v${task.number("targetVersion")}", task.text("shiftCode")?.let { "班次 $it" })
+            .joinToString(" · "),
     )
 }

@@ -310,7 +310,7 @@ private fun Tasks(view: FieldPage.Home, model: InspectionViewModel, now: Instant
 }
 
 @Composable
-private fun ReadTag(onUid: (String) -> Unit) {
+internal fun ReadTag(onUid: (String) -> Unit) {
     val activity = LocalContext.current as Activity
     var available by remember { mutableStateOf(true) }
     DisposableEffect(activity) {

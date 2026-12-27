@@ -15,11 +15,11 @@ public final class ExecutionModel {
             CheckType itemType, String pointCode, Layer layer, String equipState, BigDecimal valueNum,
             Integer valueInt, String valueText, String observeResult, String phenomenonCode,
             ResultLevel level, String leakKind, List<UUID> photoIds, UUID personId, UUID deviceId,
-            UUID opId, UUID ownerOrgId, UUID unitId, boolean timeSuspect, boolean sameValueFlag, String source) {}
+            UUID opId, UUID ownerOrgId, UUID unitId, boolean timeSuspect, boolean sameValueFlag, String source,Integer itemVersion,String unitCode) {}
 
     public record MeasureSeriesPoint(UUID recordId, OffsetDateTime recordAt, UUID taskId,
             UUID checkItemId, String pointCode, BigDecimal value, ResultLevel level, boolean timeSuspect,
-            boolean sameValueFlag) {}
+            boolean sameValueFlag,Integer itemVersion,String unitCode,OffsetDateTime receivedAt) {}
 
     public record MissingItem(int seq, UUID equipmentId, UUID checkItemId, String pointCode) {}
 

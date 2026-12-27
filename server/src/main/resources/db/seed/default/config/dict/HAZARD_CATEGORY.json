@@ -1,0 +1,11 @@
+[
+  {"code":"HAZARD_CATEGORY/EQUIP","name":"设备设施","content":{"typeCode":"HAZARD_CATEGORY","code":"EQUIP","name":"设备设施","parentCode":null,"sort":0,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"HAZARD_CATEGORY/PROCESS","name":"工艺","content":{"typeCode":"HAZARD_CATEGORY","code":"PROCESS","name":"工艺","parentCode":null,"sort":1,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"HAZARD_CATEGORY/ELEC","name":"电气","content":{"typeCode":"HAZARD_CATEGORY","code":"ELEC","name":"电气","parentCode":null,"sort":2,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"HAZARD_CATEGORY/INST","name":"仪表","content":{"typeCode":"HAZARD_CATEGORY","code":"INST","name":"仪表","parentCode":null,"sort":3,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"HAZARD_CATEGORY/FIRE","name":"消防","content":{"typeCode":"HAZARD_CATEGORY","code":"FIRE","name":"消防","parentCode":null,"sort":4,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"HAZARD_CATEGORY/BEHAVIOR","name":"作业行为","content":{"typeCode":"HAZARD_CATEGORY","code":"BEHAVIOR","name":"作业行为","parentCode":null,"sort":5,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"HAZARD_CATEGORY/ENV","name":"作业环境","content":{"typeCode":"HAZARD_CATEGORY","code":"ENV","name":"作业环境","parentCode":null,"sort":6,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"HAZARD_CATEGORY/OCC_HEALTH","name":"职业卫生","content":{"typeCode":"HAZARD_CATEGORY","code":"OCC_HEALTH","name":"职业卫生","parentCode":null,"sort":7,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"HAZARD_CATEGORY/MGMT","name":"安全管理","content":{"typeCode":"HAZARD_CATEGORY","code":"MGMT","name":"安全管理","parentCode":null,"sort":8,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}}
+]

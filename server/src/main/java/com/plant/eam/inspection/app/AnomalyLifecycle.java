@@ -143,7 +143,7 @@ class AnomalyLifecycle implements DocSummaryProvider, DocLinkPermissionProvider 
         if (at==null || target==null || stage==null) return;
         for (var key : store.db.queryForList("""
                 select anomaly_id from inspection.anomaly_branch where target_type=? and target_id=? and active
-                    and (pending_wo_id is null) = ?
+                    and hazard_version is null and (pending_wo_id is null) = ?
                 order by anomaly_id
                 """,UUID.class,type,target,version==null)) {
             var s = store.get(key,true);

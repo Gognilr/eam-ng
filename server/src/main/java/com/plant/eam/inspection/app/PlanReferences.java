@@ -25,13 +25,15 @@ class PlanReferences {
     private final InspectionTargets targets;
     private final OrgPostReferenceApi posts;
     private final InspectionAssetApi assets;
+    private final Checkpoints points;
 
     PlanReferences(
             InspectionAccess access,
             InspectionDirectory directory,
             InspectionTargets targets,
             OrgPostReferenceApi posts,
-            InspectionAssetApi assets) {
+            InspectionAssetApi assets, Checkpoints points) {
+        this.points=points;
         this.access = access;
         this.directory = directory;
         this.targets = targets;
@@ -59,6 +61,8 @@ class PlanReferences {
             directory.org(d.execPostOrgId(), true, false);
             if (!posts.lockActive(d.execPostId(), d.execPostOrgId())) throw missing();
         }
+        if (d.targetKind()!=PlanTarget.SWITCH && (d.switchCheckpointId()!=null || d.switchCheckpointVersion()!=null))
+            throw invalid();
         return switch (d.targetKind()) {
             case ROUTE -> {
                 var r = targets.planRoute(d.targetId(), d.targetVersion(), d.nfcRequired());
@@ -88,8 +92,12 @@ class PlanReferences {
             case SWITCH -> {
                 var g = assets.lockVisibleGroup(d.targetId());
                 if (g.group().version() != d.targetVersion()) throw changed();
-                // 主备位号不是打卡点。缺专用绑定时不能声称已满足 NFC。
-                if (d.nfcRequired()
+                version(d.switchCheckpointId(),d.switchCheckpointVersion());
+                var point=d.switchCheckpointId()==null ? null : points.read(d.switchCheckpointId(),false,true);
+                if (point!=null && (!point.enabled() || point.version()!=d.switchCheckpointVersion()
+                        || !point.ownerOrgId().equals(d.ownerOrgId())
+                        || g.members().stream().noneMatch(e -> point.locationId().equals(e.locationId())))) throw invalid();
+                if (d.nfcRequired() && (point==null || !point.bound())
                         || !Objects.equals(d.unitId(), g.group().unitId())
                         || g.members().size() < 2) throw invalid();
                 var members = g.members().stream().map(e -> machine(e, d)).toList();
@@ -98,7 +106,7 @@ class PlanReferences {
                         g.group().name(),
                         null,
                         null,
-                        List.of(stop(1, null, null, null, members)));
+                        List.of(stop(1, null, point, null, members)));
             }
         };
     }
@@ -114,7 +122,8 @@ class PlanReferences {
         if (e.locationId() != null) access.checker.requireRead("ASSET_LOCATION", e.locationId());
         if (e.unitId() != null) access.checker.requireRead("ASSET_LOCATION", e.unitId());
         return new TaskEquipment(
-                choice(e), e.locationId(), e.unitId(), e.specialtyCode(), e.domainCode());
+                choice(e), e.locationId(), e.unitId(), e.specialtyCode(), e.domainCode(),
+                d.targetKind()==PlanTarget.SWITCH ? assets.lockInstallation(e.id(),e.locationId()) : null);
     }
 
     private TaskStop stop(

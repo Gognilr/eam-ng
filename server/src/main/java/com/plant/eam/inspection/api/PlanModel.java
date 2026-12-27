@@ -74,6 +74,8 @@ public final class PlanModel {
             @NotNull @Positive Integer windowMinutes,
             @NotNull LocalDate validFrom,
             LocalDate validTo,
+            UUID switchCheckpointId,
+            @PositiveOrZero Integer switchCheckpointVersion,
             @NotNull Boolean nfcRequired,
             @NotNull Boolean enabled)
             implements Strict {}
@@ -120,7 +122,7 @@ public final class PlanModel {
             UUID locationId,
             UUID unitId,
             String specialtyCode,
-            String domainCode) {}
+            String domainCode, UUID installationId) {}
 
     public record TaskStop(
             int seq,
@@ -179,7 +181,9 @@ public final class PlanModel {
             boolean suspicious,
             OffsetDateTime withdrawnAt,
             String withdrawReason,
-            UUID eventId) {}
+            UUID eventId, ShiftWindow shift) {}
+
+    public record ShiftWindow(String code,OffsetDateTime start,OffsetDateTime end) {}
 
     public record TaskPointView(
             UUID id,

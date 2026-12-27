@@ -23,7 +23,10 @@ private const val ROUTES = "insp.route"
 private const val CHECKS = "insp.equip-item"
 private const val VALUES = "insp.last-value"
 private const val OPEN = "insp.anomaly-open"
-private val codes = setOf(TASKS, ROUTES, CHECKS, VALUES, OPEN)
+private const val SPECIAL = "insp.special-subtask"
+private const val HAZARDS = "hazard.my-tasks"
+private val ordinary = setOf(TASKS, ROUTES, CHECKS, VALUES, OPEN)
+private val codes = ordinary + setOf(SPECIAL, HAZARDS)
 private const val PAGE_LIMIT = 1000
 private const val PAGE_GUARD = 100_000
 
@@ -113,7 +116,7 @@ internal class InspectionPacket(
 internal fun inspectionPackets(rows: Map<String, List<DownloadedDatasetRow>>): List<InspectionPacket> {
     try {
         val fields =
-            codes.associateWith { code ->
+            ordinary.associateWith { code ->
                 rows[code].orEmpty().associate { row ->
                     val body = Json.parseToJsonElement(row.json).jsonObject
                     check(body.getValue("taskId").jsonPrimitive.content == row.id)
@@ -126,7 +129,7 @@ internal fun inspectionPackets(rows: Map<String, List<DownloadedDatasetRow>>): L
         check(fields.getValue(ROUTES).keys == materials && fields.getValue(CHECKS).keys == materials)
         check(materials.containsAll(fields.getValue(VALUES).keys))
         check(materials.containsAll(fields.getValue(OPEN).keys))
-        return tasks.map { (id, task) ->
+        return tasks.filterValues { it["targetKind"]?.jsonPrimitive?.content != "SWITCH" }.map { (id, task) ->
             fun part(code: String): JsonObject? =
                 fields.getValue(code)[id]?.also {
                     check(it["taskVersion"] == task["taskVersion"] && it["planVersion"] == task["planVersion"])
@@ -139,7 +142,7 @@ internal fun inspectionPackets(rows: Map<String, List<DownloadedDatasetRow>>): L
     }
 }
 
-/** Q-212 续页时五集一起比对。某一集已收齐后仍可能因下一页换岗、撤回或开窗而变化。 */
+/** Q-212 续页时按首包实际下发集合一起比对。某一集已收齐后仍可能因下一页换岗、撤回或开窗而变化。 */
 internal class InspectionWindow(
     private val gateway: MobileSyncGateway,
     private val rows: InspectionRows?,
@@ -161,24 +164,31 @@ internal class InspectionWindow(
             delivered = false
             val held = rows.read()
             val local = codes.associateWith { code -> held[code].orEmpty().associateBy { it.id }.toMutableMap() }
-            fun versions() =
-                local.mapValues { (_, items) ->
+            fun versions(selected: Set<String>) =
+                local.filterKeys { it in selected }.mapValues { (_, items) ->
                     items.values.sortedBy { it.id }.map { LocalVersion(it.id, it.version) }
                 }
             guard()
-            val first = gateway.pull(clean.copy(windowed = clean.windowed + versions()))
+            val first = gateway.pull(clean.copy(windowed = clean.windowed + versions(codes).filterValues { it.isNotEmpty() }))
+            val selected = first.datasets.map { it.code }.toSet().intersect(codes)
+            val execute = first.modules["inspection"] == true && InspectionAccess.EXECUTE in first.permissions
+            val verify = first.modules["hazard"] == true && HAZARD_VIEW in first.permissions
             var response = first
             var count = 0
             while (true) {
                 guard()
                 val pages = response.datasets.filter { it.code in codes }
-                if (response.modules["inspection"] != true || "inspection:task:execute" !in response.permissions) {
+                if (!execute && !verify) {
                     rows.replace(emptyMap())
                     break
                 }
-                check(pages.size == codes.size && pages.map { it.code }.toSet() == codes) { "巡检窗口未收齐" }
-                if (first.permissions.intersect(ANOMALY_RIGHTS + WORK_RIGHTS) != response.permissions.intersect(ANOMALY_RIGHTS + WORK_RIGHTS) ||
-                    first.modules["maint"] != response.modules["maint"]) {
+                check(pages.size == selected.size && pages.map { it.code }.toSet() == selected) { "现场窗口未收齐" }
+                check(!execute || selected.containsAll(ordinary)) { "巡检窗口未收齐" }
+                check(!verify || HAZARDS in selected) { "核实窗口未收齐" }
+                if (first.permissions.intersect(ANOMALY_RIGHTS + WORK_RIGHTS + FIELD_RIGHTS) != response.permissions.intersect(ANOMALY_RIGHTS + WORK_RIGHTS + FIELD_RIGHTS) ||
+                    first.modules != response.modules ||
+                    InspectionAccess.canRecordRun(first.permissions.toSet()) != InspectionAccess.canRecordRun(response.permissions.toSet())
+                ) {
                     rows.replace(emptyMap())
                     error("巡检同步期间异常权限已变化")
                 }
@@ -186,17 +196,24 @@ internal class InspectionWindow(
                 pages.forEach { page -> applyPage(page, local.getValue(page.code)) }
                 if (pages.none { it.hasMore }) {
                     if (ANOMALY_VIEW !in response.permissions) local.getValue(OPEN).clear()
-                    val next = local.mapValues { it.value.values.toList() }
+                    val next = local.filterKeys { it in selected && if (it == HAZARDS) verify else execute }
+                        .mapValues { it.value.values.toList() }
+                    for ((code, key) in mapOf(SPECIAL to "subtaskId", HAZARDS to "hazardId")) {
+                        for (row in next[code].orEmpty()) {
+                            val item = Json.parseToJsonElement(row.json).jsonObject
+                            check(item.getValue(key).jsonPrimitive.content == row.id && item.getValue("version").jsonPrimitive.int >= 0)
+                        }
+                    }
                     inspectionPackets(next)
                     guard()
                     rows.replace(next)
                     guard()
-                    delivered = true
+                    delivered = execute
                     break
                 }
                 check(++count < PAGE_GUARD) { "巡检分页超过保护上限" }
                 guard()
-                response = gateway.pull(MobilePullRequest(request.appVersion, emptyMap(), versions(), codes))
+                response = gateway.pull(MobilePullRequest(request.appVersion, emptyMap(), versions(selected), selected))
             }
             first.withoutInspection()
         }

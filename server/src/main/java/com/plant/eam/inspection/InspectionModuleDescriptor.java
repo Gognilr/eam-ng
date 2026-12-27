@@ -43,7 +43,12 @@ class InspectionModuleDescriptor implements EamModule {
                 new ModulePermissionDef("inspection:penalty:view", code(), "查看巡检考核记录", "ACTION", null, 7),
                 new ModulePermissionDef("inspection:anomaly:view", code(), "查看巡检异常", "ACTION", null, 8),
                 new ModulePermissionDef("inspection:anomaly:report", code(), "上报巡检异常", "ACTION", null, 9),
-                new ModulePermissionDef("inspection:anomaly:handle", code(), "处置巡检异常", "ACTION", null, 10));
+                new ModulePermissionDef("inspection:anomaly:handle", code(), "处置巡检异常", "ACTION", null, 10),
+                new ModulePermissionDef("inspection:special:edit",code(),"维护专项模板","ACTION",null,11),
+                new ModulePermissionDef("inspection:special:issue",code(),"下发和汇总专项检查","ACTION",null,12),
+                new ModulePermissionDef("inspection:care:edit",code(),"维护特护机组和小组","ACTION",null,13),
+                new ModulePermissionDef("inspection:care:record",code(),"登记特护参数和联合检查","ACTION",null,14),
+                new ModulePermissionDef("inspection:special:view",code(),"查看专项进度","ACTION",null,15));
     }
 
     public List<ModuleMenuDef> menus() {
@@ -89,11 +94,21 @@ class InspectionModuleDescriptor implements EamModule {
                 new ModuleMenuDef("inspection:anomaly:list", code(), null, "异常处置",
                         "/inspection/anomalies", null, "inspection:anomaly:view", 325),
                 new ModuleMenuDef("inspection:anomaly:new", code(), null, "异常上报",
-                        "/inspection/anomalies/new", null, "inspection:anomaly:report", 326));
+                        "/inspection/anomalies/new", null, "inspection:anomaly:report", 326),
+                new ModuleMenuDef("inspection:special:list",code(),null,"专项检查","/inspection/special",null,"inspection:special:issue",327),
+                new ModuleMenuDef("inspection:special:templates",code(),null,"专项模板","/inspection/templates",null,"inspection:special:edit",328),
+                new ModuleMenuDef("inspection:care:list",code(),null,"特护档案","/inspection/care",null,"inspection:care:record",329),
+                new ModuleMenuDef("inspection:care:units",code(),null,"特护小组","/inspection/care-units",null,"inspection:care:edit",330),
+                new ModuleMenuDef("inspection:special:assigned",code(),null,"本单位专项","/inspection/assigned",null,"inspection:task:execute",331),
+                new ModuleMenuDef("inspection:special:progress",code(),null,"专项进度","/inspection/special-progress",null,"inspection:special:view",332));
     }
 
     public List<ModuleDocTypeDef> docTypes() {
         return List.of(
+                new ModuleDocTypeDef("SPECIAL_CHECK","专项子任务",code(),"inspection.special_subtask",
+                        List.of("org_id"),null,null,null,List.of("PHOTO"),"/inspection/special/{id}"),
+                new ModuleDocTypeDef("INSP_CARE","特护机组",code(),"inspection.care_unit",
+                        List.of("owner_org_id"),null,null,null,List.of("PHOTO"),"/inspection/care/{id}"),
                 new ModuleDocTypeDef("INSP_ANOMALY", "巡检异常", code(), "inspection.anomaly",
                         List.of("owner_org_id"), "specialty_code", "domain_code", "INSP_ANOMALY",
                         List.of("PHOTO"), "/inspection/anomalies/{id}"),
@@ -162,6 +177,7 @@ class InspectionModuleDescriptor implements EamModule {
 
     public List<ModuleJobDef> jobs() {
         return List.of(
+                new ModuleJobDef("inspection.special-overdue","每天 08:00","专项检查逾期提醒",true),
                 new ModuleJobDef("inspection.task-generate", "每小时", "按计划生成未来 24 小时的巡检任务", true),
                 new ModuleJobDef("inspection.task-miss-check", "每五分钟", "巡检窗口漏检判定及考核", true),
                 new ModuleJobDef("inspection.anomaly-deadline", "每五分钟", "巡检异常处置超时", true),
@@ -205,6 +221,8 @@ class InspectionModuleDescriptor implements EamModule {
                 new ModuleNotifyEventDef("inspection.anomaly.repair-draft", NotifyCategory.TODO, fields, "INSP_ANOMALY", false),
                 new ModuleNotifyEventDef("inspection.nfc.abnormal", NotifyCategory.WARNING,
                         List.of(owner), "INSP_CHECKPOINT", false),
+                new ModuleNotifyEventDef("inspection.special.issued",NotifyCategory.TODO,List.of(owner),"SPECIAL_CHECK",false),
+                new ModuleNotifyEventDef("inspection.special.overdue",NotifyCategory.WARNING,List.of(owner),"SPECIAL_CHECK",false),
                 new ModuleNotifyEventDef("inspection.task.missed", NotifyCategory.WARNING,
                         List.of(owner), "INSP_TASK", false));
     }

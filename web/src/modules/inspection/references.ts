@@ -1,8 +1,11 @@
+import { client, unwrap } from "@/api/client";
 import { inspection, type CatalogQuery, type InspectionSchema as S } from "@/api/inspection";
 
 export type ReferenceKind =
+  | "person"
   | "class"
   | "location"
+  | "area"
   | "unit"
   | "org"
   | "team"
@@ -52,6 +55,13 @@ export async function readReferences(
   signal: AbortSignal,
 ): Promise<ReferencePage> {
   switch (kind) {
+    case "person": {
+      const page = await client.GET("/api/v1/org/persons", {
+        signal, cache: "no-store", params: { query: { page: query.page, size: query.size, search: query.q, status: "ACTIVE", orgUnitId: parentId } },
+      }).then(unwrap);
+      return options(page.items ?? [], row => row.id
+        ? { id: row.id, label: label(row.empNo, row.name), selectable: true } : undefined, page.total);
+    }
     case "class":
       return options(await inspection.classes(parentId, signal), (row) =>
         row.id
@@ -64,14 +74,15 @@ export async function readReferences(
           : undefined,
       );
     case "location":
+    case "area":
     case "unit":
       return options(await inspection.locations(parentId, signal), (row) =>
         row.id
           ? {
               id: row.id,
               label: label(row.tagNo || row.code, row.name),
-              selectable: row.status === "ACTIVE" && (kind !== "unit" || row.nodeType === "UNIT"),
-              branch: kind === "location" || row.nodeType !== "UNIT",
+              selectable: row.status === "ACTIVE" && (kind === "location" || row.nodeType === kind.toUpperCase()),
+              branch: kind === "location" || row.nodeType !== kind.toUpperCase(),
               ownerOrgId: row.effectiveOwnerOrgId,
             }
           : undefined,
@@ -140,7 +151,7 @@ export async function readReferences(
             ? {
                 id: row.id,
                 label: label(row.code, row.name),
-                selectable: true,
+                version: row.version, selectable: true,
               }
             : undefined,
         page.total,

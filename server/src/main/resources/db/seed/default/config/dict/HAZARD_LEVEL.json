@@ -1,0 +1,5 @@
+[
+  {"code":"HAZARD_LEVEL/TEAM","name":"班组级","content":{"typeCode":"HAZARD_LEVEL","code":"TEAM","name":"班组级","parentCode":null,"sort":0,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"HAZARD_LEVEL/WORKSHOP","name":"车间级","content":{"typeCode":"HAZARD_LEVEL","code":"WORKSHOP","name":"车间级","parentCode":null,"sort":1,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"HAZARD_LEVEL/PLANT","name":"厂级","content":{"typeCode":"HAZARD_LEVEL","code":"PLANT","name":"厂级","parentCode":null,"sort":2,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}}
+]

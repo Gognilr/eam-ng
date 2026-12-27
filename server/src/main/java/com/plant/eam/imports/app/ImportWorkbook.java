@@ -13,7 +13,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Component;
 
 @Component
-public class ImportWorkbook {
+public class ImportWorkbook implements PassiveWorkbook {
     private static final int DATA_START = 2;
     private static final String ERROR_REASON_CODE = "errorReason";
     private static final String ERROR_REASON_LABEL = "错误原因";

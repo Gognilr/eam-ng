@@ -77,6 +77,11 @@ class FieldAccess {
         access.checker.requireWrite(type,id);
     }
 
+    void scan() {
+        verified(null);
+        if (!nfc.lockNfc()) throw denied();
+    }
+
     void require(Task task, UserPrincipal user, boolean scan) {
         var plan = task.plan();
         write(TASK,task.id());

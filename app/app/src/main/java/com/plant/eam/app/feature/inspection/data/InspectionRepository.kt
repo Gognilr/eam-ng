@@ -29,6 +29,7 @@ internal class InspectionTicket(
     val epoch: String?,
     val anomalyRights: Set<String> = emptySet(),
     val repairRights: Set<String> = emptySet(),
+    val fieldRights: Set<String> = emptySet(),
     val valid: () -> Boolean,
 )
 
@@ -88,12 +89,14 @@ internal class InspectionRepository(
         return checkNotNull(response.body())
     }
 
-    fun identity(admin: Boolean, anomaly: String? = null, repair: String? = null): Pair<String, Boolean> {
+    fun identity(admin: Boolean, anomaly: String? = null, repair: String? = null, field: String? = null): Pair<String, Boolean> {
         val me = request { api.auth.me() }
         val reg = ticket.registration
         val rights = me.permissions.orEmpty().toSet()
         val allowed =
             when {
+                field != null -> field in ticket.fieldRights && field in rights &&
+                    (field != RUN_RECORD || InspectionAccess.canRecordRun(rights))
                 repair != null -> repair in ticket.repairRights && repair in rights && WORK_VIEW in rights
                 anomaly != null -> anomaly in ticket.anomalyRights && anomaly in rights
                 admin -> ticket.manage && InspectionAccess.MANAGE in rights

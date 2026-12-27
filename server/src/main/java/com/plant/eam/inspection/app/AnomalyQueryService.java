@@ -47,6 +47,11 @@ public class AnomalyQueryService {
             var result = new ArrayList<>(allowed);
             result.remove("to-repair");
             if (permission(HANDLE) && repair.offer(s)) result.add("to-repair");
+            if (allowed.contains("to-repair") && permission("hazard:hazard:report")
+                    && (permission(FieldAccess.RECORD) || !Boolean.TRUE.equals(store.db.queryForObject("""
+                        select exists(select 1 from inspection.anomaly_occurrence
+                        where anomaly_id=? and id=? and record_id is not null)
+                        """,Boolean.class,s.id(),s.occurrence())))) result.add("to-hazard");
             return List.copyOf(result);
         }
         return allowed.stream().filter(AnomalySync.FIELD_ACTIONS::contains).toList();

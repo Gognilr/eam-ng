@@ -57,7 +57,11 @@ internal fun InspectionPacket.openFindings(sheet: RouteSheet): List<OpenFinding>
                 field("recheck") == "true" -> "本次复查"
                 else -> "未关闭异常"
             }
-        val name = listOfNotNull(machine?.title, check?.item?.name, field("pointCode")).joinToString(" · ")
+        val until = field("observeUntil")?.let {
+            val time = OffsetDateTime.parse(it).withOffsetSameInstant(java.time.ZoneOffset.ofHours(8))
+            "复查至 " + time.toLocalDateTime().toString().replace('T', ' ')
+        }
+        val name = listOfNotNull(machine?.title, check?.item?.name, field("pointCode"), until).joinToString(" · ")
         OpenFinding(UUID.fromString(checkNotNull(field("id"))), "$reminder · $name · ${field("occurrenceCount")} 次")
     }
 

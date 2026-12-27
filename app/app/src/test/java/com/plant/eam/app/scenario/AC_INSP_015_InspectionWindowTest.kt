@@ -113,4 +113,35 @@ class AC_INSP_015_InspectionWindowTest {
         assertFalse(window.delivered)
         assertTrue(held.values.all { it.isEmpty() })
     }
+
+    @Test
+    @DisplayName("AC-INSP-012 专项和核实窗口按新授权分别撤回，切换摘要不混入普通交点")
+    fun independentFieldWindows() {
+        val base = page(false)
+        val special = "insp.special-subtask"
+        val hazard = "hazard.my-tasks"
+        fun extra(code: String, key: String): DownloadedDatasetPage {
+            val json = """{"$key":"$id","version":0}"""
+            return DownloadedDatasetPage(code, listOf(DownloadedDatasetRow(id, 1, 1, json)), emptyList(), null, false)
+        }
+        val switch = UUID.randomUUID().toString()
+        val contents = """{"taskId":"$switch","taskVersion":1,"planVersion":0,"targetKind":"SWITCH","hasMaterials":false}"""
+        val task = DownloadedDatasetRow(switch, 1, 1, contents)
+        val next = base.copy(
+            modules = base.modules + ("hazard" to true),
+            permissions = base.permissions + "hazard:hazard:view",
+            datasets = base.datasets.map { if (it.code == "insp.task") it.copy(rows = it.rows + task) else it } +
+                extra(special, "subtaskId") + extra(hazard, "hazardId"),
+        )
+        val response = InspectionWindow(gateway { next }, rows) { current }.pull(request)
+        assertTrue(response.datasets.isEmpty())
+        assertEquals(1, com.plant.eam.app.feature.inspection.data.inspectionPackets(held).size)
+        assertEquals(id, held.getValue(special).single().id)
+        assertEquals(id, held.getValue(hazard).single().id)
+        val onlyHazard = next.copy(permissions = setOf("hazard:hazard:view"))
+        InspectionWindow(gateway { onlyHazard }, rows) { current }.pull(request)
+        assertEquals(setOf(hazard), held.keys)
+        InspectionWindow(gateway { onlyHazard.copy(permissions = emptySet()) }, rows) { current }.pull(request)
+        assertTrue(held.isEmpty())
+    }
 }

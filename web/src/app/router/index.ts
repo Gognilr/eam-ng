@@ -17,7 +17,7 @@ import { printRoutes } from "@/modules/print/routes";
 import { searchRoutes } from "@/modules/search/routes";
 import { opsRoutes } from "@/modules/ops/routes";
 import { repairRoutes } from "@/modules/maint/routes";
-import { inspectionAnomalyRoutes, inspectionMenus, inspectionPlanRoutes, inspectionRecordRoutes, inspectionReportRoutes, inspectionRouteRoutes, inspectionStandardRoutes, inspectionTaskRoutes } from "@/modules/inspection/routes";
+import { fieldRoutes, inspectionAnomalyRoutes, inspectionMenus, inspectionPlanRoutes, inspectionRecordRoutes, inspectionReportRoutes, inspectionRouteRoutes, inspectionStandardRoutes, inspectionTaskRoutes } from "@/modules/inspection/routes";
 
 type AuthMenuItem = NonNullable<components["schemas"]["CurrentUser"]["menus"]>[number];
 
@@ -72,6 +72,7 @@ const routeSets: Record<string, RouteRecordRaw[]> = {
   "/search": searchRoutes,
   "/ops": opsRoutes,
   ...repairRoutes,
+  ...fieldRoutes,
   [inspectionMenus.standard]: inspectionStandardRoutes,
   [inspectionMenus.route]: inspectionRouteRoutes,
   [inspectionMenus.plan]: inspectionPlanRoutes,

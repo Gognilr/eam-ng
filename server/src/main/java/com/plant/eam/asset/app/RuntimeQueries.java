@@ -80,7 +80,7 @@ public class RuntimeQueries implements RuntimeApi {
             }
             return new RuntimeView(id, parent.version(), from, to, line.runningAt(end),
                     line.needsReview(), aggregate.micros(), aggregate.hours(), aggregate.starts(),
-                    cumulative.micros(), cumulative.hours(), List.copyOf(days), List.copyOf(monthly),
+                    cumulative.micros(), cumulative.hours(), List.copyOf(days), List.copyOf(monthly), events.segments(id,line,cutoff(from),end),
                     List.copyOf(actions));
         });
     }

@@ -229,6 +229,20 @@ const sources: Record<RunEvent["source"], string> = {
           >
             启停顺序存在缺口。歧义时段未计入，请核对原件后使用统计结果。
           </p>
+          <h3>运行分段</h3>
+          <div class="runtime-table">
+            <table>
+              <thead><tr><th>启动原件</th><th>停止或冲突原件</th><th>本区间计时</th></tr></thead>
+              <tbody>
+                <tr v-for="part in view.runtime.segments" :key="part.startId">
+                  <td>{{ formatDateTime(part.start) }}<br /><small>{{ part.startId }}</small></td>
+                  <td v-if="part.conflict">连续启动 · {{ formatDateTime(part.conflict) }}<br /><small>{{ part.conflictId }}</small></td>
+                  <td v-else>{{ part.stop ? formatDateTime(part.stop) : "尚未停止" }}<br /><small>{{ part.stopId }}</small></td>
+                  <td>{{ part.conflict ? "断点待核，未计时" : formatDateTime(part.from) + " 至 " + formatDateTime(part.to) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <div class="runtime-breakdown">
             <section>
               <h3>按日汇总</h3>

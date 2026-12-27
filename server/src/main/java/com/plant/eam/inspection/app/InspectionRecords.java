@@ -52,10 +52,10 @@ public class InspectionRecords implements InspectionQueryApi {
         if (task != null) require(task);
         var scope = access.scope(TASK,false);
         var groups = store.db.query("""
-                select array_agg(id order by id) from inspection.task where not risk_check and target_kind<>'SWITCH'
+                select array_agg(id order by id) from inspection.task where not risk_check and (? or target_kind<>'SWITCH')
                 and (? or owner_org_id=any(cast(? as uuid[]))) and id=any(cast(? as uuid[]))
                 group by plan_id,plan_version
-                """,(r,n) -> (UUID[])r.getArray(1).getArray(),scope.allOrganizations(),
+                """,(r,n) -> (UUID[])r.getArray(1).getArray(),VIEW.equals(permission),scope.allOrganizations(),
                 PlanStore.organizations(scope),candidates.toArray(UUID[]::new));
         var ids = new StringJoiner(",","{","}");
         var representatives = new ArrayList<UUID>();
@@ -121,7 +121,7 @@ public class InspectionRecords implements InspectionQueryApi {
                 r.getString("leak_kind"),List.of((UUID[])r.getArray("photo_ids").getArray()),
                 r.getObject("person_id",UUID.class),r.getObject("device_id",UUID.class),r.getObject("op_id",UUID.class),
                 r.getObject("owner_org_id",UUID.class),r.getObject("unit_id",UUID.class),r.getBoolean("time_suspect"),
-                r.getBoolean("same_value_flag"),r.getString("source"));
+                r.getBoolean("same_value_flag"),r.getString("source"),r.getObject("item_version",Integer.class),r.getString("unit_code"));
     }
 
     public InspectionReading reading(UUID id) {
@@ -200,13 +200,13 @@ public class InspectionRecords implements InspectionQueryApi {
                 """,UUID.class,equipmentId,itemCode,pointCode,from,to);
         var allowed = select(RECORD,null,candidates);
         var result = store.db.query("""
-                select id,record_at,task_id,check_item_id,point_code,value_num,level,time_suspect,same_value_flag
+                select id,record_at,task_id,check_item_id,point_code,value_num,level,time_suspect,same_value_flag,item_version,unit_code,received_at
                 from inspection.record where equipment_id=? and item_code=?
                 and point_code is not distinct from cast(? as varchar) and item_type='MEASURE'
                 and record_at>=? and record_at<? and task_id=any(cast(? as uuid[])) order by record_at,id
                 """,(r,n) -> new MeasureSeriesPoint(r.getObject(1,UUID.class),r.getObject(2,OffsetDateTime.class),
                         r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getString(5),r.getBigDecimal(6),
-                        ResultLevel.valueOf(r.getString(7)),r.getBoolean(8),r.getBoolean(9)),
+                        ResultLevel.valueOf(r.getString(7)),r.getBoolean(8),r.getBoolean(9),r.getObject(10,Integer.class),r.getString(11),r.getObject(12,OffsetDateTime.class)),
                 equipmentId,itemCode,pointCode,from,to,allowed.ids());
         access.checker.requireRead(EQUIP,equipmentId);
         recheck(allowed);
@@ -215,15 +215,16 @@ public class InspectionRecords implements InspectionQueryApi {
     }
 
     public InspectionStatistics statistics(OffsetDateTime from, OffsetDateTime to, UUID team,
-            UUID post, UUID route, UUID person) {
+            UUID post, UUID route, UUID person,UUID plan,UUID unit,String status) {
         var actor = access.require(VIEW);
         range(from,to);
         var candidates = store.db.queryForList("""
-                select id from inspection.task where not risk_check and target_kind<>'SWITCH' and status<>'CANCELLED'
+                select id from inspection.task where not risk_check and status<>'CANCELLED'
                 and window_start>=? and window_start<? and (cast(? as uuid) is null or exec_org_id=?)
                 and (cast(? as uuid) is null or exec_post_id=?) and (cast(? as uuid) is null or route_id=?)
-                and (cast(? as uuid) is null or executor_id=?)
-                """,UUID.class,from,to,team,team,post,post,route,route,person,person);
+                and (cast(? as uuid) is null or executor_id=?) and (cast(? as uuid) is null or plan_id=?)
+                and (cast(? as uuid) is null or unit_id=?) and (cast(? as varchar) is null or status=?)
+                """,UUID.class,from,to,team,team,post,post,route,route,person,person,plan,plan,unit,unit,status,status);
         var selection = select(VIEW,null,candidates);
         var result = store.db.queryForObject("""
                 select count(*),count(t.completed_at),count(*) filter(where t.status='COMPLETED'),
@@ -231,9 +232,10 @@ public class InspectionRecords implements InspectionQueryApi {
                     coalesce(sum(cardinality(coalesce(m.missed_points,f.missed_points))),0),
                     coalesce(sum(jsonb_array_length(coalesce(m.missed_items,f.missed_items))),0),
                     coalesce(sum(t.nfc_abnormal_count),0),count(*) filter(where t.time_suspect),
-                    count(*) filter(where f.timing='DELAYED_UPLOAD')
+                    count(*) filter(where coalesce(f.timing,sw.timing)='DELAYED_UPLOAD')
                 from inspection.task t left join inspection.assessment m on m.task_id=t.id and m.kind='MISSED'
                 left join inspection.assessment f on f.task_id=t.id and f.kind<>'MISSED'
+                left join inspection.switch_record sw on sw.task_id=t.id
                 where t.id=any(cast(? as uuid[])) and t.status<>'CANCELLED'
                 """,(r,n) -> new InspectionStatistics(r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),
                         r.getLong(5),r.getLong(6),r.getLong(7),r.getLong(8),r.getLong(9),r.getLong(10)),selection.ids());

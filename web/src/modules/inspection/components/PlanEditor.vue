@@ -46,6 +46,9 @@ const event = ref(original?.frequency.event);
 const windowMinutes = ref(original?.windowMinutes);
 const from = ref(original?.validFrom ?? "");
 const to = ref(original?.validTo ?? "");
+const switchPoint = ref<Choice | undefined>(original?.switchCheckpointId
+  ? { id: original.switchCheckpointId, version: original.switchCheckpointVersion, selectable: true, label: "原计划点位" }
+  : undefined);
 const nfc = ref(original?.nfcRequired ?? true);
 const enabled = ref(original?.enabled ?? true);
 const pending = ref<Pending>();
@@ -93,12 +96,14 @@ function postChoice(choice?: Choice) {
 }
 
 function changeTargetKind() {
+  switchPoint.value = undefined;
   target.value = undefined;
   owner.value = undefined;
   unit.value = undefined;
 }
 
 function selectTarget(choice: Choice) {
+  switchPoint.value = undefined;
   if (targetKind.value === "SWITCH") {
     if (unit.value?.id !== choice.unitId) unit.value = undefined;
   } else if (owner.value?.id !== choice.ownerOrgId) {
@@ -159,9 +164,9 @@ function submit() {
     return invalid("装置须属于计划的属地。");
   if (
     targetKind.value === "SWITCH" &&
-    (!current.unitId || unit.value?.id !== current.unitId || nfc.value)
+    (!current.unitId || unit.value?.id !== current.unitId || (nfc.value && !switchPoint.value))
   ) {
-    return invalid("请选择主备组所属装置。该组没有专用打卡点，无法启用强制 NFC。");
+    return invalid("请选择主备组所属装置。强制 NFC 时须选择同组位号上已绑标签的打卡点。");
   }
   if (assignment.value === "team" ? !team.value : !post.value || !postOrg.value)
     return invalid("请选择执行班组或岗位。");
@@ -202,6 +207,8 @@ function submit() {
       windowMinutes: window,
       validFrom: from.value,
       validTo: to.value || undefined,
+      switchCheckpointId: switchPoint.value?.id,
+      switchCheckpointVersion: switchPoint.value?.version,
       nfcRequired: nfc.value,
       enabled: enabled.value,
     },
@@ -277,7 +284,8 @@ function submit() {
         @select="selectUnit"
         @clear="unit = undefined"
       />
-      <p v-if="targetKind === 'SWITCH'">主备位号组需要选定所属装置。当前没有专用打卡点。</p>
+      <ReferencePicker v-if="targetKind === 'SWITCH'" kind="checkpoint" caption="主备组打卡点"
+        clearable :selected="switchPoint" @select="switchPoint = $event" @clear="switchPoint = undefined" />
     </fieldset>
     <fieldset class="inspection-stack">
       <legend>执行分派</legend>

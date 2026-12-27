@@ -16,6 +16,9 @@ import com.plant.eam.app.database.EamDatabase
 import com.plant.eam.app.database.FileUploadEntity
 import com.plant.eam.app.database.RoomOfflineLoginAttemptStore
 import com.plant.eam.app.feature.inspection.data.ANOMALY_RIGHTS
+import com.plant.eam.app.feature.inspection.data.FIELD_RIGHTS
+import com.plant.eam.app.feature.inspection.data.HAZARD_REPORT
+import com.plant.eam.app.feature.inspection.data.RUN_RECORD
 import com.plant.eam.app.feature.inspection.data.InspectionAccess
 import com.plant.eam.app.feature.inspection.data.InspectionPacket
 import com.plant.eam.app.feature.inspection.data.InspectionStore
@@ -258,7 +261,7 @@ class EamApplication :
                 val expires = minOf(snapshot.validUntil, snapshot.credentials.single { it.userId == userId }.expiresAt)
                 inspectionTicket =
                     InspectionTicket(userId, registration, InspectionAccess.EXECUTE in held, false, from, epoch, held.intersect(ANOMALY_RIGHTS),
-                        held.intersect(WORK_RIGHTS),
+                        held.intersect(WORK_RIGHTS), held.intersect(setOf(HAZARD_REPORT)),
                     ) {
                         val now = clock.instant()
                         checkLogin() && now >= from && now < expires
@@ -665,15 +668,19 @@ class EamApplication :
             val manage = pull.modules["inspection"] == true && InspectionAccess.MANAGE in pull.permissions
             val anomalies = if (pull.modules["inspection"] == true) pull.permissions.intersect(ANOMALY_RIGHTS) else emptySet()
             val repairs = if (pull.modules["maint"] == true) pull.permissions.intersect(WORK_RIGHTS) else emptySet()
-            if ((grant.ready || manage || anomalies.isNotEmpty() || repairs.isNotEmpty()) && InspectionAccess.controlled(renewed.deviceKind, renewed.mode)) {
+            val fieldRights = pull.permissions.intersect(FIELD_RIGHTS).filter {
+                pull.modules[it.substringBefore(':')] == true &&
+                    (it != RUN_RECORD || InspectionAccess.canRecordRun(pull.permissions.toSet()))
+            }.toSet()
+            if ((grant.ready || manage || anomalies.isNotEmpty() || repairs.isNotEmpty() || fieldRights.isNotEmpty()) && InspectionAccess.controlled(renewed.deviceKind, renewed.mode)) {
                 val epoch =
-                    if ((grant.ready || anomalies.isNotEmpty() || WORK_CREATE in repairs) && renewed.mode == TerminalMode.SHARED) {
+                    if ((grant.ready || anomalies.isNotEmpty() || WORK_CREATE in repairs || HAZARD_REPORT in fieldRights) && renewed.mode == TerminalMode.SHARED) {
                         activeOfflineSnapshot()?.verificationSnapshot(session.userId, clock.instant())
                     } else {
                         null
                     }
                 val snapshotRights = (if (grant.ready) anomalies + InspectionAccess.EXECUTE else anomalies) +
-                    repairs.intersect(setOf(WORK_CREATE))
+                    repairs.intersect(setOf(WORK_CREATE)) + fieldRights.intersect(setOf(HAZARD_REPORT))
                 if (epoch != null) inspectionRows(grant, session, database)?.authorizeSnapshot(epoch, snapshotRights)
                 val ticket =
                     InspectionTicket(
@@ -685,6 +692,7 @@ class EamApplication :
                         null,
                         anomalies,
                         repairs,
+                        fieldRights,
                     ) {
                         inspectionGrant === grant && grant.session.get() === session &&
                             activeTerminal(session, renewed) && requiredAppVersion == null

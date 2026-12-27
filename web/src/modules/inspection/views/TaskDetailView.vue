@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { useAuthStore } from "@/app/stores/auth";
 import { flattenMenuTree } from "@/app/router";
+import { client, unwrap } from "@/api/client";
 import { inspection } from "@/api/inspection";
 import { ApiError, httpStatus } from "@/api/problem";
 import { formatDateTime } from "@/utils/date-time";
@@ -32,6 +33,11 @@ const detail = useInspectionRead(
 );
 const originalPlan = computed(() => detail.data.value?.snapshot?.definition);
 const task = computed(() => detail.data.value?.task);
+const switched = useInspectionRead(
+  () => task.value?.targetKind === "SWITCH" ? task.value.id : undefined,
+  (id, signal) => client.GET("/api/v1/inspection/tasks/{id}/switch", { signal, cache: "no-store", params: { path: { id } } }).then(unwrap),
+);
+const receipt = computed(() => switched.data.value?.receipt);
 const pointNames = computed(
   () =>
     new Map(
@@ -188,8 +194,21 @@ const boardQuery = computed(() => {
         </fieldset>
       </template>
     </section>
+    <section v-if="task?.targetKind === 'SWITCH'" class="inspection-panel">
+      <h2>主备切换 · {{ switched.data.value?.checkpoint ?? "未指定打卡点" }}</h2>
+      <p v-if="switched.failure.value" role="alert">{{ switched.failure.value }}</p>
+      <template v-else-if="receipt">
+        <p>现场 {{ formatDateTime(receipt.occurredAt) }} · 接收 {{ formatDateTime(receipt.receivedAt) }} · 操作人 {{ receipt.personId }}</p>
+        <p v-for="machine in switched.data.value?.machines?.filter(m => m.equipmentId === receipt?.outgoing || m.equipmentId === receipt?.incoming)" :key="machine.equipmentId">
+          {{ machine.equipmentId === receipt.outgoing ? "切出 · 运行 → 备用" : "切入 · 备用 → 运行" }} · {{ machine.equipCode }} {{ machine.name }}
+          <RouterLink v-if="machine.equipmentId && auth.can('asset:equipment:view')" :to="'/asset/equipments/' + machine.equipmentId + '/run-events'">运行履历</RouterLink>
+        </p>
+        <p>操作号 {{ receipt.operationId }} · {{ receipt.timing === 'LATE' ? "超时完成" : receipt.timing === 'DELAYED_UPLOAD' ? "迟传" : "窗内完成" }}</p>
+      </template>
+      <p v-else>尚无切换回执</p>
+    </section>
     <TaskExecutionPanel
-      v-if="id && task && task.id === id && auth.can('inspection:record:view')"
+      v-if="id && task && task.targetKind !== 'SWITCH' && task.id === id && auth.can('inspection:record:view')"
       :task-id="id"
       :task-version="task.version"
       :snapshot="detail.data.value?.snapshot"

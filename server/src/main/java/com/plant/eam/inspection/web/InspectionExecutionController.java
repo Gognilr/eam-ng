@@ -42,8 +42,10 @@ public class InspectionExecutionController {
     @Operation(operationId = "inspection_task_statistics", summary = "按原窗口起点统计班组、岗位、路线或主要执行人，起含止不含")
     public InspectionStatistics statistics(@RequestParam OffsetDateTime from, @RequestParam OffsetDateTime to,
             @RequestParam(required = false) UUID execOrgId, @RequestParam(required = false) UUID execPostId,
-            @RequestParam(required = false) UUID routeId, @RequestParam(required = false) UUID executorId) {
-        return records.statistics(from,to,execOrgId,execPostId,routeId,executorId);
+            @RequestParam(required = false) UUID routeId, @RequestParam(required = false) UUID executorId,
+            @RequestParam(required=false) UUID planId,@RequestParam(required=false) UUID unitId,
+            @RequestParam(required=false) String status) {
+        return records.statistics(from,to,execOrgId,execPostId,routeId,executorId,planId,unitId,status);
     }
 
     @GetMapping("/api/v1/inspection/records")

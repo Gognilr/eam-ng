@@ -6,7 +6,7 @@ export const statusLabels: Record<string, string> = {
   ELIMINATED: "已消除", CLOSED: "已关闭", INVALID: "误报作废",
 };
 export const sources: Record<string, string> = {
-  MANUAL: "手工上报", TREND: "趋势预警", INSPECTION: "巡检发现", CARE: "特护", URGENT_BUTTON: "紧急上报",
+  MANUAL: "手工上报", TREND: "趋势预警", INSPECTION: "巡检发现", CARE: "特护", CARE_JOINT: "联合检查", SPECIAL: "专项检查", URGENT_BUTTON: "紧急上报",
 };
 export const actionLabels: Record<AnomalyAction, string> = {
   "to-repair": "转报修", "onsite-fixed": "现场已处理", observe: "列入观察",
@@ -31,7 +31,9 @@ export function branchLabel(branch: Schema["AnomalyBranch"]) {
   if (branch.stage === "SOURCE_DRAFT") return name + " · 已留来源草稿，待核实物、权限和办理条件";
   if (!branch.targetId || branch.stage === "PENDING_CONNECTION") return name + " · 待接，尚无单据回执";
   const labels: Record<string, string> = {
-    WO_DRAFT: "草稿待确认，尚未提交", DRAFT: "已退回草稿", PENDING_TERRITORY: "待属地确认",
+    WO_DRAFT: "草稿待确认，尚未提交", DRAFT: branch.targetType === "HAZARD" ? "初报已存，待补证或分派核实人" : "已退回草稿",
+    PENDING_VERIFY: "待核实", PENDING_RECTIFY: "待整改", DUPLICATE: "核实为重复上报",
+    PENDING_MAJOR_CONFIRM: "待重大确认", PENDING_TERRITORY: "待属地确认",
     PENDING_EVALUATION: "待评估", PENDING_APPROVAL: "审批中", PENDING_DISPATCH: "待派工",
     PENDING_TAKE: "待接单", PREPARING: "待开工", SUSPENDED: "暂停",
     LINKED: "已关联", CLOSED: branch.targetType === "WO" ? "工单已关闭" : "隐患已销号",

@@ -15,7 +15,9 @@ export function sharesFrozenMeasure(
 ) {
   if (
     !reading.taskId ||
-    point.taskId !== reading.taskId ||
+    (point.taskId !== reading.taskId &&
+      (point.itemVersion === undefined || reading.itemVersion !== point.itemVersion ||
+        !point.unitCode || reading.unitCode !== point.unitCode)) ||
     !reading.checkItemId ||
     point.checkItemId !== reading.checkItemId ||
     !samePoint(point.pointCode, reading.pointCode)
@@ -24,6 +26,8 @@ export function sharesFrozenMeasure(
   const item = frozenItem(snapshot, reading);
   if (item?.version === undefined || item.item?.itemType !== "MEASURE" || !item.item.unitCode)
     return false;
+  if ((point.itemVersion !== undefined && point.itemVersion !== item.version) ||
+      (point.unitCode && point.unitCode !== item.item.unitCode)) return false;
   const points = item.item.points;
   return reading.pointCode
     ? !!points?.some((candidate) => candidate.code === reading.pointCode)
@@ -39,6 +43,9 @@ export function previousMeasure(points: Point[], reading: Reading) {
     .find(
       (point) =>
         samePoint(point.pointCode, reading.pointCode) &&
+        point.timeSuspect !== true && point.checkItemId === reading.checkItemId &&
+        (point.taskId === reading.taskId || (point.itemVersion !== undefined && point.itemVersion === reading.itemVersion &&
+          !!point.unitCode && point.unitCode === reading.unitCode)) &&
         Date.parse(point.recordAt ?? "") < anchor &&
         typeof point.value === "number" &&
         Number.isFinite(point.value),

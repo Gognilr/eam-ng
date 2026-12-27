@@ -125,6 +125,23 @@ public final class RuntimeTimeline {
         }
     }
 
+    public record Segment(Instant start, Instant stop, Instant conflict, Instant from, Instant to) {}
+
+    public List<Segment> segments(Instant from, Instant to) {
+        var result = new ArrayList<Segment>();
+        for (int i=0; i<points.size(); i++) {
+            var p=points.get(i);
+            if (!p.at().isBefore(to)) break;
+            if (p.type()!=START) continue;
+            var next=i+1<points.size() ? points.get(i+1) : null;
+            var end=next==null || next.at().isAfter(to) ? to : next.at();
+            var begin=p.at().isBefore(from) ? from : p.at();
+            if (begin.isBefore(end)) result.add(new Segment(p.at(),next!=null && next.type()==STOP ? next.at() : null,
+                    next!=null && next.type()==START ? next.at() : null,begin,end));
+        }
+        return List.copyOf(result);
+    }
+
     public Total cumulative(Instant to) {
         return measure(null, to, null);
     }

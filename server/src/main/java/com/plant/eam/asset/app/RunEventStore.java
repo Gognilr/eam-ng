@@ -96,6 +96,18 @@ class RunEventStore {
                         r.getObject(2, OffsetDateTime.class).toInstant()), equipmentId));
     }
 
+    List<RuntimeView.RuntimeSegment> segments(UUID id,RuntimeTimeline line,Instant from,Instant to) {
+        var originals = new HashMap<Instant,UUID>();
+        db.query("select occurred_at,id from asset.run_event where equipment_id=? and not voided",
+                rs -> { originals.put(rs.getObject(1,OffsetDateTime.class).toInstant(),rs.getObject(2,UUID.class)); },id);
+        return line.segments(from,to).stream().map(s -> new RuntimeView.RuntimeSegment(
+                originals.get(s.start()),utc(s.start()),originals.get(s.stop()),utc(s.stop()),
+                originals.get(s.conflict()),utc(s.conflict()),utc(s.from()),utc(s.to()))).toList();
+    }
+    private static OffsetDateTime utc(Instant at) {
+        return at==null ? null : at.atOffset(ZoneOffset.UTC);
+    }
+
     boolean exists(UUID equipmentId) {
         return Boolean.TRUE.equals(db.queryForObject(
                 "select exists(select 1 from asset.equipment where id=?)", Boolean.class, equipmentId));

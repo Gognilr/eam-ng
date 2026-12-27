@@ -91,6 +91,13 @@ public class RunEventCommands {
         return new Decision(Decision.Status.APPLIED, null, null);
     }
 
+    @Transactional(propagation=Propagation.MANDATORY)
+    RunEventView online(RunEventCreate input,UUID key,Runnable terminal) {
+        if (key==null || access.actor().deviceId()==null) throw denied();
+        // 现场补记的实际启停时刻不是采集端时钟。只有 P4 自带单独的 deviceTime。
+        return apply(manual(input,key,null,terminal));
+    }
+
     private Plan manual(RunEventCreate input, UUID key, OffsetDateTime deviceTime, Runnable verify) {
         if (input == null || input.equipmentId() == null) throw bad();
         verify.run();
@@ -99,7 +106,9 @@ public class RunEventCommands {
         var at = input.occurredAt() != null ? input.occurredAt() : deviceTime == null ? now : deviceTime;
         var cmd = new RunEventCmd(input.equipmentId(), input.version(), input.eventType(), at,
                 MANUAL, null, null, null, deviceTime, input.remark());
-        var data = deviceTime == null ? json.writeValueAsString(input)
+        var data = locked.actor().deviceId()==null ? json.writeValueAsString(input)
+                : deviceTime==null ? json.writeValueAsString(Map.of("deviceId",locked.actor().deviceId(),
+                        "online",true,"input",input))
                 : json.writeValueAsString(Map.of("deviceId", locked.actor().deviceId(),
                         "deviceTime", deviceTime, "input", input));
         var replay = store.replay(locked.actor().userId(), key, data, false);

@@ -53,6 +53,19 @@ public class RuleEngineService implements RuleEngine {
 
     @Override
     @Transactional
+    public java.util.Optional<Decision> suggestion(String typeCode,Facts facts) {
+        var versions=jdbcTemplate.queryForList("""
+                select v.id from sys.rule_set s join sys.rule_set_version v on v.rule_set_id=s.id
+                where s.type_code=? and v.status='PUBLISHED' and v.effective_from<=?
+                order by v.effective_from desc,v.version_no desc limit 1
+                """,UUID.class,typeCode,OffsetDateTime.now(clock));
+        if (versions.isEmpty()) return java.util.Optional.empty();
+        try { return java.util.Optional.of(evaluate(typeCode,versions.getFirst(),facts)); }
+        catch (BizException unavailable) { return java.util.Optional.empty(); }
+    }
+
+    @Override
+    @Transactional
     public Map<String, UUID> pin(Collection<String> typeCodes) {
         Map<String, UUID> pinned = new LinkedHashMap<>();
         for (String typeCode : typeCodes) {

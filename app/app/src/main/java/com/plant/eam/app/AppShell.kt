@@ -33,6 +33,7 @@ import com.plant.eam.app.feature.inspection.data.WORK_CREATE
 import com.plant.eam.app.feature.inspection.data.WORK_VIEW
 import com.plant.eam.app.feature.inspection.ui.AnomalyScreen
 import com.plant.eam.app.feature.inspection.ui.RepairScreen
+import com.plant.eam.app.feature.inspection.ui.FieldWorkScreen
 import com.plant.eam.app.feature.inspection.ui.InspectionScreen
 import com.plant.eam.app.feature.scan.ui.AssetScanButton
 import com.plant.eam.app.feature.scan.ui.AssetScanScreen
@@ -80,6 +81,8 @@ fun EamAppShell(
         }
     val ticket = app.inspectionTicket?.takeIf { it.valid() && it.registration == registration && it.user == verifyUser }
     var inspecting by remember(ticket) { mutableStateOf<Boolean?>(null) }
+    var fieldWork by remember(ticket) { mutableStateOf(false) }
+    val onFieldWork: (() -> Unit)? = if (ticket != null && ticket.fieldRights.isNotEmpty()) ({ fieldWork = true }) else null
     var repairing by remember(ticket) { mutableStateOf(false) }
     var workId by remember(ticket) { mutableStateOf<UUID?>(null) }
     var anomalyId by remember(ticket) { mutableStateOf<UUID?>(null) }
@@ -136,6 +139,10 @@ fun EamAppShell(
                         )
                     }
 
+                    fieldWork && ticket != null -> {
+                        key(ticket) { FieldWorkScreen(app, ticket) { fieldWork = false } }
+                    }
+
                     repairing && ticket != null -> {
                         key(ticket, workId) {
                             RepairScreen(app, ticket, workId, { id ->
@@ -186,6 +193,7 @@ fun EamAppShell(
                             lastSyncAt = app.lastSuccessfulSync?.let(::formatInstant) ?: "尚无成功同步记录",
                             status = app.statusMessage,
                             minimumVersion = app.requiredAppVersion,
+                            onFieldWork = onFieldWork,
                             onRepair = onRepair,
                             onAnomalies = onAnomalies,
                             onUrgent = onUrgent,
@@ -203,6 +211,7 @@ fun EamAppShell(
                     offline != null -> {
                         OfflineShell(
                             status = app.statusMessage,
+                            onFieldWork = onFieldWork,
                             onRepair = onRepair,
                             onAnomalies = onAnomalies,
                             onUrgent = onUrgent,
@@ -278,6 +287,7 @@ private fun DashboardShell(
     lastSyncAt: String,
     status: String?,
     minimumVersion: String?,
+    onFieldWork: (() -> Unit)?,
     onRepair: (() -> Unit)?,
     onAnomalies: (() -> Unit)?,
     onUrgent: (() -> Unit)?,
@@ -306,6 +316,7 @@ private fun DashboardShell(
         minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
         if (onUrgent != null) AssetScanButton("紧急异常上报", onUrgent)
+        if (onFieldWork != null) AssetScanButton("启停切换、专项特护与隐患", onFieldWork)
         if (onRepair != null) AssetScanButton("报修与我的工单", onRepair)
         if (onAnomalies != null) AssetScanButton("巡检异常与复查", onAnomalies)
         if (onInspect != null) AssetScanButton("本班巡检与点检", onInspect)
@@ -324,6 +335,7 @@ private fun DashboardShell(
 @Composable
 private fun OfflineShell(
     status: String?,
+    onFieldWork: (() -> Unit)?,
     onRepair: (() -> Unit)?,
     onAnomalies: (() -> Unit)?,
     onUrgent: (() -> Unit)?,
@@ -339,10 +351,11 @@ private fun OfflineShell(
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
         if (onUrgent != null) AssetScanButton("紧急异常 · 仅本机，须电话通知", onUrgent)
+        if (onFieldWork != null) AssetScanButton("隐患随手拍 · 仅存采集稿", onFieldWork)
         if (onRepair != null) AssetScanButton("报修 · 仅存本机采集稿", onRepair)
         if (onAnomalies != null) AssetScanButton("巡检异常 · 下发资料与本机采集稿", onAnomalies)
         if (onInspect != null) AssetScanButton("本班巡检 · 仅存采集稿", onInspect)
-        if (onVerify == null && onInspect == null && onAnomalies == null && onRepair == null) {
+        if (onVerify == null && onInspect == null && onAnomalies == null && onRepair == null && onFieldWork == null) {
             Text(OFFLINE_NOTE)
         } else if (onVerify != null) {
             Text("仅能继续上次已核实的对象。草稿和照片只保存在本机。")

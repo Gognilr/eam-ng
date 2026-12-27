@@ -37,10 +37,14 @@ class InspectionWindow {
     private final OrgQueryApi org;
     private final TerminalCapabilityApi terminal;
     private final AnomalyQueryService anomalies;
+    private final FieldDesk desk;
+    private final SwitchService switches;
 
     InspectionWindow(InspectionAccess access, FieldAccess field, ExecutionStore store,
             TaskMaterial material, InspectionSubmission submissions, ParamApi params,
-            OrgQueryApi org, TerminalCapabilityApi terminal, AnomalyQueryService anomalies) {
+            OrgQueryApi org, TerminalCapabilityApi terminal, AnomalyQueryService anomalies, FieldDesk desk, SwitchService switches) {
+        this.desk=desk;
+        this.switches=switches;
         this.access = access;
         this.field = field;
         this.store = store;
@@ -143,9 +147,49 @@ class InspectionWindow {
             return found.isEmpty() ? null : InspectionPayload.readings(task, found);
         }
 
+        private Map<UUID,Row> specialRows() {
+            var result=new LinkedHashMap<UUID,Row>();
+            if (!access.permissions.has(actor.userId(),FieldAccess.EXECUTE)) return result;
+            for (var task:desk.desk(true).tasks()) {
+                if (task.closed() || !actor.orgUnitId().equals(task.orgId())) continue;
+                var seq=store.db.queryForObject("select sync_seq from inspection.special_subtask where id=? for share",
+                        Long.class,task.id());
+                var fields=new LinkedHashMap<String,Object>();
+                fields.put("subtaskId",task.id());
+                fields.put("version",task.version());
+                fields.put("name",task.name());
+                fields.put("dueAt",task.dueAt());
+                fields.put("items",task.items());
+                fields.put("completed",task.results().stream().map(r->r.seq()).toList());
+                result.put(task.id(),InspectionPayload.row(store.json,task.id(),seq,fields));
+            }
+            return result;
+        }
+
+        private Map<UUID,Row> switchRows() {
+            var result=new LinkedHashMap<UUID,Row>();
+            if (!access.permissions.has(actor.userId(),FieldAccess.EXECUTE)
+                    || !access.permissions.has(actor.userId(),"asset:run-event:record")
+                    || !access.permissions.has(actor.userId(),"asset:equipment:view")) return result;
+            for (var row:switches.at(actor,now)) {
+                var task=store.load(row.id(),false,true);
+                store.db.query("select sync_seq,plan_id from inspection.task where id=?",
+                        r->{
+                            var fields=InspectionPayload.summary(task,r.getObject(2,UUID.class),row.availableActions(),false);
+                            result.put(row.id(),InspectionPayload.row(store.json,row.id(),r.getLong(1),fields));
+                        },row.id());
+            }
+            return result;
+        }
+
+        private Map<UUID,Row> specialSnapshot;
+        private Map<UUID,Row> switchSnapshot;
+
         Map<UUID,Row> project(String code) {
+            if (SPECIALS.equals(code)) return specialSnapshot=specialRows();
             var result = new LinkedHashMap<UUID,Row>();
             var marked = new HashSet<UUID>();
+            if (TASKS.equals(code)) result.putAll(switchSnapshot=switchRows());
             for (var entry : allowed) {
                 if (!entry.materials() && !TASKS.equals(code)) continue;
                 var task = entry.task();
@@ -173,6 +217,8 @@ class InspectionWindow {
         public void beforeCommit(boolean readOnly) {
             if (readOnly || field.verified(context) != actor) throw denied();
             for (var entry : allowed) field.require(entry.task(), actor, entry.task().plan().nfcRequired());
+            if (specialSnapshot!=null && !specialSnapshot.equals(specialRows())) throw changed();
+            if (switchSnapshot!=null && !switchSnapshot.equals(switchRows())) throw changed();
             submissions.recheck(history);
             var marked = new HashSet<UUID>();
             open.forEach((task,rows) -> {

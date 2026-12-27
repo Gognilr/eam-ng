@@ -76,8 +76,10 @@ function submit() {
         </dl>
         <p v-if="row.dualBranch" role="alert">请同时电话通知。抢修与隐患各自跟踪，登记回执不能证明通知已送达。</p>
         <div class="inspection-line">
+          <RouterLink v-if="detail.availableActions?.includes('to-hazard') && router.hasRoute('hazard.hazard.report')"
+            :to="{ name: 'hazard.hazard.report', query: { source: id } }">按本次发现转隐患</RouterLink>
           <button v-for="action in actions" :key="action" type="button"
-            :disabled="write.busy.value || uploading || !!selected" @click="choose(action)">{{ actionLabels[action] }}</button>
+            :disabled="write.busy.value || uploading || !!selected" @click="choose(action)">{{ row.dualBranch && action === 'to-repair' ? "续办原事故抢修" : actionLabels[action] }}</button>
         </div>
         <form v-if="selected" @submit.prevent="submit">
           <fieldset class="inspection-stack" :disabled="write.busy.value">
@@ -105,6 +107,8 @@ function submit() {
         <div v-for="branch in detail.branches" :key="branch.id">
           <RouterLink v-if="branch.targetType === 'WO' && branch.targetId && router.hasRoute('maint.work-order.detail')"
             :to="{ name: 'maint.work-order.detail', params: { id: branch.targetId } }">查看工单</RouterLink>
+          <RouterLink v-if="branch.targetType === 'HAZARD' && branch.targetId && router.hasRoute('hazard.hazard.detail')"
+            :to="{ name: 'hazard.hazard.detail', params: { id: branch.targetId } }">查看隐患</RouterLink>
           {{ branchLabel(branch) }} · {{ formatDateTime(branch.stateAt ?? branch.linkedAt ?? branch.requestedAt) }}
         </div>
       </section>
