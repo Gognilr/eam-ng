@@ -8,6 +8,8 @@ import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.json.JsonFactory;
@@ -40,8 +42,25 @@ public class CriticalityModelQueryService {
     public record Evaluation(String modelSnapshot, CriticalityModel.Result result) {}
 
     public Evaluation evaluate(Scores scores, String localForcedLevel) {
+        return current().evaluate(scores, localForcedLevel);
+    }
+
+    record Snapshot(String source, CriticalityModel model) {
+        Evaluation evaluate(Scores scores, String localForcedLevel) {
+            return new Evaluation(source, model.evaluate(scores, localForcedLevel));
+        }
+    }
+
+    // 预览仅隔离参数读取，缺失时由导入中心保存行错误；确认仍在原分批事务内复核。
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    Snapshot preview() {
+        return current();
+    }
+
+    // 供导入按列校验分值。本次计算和回执始终共用同一次读取。
+    Snapshot current() {
         String source = parameters.requiredValue(CODE);
-        return new Evaluation(source, parse(source).evaluate(scores, localForcedLevel));
+        return new Snapshot(source, parse(source));
     }
 
     private static CriticalityModel parse(String source) {

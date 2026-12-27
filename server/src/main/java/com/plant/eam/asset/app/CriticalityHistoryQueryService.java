@@ -12,6 +12,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -105,7 +106,9 @@ public class CriticalityHistoryQueryService implements CriticalityAssessmentApi 
                                 rs.getBigDecimal("weighted_score"),
                                 rs.getString("result_level"),
                                 rs.getString("basis"),
-                                mapper.readTree(rs.getString("model_snapshot")),
+                                mapper.reader()
+                                        .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+                                        .readTree(rs.getString("model_snapshot")),
                                 rs.getObject("assessor_id", UUID.class),
                                 rs.getObject("assessed_at", OffsetDateTime.class),
                                 rs.getString("remark"),
