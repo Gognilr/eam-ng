@@ -1,0 +1,12 @@
+[
+  {"code":"INSP_PHENOMENON/SEEP","name":"轻微渗漏","content":{"typeCode":"INSP_PHENOMENON","code":"SEEP","name":"轻微渗漏","parentCode":null,"sort":0,"color":null,"extra":{"defaultLevel":"WARN"},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_PHENOMENON/LEAK","name":"泄漏","content":{"typeCode":"INSP_PHENOMENON","code":"LEAK","name":"泄漏","parentCode":null,"sort":1,"color":null,"extra":{"defaultLevel":"ALARM"},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_PHENOMENON/NOISE","name":"异响","content":{"typeCode":"INSP_PHENOMENON","code":"NOISE","name":"异响","parentCode":null,"sort":2,"color":null,"extra":{"defaultLevel":"WARN"},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_PHENOMENON/VIB_HIGH","name":"振动偏大","content":{"typeCode":"INSP_PHENOMENON","code":"VIB_HIGH","name":"振动偏大","parentCode":null,"sort":3,"color":null,"extra":{"defaultLevel":"WARN"},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_PHENOMENON/TEMP_HIGH","name":"温度偏高","content":{"typeCode":"INSP_PHENOMENON","code":"TEMP_HIGH","name":"温度偏高","parentCode":null,"sort":4,"color":null,"extra":{"defaultLevel":"WARN"},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_PHENOMENON/OIL_LEVEL","name":"油位异常","content":{"typeCode":"INSP_PHENOMENON","code":"OIL_LEVEL","name":"油位异常","parentCode":null,"sort":5,"color":null,"extra":{"defaultLevel":"WARN"},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_PHENOMENON/LOOSE","name":"松动","content":{"typeCode":"INSP_PHENOMENON","code":"LOOSE","name":"松动","parentCode":null,"sort":6,"color":null,"extra":{"defaultLevel":"WARN"},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_PHENOMENON/DAMAGED","name":"损坏","content":{"typeCode":"INSP_PHENOMENON","code":"DAMAGED","name":"损坏","parentCode":null,"sort":7,"color":null,"extra":{"defaultLevel":"ALARM"},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_PHENOMENON/SMOKE_FIRE","name":"冒烟或着火","content":{"typeCode":"INSP_PHENOMENON","code":"SMOKE_FIRE","name":"冒烟或着火","parentCode":null,"sort":8,"color":null,"extra":{"defaultLevel":"URGENT"},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_PHENOMENON/GAS_ALARM","name":"可燃或有毒气体报警","content":{"typeCode":"INSP_PHENOMENON","code":"GAS_ALARM","name":"可燃或有毒气体报警","parentCode":null,"sort":9,"color":null,"extra":{"defaultLevel":"URGENT"},"builtin":false,"enabled":true,"remark":null}}
+]

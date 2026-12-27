@@ -1,0 +1,9 @@
+[
+  {"code":"INSP_METHOD/VISUAL","name":"目视","content":{"typeCode":"INSP_METHOD","code":"VISUAL","name":"目视","parentCode":null,"sort":0,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_METHOD/LISTEN","name":"听音","content":{"typeCode":"INSP_METHOD","code":"LISTEN","name":"听音","parentCode":null,"sort":1,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_METHOD/TOUCH","name":"触摸","content":{"typeCode":"INSP_METHOD","code":"TOUCH","name":"触摸","parentCode":null,"sort":2,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_METHOD/TEMP","name":"测温","content":{"typeCode":"INSP_METHOD","code":"TEMP","name":"测温","parentCode":null,"sort":3,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_METHOD/VIB","name":"测振","content":{"typeCode":"INSP_METHOD","code":"VIB","name":"测振","parentCode":null,"sort":4,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_METHOD/SMELL","name":"嗅","content":{"typeCode":"INSP_METHOD","code":"SMELL","name":"嗅","parentCode":null,"sort":5,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"INSP_METHOD/METER","name":"读表","content":{"typeCode":"INSP_METHOD","code":"METER","name":"读表","parentCode":null,"sort":6,"color":null,"extra":{},"builtin":false,"enabled":true,"remark":null}}
+]

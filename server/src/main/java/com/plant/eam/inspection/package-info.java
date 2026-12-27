@@ -1,0 +1,16 @@
+@org.springframework.modulith.ApplicationModule(
+        displayName = "巡检与异常",
+        allowedDependencies = {
+            "common",
+            "common::api",
+            "common::imports",
+            "common::module",
+            "common::security",
+            "iam::api",
+            "authz::api",
+            "asset::api",
+            "audit::api",
+            "org::api",
+            "config::api"
+        })
+package com.plant.eam.inspection;

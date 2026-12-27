@@ -1,0 +1,54 @@
+package com.plant.eam.inspection.app;
+
+import com.plant.eam.common.security.*;
+
+import org.springframework.context.annotation.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.util.*;
+
+@Configuration(proxyBeanMethods = false)
+@NoDataScope(reason = "仅向平台归属 SPI 提供属地，业务详情另逐一复核关联对象")
+class InspectionScopes {
+    private record Ownership(String docType, JdbcTemplate db) implements DocScopeApi {
+        public Optional<DocumentScope> scopeOf(UUID id) {
+            var owners =
+                    switch (docType) {
+                        case "INSP_CHECKPOINT" ->
+                                db.queryForList(
+                                        "select owner_org_id from inspection.checkpoint where id=?",
+                                        UUID.class,
+                                        id);
+                        case "INSP_ROUTE" ->
+                                db.queryForList(
+                                        "select owner_org_id from inspection.route where id=?",
+                                        UUID.class,
+                                        id);
+                        case "INSP_OBJ_GROUP" ->
+                                db.queryForList(
+                                        "select owner_org_id from inspection.obj_group where id=?",
+                                        UUID.class,
+                                        id);
+                        default -> List.<UUID>of();
+                    };
+            return owners.stream()
+                    .map(owner -> new DocumentScope(Set.of(owner), null, null, true, false, false))
+                    .findFirst();
+        }
+    }
+
+    @Bean
+    DocScopeApi inspectionCheckpointScope(JdbcTemplate db) {
+        return new Ownership("INSP_CHECKPOINT", db);
+    }
+
+    @Bean
+    DocScopeApi inspectionRouteScope(JdbcTemplate db) {
+        return new Ownership("INSP_ROUTE", db);
+    }
+
+    @Bean
+    DocScopeApi inspectionObjectGroupScope(JdbcTemplate db) {
+        return new Ownership("INSP_OBJ_GROUP", db);
+    }
+}
