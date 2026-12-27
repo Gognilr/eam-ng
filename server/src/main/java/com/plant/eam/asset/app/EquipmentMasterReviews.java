@@ -29,6 +29,7 @@ public class EquipmentMasterReviews {
     private static final Set<String> ORDINARY =
             Set.of("name", "remark", "dynamic_seal_count", "static_seal_count");
     private final JdbcTemplate db;
+    private final VerificationAccess verifications;
     private final Ids ids;
     private final Clock clock;
     private final PermissionApi permissions;
@@ -49,7 +50,9 @@ public class EquipmentMasterReviews {
             ApprovalService approvals,
             ApprovalCompletionProofApi proofs,
             ClassScopedValuesApi templates,
-            ObjectMapper json) {
+            ObjectMapper json,
+            VerificationAccess verifications) {
+        this.verifications = verifications;
         this.db = db;
         this.ids = ids;
         this.clock = clock;
@@ -279,8 +282,11 @@ public class EquipmentMasterReviews {
                         event.instanceId());
         if (rows.size() != 1) throw denied();
         var applicant = rows.getFirst();
+        var all = lines(event.docId());
+        for (var line : all) {
+            if (!verifications.masterAllowed(event.docId(), user, applicant, line)) throw denied();
+        }
         if (event.result() == ApprovalResult.APPROVED) {
-            var all = lines(event.docId());
             if (user.equals(applicant)
                     || all.isEmpty()
                     || all.stream()
@@ -362,14 +368,19 @@ public class EquipmentMasterReviews {
             boolean own = row.applicant.equals(user);
             if (!own && !pending.contains(row.instance)) continue;
             if (all.isEmpty()
-                    || all.stream().anyMatch(l -> !authorized(user, own ? EDIT : CONFIRM, l)))
+                    || all.stream()
+                            .anyMatch(
+                                    l ->
+                                            !authorized(user, own ? EDIT : CONFIRM, l)
+                                                    || !verifications.masterAllowed(
+                                                            row.id, user, row.applicant, l)))
                 continue;
             var data = new ArrayList<JsonNode>();
             for (var line : all) {
                 var node = json.createObjectNode();
                 if (line.equipment != null) node.put("equipment", line.equipment.toString());
                 if (line.version != null) node.put("version", line.version);
-                if ("SINGLE".equals(line.origin)) {
+                if ("SINGLE".equals(line.origin) || line.origin.startsWith("VERIFY/")) {
                     db.query(
                             "select reason from asset.equipment_application where review_id=?",
                             rs -> {

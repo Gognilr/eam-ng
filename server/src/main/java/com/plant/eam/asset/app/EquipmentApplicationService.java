@@ -266,7 +266,29 @@ public class EquipmentApplicationService {
     }
 
     public UUID submit(SingleEquipmentInput request) {
+        return submit(request, prepare(request));
+    }
+
+    // Q-691：复用单笔原件、变更分级和审批。来源只由服务端以核对单生成。
+    UUID submitVerification(
+            VerificationStore.Entry row, EquipmentUpdateRequest update, String reason) {
+        var request =
+                new SingleEquipmentInput(row.target().equipmentId(), null, update, reason, null);
         var line = prepare(request);
+        return submit(
+                request,
+                new Line(
+                        row.origin(),
+                        line.equipment(),
+                        line.owner(),
+                        line.specialty(),
+                        line.domain(),
+                        line.version(),
+                        line.before(),
+                        line.after()));
+    }
+
+    private UUID submit(SingleEquipmentInput request, Line line) {
         if (!important(line) || request.reason() == null || request.reason().isBlank()) throw bad();
         ObjectNode body =
                 json.valueToTree(line.equipment() == null ? request.create() : request.update());
@@ -286,6 +308,25 @@ public class EquipmentApplicationService {
                 body.toString(),
                 request.reason().strip());
         return id;
+    }
+
+    EquipmentUpdatedRef applyVerification(VerificationStore.Entry row) {
+        var originals =
+                db.query(
+                        """
+             select a.request_body::text from asset.equipment_application a
+             join asset.equipment_review r on r.id=a.review_id
+             join asset.equipment_review_line l on l.review_id=r.id
+             where r.id=? and r.applicant_id=? and r.result='APPROVED' and l.origin=? and l.applied_at is null
+             for update of r,l
+             """,
+                        (rs, n) -> json.readValue(rs.getString(1), EquipmentUpdateRequest.class),
+                        row.reviewId(),
+                        reviews.actor(),
+                        row.origin());
+        if (originals.size() != 1) throw conflict();
+        return updates.process(
+                row.target().equipmentId(), originals.getFirst(), row.origin(), null);
     }
 
     public EquipmentUpdatedRef apply(UUID id) {

@@ -23,7 +23,7 @@ public class EquipmentStatusChangeService {
     // hardcode-ok: Q-511已确认的手工状态骨架；不作为在册统计或引用规则。
     static final Set<String> MANUAL_USE =
             Set.of("RUNNING", "STANDBY", "UNDER_REPAIR", "OUTSOURCED", "IDLE");
-    private static final Set<String> ALL_USE =
+    static final Set<String> ALL_USE =
             Set.of(
                     "RUNNING",
                     "STANDBY",
@@ -33,7 +33,7 @@ public class EquipmentStatusChangeService {
                     "SEALED",
                     "PENDING_SCRAP",
                     "SCRAPPED");
-    private static final Set<String> TECH = Set.of("GOOD", "DEFECTIVE", "BAD");
+    static final Set<String> TECH = Set.of("GOOD", "DEFECTIVE", "BAD");
     // hardcode-ok: Q-515请求原因容量。
     private static final int REASON_LIMIT = 300;
     private final JdbcTemplate jdbc;
