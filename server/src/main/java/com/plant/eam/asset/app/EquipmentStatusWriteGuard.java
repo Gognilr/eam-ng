@@ -63,6 +63,12 @@ public class EquipmentStatusWriteGuard {
         return lock(id, version, true, "asset:equipment:record");
     }
 
+    /** B01 §3.5：先核范围并锁定，再由命令区分原请求重放和新动作的版本校验。 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public LockedEquipment lockForRunEvent(UUID id) {
+        return lock(id, null, false, "asset:run-event:record");
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public LockedEquipment lockForEdit(UUID id, Integer version) {
         return lock(id, version, true, "asset:equipment:edit");

@@ -25,6 +25,7 @@
             "lifecycle::api",
             "lifecycle::spi",
             "search::api",
-            "search::spi"
+            "search::spi",
+            "schedule::spi"
         })
 package com.plant.eam.asset;

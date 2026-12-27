@@ -115,6 +115,7 @@ public class ScheduleTestConfiguration {
     }
 
     @Bean
+    @org.springframework.core.annotation.Order(0) // WP-3.4：仅显式导入本夹具的旧周期场景优先使用其可控输入。
     ScheduleScenarioFixtures scheduleScenarioFixtures() {
         return new ScheduleScenarioFixtures();
     }

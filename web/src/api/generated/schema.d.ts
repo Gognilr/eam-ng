@@ -2618,6 +2618,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/run-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按实物查询启停原件和作废记录 */
+        get: operations["asset_runEvent_list"];
+        put?: never;
+        /** 登记启停，连续启动须核对并明确上次停止时刻 */
+        post: operations["asset_runEvent_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/run-events/{id}/actions/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按原版本作废并重算实物运行时间 */
+        post: operations["asset_runEvent_void"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset/replacements": {
         parameters: {
             query?: never;
@@ -4740,6 +4775,26 @@ export interface paths {
         };
         /** 按设备码或位置码读取当前简卡 */
         get: operations["asset_scan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 按实物查询运行时长、启动次数、日月累计及待核对状态
+         * @description from 含、to 不含，均使用带偏移时刻。日、月按上海时间划分。needsReview 时有缺口，不能作为完整统计。
+         */
+        get: operations["asset_runtime_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9600,6 +9655,112 @@ export interface components {
         };
         PageResultVerificationRecordView: {
             items?: components["schemas"]["VerificationRecordView"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        RunEventCreate: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            version: number;
+            /** @enum {string} */
+            eventType: "START" | "STOP";
+            /**
+             * Format: date-time
+             * @description 发生时刻，缺省使用服务端当前时刻
+             */
+            occurredAt?: string;
+            remark?: string;
+            /** @description 仅在确认本次连续启动需要推断上次停止时传 true */
+            confirmed?: boolean;
+            /** Format: date-time */
+            inferredStopAt?: string;
+        };
+        RunEventView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            equipmentVersion: number;
+            /** Format: int32 */
+            version: number;
+            /** @enum {string} */
+            eventType: "START" | "STOP";
+            /** Format: date-time */
+            occurredAt: string;
+            /** @enum {string} */
+            source: "MANUAL" | "INSPECTION" | "SWITCH_TASK" | "IMPORT" | "INFERRED";
+            sourceDocType?: string;
+            /** Format: uuid */
+            sourceDocId?: string;
+            /** Format: date-time */
+            deviceTime?: string;
+            /** Format: date-time */
+            recordedAt: string;
+            remark?: string;
+            voided: boolean;
+            voidReason?: string;
+            /** Format: date-time */
+            voidedAt?: string;
+            needsReview: boolean;
+            availableActions: components["schemas"]["ActionInfo"][];
+        };
+        RunEventVoidParams: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            equipmentVersion: number;
+            /** Format: int32 */
+            version: number;
+            reason: string;
+        };
+        RuntimeDay: {
+            /** Format: date */
+            day: string;
+            /** Format: int64 */
+            runMicros: number;
+            runHours: number;
+            /** Format: int32 */
+            startCount: number;
+        };
+        RuntimeMonth: {
+            month: string;
+            /** Format: int64 */
+            runMicros: number;
+            runHours: number;
+            /** Format: int32 */
+            startCount: number;
+        };
+        RuntimeView: {
+            /** Format: uuid */
+            equipmentId: string;
+            /** Format: int32 */
+            equipmentVersion: number;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            running: boolean;
+            needsReview: boolean;
+            /** Format: int64 */
+            runMicros: number;
+            runHours: number;
+            /** Format: int32 */
+            startCount: number;
+            /** Format: int64 */
+            cumulativeMicros: number;
+            cumulativeHours: number;
+            days: components["schemas"]["RuntimeDay"][];
+            months: components["schemas"]["RuntimeMonth"][];
+            availableActions: components["schemas"]["ActionInfo"][];
+        };
+        PageResultRunEventView: {
+            items?: components["schemas"]["RunEventView"][];
             /** Format: int64 */
             total?: number;
             /** Format: int64 */
@@ -14537,6 +14698,84 @@ export interface operations {
             };
         };
     };
+    asset_runEvent_list: {
+        parameters: {
+            query: {
+                equipmentId: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultRunEventView"];
+                };
+            };
+        };
+    };
+    asset_runEvent_record: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunEventCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RunEventView"];
+                };
+            };
+        };
+    };
+    asset_runEvent_void: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunEventVoidParams"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RunEventView"];
+                };
+            };
+        };
+    };
     asset_replacement_create: {
         parameters: {
             query?: never;
@@ -17625,6 +17864,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AssetScanView"];
+                };
+            };
+        };
+    };
+    asset_runtime_get: {
+        parameters: {
+            query: {
+                equipmentId: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RuntimeView"];
                 };
             };
         };

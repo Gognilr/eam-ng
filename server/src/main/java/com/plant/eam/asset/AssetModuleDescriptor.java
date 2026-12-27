@@ -29,6 +29,7 @@ class AssetModuleDescriptor implements EamModule {
                 "print",
                 "rule",
                 "approval",
+                "schedule",
                 "iam");
     }
 
@@ -75,7 +76,9 @@ class AssetModuleDescriptor implements EamModule {
                 new ModulePermissionDef(
                         "asset:verify:review", "asset", "审核现场核对", "ACTION", null, 18),
                 new ModulePermissionDef(
-                        "asset:quality:view", "asset", "查看主数据完整度", "ACTION", null, 19));
+                        "asset:quality:view", "asset", "查看主数据完整度", "ACTION", null, 19),
+                new ModulePermissionDef(
+                        "asset:run-event:record", "asset", "登记和作废设备启停", "ACTION", null, 20));
     }
 
     public List<ModuleDocTypeDef> docTypes() {
@@ -244,11 +247,19 @@ class AssetModuleDescriptor implements EamModule {
     }
 
     public List<ModuleNotifyEventDef> notifyEvents() {
-        return List.of();
+        return List.of(
+                new ModuleNotifyEventDef(
+                        "asset.run-event.inconsistent",
+                        NotifyCategory.WARNING,
+                        List.of(),
+                        "EQUIPMENT",
+                        false));
     }
 
     public List<ModuleJobDef> jobs() {
-        return List.of();
+        return List.of(
+                new ModuleJobDef(
+                        "asset.runtime-daily", "每天 00:30 Asia/Shanghai", "按实物结算昨日运行时间和启动次数", true));
     }
 
     public List<ModuleExtensionDef> extensions() {
