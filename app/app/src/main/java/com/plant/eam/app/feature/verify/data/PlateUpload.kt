@@ -22,22 +22,42 @@ internal class PlateUpload(
     private val api: FileUploadControllerApi,
     private val current: () -> Boolean,
 ) {
-    private fun guard() = check(current())
-
     fun upload(input: VerificationRecord): VerificationRecord {
         var record = input
-        var op = checkNotNull(record.attempt)
-        val photo = record.photos[op.photoIndex]
+        val attempt = checkNotNull(record.attempt)
+        val photo = record.photos[attempt.photoIndex]
+        FieldPhotoUpload(api, current).upload(attempt, photo, store.photo(photo), record.photos.size, "plate.jpg") {
+            record = store.checkpoint(record, it)
+        }
+        return record
+    }
+}
+
+// 核对与巡检共用分片进度算法。业务仓各自校验原号和原状态，不共用待传队列。
+internal class FieldPhotoUpload(
+    private val api: FileUploadControllerApi,
+    private val current: () -> Boolean,
+) {
+    private fun guard() = check(current())
+
+    fun upload(
+        initial: VerificationAttempt,
+        photo: PlateMeta,
+        bytes: ByteArray,
+        count: Int,
+        filename: String,
+        checkpoint: (VerificationAttempt) -> Unit,
+    ) {
+        var op = initial
         val id = UUID.fromString(photo.fileId)
-        val bytes = store.photo(photo)
 
         fun save(next: VerificationAttempt) {
-            record = store.checkpoint(record, next)
+            checkpoint(next)
             op = next
         }
 
         if (op.step == VerificationStep.PARTS) {
-            val init = FileUploadInitRequest(id, "PHOTO", "plate.jpg", bytes.size.toLong(), photo.sha256)
+            val init = FileUploadInitRequest(id, "PHOTO", filename, bytes.size.toLong(), photo.sha256)
             guard()
             val session = runBlocking { api.initialize1(init) }.verifiedBody()
             guard()
@@ -59,7 +79,7 @@ internal class PlateUpload(
                     if (chunk.number in op.received) return true
                     val response = runBlocking { api.putChunk(fileId, chunk.number, chunk.bytes) }
                     if (!response.isSuccessful) {
-                        throw MobileHttpResponseException.fromResponse(response.code(), "铭牌照片分片", response.errorBody())
+                        throw MobileHttpResponseException.fromResponse(response.code(), "现场照片分片", response.errorBody())
                     }
                     guard()
                     return true
@@ -91,9 +111,8 @@ internal class PlateUpload(
             }
         ResumableFileUploader(transport, progress).upload(id, bytes)
         val index = op.photoIndex + 1
-        val next = if (index == record.photos.size) VerificationStep.PUSH else VerificationStep.PARTS
+        val next = if (index == count) VerificationStep.PUSH else VerificationStep.PARTS
         save(op.copy(step = next, photoIndex = index, received = emptySet()))
-        return record
     }
 
     private companion object {

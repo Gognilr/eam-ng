@@ -1,0 +1,88 @@
+package com.plant.eam.app.scenario
+
+import com.plant.eam.app.database.DatasetRowEntity
+import com.plant.eam.app.feature.inspection.data.CHECK_IN
+import com.plant.eam.app.feature.inspection.data.FieldCapture
+import com.plant.eam.app.feature.inspection.data.InspectionStore
+import com.plant.eam.app.feature.inspection.data.RouteSheet
+import com.plant.eam.app.feature.inspection.data.RouteStop
+import com.plant.eam.app.feature.inspection.data.fieldPayload
+import com.plant.eam.app.feature.verify.data.PlateShot
+import com.plant.eam.app.feature.verify.data.VerificationRows
+import com.plant.eam.app.feature.verify.data.VerificationStep
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.UUID
+
+@DisplayName("AC-INSP-015 断网采集、进程恢复、换班及原人核对")
+class AC_INSP_015_FieldRecoveryTest {
+    private val at = Instant.parse("2026-12-27T00:00:00Z")
+    private val clock = Clock.fixed(at, ZoneOffset.UTC)
+    private val point = RouteStop(1, UUID.randomUUID().toString(), "模拟点", false, listOf(CHECK_IN), "0A01", emptyList())
+    private val sheet =
+        RouteSheet(UUID.randomUUID().toString(), 5, 8, "模拟路线", at, at.plusSeconds(60), "IN_PROGRESS", true, listOf(point), emptyList())
+    private val rows = mutableMapOf<Pair<String, String>, DatasetRowEntity>()
+    private var current = true
+    private val storage =
+        object : VerificationRows {
+            override fun read(code: String) = rows.values.filter { it.datasetCode == code }.sortedBy { it.entityId }
+
+            override fun write(rows: List<DatasetRowEntity>) {
+                rows.forEach { this@AC_INSP_015_FieldRecoveryTest.rows[it.datasetCode to it.entityId] = it }
+            }
+
+            override fun <T> transaction(block: () -> T) = block()
+        }
+
+    private fun store(owner: String = "person-one|terminal-a") = InspectionStore(storage, owner, clock) { current }
+
+    @Test
+    fun localCollectionIsNeverAnOperation() {
+        val shot = PlateShot.capture(at, ByteArray(350_000) { 2 })
+        store().retain(shot)
+        val draft = FieldCapture(reason = "标签丢失", evidence = listOf(shot.meta), scannedAt = at.toString())
+        assertFalse(point.canCollect(true, FieldCapture(reason = "标签丢失")))
+        assertTrue(point.canCollect(true, draft))
+        store().collect(sheet, point, draft, at)
+        val restored = store().local().single()
+        assertEquals(draft, restored.input)
+        assertTrue(restored.matches(sheet, point))
+        assertFalse(restored.matches(sheet.copy(version = 9), point))
+        assertFalse(restored.matches(sheet, point.copy(point = UUID.randomUUID().toString())))
+        assertArrayEquals(shot.bytes, store().photo(shot.meta))
+        assertTrue(store().entries().isEmpty())
+        assertTrue(store("person-two|terminal-a").local().isEmpty())
+        assertTrue(store("person-one|terminal-b").local().isEmpty())
+        current = false
+        assertThrows(IllegalStateException::class.java) { store().local() }
+    }
+
+    @Test
+    fun keepOriginalNumberBodyAndTerminalResult() {
+        val input = FieldCapture(tag = point.tag, scannedAt = at.toString())
+        val body = fieldPayload(sheet, CHECK_IN, 1, input, at)
+        fun freeze() = store().freeze(sheet.id, sheet.version, CHECK_IN, 1, body, emptyList(), emptyMap(), at)
+        val ready = freeze()
+        assertThrows(IllegalStateException::class.java) { ready.operation() }
+        val initial = store().dispatch(ready)
+        assertThrows(IllegalStateException::class.java) { freeze() }
+        assertEquals(initial.operation(), store().entries().single().operation())
+        assertTrue(store("person-two|terminal-a").entries().isEmpty())
+        val op = initial.attempt
+        val pending = store().advance(initial, op.copy(step = VerificationStep.REVIEW))
+        assertThrows(IllegalStateException::class.java) { store().advance(initial, op.copy(step = VerificationStep.APPLIED)) }
+        val again = store().advance(pending, op)
+        assertEquals(initial.operation(), again.operation())
+        store().advance(again, op.copy(step = VerificationStep.REJECTED))
+        assertThrows(IllegalStateException::class.java) { store().advance(again, op.copy(step = VerificationStep.APPLIED)) }
+        assertEquals(VerificationStep.REJECTED, store().entries().single().attempt.step)
+    }
+}

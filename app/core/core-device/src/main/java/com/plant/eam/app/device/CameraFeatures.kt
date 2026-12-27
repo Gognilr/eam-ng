@@ -310,6 +310,7 @@ object WatermarkedPhotoProcessor {
             when (val location = plan.location) {
                 is WatermarkLocation.Qr -> "扫码位置：${location.value}"
                 is WatermarkLocation.Nfc -> "NFC 位置：${location.uid}"
+                is WatermarkLocation.Inspection -> "巡检点 ${location.point} · ${location.equipment}"
             }
         val paint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {

@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Composable
 fun FieldPhotoCapture(
     clock: Clock,
-    location: WatermarkLocation.Qr,
+    location: WatermarkLocation,
     person: String,
     document: String,
     documentLabel: String,
@@ -152,8 +152,13 @@ private fun render(
             }
         val canvas = Canvas(output)
         canvas.drawBitmap(source, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
-        val location = (plan.location as WatermarkLocation.Qr).value.removePrefix("EAM1:LOC:")
-        val lines = listOf(plan.capturedAt.toString(), plan.person, "位置 $location", "$documentLabel ${plan.documentNumber}")
+        val location =
+            when (val sourceLocation = plan.location) {
+                is WatermarkLocation.Qr -> listOf("位置 ${sourceLocation.value.removePrefix("EAM1:LOC:")}")
+                is WatermarkLocation.Inspection -> listOf("巡检点 ${sourceLocation.point}", "设备 ${sourceLocation.equipment}")
+                is WatermarkLocation.Nfc -> error("巡检照片请使用任务点名称")
+            }
+        val lines = listOf(plan.capturedAt.toString(), plan.person) + location + "$documentLabel ${plan.documentNumber}"
         val size = output.width / 32f
         val step = size * 1.3f
         val top = output.height - step * lines.size - size / 2

@@ -57,9 +57,19 @@ internal class RoomInspectionRows(
             }
         }
 
+    // 离线登录只续本人最近一次完整下载。只要窗口发生替换，旧凭据就不能再打开它。
+    fun authorizeSnapshot(epoch: String) =
+        transaction {
+            dao.upsertRows(listOf(DatasetRowEntity(prefix + "access", "epoch", 1, null, epoch, clock.instant())))
+        }
+
+    fun hasSnapshot(epoch: String): Boolean =
+        transaction { epoch.isNotEmpty() && dao.rows(prefix + "access").singleOrNull()?.rowJson == epoch }
+
     override fun replace(next: Map<String, List<DownloadedDatasetRow>>) {
         transaction {
             val at = clock.instant()
+            dao.deleteRows(prefix + "access", listOf("epoch"))
             for (code in codes) {
                 val key = prefix + code
                 val previous = dao.versions(key).associate { it.entityId to it.version }

@@ -1,0 +1,222 @@
+package com.plant.eam.app.feature.inspection.data
+
+import com.plant.eam.app.database.DatasetRowEntity
+import com.plant.eam.app.feature.verify.data.PlateMeta
+import com.plant.eam.app.feature.verify.data.PlateShot
+import com.plant.eam.app.feature.verify.data.VerificationAttempt
+import com.plant.eam.app.feature.verify.data.VerificationRows
+import com.plant.eam.app.feature.verify.data.VerificationStep
+import com.plant.eam.app.feature.verify.data.digest
+import com.plant.eam.app.feature.verify.data.newId
+import com.plant.eam.app.sync.OperationResultStatus
+import com.plant.eam.app.sync.SyncOperationJson
+import com.plant.eam.app.sync.SyncOperationResult
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import java.time.Clock
+import java.time.Instant
+import java.util.Base64
+
+@Serializable
+internal data class LocalReading(
+    val id: String,
+    val owner: String,
+    val task: String,
+    val plan: Int,
+    val version: Int,
+    val seq: Int,
+    val point: String?,
+    val equipment: Map<String, Int>,
+    val collected: String,
+    val input: FieldCapture,
+) {
+    override fun toString() = "本机巡检草稿"
+
+    fun matches(sheet: RouteSheet, stop: RouteStop) =
+        task == sheet.id && plan == sheet.planVersion && seq == stop.seq && point == stop.point &&
+            version == sheet.version && equipment == stop.machines.associate { it.id to it.version }
+}
+
+@Serializable
+internal data class InspectionEntry(
+    val owner: String,
+    val entity: String,
+    val version: Int,
+    val action: String,
+    val stop: Int,
+    val payload: JsonObject,
+    val photos: List<PlateMeta>,
+    val attempt: VerificationAttempt,
+    val equipment: Map<String, Int>,
+    val notice: String = "",
+    val dispatched: Boolean = false,
+) {
+    override fun toString() = "巡检原操作"
+
+    val pending get() = attempt.step != VerificationStep.APPLIED && attempt.step != VerificationStep.REJECTED
+
+    fun operation(): SyncOperationJson {
+        check(action != BIND && dispatched && attempt.step == VerificationStep.PUSH && attempt.photoIndex == photos.size)
+        return SyncOperationJson(attempt.opId, attempt.seq, action, entity, payload, photos.map { it.fileId }, attempt.at)
+    }
+}
+
+internal fun settleInspection(
+    op: VerificationAttempt,
+    reply: SyncOperationResult?,
+    now: Instant,
+): VerificationAttempt {
+    check(op.step == VerificationStep.PUSH)
+    if (reply == null || reply.opId != op.opId || reply.status != OperationResultStatus.DUPLICATE && reply.originalStatus != null) {
+        return op.copy(step = VerificationStep.REVIEW)
+    }
+    return when (reply.status) {
+        OperationResultStatus.APPLIED -> op.copy(step = VerificationStep.APPLIED)
+        OperationResultStatus.REJECTED -> op.copy(step = VerificationStep.REJECTED)
+        OperationResultStatus.PENDING_REVIEW -> op.copy(step = VerificationStep.REVIEW)
+        OperationResultStatus.DUPLICATE ->
+            when (reply.originalStatus) {
+                "APPLIED" -> op.copy(step = VerificationStep.APPLIED)
+                "REJECTED" -> op.copy(step = VerificationStep.REJECTED)
+                else -> op.copy(step = VerificationStep.REVIEW)
+            }
+        OperationResultStatus.RETRY -> {
+            val delay = (30_000L shl op.retries.coerceAtMost(6)).coerceAtMost(1_800_000L)
+            op.copy(step = VerificationStep.RETRY, retries = op.retries + 1, retryAt = now.toEpochMilli() + delay)
+        }
+    }
+}
+
+// SQLCipher 的私有行，附件常驻密文分块。两类原件分区，采集稿没有 P4 操作号和发送路径。
+internal class InspectionStore(
+    private val rows: VerificationRows,
+    private val owner: String,
+    private val clock: Clock,
+    private val current: () -> Boolean,
+) {
+    private val root = "local/inspection-field/$owner/"
+    private val drafts = root + "draft"
+    private val ledger = root + "online"
+
+    private fun guard() = check(current()) { "已离开巡检会话" }
+
+    private fun <T> transaction(block: () -> T): T =
+        rows.transaction {
+            guard()
+            block().also { guard() }
+        }
+
+    private fun row(code: String, key: String, data: String) = DatasetRowEntity(code, key, 1, null, data, clock.instant())
+
+    private fun persist(code: String, id: String, data: String) {
+        rows.write(listOf(row(code, id, digest(data.toByteArray()) + "|" + data)))
+    }
+
+    private inline fun <reified T> read(code: String, validate: (T, String) -> Boolean): List<T> {
+        guard()
+        return rows.read(code).map {
+            val data = it.rowJson.substringAfter('|')
+            check(digest(data.toByteArray()) == it.rowJson.substringBefore('|'))
+            Json.decodeFromString<T>(data).also { value -> check(validate(value, it.entityId)) }
+        }.also { guard() }
+    }
+
+    fun entries() = read<InspectionEntry>(ledger) { e, id -> e.owner == owner && e.attempt.opId == id }.sortedByDescending { it.attempt.seq }
+
+    fun local() = read<LocalReading>(drafts) { d, id -> d.owner == owner && d.id == id }.sortedByDescending { it.collected }
+
+    fun photo(meta: PlateMeta): ByteArray {
+        guard()
+        val parts = rows.read(root + meta.fileId).mapIndexed { index, row ->
+            check(row.entityId == index.toString().padStart(8, '0'))
+            row.rowJson
+        }
+        return meta.verified(Base64.getDecoder().decode(parts.joinToString(""))).also { guard() }
+    }
+
+    fun retain(shot: PlateShot) =
+        transaction {
+            val key = root + shot.meta.fileId
+            check(rows.read(key).isEmpty())
+            val raw = shot.meta.verified(shot.bytes)
+            val parts = Base64.getEncoder().encodeToString(raw).chunked(256 * 1024)
+            rows.write(parts.mapIndexed { index, part -> row(key, index.toString().padStart(8, '0'), part) })
+        }
+
+    private fun verify(photos: List<PlateMeta>, at: Instant) {
+        check(photos.map { it.fileId }.distinct().size == photos.size)
+        photos.forEach {
+            check(Instant.parse(it.capturedAt) <= at)
+            photo(it)
+        }
+    }
+
+    fun collect(sheet: RouteSheet, point: RouteStop, capture: FieldCapture, at: Instant): LocalReading {
+        verify(capture.photos(), at)
+        val draft =
+            LocalReading(
+                newId(at),
+                owner,
+                sheet.id,
+                sheet.planVersion,
+                sheet.version,
+                point.seq,
+                point.point,
+                point.machines.associate { it.id to it.version },
+                at.toString(),
+                capture,
+            )
+        return transaction {
+            persist(drafts, draft.id, Json.encodeToString(draft))
+            draft
+        }
+    }
+
+    fun freeze(
+        entity: String,
+        version: Int,
+        action: String,
+        stop: Int,
+        payload: JsonObject,
+        photos: List<PlateMeta>,
+        equipment: Map<String, Int>,
+        at: Instant,
+    ): InspectionEntry {
+        verify(photos, at)
+        return transaction {
+            val previous = entries()
+            check(previous.none { it.entity == entity && it.pending })
+            val step = if (photos.isEmpty()) VerificationStep.PUSH else VerificationStep.PARTS
+            val op = VerificationAttempt(newId(at), at.toString(), (previous.firstOrNull()?.attempt?.seq ?: 0) + 1L, step)
+            val entry = InspectionEntry(owner, entity, version, action, stop, payload, photos, op, equipment)
+            persist(ledger, op.opId, Json.encodeToString(entry))
+            entry
+        }
+    }
+
+    fun requireCurrent(entry: InspectionEntry) {
+        check(entry.pending && entry.owner == owner && entries().single { it.attempt.opId == entry.attempt.opId } == entry)
+    }
+
+    fun dispatch(entry: InspectionEntry): InspectionEntry =
+        transaction {
+            requireCurrent(entry)
+            check(entry.attempt.step == VerificationStep.PUSH && entry.attempt.photoIndex == entry.photos.size)
+            val ready = entry.copy(dispatched = true)
+            persist(ledger, ready.attempt.opId, Json.encodeToString(ready))
+            ready
+        }
+
+    fun advance(entry: InspectionEntry, next: VerificationAttempt, notice: String = ""): InspectionEntry =
+        transaction {
+            requireCurrent(entry)
+            val old = entry.attempt
+            check(old.opId == next.opId && old.seq == next.seq && old.at == next.at)
+            check(next.photoIndex in old.photoIndex..entry.photos.size)
+            val updated = entry.copy(attempt = next, notice = notice, dispatched = entry.dispatched && next.step != VerificationStep.RETRY)
+            persist(ledger, next.opId, Json.encodeToString(updated))
+            updated
+        }
+}

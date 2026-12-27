@@ -14,6 +14,16 @@ sealed interface WatermarkLocation {
         }
     }
 
+    // 只取任务原件中本点和设备的可见标识，不能把 NFC 原值印在现场照片上。
+    data class Inspection(
+        val point: String,
+        val equipment: String,
+    ) : WatermarkLocation {
+        init {
+            require(point.isNotBlank() && equipment.isNotBlank())
+        }
+    }
+
     data class Nfc(
         val uid: String,
     ) : WatermarkLocation {

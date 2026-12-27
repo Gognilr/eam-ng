@@ -15,7 +15,10 @@ import androidx.core.content.ContextCompat
 import com.plant.eam.app.database.EamDatabase
 import com.plant.eam.app.database.FileUploadEntity
 import com.plant.eam.app.database.RoomOfflineLoginAttemptStore
+import com.plant.eam.app.feature.inspection.data.InspectionAccess
 import com.plant.eam.app.feature.inspection.data.InspectionPacket
+import com.plant.eam.app.feature.inspection.data.InspectionStore
+import com.plant.eam.app.feature.inspection.data.InspectionTicket
 import com.plant.eam.app.feature.inspection.data.InspectionWindow
 import com.plant.eam.app.feature.inspection.data.RoomInspectionRows
 import com.plant.eam.app.feature.inspection.data.inspectionPackets
@@ -119,6 +122,8 @@ class EamApplication :
 
     @Volatile
     private var inspectionGrant: InspectionGrant? = null
+    internal var inspectionTicket by mutableStateOf<InspectionTicket?>(null)
+        private set
 
     private data class OfflineVerification(
         val registration: TerminalRegistration,
@@ -241,6 +246,18 @@ class EamApplication :
         val epoch = snapshot.verificationSnapshot(subject.userId, clock.instant())
         if (epoch != null && registration.deviceKind in setOf("EX_PHONE", "EX_PAD")) {
             val checkLogin = offlineGuard(subject.userId, registration)
+            val owner = inspectionOwner(subject.userId, registration)
+            val cached = RoomInspectionRows(EamDatabase.get(this), owner, clock, checkLogin)
+            if (runCatching { cached.hasSnapshot(epoch) }.getOrDefault(false) && checkLogin()) {
+                val userId = subject.userId
+                val from = snapshot.synchronizedAt
+                val expires = minOf(snapshot.validUntil, snapshot.credentials.single { it.userId == userId }.expiresAt)
+                inspectionTicket =
+                    InspectionTicket(userId, registration, true, false, from, epoch) {
+                        val now = clock.instant()
+                        checkLogin() && now >= from && now < expires
+                    }
+            }
             val available =
                 runCatching {
                     val store = verificationStore(subject.userId, registration, checkLogin)
@@ -486,6 +503,45 @@ class EamApplication :
         return user.toString() + "|" + registration.deviceNo
     }
 
+    private fun inspectionOwner(user: UUID, registration: TerminalRegistration) =
+        queueOwner(user, registration) + "|" + registration.deviceKind + "|" + registration.mode.name
+
+    internal fun inspectionStore(ticket: InspectionTicket, current: () -> Boolean) =
+        InspectionStore(
+            RoomVerificationRows(EamDatabase.get(this)),
+            inspectionOwner(ticket.user, ticket.registration),
+            clock,
+            current,
+        )
+
+    internal fun inspectionApi(ticket: InspectionTicket, current: () -> Boolean): AppApiBundle {
+        val original = checkNotNull(inspectionGrant?.session?.get())
+        check(ticket.epoch == null && ticket.user == original.userId && inspectionTicket === ticket && current())
+        return apiFactory.forRegisteredTerminal(this, ticket.registration) {
+            if (!current() || inspectionTicket !== ticket || !activeTerminal(original, ticket.registration)) {
+                throw IOException("巡检会话已变化")
+            }
+            original.accessToken
+        }
+    }
+
+    internal fun revokeInspection(ticket: InspectionTicket) {
+        if (inspectionTicket !== ticket) return
+        val rows =
+            RoomInspectionRows(EamDatabase.get(this), inspectionOwner(ticket.user, ticket.registration), clock) {
+                inspectionTicket === ticket && ticket.valid()
+            }
+        try {
+            rows.authorizeSnapshot("")
+        } finally {
+            if (inspectionTicket === ticket) {
+                inspectionGrant?.ready = false
+                inspectionTicket = null
+                updateState("巡检权限、窗口或实物已变化，请重新同步核对")
+            }
+        }
+    }
+
     private fun inspectionRows(
         grant: InspectionGrant,
         session: ActiveMobileSession,
@@ -497,14 +553,21 @@ class EamApplication :
         ) {
             return null
         }
-        val owner = queueOwner(session.userId, registration) + "|" + registration.deviceKind + "|" + registration.mode.name
+        val owner = inspectionOwner(session.userId, registration)
         return RoomInspectionRows(database, owner, clock) {
             inspectionGrant === grant && grant.session.get() === session && activeTerminal(session, registration)
         }
     }
 
-    // 现场页在 IO 线程取本人原机完整窗口。只有本次登录重新核权后才可访问加密副本。
+    // IO 线程取本人原机完整窗口。在线须本次登录重新核权，共用终端离线须精确匹配下载凭据快照。
     internal fun currentInspectionPackets(): List<InspectionPacket> {
+        val ticket = inspectionTicket
+        if (ticket != null && ticket.epoch != null) {
+            val owner = inspectionOwner(ticket.user, ticket.registration)
+            val cached = RoomInspectionRows(EamDatabase.get(this), owner, clock) { inspectionTicket === ticket && ticket.valid() }
+            check(cached.hasSnapshot(ticket.epoch))
+            return inspectionPackets(cached.read()).also { check(cached.hasSnapshot(ticket.epoch)) }
+        }
         val grant = inspectionGrant?.takeIf { it.ready } ?: return emptyList()
         val session = grant.session.get() ?: return emptyList()
         if (!activeTerminal(session, grant.registration) || requiredAppVersion != null) return emptyList()
@@ -523,6 +586,7 @@ class EamApplication :
             val registration = registrations.load() ?: return MobileSyncOutcome.WAITING_FOR_AUTHENTICATION
             val session = activeSession() ?: return MobileSyncOutcome.WAITING_FOR_AUTHENTICATION
             check(session.mode == registration.mode) { "本地会话与终端登记模式不一致" }
+            inspectionTicket = null
             inspectionGrant = null
             val owner = queueOwner(session.userId, registration)
             val api =
@@ -592,6 +656,29 @@ class EamApplication :
             grant.ready =
                 inspection.delivered && inspectionGrant === grant && activeTerminal(session, renewed) &&
                     pull.modules["inspection"] == true && "inspection:task:execute" in pull.permissions
+            val manage = pull.modules["inspection"] == true && InspectionAccess.MANAGE in pull.permissions
+            if ((grant.ready || manage) && InspectionAccess.controlled(renewed.deviceKind, renewed.mode)) {
+                val epoch =
+                    if (grant.ready && renewed.mode == TerminalMode.SHARED) {
+                        activeOfflineSnapshot()?.verificationSnapshot(session.userId, clock.instant())
+                    } else {
+                        null
+                    }
+                if (epoch != null) inspectionRows(grant, session, database)?.authorizeSnapshot(epoch)
+                val ticket =
+                    InspectionTicket(
+                        session.userId,
+                        renewed,
+                        grant.ready,
+                        manage,
+                        java.time.OffsetDateTime.parse(pull.serverTime).toInstant(),
+                        null,
+                    ) {
+                        inspectionGrant === grant && grant.session.get() === session &&
+                            activeTerminal(session, renewed) && requiredAppVersion == null
+                    }
+                if (ticket.valid()) inspectionTicket = ticket
+            }
             val queue = OperationQueue(RoomOperationQueueStore(database.operationDao(), owner), clock)
             SyncPushClient(gateway, queue) { fileIds ->
                 fileIds.all { fileId -> runCatching { files.get(owner, fileId)?.status == "UPLOADED" }.getOrDefault(false) }
@@ -764,11 +851,13 @@ class EamApplication :
     }
 
     private fun removeTerminalIdentity(registration: TerminalRegistration) {
+        inspectionTicket = null
         keyMaterial.delete(registration.keyAlias)
         registrations.clear()
     }
 
     private fun markRemoteWipePending() {
+        inspectionTicket = null
         inspectionGrant = null
         check(
             appPreferences
@@ -890,6 +979,7 @@ class EamApplication :
     private fun clearOfflineSession(reschedule: Boolean = true) {
         offlineIdleTimer?.clear()
         offlineIdleTimer = null
+        inspectionTicket = null
         offlineVerification = null
         activeOfflineUserId = null
         if (reschedule) scheduleIdleExpiry()
