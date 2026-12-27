@@ -29,12 +29,35 @@ class InspectionScopes {
                                         "select owner_org_id from inspection.obj_group where id=?",
                                         UUID.class,
                                         id);
+                        case "INSP_PLAN" ->
+                                db.queryForList(
+                                        "select owner_org_id from inspection.plan where id=? and"
+                                                + " not risk_check",
+                                        UUID.class,
+                                        id);
+                        case "INSP_TASK" ->
+                                db.queryForList(
+                                        "select owner_org_id from inspection.task where id=? and"
+                                                + " not risk_check",
+                                        UUID.class,
+                                        id);
                         default -> List.<UUID>of();
                     };
             return owners.stream()
                     .map(owner -> new DocumentScope(Set.of(owner), null, null, true, false, false))
                     .findFirst();
         }
+    }
+
+    @Bean
+    DocScopeApi inspectionPlanScope(JdbcTemplate db) {
+        return new Ownership("INSP_PLAN", db);
+    }
+
+    // B03 §4.1 任务只提供对象范围，不作为审批单据登记。
+    @Bean
+    DocScopeApi inspectionTaskScope(JdbcTemplate db) {
+        return new Ownership("INSP_TASK", db);
     }
 
     @Bean

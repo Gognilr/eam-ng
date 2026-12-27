@@ -11,6 +11,7 @@
             "asset::api",
             "audit::api",
             "org::api",
+            "schedule::api",
             "config::api"
         })
 package com.plant.eam.inspection;

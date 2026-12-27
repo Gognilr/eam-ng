@@ -6,6 +6,7 @@ import static com.plant.eam.inspection.app.InspectionDirectory.save;
 
 import com.plant.eam.common.*;
 import com.plant.eam.common.security.*;
+import com.plant.eam.inspection.api.PlanModel;
 import com.plant.eam.inspection.domain.CheckRules;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -166,7 +167,7 @@ public class InspectionTargets {
             var machines =
                     db.queryForList(
                             "select equipment_id from inspection.route_point_equipment where"
-                                + " route_point_id=? order by seq",
+                                    + " route_point_id=? order by seq",
                             UUID.class,
                             s.id());
             views.add(
@@ -199,7 +200,7 @@ public class InspectionTargets {
         var machines =
                 db.queryForList(
                         "select equipment_id from inspection.obj_group_equipment where group_id=?"
-                            + " and group_version=? order by seq",
+                                + " and group_version=? order by seq",
                         UUID.class,
                         id,
                         h.version());
@@ -224,6 +225,10 @@ public class InspectionTargets {
     public RouteView lockRoute(UUID id, int version, boolean nfcRequired) {
         access.require(ROUTES);
         directory.lock(ROUTE, id);
+        return requiredRoute(id, version, nfcRequired);
+    }
+
+    private RouteView requiredRoute(UUID id, int version, boolean nfcRequired) {
         var target = routeAt(id, true);
         if (target.version() != version
                 || !target.enabled()
@@ -236,12 +241,53 @@ public class InspectionTargets {
     public GroupView lockGroup(UUID id, int version, boolean nfcRequired) {
         access.require(ROUTES);
         directory.lock(GROUP, id);
+        return requiredGroup(id, version, nfcRequired);
+    }
+
+    private GroupView requiredGroup(UUID id, int version, boolean nfcRequired) {
         var target = groupAt(id, true);
         if (target.version() != version
                 || !target.enabled()
                 || nfcRequired && (target.checkpoint() == null || !target.checkpoint().bound()))
             throw changed();
         return target;
+    }
+
+    // 计划只引用成熟版本，锁内读取沿用同一目标与成员校验，不授路线写权限。
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public RouteView planRoute(UUID id, int version, boolean nfc) {
+        access.require(PlanReferences.EDIT);
+        directory.check(ROUTE, id, false);
+        db.queryForObject("select id from inspection.route where id=? for share", UUID.class, id);
+        return requiredRoute(id, version, nfc);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public GroupView planGroup(UUID id, int version, boolean nfc) {
+        access.require(PlanReferences.EDIT);
+        directory.check(GROUP, id, false);
+        db.queryForObject(
+                "select id from inspection.obj_group where id=? for share", UUID.class, id);
+        return requiredGroup(id, version, nfc);
+    }
+
+    public PageResult<PlanModel.TargetChoice> planTargets(
+            PlanModel.PlanTarget kind, String q, int page, int size) {
+        if (kind == PlanModel.PlanTarget.SWITCH) throw bad();
+        boolean route = kind == PlanModel.PlanTarget.ROUTE;
+        return directory.list(
+                route ? ROUTE : GROUP,
+                false,
+                q,
+                true,
+                page,
+                size,
+                id -> {
+                    var h = header(id, route);
+                    return new PlanModel.TargetChoice(
+                            id, h.version(), h.code(), h.name(), h.layer(), h.owner());
+                },
+                PlanReferences.EDIT);
     }
 
     private void references(

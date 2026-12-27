@@ -111,7 +111,7 @@ class InspectionDirectory {
                 route
                         ? db.queryForList(
                                 "select unnest(array[owner_org_id,team_org_id]) from"
-                                    + " inspection.route where id=?",
+                                        + " inspection.route where id=?",
                                 UUID.class,
                                 id)
                         : db.queryForList(
@@ -131,7 +131,7 @@ class InspectionDirectory {
                                 id)
                         : db.queryForList(
                                 "select checkpoint_id from inspection.obj_group where id=? and"
-                                    + " checkpoint_id is not null",
+                                        + " checkpoint_id is not null",
                                 UUID.class,
                                 id);
         if (!points.stream().allMatch(this::visiblePoint)) return false;
@@ -163,8 +163,20 @@ class InspectionDirectory {
             int page,
             int size,
             Function<UUID, T> get) {
+        return list(type, mobile, q, enabled, page, size, get, ROUTES);
+    }
+
+    <T> PageResult<T> list(
+            String type,
+            boolean mobile,
+            String q,
+            Boolean enabled,
+            int page,
+            int size,
+            Function<UUID, T> get,
+            String permission) {
         if (page < 1 || size < 1 || size > 500) throw bad();
-        var p = mobile ? access.mobile() : access.require(ROUTES);
+        var p = mobile ? access.mobile() : access.require(permission);
         var scope = access.scope(type, mobile);
         var ids =
                 switch (type) {
@@ -212,7 +224,7 @@ class InspectionDirectory {
         var filtered = ids.stream().filter(id -> visible(type, id)).toList();
         var results =
                 filtered.stream().skip(((long) page - 1) * size).limit(size).map(get).toList();
-        if (!(mobile ? access.mobile() : access.require(ROUTES)).equals(p)
+        if (!(mobile ? access.mobile() : access.require(permission)).equals(p)
                 || !new HashSet<>(scope.grants())
                         .equals(new HashSet<>(access.scope(type, mobile).grants())))
             throw missing();

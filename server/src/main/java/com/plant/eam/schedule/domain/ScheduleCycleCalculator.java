@@ -2,6 +2,7 @@ package com.plant.eam.schedule.domain;
 
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.schedule.api.RecurrenceRuleView;
+import com.plant.eam.schedule.api.ScheduleCalendar;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.HashSet;
@@ -51,7 +52,7 @@ public final class ScheduleCycleCalculator {
         for (int monthOffset = 1; monthOffset <= MONTH_SEARCH_LIMIT; monthOffset++) {
             candidate = candidate.plusMonths(1);
             if (months.contains(candidate.getMonthValue())) {
-                return candidate.atDay(Math.min(day, candidate.lengthOfMonth()));
+                return ScheduleCalendar.anchored(candidate, day);
             }
         }
         throw new BizException(ScheduleErrors.RULE_CALCULATION_FAILED);
@@ -63,6 +64,6 @@ public final class ScheduleCycleCalculator {
                 "FIXED".equals(rule.cycleMode()) && rule.anchorDate() != null
                         ? rule.anchorDate().getDayOfMonth()
                         : baseDate.getDayOfMonth();
-        return target.atDay(Math.min(day, target.lengthOfMonth()));
+        return ScheduleCalendar.anchored(target, day);
     }
 }

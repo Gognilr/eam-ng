@@ -17,7 +17,7 @@ class InspectionModuleDescriptor implements EamModule {
     }
 
     public Set<String> dependsOn() {
-        return Set.of("asset", "maint", "org", "authz", "audit", "iam", "config");
+        return Set.of("asset", "maint", "org", "authz", "audit", "iam", "config", "schedule");
     }
 
     public boolean toggleable() {
@@ -31,7 +31,11 @@ class InspectionModuleDescriptor implements EamModule {
                 new ModulePermissionDef(
                         "inspection:route:edit", code(), "维护打卡点、路线及点检对象组", "ACTION", null, 1),
                 new ModulePermissionDef(
-                        "inspection:nfc:bind", code(), "管理巡检标签绑定", "ACTION", null, 2));
+                        "inspection:nfc:bind", code(), "管理巡检标签绑定", "ACTION", null, 2),
+                new ModulePermissionDef(
+                        "inspection:plan:edit", code(), "维护巡检计划和排程", "ACTION", null, 3),
+                new ModulePermissionDef(
+                        "inspection:task:view", code(), "查看巡检任务", "ACTION", null, 4));
     }
 
     public List<ModuleMenuDef> menus() {
@@ -53,7 +57,25 @@ class InspectionModuleDescriptor implements EamModule {
                         "/inspection/routes",
                         null,
                         "inspection:route:edit",
-                        321));
+                        321),
+                new ModuleMenuDef(
+                        "inspection:plan:list",
+                        code(),
+                        null,
+                        "巡检计划",
+                        "/inspection/plans",
+                        null,
+                        "inspection:plan:edit",
+                        322),
+                new ModuleMenuDef(
+                        "inspection:task:list",
+                        code(),
+                        null,
+                        "巡检任务",
+                        "/inspection/tasks",
+                        null,
+                        "inspection:task:view",
+                        323));
     }
 
     public List<ModuleDocTypeDef> docTypes() {
@@ -90,7 +112,18 @@ class InspectionModuleDescriptor implements EamModule {
                         null,
                         null,
                         List.of(),
-                        "/inspection/obj-groups/{id}"));
+                        "/inspection/obj-groups/{id}"),
+                new ModuleDocTypeDef(
+                        "INSP_PLAN",
+                        "巡检计划",
+                        code(),
+                        "inspection.plan",
+                        List.of("owner_org_id"),
+                        null,
+                        null,
+                        null,
+                        List.of(),
+                        "/inspection/plans/{id}"));
     }
 
     public List<ModuleDictionaryTypeDef> dictionaryTypes() {
@@ -106,7 +139,8 @@ class InspectionModuleDescriptor implements EamModule {
     }
 
     public List<ModuleJobDef> jobs() {
-        return List.of();
+        return List.of(
+                new ModuleJobDef("inspection.task-generate", "每小时", "按计划生成未来 24 小时的巡检任务", true));
     }
 
     public List<ModuleRuleSetTypeDef> ruleSetTypes() {

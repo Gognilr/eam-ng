@@ -317,6 +317,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inspection/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查看计划、原目标版本及可用动作 */
+        get: operations["inspection_plan_get"];
+        /** 按原版本修改计划，明确保留或重排未开始任务 */
+        put: operations["inspection_plan_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inspection/obj-groups/{id}": {
         parameters: {
             query?: never;
@@ -2057,6 +2075,92 @@ export interface paths {
         put?: never;
         /** 创建巡检路线 */
         post: operations["inspection_route_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页查询日常巡检计划和待排影响 */
+        get: operations["inspection_plan_list"];
+        put?: never;
+        /** 创建日常计划并生成窗口内任务 */
+        post: operations["inspection_plan_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/plans/{id}/actions/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 解除单计划暂停 */
+        post: operations["inspection_plan_resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/plans/{id}/actions/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 暂停计划并撤回未开始任务 */
+        post: operations["inspection_plan_pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/plans/actions/resume-by-unit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 解除装置暂停，保留单独暂停 */
+        post: operations["inspection_plan_resume_unit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/plans/actions/pause-by-unit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按装置及全部计划版本暂停 */
+        post: operations["inspection_plan_pause_unit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4482,6 +4586,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inspection/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按原班组、岗位、路线、状态和窗口起始日分页监控 */
+        get: operations["inspection_task_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取任务原版、打卡进度和撤回标记 */
+        get: operations["inspection_task_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inspection/routes/{id}/points": {
         parameters: {
             query?: never;
@@ -4525,6 +4663,40 @@ export interface paths {
         };
         /** 选择路线或对象组实物 */
         get: operations["inspection_route_equipment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/plans/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 选择可见路线或对象组，主备组使用资产位号组目录 */
+        get: operations["inspection_plan_targets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inspection/plans/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取属地生效的巡检班次起点 */
+        get: operations["inspection_plan_shifts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5592,26 +5764,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            long?: boolean;
-            number?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            valueNode?: boolean;
-            container?: boolean;
-            missingNode?: boolean;
-            bigInteger?: boolean;
-            integralNumber?: boolean;
-            floatingPointNumber?: boolean;
-            bigDecimal?: boolean;
-            boolean?: boolean;
+            string?: boolean;
+            double?: boolean;
+            pojo?: boolean;
+            short?: boolean;
             /** @deprecated */
             textual?: boolean;
-            pojo?: boolean;
+            boolean?: boolean;
             binary?: boolean;
-            double?: boolean;
-            short?: boolean;
-            string?: boolean;
             int?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            floatingPointNumber?: boolean;
+            integralNumber?: boolean;
+            missingNode?: boolean;
+            valueNode?: boolean;
+            container?: boolean;
+            number?: boolean;
+            long?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -6129,6 +6301,76 @@ export interface components {
             /** Format: int32 */
             minSecFromPrev?: number;
             equipments?: components["schemas"]["EquipmentChoice"][];
+        };
+        Frequency: {
+            /** @enum {string} */
+            kind: "EVERY_N_HOURS" | "TIMES_OF_DAY" | "PER_SHIFT" | "DAILY" | "WEEKLY" | "MONTHLY" | "EVENT";
+            anchor?: string;
+            /** Format: int32 */
+            hours?: number;
+            times?: string[];
+            /** Format: int32 */
+            dayOfWeek?: number;
+            /** Format: int32 */
+            dayOfMonth?: number;
+            shiftOffsetsMinutes?: number[];
+            /** @enum {string} */
+            event?: "AFTER_START" | "BEFORE_STOP";
+        };
+        PlanDefinition: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            targetKind: "ROUTE" | "OBJ_GROUP" | "SWITCH";
+            /** Format: uuid */
+            targetId: string;
+            /** Format: int32 */
+            targetVersion: number;
+            /** @enum {string} */
+            layer: "PATROL" | "SPOT" | "PRECISION" | "CARE" | "CARE_JOINT";
+            /** Format: uuid */
+            ownerOrgId: string;
+            /** Format: uuid */
+            unitId?: string;
+            /** Format: uuid */
+            execOrgId?: string;
+            /** Format: uuid */
+            execPostId?: string;
+            /** Format: uuid */
+            execPostOrgId?: string;
+            frequency: components["schemas"]["Frequency"];
+            /** Format: int32 */
+            windowMinutes: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo?: string;
+            nfcRequired: boolean;
+            enabled: boolean;
+        };
+        PlanWrite: {
+            /** Format: int32 */
+            version?: number;
+            /** @enum {string} */
+            pending?: "KEEP" | "REGENERATE";
+            definition: components["schemas"]["PlanDefinition"];
+        };
+        PlanView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            definition?: components["schemas"]["PlanDefinition"];
+            targetName?: string;
+            paused?: boolean;
+            pauseReason?: string;
+            unitPaused?: boolean;
+            unitPauseReason?: string;
+            /** Format: int32 */
+            pendingCount?: number;
+            /** Format: date-time */
+            keepThrough?: string;
+            availableActions?: string[];
         };
         GroupWrite: {
             /** Format: int32 */
@@ -7629,6 +7871,23 @@ export interface components {
             /** Format: date-time */
             testedAt?: string;
             summary?: components["schemas"]["JsonNode"];
+        };
+        PlanAction: {
+            /** Format: int32 */
+            version: number;
+            reason?: string;
+        };
+        PlanRevision: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            version: number;
+        };
+        UnitPlanAction: {
+            /** Format: uuid */
+            unitId: string;
+            plans: components["schemas"]["PlanRevision"][];
+            reason?: string;
         };
         PropagateRequest: {
             /** Format: uuid */
@@ -9579,6 +9838,157 @@ export interface components {
             success?: boolean;
             error?: string;
         };
+        PageResultTaskSummary: {
+            items?: components["schemas"]["TaskSummary"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        TaskSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: int64 */
+            syncSeq?: number;
+            /** Format: uuid */
+            planId?: string;
+            /** Format: int32 */
+            planVersion?: number;
+            planName?: string;
+            /** @enum {string} */
+            layer?: "PATROL" | "SPOT" | "PRECISION" | "CARE" | "CARE_JOINT";
+            /** @enum {string} */
+            targetKind?: "ROUTE" | "OBJ_GROUP" | "SWITCH";
+            /** Format: uuid */
+            targetId?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            /** Format: uuid */
+            unitId?: string;
+            /** Format: uuid */
+            execOrgId?: string;
+            /** Format: uuid */
+            execPostId?: string;
+            /** Format: uuid */
+            execPostOrgId?: string;
+            /** Format: date-time */
+            windowStart?: string;
+            /** Format: date-time */
+            windowEnd?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "COMPLETED_LATE" | "MISSED" | "CANCELLED";
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: uuid */
+            executorId?: string;
+            /** Format: int32 */
+            pointTotal?: number;
+            /** Format: int32 */
+            pointDone?: number;
+            /** Format: int32 */
+            itemTotal?: number;
+            /** Format: int32 */
+            itemDone?: number;
+            /** Format: int32 */
+            abnormalCount?: number;
+            suspicious?: boolean;
+            /** Format: date-time */
+            withdrawnAt?: string;
+            withdrawReason?: string;
+            /** Format: uuid */
+            eventId?: string;
+        };
+        CheckOptions: {
+            methods?: components["schemas"]["InspectionOption"][];
+            units?: components["schemas"]["InspectionOption"][];
+            phenomena?: components["schemas"]["InspectionOption"][];
+        };
+        InspectionOption: {
+            code?: string;
+            name?: string;
+            /** @enum {string} */
+            defaultLevel?: "WARN" | "ALARM" | "URGENT";
+        };
+        InspectionTaskView: {
+            task?: components["schemas"]["TaskSummary"];
+            snapshot?: components["schemas"]["TaskSnapshot"];
+            points?: components["schemas"]["TaskPointView"][];
+            availableActions?: string[];
+        };
+        TaskChecks: {
+            /** Format: uuid */
+            equipmentId?: string;
+            skipReason?: string;
+            items?: components["schemas"]["CheckItem"][];
+        };
+        TaskEquipment: {
+            machine?: components["schemas"]["EquipmentChoice"];
+            /** Format: uuid */
+            locationId?: string;
+            /** Format: uuid */
+            unitId?: string;
+            specialtyCode?: string;
+            domainCode?: string;
+        };
+        TaskPointView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: int32 */
+            seq?: number;
+            /** Format: uuid */
+            checkpointId?: string;
+            /** Format: int32 */
+            checkpointVersion?: number;
+            status?: string;
+            /** Format: date-time */
+            checkinAt?: string;
+            /** Format: uuid */
+            personId?: string;
+            tooFast?: boolean;
+        };
+        TaskSnapshot: {
+            definition?: components["schemas"]["PlanDefinition"];
+            target?: components["schemas"]["TaskTarget"];
+            checks?: components["schemas"]["TaskChecks"][];
+            options?: components["schemas"]["CheckOptions"];
+            shiftStarts?: string[];
+        };
+        TaskStop: {
+            /** Format: int32 */
+            seq?: number;
+            /** Format: uuid */
+            routePointId?: string;
+            /** Format: uuid */
+            checkpointId?: string;
+            /** Format: int32 */
+            checkpointVersion?: number;
+            code?: string;
+            name?: string;
+            /** Format: uuid */
+            locationId?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            /** Format: int32 */
+            minSecFromPrev?: number;
+            equipment?: components["schemas"]["TaskEquipment"][];
+        };
+        TaskTarget: {
+            code?: string;
+            name?: string;
+            /** Format: uuid */
+            teamOrgId?: string;
+            /** Format: int32 */
+            minPointIntervalSec?: number;
+            stops?: components["schemas"]["TaskStop"][];
+        };
         PageResultRouteView: {
             items?: components["schemas"]["RouteView"][];
             /** Format: int64 */
@@ -9596,6 +10006,39 @@ export interface components {
             page?: number;
             /** Format: int64 */
             size?: number;
+        };
+        PageResultPlanView: {
+            items?: components["schemas"]["PlanView"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        PageResultTargetChoice: {
+            items?: components["schemas"]["TargetChoice"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        TargetChoice: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            code?: string;
+            name?: string;
+            /** @enum {string} */
+            layer?: "PATROL" | "SPOT" | "PRECISION" | "CARE" | "CARE_JOINT";
+            /** Format: uuid */
+            ownerOrgId?: string;
+        };
+        InspectionShifts: {
+            starts?: string[];
         };
         PageResultGroupView: {
             items?: components["schemas"]["GroupView"][];
@@ -9626,17 +10069,6 @@ export interface components {
             layer?: "PATROL" | "SPOT" | "PRECISION" | "CARE" | "CARE_JOINT";
             skipReason?: string;
             items?: components["schemas"]["CheckItem"][];
-        };
-        CheckOptions: {
-            methods?: components["schemas"]["InspectionOption"][];
-            units?: components["schemas"]["InspectionOption"][];
-            phenomena?: components["schemas"]["InspectionOption"][];
-        };
-        InspectionOption: {
-            code?: string;
-            name?: string;
-            /** @enum {string} */
-            defaultLevel?: "WARN" | "ALARM" | "URGENT";
         };
         ImportDefinitionView: {
             code?: string;
@@ -11028,6 +11460,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RouteView"];
+                };
+            };
+        };
+    };
+    inspection_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanView"];
+                };
+            };
+        };
+    };
+    inspection_plan_update: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanView"];
                 };
             };
         };
@@ -14465,6 +14947,169 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RouteView"];
+                };
+            };
+        };
+    };
+    inspection_plan_list: {
+        parameters: {
+            query?: {
+                q?: string;
+                unitId?: string;
+                execOrgId?: string;
+                execPostId?: string;
+                enabled?: boolean;
+                paused?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultPlanView"];
+                };
+            };
+        };
+    };
+    inspection_plan_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanWrite"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanView"];
+                };
+            };
+        };
+    };
+    inspection_plan_resume: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanAction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanView"];
+                };
+            };
+        };
+    };
+    inspection_plan_pause: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanAction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanView"];
+                };
+            };
+        };
+    };
+    inspection_plan_resume_unit: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitPlanAction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanView"][];
+                };
+            };
+        };
+    };
+    inspection_plan_pause_unit: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitPlanAction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanView"][];
                 };
             };
         };
@@ -18389,6 +19034,59 @@ export interface operations {
             };
         };
     };
+    inspection_task_list: {
+        parameters: {
+            query?: {
+                planId?: string;
+                execOrgId?: string;
+                execPostId?: string;
+                routeId?: string;
+                unitId?: string;
+                status?: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "COMPLETED_LATE" | "MISSED" | "CANCELLED";
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultTaskSummary"];
+                };
+            };
+        };
+    };
+    inspection_task_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InspectionTaskView"];
+                };
+            };
+        };
+    };
     inspection_route_points: {
         parameters: {
             query: {
@@ -18457,6 +19155,53 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResultEquipmentChoice"];
+                };
+            };
+        };
+    };
+    inspection_plan_targets: {
+        parameters: {
+            query: {
+                targetKind: "ROUTE" | "OBJ_GROUP" | "SWITCH";
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResultTargetChoice"];
+                };
+            };
+        };
+    };
+    inspection_plan_shifts: {
+        parameters: {
+            query: {
+                ownerOrgId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InspectionShifts"];
                 };
             };
         };
