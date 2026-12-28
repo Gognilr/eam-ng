@@ -66,6 +66,10 @@ final class EquipmentImportResolver {
     private record Model(UUID maker, UUID model, int makerVersion, int modelVersion) {}
 
     Plan plan(ImportRow row, ImportContext context, Sheet sheet) {
+        return plan(row, context, sheet, null);
+    }
+
+    Plan plan(ImportRow row, ImportContext context, Sheet sheet, LocationRef planned) {
         if (!row.values().containsKey(sheet.marker())) throw new Invalid(null, "模板版本已变化，请重新下载并核对");
         var tag = value(row, "tagNo");
         if (tag == null || !tag.matches("[A-Z0-9-]{1,50}"))
@@ -76,7 +80,7 @@ final class EquipmentImportResolver {
         if (!sheet.initial() && (code == null || !code.matches("EQ[0-9]{7}")))
             throw new Invalid("equipCode", "必须填写永久设备编码，位号不能代替实物");
         int expected = sheet.initial() ? -1 : version(version);
-        var location = location(tag, context.confirming());
+        var location = planned == null ? location(tag, context.confirming()) : planned;
         var classification = sheet.classification();
         requireWrite(
                 context.operatorId(),

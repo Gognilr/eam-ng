@@ -60,6 +60,12 @@ public class VerificationController {
         return service.act(id, body.version(), Action.REJECT, body.comment(), null);
     }
 
+    @PostMapping(RECORDS + "/{id}/actions/withdraw")
+    @Operation(operationId="asset_verifyRecord_withdraw",summary="原复核人撤回关联的未办理重要申请")
+    public VerificationRecordView withdraw(@PathVariable UUID id,@Valid @RequestBody VerificationCompleteParams body){
+        return service.act(id,body.version(),Action.WITHDRAW,null,body.reviewId());
+    }
+
     @PostMapping(RECORDS + "/{id}/actions/complete")
     @Operation(operationId = "asset_verifyRecord_complete", summary = "原申请人按已批准原件办理")
     public VerificationRecordView complete(
@@ -83,6 +89,13 @@ public class VerificationController {
         if (values == null || values.length != 1 || request.getParameterMap().size() != 1)
             throw new BizException(CommonErrors.BAD_REQUEST);
         return service.target(values[0]);
+    }
+
+    @GetMapping("/mapi/v1/asset/verify-models")
+    @PreAuthorize("hasAuthority('asset:verify:submit') and hasAuthority('asset:class:view')")
+    @Operation(operationId = "asset_verifyModels_list", summary = "核对原设备时仅选可见同厂同子类型号")
+    public VerificationChoices models(@RequestParam String content,@RequestParam(defaultValue="") String q) {
+        return service.models(content,q);
     }
 
     @GetMapping("/mapi/v1/asset/verify-records/{entityId}")

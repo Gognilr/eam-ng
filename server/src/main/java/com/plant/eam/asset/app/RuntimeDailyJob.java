@@ -17,6 +17,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 @NoDataScope(reason = "B01 §11：固定后台任务按需结算上一自然日，每件单独锁定，与登记和作废共用派生算法")
 class RuntimeDailyJob {
     @Bean
+    RecurringTask<Void> assetQualitySnapshotTask(AssetQuality quality, Clock clock) {
+        // hardcode-ok: B01 §11 上海时间每日 05:00。
+        return Tasks.recurring("asset.quality-snapshot",
+                        Schedules.daily(RuntimeTimeline.ZONE, LocalTime.of(5, 0)))
+                .execute((instance, context) -> quality.snapshot(OffsetDateTime.now(clock)));
+    }
+
+    @Bean
     RecurringTask<Void> assetRuntimeDailyTask(
             JdbcTemplate db,
             PlatformTransactionManager manager,

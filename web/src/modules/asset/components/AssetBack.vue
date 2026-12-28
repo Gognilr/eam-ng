@@ -9,7 +9,7 @@ const props = defineProps<{ kind: AssetListKind }>();
 const router = useRouter();
 const route = useRoute();
 const sources = new Map([
-  ["workbench", "工作台"], ["search", "检索结果"], ["approval-todo", "我的审批"],
+  ["asset-quality", "完整度报表"], ["workbench", "工作台"], ["search", "检索结果"], ["approval-todo", "我的审批"],
   ["asset-equipment-list", "设备台账"], ["asset-change-list", "变动申请"],
   ["asset-equipment-detail", "设备档案"], ["asset-change-detail", "申请详情"],
 ]);

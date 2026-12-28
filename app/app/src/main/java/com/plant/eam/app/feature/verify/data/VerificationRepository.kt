@@ -53,6 +53,20 @@ internal class VerificationRepository(
         return view.checked(raw)
     }
 
+    fun models(
+        form: VerificationForm,
+        query: String,
+    ): com.plant.eam.app.generated.model.VerificationChoices {
+        guard()
+        val original = form.basis.checked(form.raw)
+        check(original.target.equipmentId != null)
+        val choices = runBlocking { api.assetVerifyModelsList(form.raw, query) }.verifiedBody()
+        guard()
+        check(choices.target == original.target)
+        check(choices.items.distinctBy { it.id }.size == choices.items.size)
+        return choices
+    }
+
     fun open(
         raw: String,
         snapshot: String?,
@@ -269,6 +283,7 @@ private fun VerificationRecord.operation(): SyncOperationJson {
                 put("result", result.value)
                 if (proposal != null) {
                     putJsonObject("proposed") {
+                        proposal.modelId?.let { put("modelId", it.toString()) }
                         proposal.name?.let { put("name", it) }
                         proposal.serialNo?.let { put("serialNo", it) }
                         proposal.useStatus?.let { put("useStatus", it) }

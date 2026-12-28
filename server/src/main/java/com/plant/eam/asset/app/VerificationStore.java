@@ -298,4 +298,13 @@ class VerificationStore {
                         row.origin())
                 != 1) throw conflict();
     }
+
+    void withdrawn(Entry row, UUID user, OffsetDateTime at) {
+        if(db.update("""
+                update asset.verify_record v set version=version+1,updated_at=?,updated_by=?
+                where id=? and version=? and status='REFERRED' and reviewed_by=? and review_id=?
+                and exists(select 1 from asset.equipment_review r where r.id=v.review_id and r.result='WITHDRAWN')
+                """,at,user,row.id(),row.version(),user,row.reviewId())!=1)
+            throw VerificationCommandService.conflict();
+    }
 }

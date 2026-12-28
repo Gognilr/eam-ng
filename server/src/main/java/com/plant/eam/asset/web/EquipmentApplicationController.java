@@ -44,6 +44,13 @@ public class EquipmentApplicationController {
         return forms.submit(request);
     }
 
+    @PostMapping("/{id}/actions/withdraw")
+    @io.swagger.v3.oas.annotations.Operation(operationId="asset_application_withdraw",summary="原申请人撤回未处理的设备申请")
+    public EquipmentApplications withdraw(@PathVariable UUID id) {
+        forms.withdraw(id);
+        return forms.mine();
+    }
+
     @PostMapping("/{id}/actions/apply")
     public EquipmentUpdatedRef applySingleEquipment(
             @PathVariable UUID id, @RequestBody(required = false) JsonNode replacement) {

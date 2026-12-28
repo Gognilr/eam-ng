@@ -12,6 +12,19 @@ const equipmentNames = new Map([
   ["seCatalogCode", "特种设备品种"], ["assetCategoryCode", "资产分类"],
   ["finAssetNo", "财务资产编号"], ["remark", "备注"],
 ]);
+const pipelineNames = new Map<string, string>([
+  ["unitCode", "装置编码"], ["areaCode", "单元编码"], ["positionCode", "拟建位置编码"], ...equipmentNames,
+  ["tagNo", "管线号"], ["attr.startPoint", "起点"], ["attr.endPoint", "终点"], ["attr.medium", "介质"],
+  ["attr.nominalDiameter", "公称直径"], ["attr.pipeGrade", "管道级别"], ["attr.material", "材质"],
+  ["attr.designPressure", "设计压力"], ["attr.designTemperature", "设计温度"],
+  ["attr.operatingPressure", "操作压力"], ["attr.operatingTemperature", "操作温度"],
+  ["attr.insulation", "保温类型"], ["attr.length", "长度"], ["attr.corrosionFocus", "腐蚀监测重点"],
+]);
+const bomNames = new Map([
+  ["tagNo", "原位号"], ["equipCode", "永久设备编码"], ["manufacturerName", "制造商"], ["modelNo", "型号编号"],
+  ["parentVersion", "归属版本"], ["partName", "部件名称"], ["intent", "操作"], ["lineVersion", "明细版本"],
+  ["u8Code", "存货编码"], ["qty", "用量"], ["unit", "单位"], ["keySpare", "关键备件"], ["minimum", "最低储备量"],
+]);
 const assessmentNames = new Map([
   ["tagNo", "核对位号"], ["equipCode", "永久设备编码"], ["equipmentVersion", "设备版本"],
   ["sScore", "安全影响 S"], ["eScore", "环保影响 E"], ["pScore", "生产影响 P"],
@@ -20,7 +33,8 @@ const assessmentNames = new Map([
 ]);
 const criticality = computed(() => props.job.defCode === criticalityDefinition);
 const equipment = computed(() => props.job.defCode === equipmentDefinition);
-const names = computed(() => criticality.value ? assessmentNames : equipment.value ? equipmentNames : undefined);
+const names = computed(() => criticality.value ? assessmentNames : equipment.value ? equipmentNames
+  : props.job.defCode === "T10_PIPELINE" ? pipelineNames : props.job.defCode === "T13_BOM" ? bomNames : undefined);
 const issues = computed(() => props.job.rowIssues?.map((issue) => ({
   ...issue, source: names.value ? original(issue.sheetName, issue.rowNumber) : [],
 })));
@@ -28,6 +42,10 @@ function original(sheet?: string, number?: number) {
   if (!sheet || number == null) return [];
   const values = props.job.preview?.find((row) => row.sheetName === sheet && row.rowNumber === number)?.values;
   if (!values) return [];
+  if (props.job.defCode === "T13_BOM") {
+    return ["tagNo", "equipCode", "modelNo", "partName", "parentVersion", "lineVersion"]
+      .flatMap(key => values[key] == null ? [] : [bomNames.get(key) + " " + String(values[key])]);
+  }
   return ([["tagNo", "位号"], ["equipCode", "编码"], [criticality.value ? "equipmentVersion" : "version", "版本"]] as const)
     .flatMap(([key, label]) => {
       const value = values[key];

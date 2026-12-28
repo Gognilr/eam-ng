@@ -5,10 +5,10 @@ import type { components } from "./generated/schema";
 type Schemas = components["schemas"];
 export type VerificationRecord = Schemas["VerificationRecordView"];
 export type VerificationStatus = VerificationRecord["status"];
-export type VerificationAction = "apply" | "reject" | "complete";
+export type VerificationAction = "apply" | "reject" | "complete" | "withdraw";
 export type VerificationCommand =
   | { action: "apply" | "reject"; body: Schemas["VerificationReviewParams"] }
-  | { action: "complete"; body: Schemas["VerificationCompleteParams"] };
+  | { action: "complete" | "withdraw"; body: Schemas["VerificationCompleteParams"] };
 
 export async function listVerificationRecords(page: number, status: VerificationStatus | undefined, signal: AbortSignal) {
   const result = await client.GET("/api/v1/asset/verify-records", {
@@ -41,6 +41,9 @@ export async function readVerificationRecord(id: string, signal: AbortSignal) {
 export function actOnVerification(id: string, command: VerificationCommand, signal: AbortSignal) {
   const { action, body } = command;
   const options = { params: { path: { id } }, signal, cache: "no-store" } as const;
+  if (action === "withdraw") {
+    return client.POST("/api/v1/asset/verify-records/{id}/actions/withdraw", { ...options, body }).then(unwrap);
+  }
   if (action === "complete") {
     return client.POST("/api/v1/asset/verify-records/{id}/actions/complete", { ...options, body }).then(unwrap);
   }

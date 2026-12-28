@@ -37,6 +37,13 @@ public class ConfigPackageController {
         return () -> configPackageService.export(selectedItems);
     }
 
+    @PostMapping("/asset-defaults/preview")
+    @PreAuthorize("hasAuthority('sys:package:import')")
+    @Operation(operationId = "config_assetDefaults_preview", summary = "按本机版本预览新厂建库配置，规则与审批只建草稿")
+    public ConfigPackageService.PreviewResult defaults() {
+        return configPackageService.previewDefaults();
+    }
+
     @PostMapping("/preview")
     @PreAuthorize("hasAuthority('sys:package:import')")
     @Operation(operationId = "config_package_preview", summary = "校验配置包并预览差异")

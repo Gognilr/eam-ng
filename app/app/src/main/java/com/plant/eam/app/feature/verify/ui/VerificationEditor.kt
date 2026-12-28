@@ -73,6 +73,7 @@ private fun Original(form: VerificationForm) {
         }
         if (view.locationCode != null) {
             Heading("位置编码  ${view.locationCode}")
+            view.locationName?.let { Text("位置  $it") }
             Text("位号  " + (view.tagNo ?: "未提供"), fontSize = 18.sp)
             view.installedAt?.let { Text("安装时间  " + format.format(it.toInstant())) }
         } else {
@@ -104,11 +105,48 @@ private fun Pick(
 }
 
 @Composable
-private fun Differences(editor: VerificationPage.Editor) {
+private fun Differences(
+    editor: VerificationPage.Editor,
+    model: VerificationViewModel,
+) {
     val original = editor.form.basis.original
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Heading("现场建议")
-        Text("只填有差异的内容。暂无可选型号。若仅型号不同，请联系设备员，不要改填其他字段。")
+        Text("只填有差异的内容。状态建议仅供复核。")
+        if (editor.result == Result.MISMATCH && model.online && model.modelAccess) {
+            OutlinedTextField(
+                value = editor.query,
+                onValueChange = {
+                    editor.query = it.take(100)
+                    editor.choices = emptyList()
+                    editor.hint = ""
+                },
+                label = { Text("原制造商、同子类型号") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            VerificationButton("查找型号", Modifier.fillMaxWidth(), enabled = !editor.searching) {
+                model.searchModels(editor)
+            }
+            if (editor.hint.isNotBlank()) Text(editor.hint)
+            editor.choice?.let { picked ->
+                VerificationButton("已选 ${picked.modelNo} · 取消选择", Modifier.fillMaxWidth(), main = true) {
+                    editor.choice = null
+                }
+            }
+            for (item in editor.choices) {
+                if (item.id == original?.modelId) {
+                    Text("原型号  ${item.manufacturer}  ${item.modelNo}")
+                } else {
+                    VerificationButton("${item.manufacturer}  ${item.modelNo}", Modifier.fillMaxWidth()) {
+                        editor.choice = item
+                        editor.choices = emptyList()
+                    }
+                }
+            }
+        } else if (editor.result == Result.MISMATCH) {
+            Text("型号差异需联网并具备分类查看权限后选择。")
+        }
         OutlinedTextField(
             value = editor.name,
             onValueChange = { if (it.length <= 100 && '\u0000' !in it) editor.name = it },
@@ -156,6 +194,17 @@ internal fun VerificationEditor(
     val location = editor.form.basis.target.equipmentId == null
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Original(editor.form) }
+        if (!location && model.online && model.modelAccess && editor.form.basis.original?.modelId != null) {
+            item {
+                val source = editor.originalModel
+                if (source != null) Text("原制造商和型号  ${source.manufacturer}  ${source.modelNo}", fontSize = 18.sp)
+                VerificationButton("核对原型号", Modifier.fillMaxWidth(), enabled = !editor.searching) {
+                    editor.query = ""
+                    model.searchModels(editor)
+                }
+                if (editor.result != Result.MISMATCH && editor.hint.isNotBlank()) Text(editor.hint)
+            }
+        }
         item { Heading("核对结果") }
         for ((result, label) in results) {
             if (location == (result == Result.EXTRA)) {
@@ -165,7 +214,7 @@ internal fun VerificationEditor(
             }
         }
         if (editor.result == Result.MISMATCH || editor.result == Result.EXTRA) {
-            item { Differences(editor) }
+            item { Differences(editor, model) }
         }
         item {
             Heading("铭牌照片  ${editor.shots.size} 张")

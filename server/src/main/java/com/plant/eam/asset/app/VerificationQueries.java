@@ -38,8 +38,30 @@ public class VerificationQueries {
             String locationCode,
             String tagNo,
             Instant installedAt,
+            String locationName,
             @Schema(requiredMode = REQUIRED) Instant asOf,
             @Schema(requiredMode = REQUIRED) List<ActionInfo> availableActions) {}
+
+    public record VerificationModelChoice(@Schema(requiredMode=REQUIRED) UUID id,
+            @Schema(requiredMode=REQUIRED) String modelNo,@Schema(requiredMode=REQUIRED) String manufacturer) {}
+
+    public record VerificationChoices(@Schema(requiredMode=REQUIRED) Target target,
+            @Schema(requiredMode=REQUIRED) List<VerificationModelChoice> items,
+            @Schema(requiredMode=REQUIRED) boolean more) {}
+
+    public VerificationChoices models(String content,String q) {
+        if (content==null || q==null || q.length()>100 || q.indexOf(0)>=0) throw new BizException(CommonErrors.BAD_REQUEST);
+        var actor=identity.mobile(null);
+        var view=target(content);
+        if(view.target().equipmentId()==null) throw missing();
+        var input=new Submission(null,view.target(),Result.MATCH,null,view.asOf());
+        var evidence=access.capture(input,false);
+        var items=access.models(actor.id(),evidence,q.strip());
+        if(!actor.equals(identity.mobile(null)) || !access.readable(actor.id(),input,evidence)
+                || !evidence.equals(access.capture(input,false))
+                || !items.equals(access.models(actor.id(),evidence,q.strip()))) throw conflict();
+        return new VerificationChoices(view.target(),items.stream().limit(20).toList(),items.size()>20);
+    }
 
     public record VerificationRecordView(
             @Schema(requiredMode = REQUIRED) UUID id,
@@ -129,6 +151,7 @@ public class VerificationQueries {
         if (!access.readable(actor.id(), input, null)) throw missing();
         var evidence = access.capture(input, false);
         var codes = sources.codes(target);
+        var locationName = access.locationName(actor.id(), target);
         if (!actor.equals(identity.mobile(null)) || !access.readable(actor.id(), input, evidence))
             throw missing();
         if (!target.equals(sources.locate(code.group(1), code.group(2)))
@@ -140,6 +163,7 @@ public class VerificationQueries {
                 codes.locationCode(),
                 evidence.tag(),
                 target.installationId() == null ? null : evidence.installedAt(),
+                locationName,
                 input.verifiedAt(),
                 List.of(new ActionInfo("confirm", "上传草稿", "确认上传草稿", false), submit()));
     }
@@ -250,6 +274,7 @@ public class VerificationQueries {
     public enum Action {
         APPLY,
         REJECT,
+        WITHDRAW,
         COMPLETE
     }
 
@@ -264,6 +289,7 @@ public class VerificationQueries {
                 switch (action) {
                     case APPLY -> commands.apply(id, version, comment);
                     case REJECT -> commands.reject(id, version, comment);
+                    case WITHDRAW -> commands.withdraw(id, version, reviewId);
                     case COMPLETE -> commands.complete(id, version, reviewId);
                 };
         TransactionSynchronizationManager.registerSynchronization(

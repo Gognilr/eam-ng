@@ -14,11 +14,12 @@ const props = defineProps<{
 const emit = defineEmits<{ submitReview: []; confirm: []; refresh: []; errors: []; result: [] }>();
 const checking = ref(false);
 const review = ref<HTMLElement>();
-const equipment = computed(() => props.job.defCode === equipmentDefinition);
+const equipment = computed(() => props.job.defCode === equipmentDefinition || props.job.defCode === "T10_PIPELINE");
+const bom = computed(() => props.job.defCode === "T13_BOM");
 const criticality = computed(() => props.job.defCode === criticalityDefinition);
 const offered = computed(() => !props.readOnly && props.job.availableActions?.some((item) => item.code === "confirm"));
 // 旧定义可能未提供逐行计划，不能把默认 0 当成“整批无变动”。
-const hasPlan = computed(() => equipment.value || criticality.value || [props.job.predictedCreated, props.job.predictedUpdated,
+const hasPlan = computed(() => equipment.value || bom.value || criticality.value || [props.job.predictedCreated, props.job.predictedUpdated,
   props.job.predictedReplayed].some((value) => (value ?? 0) > 0));
 const blocked = computed(() => {
   const job = props.job;
@@ -191,6 +192,12 @@ function apply(): void {
       <p>{{ fileName }} · {{ scope }} · 共 {{ job.totalRows }} 行</p>
       <p v-if="hasPlan">
         预计新增 {{ job.predictedCreated }} 行、更新 {{ job.predictedUpdated }} 行、原样回读 {{ job.predictedReplayed }} 行。
+      </p>
+      <p v-if="job.defCode === 'T10_PIPELINE'">
+        本次将按已核准的原件建立管线位置和设备档案。请核对装置、单元、位置编码及管线号。
+      </p>
+      <p v-if="bom">
+        请核对设备或型号归属、原安装与明细版本。新增和更新分别办理，数量空白保留原值，存货编码不表示库存。
       </p>
       <p v-if="equipment">
         确认时会重新检查设备版本和安装关系；换装或调拨冲突不会覆盖现役设备。

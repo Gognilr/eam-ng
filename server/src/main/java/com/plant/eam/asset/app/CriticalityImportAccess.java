@@ -43,13 +43,17 @@ final class CriticalityImportAccess {
     }
 
     void require(UUID actor) {
+        require(actor, CriticalityImportDef.PERMISSIONS);
+    }
+
+    private void require(UUID actor, List<String> required) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (actor == null
                 || auth == null
                 || !auth.isAuthenticated()
                 || !(auth.getPrincipal() instanceof UserPrincipal p)
                 || !actor.equals(p.userId())) throw denied();
-        for (var permission : CriticalityImportDef.PERMISSIONS)
+        for (var permission : required)
             if (!permissions.has(actor, permission)) throw denied();
         if (auth != SecurityContextHolder.getContext().getAuthentication()) throw denied();
     }
@@ -146,6 +150,15 @@ final class CriticalityImportAccess {
         UUID assessor =
                 person(actor, input.employee(), lock)
                         .orElseThrow(() -> new Invalid("assessorEmpNo", "无法核实评估人工号，请核对工号和人员查看范围"));
+        return resolveTarget(actor, input, lock, assessor, CriticalityImportDef.PERMISSIONS);
+    }
+
+    Target bom(UUID actor, String batch, String code, Integer version, String tag, boolean lock) {
+        require(actor, BomImportDef.EQUIPMENT);
+        return resolveTarget(actor, new Input(batch,code,version,tag,null,null,null), lock, null, BomImportDef.EQUIPMENT);
+    }
+
+    private Target resolveTarget(UUID actor, Input input, boolean lock, UUID assessor, List<String> required) {
         var origin = input.batch() == null ? null : original(actor, input);
         String code = origin == null ? input.code() : origin.code();
         var position =
@@ -192,7 +205,7 @@ final class CriticalityImportAccess {
                         || !origin.location().equals(position.id())
                         || !origin.installation().equals(installation.id())))
             throw new Invalid("tagNo", "T07 原安装已变化，不能用旧表更新现装设备");
-        require(actor);
+        require(actor, required);
         return new Target(
                 device,
                 position.version(),

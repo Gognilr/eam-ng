@@ -79,7 +79,7 @@ public class AssetDomainConfiguration implements ConfigContributor {
     public void apply(List<ConfigItem> items, ConfigApplyMode mode) {
         var actor = actor("sys:package:import");
         validate(items);
-        if (mode != ConfigApplyMode.ADD_AND_UPDATE) throw invalid();
+        if (mode != ConfigApplyMode.ADD_AND_UPDATE && mode != ConfigApplyMode.ADD_ONLY) throw invalid();
         // 固定自然键顺序，避免两个配置包反向锁域导致死锁。
         for (var item : items.stream().sorted(Comparator.comparing(ConfigItem::code)).toList()) {
             same(actor, "sys:package:import");
@@ -103,6 +103,7 @@ public class AssetDomainConfiguration implements ConfigContributor {
                         now,
                         actor.userId());
             } else {
+                if (mode == ConfigApplyMode.ADD_ONLY) throw invalid();
                 id = locked.getFirst();
                 jdbc.update(
                         "update asset.asset_domain set name=?,description=?,enabled=?,updated_at=?,updated_by=?,version=version+1 where id=?",

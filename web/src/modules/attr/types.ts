@@ -32,6 +32,9 @@ export interface AttributeField {
   name: string;
   type: AttributeFieldType;
   required?: boolean;
+  importable?: boolean;
+  searchable?: boolean;
+  listable?: boolean;
   multiple?: boolean;
   unit?: string;
   precision?: number;

@@ -330,8 +330,8 @@ public class EquipmentImportDef implements ImportDef, ImportIssueReview {
         return true;
     }
 
-    private String origin(ImportRow row, ImportContext context, EquipmentImportResolver.Plan plan) {
-        return context.jobId()
+    String origin(ImportRow row, ImportContext context, EquipmentImportResolver.Plan plan) {
+        return (context.references().containsKey("pipelineSheet") ? "PIPELINE/" : "") + context.jobId()
                 + "/"
                 + context.sourceHash()
                 + "/"
@@ -389,7 +389,7 @@ public class EquipmentImportDef implements ImportDef, ImportIssueReview {
         }
     }
 
-    private UpsertResult write(
+    UpsertResult write(
             ImportRow row, ImportContext context, Sheet sheet, EquipmentImportResolver.Plan plan) {
         UUID id;
         String code;

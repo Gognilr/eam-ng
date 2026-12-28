@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { useQuery } from "@tanstack/vue-query";
+import { listDictionaries } from "@/api/attr";
 import { importDefinitions, type ImportClass } from "@/api/imports";
 import { errorMessage } from "@/api/problem";
 import { useAuthStore } from "@/app/stores/auth";
@@ -10,6 +12,7 @@ import { forgetImportReceipt, importReceiptId, recentImportReceipt, rememberImpo
 import { criticalityDefinition, equipmentDefinition, useImportJob } from "../use-import-job";
 
 const auth = useAuthStore();
+const route = useRoute();
 const recentReceipt = ref(recentImportReceipt(auth.user));
 const revision = ref(0);
 const definitions = useQuery({
@@ -20,6 +23,16 @@ const definitions = useQuery({
 });
 const code = ref("");
 const selected = computed(() => definitions.data.value?.find((item) => item.code === code.value));
+const registration = computed(() => code.value === "T09_SPECIAL_REGISTRATION");
+const directory = useQuery({
+  queryKey: computed(() => ["imports", "registration-kinds", auth.user?.id, revision.value]),
+  queryFn: listDictionaries,
+  enabled: computed(() => !!auth.user?.id && registration.value),
+  staleTime: 0, gcTime: 0,
+});
+const kinds = computed(() => directory.isSuccess.value && !directory.isFetching.value && !directory.isPaused.value
+  ? directory.data.value?.find(d => d.code === "SE_CATALOG")?.items?.filter(i => i.enabled && !i.parentCode && i.code) ?? []
+  : []);
 const equipment = computed(() => code.value === equipmentDefinition);
 const criticality = computed(() => code.value === criticalityDefinition);
 const hasMode = computed(() => equipment.value || criticality.value);
@@ -46,6 +59,8 @@ const ready = computed(() => {
   if (!selected.value || !definitions.isSuccess.value || definitions.isPaused.value) return false;
   if (classPicker.value && !equipmentClass.value?.id) return false;
   if (criticality.value && !assessmentParams.value) return false;
+  if (registration.value && (!kinds.value.some(k => k.code === params.value.kindCode)
+    || (params.value.mode === "INITIAL" && !params.value.batchCode?.trim()))) return false;
   if (hasMode.value && (!mode.value || batchInvalid.value)) return false;
   return !otherFields.value?.some((field) => field.required && !params.value[field.code ?? ""]?.trim());
 });
@@ -54,7 +69,10 @@ const scope = computed(() => {
     const kind = mode.value === "INITIAL" ? "同批首建 · T07 批次 " + batch.value : "按永久设备编码追加评估";
     return [selected.value?.name, kind].join(" · ");
   }
-  if (!equipment.value) return [selected.value?.name ?? code.value, equipmentClass.value?.name].filter(Boolean).join(" · ");
+  if (code.value === "T13_BOM") return ["配件清单", params.value.ownerType === "MODEL" ? "型号" : "设备",
+    params.value.batchCode ? "本人原批次 " + params.value.batchCode : "按原归属及版本"].join(" · ");
+  if (!equipment.value) return [selected.value?.name ?? code.value, equipmentClass.value?.name,
+    params.value.kindCode, params.value.batchCode].filter(Boolean).join(" · ");
   const kind = mode.value === "INITIAL" ? "建库批次 " + batch.value : "按设备编码更新";
   return [equipmentClass.value?.name, equipmentClass.value?.code, kind].filter(Boolean).join(" · ");
 });
@@ -81,6 +99,14 @@ const {
 const busy = computed(() => Boolean(active.value) || definitions.isFetching.value);
 const locked = computed(() => busy.value || Boolean(readbackId.value) || job.value?.status === "IMPORTING");
 
+const originalId = computed(() => selected.value && route.query.definition === selected.value.code
+  && [equipmentDefinition, "T10_PIPELINE"].includes(code.value) ? importReceiptId(route.query.resume) : undefined);
+function resume() {
+  if (!originalId.value || locked.value || workbook.value || job.value) return;
+  // 只读回执本身不开放写操作。重新进入导入向导后，先由原人取回原任务。
+  readbackId.value = originalId.value;
+  void update("refresh");
+}
 function clearFiles(): void {
   workbook.value = undefined;
   attachments.value = [];
@@ -108,6 +134,19 @@ watch(selected, (current, previous) => {
 });
 watch([definitions.isError, definitions.data], () => {
   if (definitions.isError.value || !selected.value) code.value = "";
+});
+const unavailable = ref(false);
+watch([definitions.data, () => route.query.definition], ([rows, requested]) => {
+  if (!rows || typeof requested !== "string") return;
+  const match = rows.find(row => row.code === requested);
+  unavailable.value = !match;
+  if (!code.value && match?.code) code.value = match.code;
+}, { immediate: true });
+watch(() => params.value.mode, () => {
+  if (registration.value && params.value.mode !== "INITIAL") delete params.value.batchCode;
+});
+watch(() => params.value.ownerType, () => {
+  if (params.value.ownerType === "MODEL") delete params.value.batchCode;
 });
 function pickWorkbook(event: Event): void {
   workbook.value = (event.target as HTMLInputElement).files?.[0];
@@ -166,7 +205,11 @@ function pickAttachments(event: Event): void {
       当前账号没有可用的导入定义，请联系管理员核对授权后刷新。
     </p>
     <template v-else>
-      <section class="panel setup">
+      <div v-if="originalId && !job && !workbook && !readbackId" class="tool-toolbar">
+        <span>请核对原建库任务 {{ originalId }}</span>
+        <el-button :disabled="locked" @click="resume">重新读取原预览</el-button>
+      </div>
+      <section v-if="!job || workbook" class="panel setup">
         <div class="tool-heading">
           <h2>1 · 准备工作簿</h2>
           <el-button
@@ -202,6 +245,16 @@ function pickAttachments(event: Event): void {
               />
             </el-select>
           </el-form-item>
+          <p v-if="unavailable && !selected" role="alert">未取得所选导入定义，请核对本机配置和当前账号权限。</p>
+          <p v-if="registration && !directory.isFetching.value && !kinds.length" role="alert">
+            未取得启用的特种设备种类，请核对目录与权限。
+          </p>
+          <p v-if="code === 'T10_PIPELINE'">
+            选择已发布管道模板的子类，填写装置、单元和新位置编码。以管线号作位号，送审后由原人确认建位和建档。
+          </p>
+          <p v-if="code === 'T13_BOM'">
+            设备和型号分别建表。维护请填父版本，更新还需原明细版本。空数量不按零处理，编码不代表库存。
+          </p>
           <EquipmentImportOptions
             v-if="classPicker || (criticality && assessmentParams)"
             :key="code"
@@ -221,8 +274,31 @@ function pickAttachments(event: Event): void {
             :required="param.required"
             :error="fieldError(param.code ?? '')"
           >
+            <el-select
+              v-if="registration && param.code === 'kindCode'"
+              v-model="params.kindCode"
+              :disabled="locked || !kinds.length"
+            >
+              <el-option v-for="kind in kinds" :key="kind.code" :value="kind.code ?? ''" :label="kind.name" />
+            </el-select>
+            <el-select
+              v-else-if="code === 'T13_BOM' && param.code === 'ownerType'"
+              v-model="params.ownerType"
+              :disabled="locked"
+            >
+              <el-option label="设备" value="EQUIPMENT" />
+              <el-option label="型号" value="MODEL" />
+            </el-select>
+            <el-select
+              v-else-if="param.code === 'mode' && code === 'T09_SPECIAL_REGISTRATION'"
+              v-model="params.mode"
+              :disabled="locked"
+            >
+              <el-option label="同批首次登记" value="INITIAL" />
+              <el-option label="按永久设备编码登记或更新" value="UPDATE" />
+            </el-select>
             <el-switch
-              v-if="param.type === 'BOOLEAN'"
+              v-else-if="param.type === 'BOOLEAN'"
               :model-value="params[param.code ?? ''] === 'true'"
               :aria-label="param.name"
               :disabled="locked"
@@ -239,7 +315,7 @@ function pickAttachments(event: Event): void {
               v-model="params[param.code ?? '']"
               :aria-label="param.name"
               :placeholder="param.description"
-              :disabled="locked"
+              :disabled="locked || (param.code === 'batchCode' && (params.ownerType === 'MODEL' || (registration && params.mode !== 'INITIAL')))"
             />
           </el-form-item>
         </el-form>
@@ -352,12 +428,19 @@ function pickAttachments(event: Event): void {
           打开只读回执链接
         </router-link>
       </p>
+      <p v-if="job?.id && job.status === 'VALIDATED' && job.availableActions?.some(a => a.code === 'submit-review')
+        && [equipmentDefinition, 'T10_PIPELINE'].includes(code)">
+        <router-link :to="{ name: 'imports', query: { definition: code, resume: job.id } }">
+          保留本任务链接，审批后由本人回到向导核对原件
+        </router-link>
+      </p>
+      <el-button v-if="job && !workbook" :disabled="busy" @click="reset">返回准备工作簿</el-button>
       <ImportReport
         v-if="job"
         :job="job"
         :disabled="busy"
         :file-name="workbook?.name ?? ''"
-        :scope="scope"
+        :scope="workbook ? scope : '本人原任务 ' + job.id"
         @submit-review="update('submit-review')"
         @confirm="update('confirm')"
         @refresh="update('refresh')"

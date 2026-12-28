@@ -59,6 +59,21 @@ export const router = createRouter({
 
 const routeSets: Record<string, RouteRecordRaw[]> = {
   "/asset/equipments": [...equipmentRoutes, ...verificationRoutes],
+  "/asset/quality": [{
+    path: "asset/quality", name: "asset-quality",
+    component: () => import("@/modules/asset/views/AssetQualityView.vue"),
+    meta: { menuPath: "/asset/quality", pageCode: "asset.quality.report" },
+  }],
+  "/asset/classes": [{
+    path: "asset/classes", name: "asset-classes",
+    component: () => import("@/modules/asset/views/AssetClassesView.vue"),
+    meta: { menuPath: "/asset/classes", pageCode: "asset.class.list" },
+  }],
+  "/config/setup": [{
+    path: "config/setup", name: "config-setup",
+    component: () => import("@/modules/config/views/SetupView.vue"),
+    meta: { menuPath: "/config/setup", pageCode: "config.setup" },
+  }],
   "/asset/changes": changeRoutes,
   "/asset/verify-records": verificationRoutes,
   "/demo/requests": demoRequestRoutes,

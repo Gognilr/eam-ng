@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/vue-query";
 import { assetPageSize } from "@/api/asset";
 import { getBom, getBomModelName, type BomScope } from "@/api/equipment-bom";
 import type { components } from "@/api/generated/schema";
+import { localRegisteredRoute } from "@/app/router";
 import { useAuthStore } from "@/app/stores/auth";
 import PageList from "@/components/PageList/PageList.vue";
 import DataTable from "@/components/DataTable/DataTable.vue";
@@ -81,7 +82,7 @@ const modelNumber = computed(() => canReadModel.value && modelName.isSuccess.val
   ? modelName.data.value?.number : undefined);
 
 const columns = [
-  { key: "partName", label: "部件" }, { key: "qty", label: "用量" }, { key: "keySpare", label: "关键备件" },
+  { key: "version", label: "明细版本" }, { key: "partName", label: "部件" }, { key: "qty", label: "用量" }, { key: "keySpare", label: "关键备件" },
   { key: "minStockQty", label: "最低储备量" }, { key: "u8InvCode", label: "U8 存货编码" }, { key: "remark", label: "备注" },
 ];
 </script>
@@ -104,7 +105,13 @@ const columns = [
     </header>
     <template v-if="open">
       <p class="page-note">
-        设备与型号清单独立，不继承或合并。用量、编码和最低储备量来自登记，不代表可用库存。
+        设备与型号清单独立，不继承或合并。用量、编码和最低储备量来自登记，不代表可用库存。未提供的库存为未知。
+        <router-link
+          v-if="!selectedInstallation && localRegisteredRoute('/imports')"
+          :to="{ path: '/imports', query: { definition: 'T13_BOM' } }"
+        >
+          按版本导入配件关联
+        </router-link>
         <span v-if="selectedInstallation">此处展示当前档案的清单，不是该安装时点的快照。</span>
       </p>
       <div

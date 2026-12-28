@@ -84,7 +84,10 @@ internal data class VerificationForm(
         if (result == Result.MISMATCH) requireNotNull(proposal)
         if (proposal == null) return
         val old = basis.original
-        require(proposal != VerificationProposal() && proposal.modelId == null)
+        require(proposal != VerificationProposal())
+        if (proposal.modelId != null) {
+            require(result == Result.MISMATCH && basis.target.equipmentId != null && proposal.modelId != old?.modelId)
+        }
         for (text in listOfNotNull(proposal.name, proposal.serialNo)) {
             require(text.isNotBlank() && text == text.trim() && text.length <= 100 && '\u0000' !in text)
         }

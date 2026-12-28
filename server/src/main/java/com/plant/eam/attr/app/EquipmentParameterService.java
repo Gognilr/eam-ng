@@ -17,7 +17,20 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 @NoDataScope(reason = "Q-682：仅解释已核权设备原值，按原版本和设备分类约束自有模板，设备及引用 READ 由资产模块复核")
-public class EquipmentParameterService implements EquipmentParameterApi {
+public class EquipmentParameterService implements EquipmentParameterApi, com.plant.eam.attr.api.EquipmentQualityApi {
+    @Override
+    @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
+    public Optional<JsonNode> originalFields(UUID classId, UUID versionId) {
+        if (classId == null || versionId == null) return Optional.empty();
+        return jdbc.queryForList("""
+                select (v.definition->'fields')::text from sys.attr_template_version v
+                join sys.attr_template t on t.id=v.template_id
+                where v.id=? and v.status in ('PUBLISHED','RETIRED')
+                and t.target_kind='EQUIP_CLASS' and (t.target_ref=? or t.target_ref is null)
+                """, String.class, versionId, classId.toString()).stream()
+                .filter(java.util.Objects::nonNull).map(JSON::readTree).filter(JsonNode::isArray).findFirst();
+    }
+
     private static final JsonMapper JSON =
             JsonMapper.builder()
                     .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)

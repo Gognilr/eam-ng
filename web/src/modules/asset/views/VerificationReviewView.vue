@@ -63,6 +63,7 @@ const receiptStatuses: Record<VerificationAction, ReadonlySet<VerificationStatus
   apply: new Set(["CONFIRMED", "REFERRED", "APPLIED"]),
   reject: new Set(["REJECTED"]),
   complete: new Set(["APPLIED"]),
+  withdraw: new Set(["REFERRED"]),
 };
 function displayStatus(
   row: Pick<VerificationRecord, "status" | "approvalResult" | "appliedVersion">,
@@ -173,8 +174,8 @@ const options = computed(
   () =>
     record.value?.availableActions.flatMap<ReviewOption>((action) => {
       const code = action?.code;
-      if (code !== "apply" && code !== "reject" && code !== "complete") return [];
-      if (code === "complete" && !isAssetId(record.value?.reviewId)) return [];
+      if (code !== "apply" && code !== "reject" && code !== "complete" && code !== "withdraw") return [];
+      if ((code === "complete" || code === "withdraw") && !isAssetId(record.value?.reviewId)) return [];
       const title = action.label ?? action.name;
       if (!title) return [];
       return [
@@ -287,7 +288,7 @@ async function submit(): Promise<void> {
   if (writing.value || !row || !action || !canSend.value) return;
   const { id, version } = row;
   let command: VerificationCommand;
-  if (action === "complete") {
+  if (action === "complete" || action === "withdraw") {
     if (!isAssetId(row.reviewId)) return;
     command = { action, body: { version, reviewId: row.reviewId } };
   } else {
@@ -341,6 +342,7 @@ async function submit(): Promise<void> {
       receipt?.id === id &&
       receipt.version > version &&
       receiptStatuses[action].has(receipt.status) &&
+      (action !== "withdraw" || (receipt.approvalResult === "WITHDRAWN" && latest?.approvalResult === "WITHDRAWN")) &&
       (receipt.status !== "APPLIED" || receipt.appliedVersion != null) &&
       latest &&
       latest.id === id &&
@@ -647,9 +649,10 @@ async function submit(): Promise<void> {
           <p v-if="choice.code === 'apply'">
             请确认已核对原档、现场建议和证据。重要变更会转交设备组审批。
           </p>
+          <p v-else-if="choice.code === 'withdraw'">撤回本人尚未办理的重要申请。核对原件仍保留，台账不变。</p>
           <p v-else-if="choice.code === 'complete'">请确认按设备组批准的原件办理写回。</p>
           <label
-            v-if="choice.code !== 'complete'"
+            v-if="choice.code !== 'complete' && choice.code !== 'withdraw'"
             class="verification-opinion"
           >
             {{ choice.requiresComment ? "复核意见（必填）" : "复核意见（选填）" }}

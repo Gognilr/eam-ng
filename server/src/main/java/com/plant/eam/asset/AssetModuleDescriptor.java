@@ -159,7 +159,13 @@ class AssetModuleDescriptor implements EamModule {
                         "/asset/changes",
                         null,
                         "asset:change:view",
-                        310));
+                        310),
+                new ModuleMenuDef("asset:verify:list", code(), null, "现场核对复核",
+                        "/asset/verify-records", null, "asset:verify:review", 311),
+                new ModuleMenuDef("asset:quality:report", code(), null, "主数据完整度",
+                        "/asset/quality", null, "asset:quality:view", 312),
+                new ModuleMenuDef("asset:class:list", code(), null, "分类与型号",
+                        "/asset/classes", null, "asset:class:view", 313));
     }
 
     public List<ModuleRuleSetTypeDef> ruleSetTypes() {
@@ -258,6 +264,8 @@ class AssetModuleDescriptor implements EamModule {
 
     public List<ModuleJobDef> jobs() {
         return List.of(
+                new ModuleJobDef(
+                        "asset.quality-snapshot", "每天 05:00 Asia/Shanghai", "按装置和子类汇总主数据完整度", true),
                 new ModuleJobDef(
                         "asset.runtime-daily", "每天 00:30 Asia/Shanghai", "按实物结算昨日运行时间和启动次数", true));
     }

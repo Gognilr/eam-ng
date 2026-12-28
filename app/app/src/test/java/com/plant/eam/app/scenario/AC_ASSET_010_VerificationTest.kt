@@ -16,10 +16,12 @@ import com.plant.eam.app.generated.model.ActionInfo
 import com.plant.eam.app.generated.model.FileInfo
 import com.plant.eam.app.generated.model.FileUploadInitRequest
 import com.plant.eam.app.generated.model.FileUploadSessionView
+import com.plant.eam.app.generated.model.VerificationChoices
 import com.plant.eam.app.generated.model.VerificationMobileView
 import com.plant.eam.app.generated.model.VerificationMobileView.Result
 import com.plant.eam.app.generated.model.VerificationMobileView.Status
 import com.plant.eam.app.generated.model.VerificationPhoto
+import com.plant.eam.app.generated.model.VerificationModelChoice
 import com.plant.eam.app.generated.model.VerificationProposal
 import com.plant.eam.app.generated.model.VerificationTarget
 import com.plant.eam.app.generated.model.VerificationTargetView
@@ -66,6 +68,19 @@ class AC_ASSET_010_VerificationTest {
             "T-01",
             OffsetDateTime.parse("2026-11-01T00:00Z"),
         )
+    private val modelId = UUID.randomUUID()
+
+    @Test
+    fun modelChoiceIsBoundToOriginalInstallation() {
+        val form = repo().open(eq, null)
+        val choice = repo().models(form, "M02").items.single()
+        assertEquals(modelId, choice.id)
+        form.validate(Result.MISMATCH, VerificationProposal(modelId = choice.id))
+        basis = basis.copy(target = basis.target.copy(installationId = UUID.randomUUID()))
+        assertThrows(Exception::class.java) { repo().models(form, "M02") }
+        assertTrue(sent.isEmpty())
+    }
+
     private val proposed = VerificationProposal("模拟泵二")
     private val shot = PlateShot.capture(time, ByteArray(1024 * 1024 + 1) { 1 })
     private var active = true
@@ -89,6 +104,14 @@ class AC_ASSET_010_VerificationTest {
         }
     private val api =
         object : VerificationControllerApi {
+            override suspend fun assetVerifyModelsList(
+                content: String,
+                q: String?,
+            ): Response<VerificationChoices> {
+                assertEquals(eq, content)
+                return Response.success(VerificationChoices(basis.target, listOf(VerificationModelChoice(modelId, "M02", "模拟厂")), false))
+            }
+
             override suspend fun assetVerifyTargetGet(content: String): Response<VerificationTargetView> {
                 if (!connected) throw IOException()
                 return Response.success(basis)

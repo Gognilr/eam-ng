@@ -19,6 +19,7 @@ import com.plant.eam.app.feature.verify.data.VerificationStore
 import com.plant.eam.app.feature.verify.data.verificationSnapshot
 import com.plant.eam.app.feature.verify.data.verifiedBody
 import com.plant.eam.app.generated.model.VerificationMobileView.Result
+import com.plant.eam.app.generated.model.VerificationModelChoice
 import com.plant.eam.app.generated.model.VerificationProposal
 import com.plant.eam.app.network.MobileHttpResponseException
 import com.plant.eam.app.security.ActiveMobileSession
@@ -63,6 +64,12 @@ internal sealed interface VerificationPage {
         var result by mutableStateOf<Result?>(null)
         var name by mutableStateOf("")
         var serial by mutableStateOf("")
+        var query by mutableStateOf("")
+        var choices by mutableStateOf(emptyList<VerificationModelChoice>())
+        var choice by mutableStateOf<VerificationModelChoice?>(null)
+        var originalModel by mutableStateOf<VerificationModelChoice?>(null)
+        var searching by mutableStateOf(false)
+        var hint by mutableStateOf("")
         var use by mutableStateOf<String?>(null)
         var technical by mutableStateOf<String?>(null)
         var shots by mutableStateOf(emptyList<PlateShot>())
@@ -73,6 +80,7 @@ internal sealed interface VerificationPage {
             val old = form.basis.original
             return VerificationProposal(
                 name = name.trim().takeIf { it.isNotEmpty() && it != old?.name },
+                modelId = choice?.id?.takeIf { it != old?.modelId },
                 serialNo = serial.trim().takeIf { it.isNotEmpty() && it != old?.serialNo },
                 useStatus = use?.takeIf { it != old?.useStatus },
                 techStatus = technical?.takeIf { it != old?.techStatus },
@@ -101,6 +109,8 @@ internal class VerificationViewModel(
     private var snapshot: String? = null
 
     val online = session != null
+    var modelAccess by mutableStateOf(false)
+        private set
     var person by mutableStateOf("")
         private set
     var page by mutableStateOf<VerificationPage>(VerificationPage.Loading)
@@ -184,6 +194,7 @@ internal class VerificationViewModel(
                 check(me.deviceKind == registration.deviceKind && me.deviceMode == registration.mode.name)
                 check(!me.loginType.isNullOrBlank() && me.loginType != "OFFLINE_PIN" && me.mustChangePassword == false)
                 val rights = me.permissions.orEmpty().toSet()
+                modelAccess = "asset:class:view" in rights
                 if (!VerificationAccess.allowed(registration.deviceKind, registration.mode, true, rights)) {
                     store.invalidate()
                     error("当前账号无核对权")
@@ -220,6 +231,42 @@ internal class VerificationViewModel(
             page = VerificationPage.Notice("请扫描设备本体码或位置码")
         } else {
             load { VerificationPage.Editor(checkNotNull(repo).open(raw, snapshot)) }
+        }
+    }
+
+    fun searchModels(editor: VerificationPage.Editor) {
+        if (page !== editor || !current() || !online || !modelAccess || editor.searching) return
+        val query = editor.query.trim()
+        editor.choices = emptyList()
+        editor.hint = ""
+        editor.searching = true
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { checkNotNull(repo).models(editor.form, query) }
+                if (!current() || page !== editor || editor.query.trim() != query) return@launch
+                val source = result.items.firstOrNull { it.id == editor.form.basis.original?.modelId }
+                if (query.isEmpty() || source != null) editor.originalModel = source
+                editor.choices = result.items
+                editor.hint =
+                    when {
+                        result.more -> "仅列前 20 项，请缩小型号范围"
+                        result.items.isEmpty() -> "当前范围没有匹配的型号"
+                        else -> ""
+                    }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: MobileHttpResponseException) {
+                editor.choice = null
+                editor.originalModel = null
+                editor.hint = "请重新扫码核实原件、安装和权限"
+                if (failure.requiresReauthentication || failure.requiresRemoteWipe || failure.requiresUpgrade) {
+                    withContext(Dispatchers.IO) { if (current()) app.handleHttpFailure(failure) }
+                }
+            } catch (_: Exception) {
+                editor.hint = "未能核实型号，请检查网络并重新扫码"
+            } finally {
+                editor.searching = false
+            }
         }
     }
 

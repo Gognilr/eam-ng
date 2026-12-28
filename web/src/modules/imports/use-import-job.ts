@@ -165,7 +165,9 @@ export function useImportJob(input: Ref<ImportInput>, onConfirmStart: (id: strin
         // 分批失败和确认响应丢失都可能已有写入，不能沿用缓存的台账或搜索。
         // 离开向导也可能完成写入。仅使原会话的查询失效，不接收迟到的任务内容。
         if ((definition === equipmentDefinition && current())
-          || (definition === criticalityDefinition && operator === auth.user)) {
+          || (operator === auth.user && (definition === criticalityDefinition ||
+            ["T04_LOCATION", "T05_MANUFACTURER", "T06_MODEL", "T08_MACHINE_RELATION",
+              "T09_SPECIAL_REGISTRATION", "T10_PIPELINE", "T13_BOM"].includes(definition)))) {
           for (const key of ["asset", "search", "command-search"]) {
             void cache.invalidateQueries({ queryKey: [key] });
           }

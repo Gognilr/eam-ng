@@ -231,7 +231,7 @@ public class ApprovalFlowManagementService implements ApprovalFlowApi, ConfigCon
     @Override
     @Transactional
     public void apply(List<ConfigItem> items, ConfigApplyMode mode) {
-        if (mode != ConfigApplyMode.ADD_AND_UPDATE) {
+        if (mode != ConfigApplyMode.ADD_AND_UPDATE && mode != ConfigApplyMode.ADD_ONLY) {
             throw new BizException(ApprovalErrors.FLOW_DEFINITION_INVALID);
         }
         for (ConfigItem item : items) {
@@ -241,8 +241,11 @@ public class ApprovalFlowManagementService implements ApprovalFlowApi, ConfigCon
                 throw new BizException(ApprovalErrors.FLOW_DEFINITION_INVALID);
             }
             ConfigItem current = exportOne(item.code()).orElse(null);
+            if (mode == ConfigApplyMode.ADD_ONLY && current != null) throw new BizException(ApprovalErrors.FLOW_DEFINITION_INVALID);
             if (current != null && same(current, item)) continue;
             ApprovalFlowDraftView draft = draftIfPresent(item.code()).orElse(null);
+            if (mode == ConfigApplyMode.ADD_ONLY && draft != null)
+                throw new BizException(ApprovalErrors.FLOW_DEFINITION_INVALID);
             saveDraftInternal(definition, draft == null ? -1 : draft.version(), currentActorId());
         }
     }

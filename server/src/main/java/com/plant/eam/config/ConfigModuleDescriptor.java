@@ -54,7 +54,8 @@ public class ConfigModuleDescriptor implements EamModule {
 
     @Override
     public List<ModuleMenuDef> menus() {
-        return List.of();
+        return List.of(new ModuleMenuDef("config:setup:wizard", code(), null, "新厂初始化",
+                "/config/setup", null, "sys:package:import", 290));
     }
 
     @Override

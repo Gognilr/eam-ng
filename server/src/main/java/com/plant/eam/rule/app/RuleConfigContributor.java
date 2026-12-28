@@ -108,13 +108,14 @@ class RuleConfigContributor implements ConfigContributor {
     @Override
     @Transactional
     public void apply(List<ConfigItem> items, ConfigApplyMode mode) {
-        if (mode != ConfigApplyMode.ADD_AND_UPDATE) {
+        if (mode != ConfigApplyMode.ADD_AND_UPDATE && mode != ConfigApplyMode.ADD_ONLY) {
             throw invalid("不支持的规则集配置应用模式");
         }
         for (ConfigItem item : items) {
             ModuleRuleSetTypeDef type = requireRegisteredType(item.code());
             RuleDefinition definition = validate(item, type);
             ExistingRuleSet existing = lockRuleSet(item.code());
+            if (mode == ConfigApplyMode.ADD_ONLY && existing != null) throw invalid("原有规则不可覆盖");
             OffsetDateTime now = OffsetDateTime.now(clock);
             UUID ruleSetId;
             int versionNo;

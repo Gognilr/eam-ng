@@ -17,6 +17,7 @@ type DictionaryType = components["schemas"]["DictionaryTypeView"];
 const props = withDefaults(
   defineProps<{
     detail?: TemplateDetail;
+    selectedClass?: string;
     version?: TemplateVersion;
     dictionaries?: DictionaryType[];
     canEdit: boolean;
@@ -66,7 +67,7 @@ function resetEditor(): void {
   metadata.code = props.detail?.code ?? "";
   metadata.name = props.detail?.name ?? "";
   metadata.targetKind = props.detail?.targetKind ?? "EQUIP_CLASS";
-  metadata.targetRef = props.detail?.targetRef ?? "";
+  metadata.targetRef = props.detail?.targetRef ?? (isNew.value ? props.selectedClass ?? "" : "");
   metadata.description = props.detail?.description ?? "";
   definition.value = props.version?.definition
     ? parseAttributeDefinition(props.version.definition)
@@ -76,6 +77,20 @@ function resetEditor(): void {
 }
 
 watch(() => [props.detail, props.version], resetEditor, { immediate: true });
+
+function pipelineFields() {
+  if (!editable.value || definition.value.fields.length) return;
+  const fields: [string, string, AttributeField["type"]][] = [
+    ["startPoint", "起点", "TEXT"], ["endPoint", "终点", "TEXT"], ["medium", "介质", "TEXT"],
+    ["nominalDiameter", "公称直径", "NUMBER"], ["pipeGrade", "管道级别", "TEXT"],
+    ["designPressure", "设计压力", "NUMBER"], ["designTemperature", "设计温度", "NUMBER"],
+    ["operatingPressure", "操作压力", "NUMBER"], ["operatingTemperature", "操作温度", "NUMBER"],
+    ["material", "材质", "TEXT"], ["insulation", "保温类型", "TEXT"],
+    ["length", "长度", "NUMBER"], ["corrosionFocus", "是否腐蚀监测重点", "BOOLEAN"],
+  ];
+  definition.value.fields = fields.map(([code, name, type]) => ({ code, name, type, importable: true }));
+  localCodeEdits.value = new Set(fields.map(([code]) => code));
+}
 
 function addField(): void {
   const nextCode = `field${definition.value.fields.length + 1}`;
@@ -246,9 +261,18 @@ function updateOptions(field: AttributeField, value: string): void {
         <div>
           <h2>字段定义</h2>
           <p class="page-note">
-            编码用于数据存储和查询，已发布字段的编码通过迁移向导变更。
+            编码用于数据存储和查询，已发布字段的编码通过迁移向导变更。T10 字段需核对管道技术资料，配置数值单位和必填项后再发布。
           </p>
         </div>
+        <button
+          v-if="metadata.targetKind === 'EQUIP_CLASS' && !definition.fields.length"
+          type="button"
+          class="button secondary"
+          :disabled="!editable"
+          @click="pipelineFields"
+        >
+          加入 T10 管道字段
+        </button>
         <button
           type="button"
           class="button secondary"
@@ -275,6 +299,7 @@ function updateOptions(field: AttributeField, value: string): void {
               <th>名称</th>
               <th>类型</th>
               <th>必填</th>
+              <th>导入和台账</th>
               <th>单位 / 精度</th>
               <th>范围</th>
               <th>选项</th>
@@ -325,6 +350,11 @@ function updateOptions(field: AttributeField, value: string): void {
                   :disabled="!editable"
                   aria-label="必填"
                 >
+              </td>
+              <td>
+                <label><input v-model="field.importable" type="checkbox" :disabled="!editable || field.type === 'FILE'">导入</label>
+                <label><input v-model="field.searchable" type="checkbox" :disabled="!editable">筛选</label>
+                <label><input v-model="field.listable" type="checkbox" :disabled="!editable">列表</label>
               </td>
               <td>
                 <div class="compact-pair">

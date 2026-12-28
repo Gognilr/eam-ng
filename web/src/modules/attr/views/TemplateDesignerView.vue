@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { onlineManager, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { useRoute } from "vue-router";
+import TemplateMigration from "../components/TemplateMigration.vue";
 import { ElMessage } from "element-plus";
 import { errorMessage } from "@/api/problem";
 import {
@@ -26,6 +28,9 @@ type SaveEvent = {
 };
 
 const auth = useAuthStore();
+const route = useRoute();
+const selectedClass = computed(() => typeof route.query.category === "string" &&
+  auth.can("asset:class:view") ? route.query.category : undefined);
 const queryClient = useQueryClient();
 const selectedId = ref("");
 const creating = ref(false);
@@ -65,7 +70,20 @@ const dictionaries = computed(() => dictionariesQuery.data.value ?? []);
 watch(
   templates,
   (items: AttrTemplateSummary[]) => {
-    if (!creating.value && !selectedId.value && items[0]?.id) selectedId.value = items[0].id;
+    if (!templatesQuery.isSuccess.value || creating.value || selectedId.value) return;
+    if (route.query.template) {
+      const linked = items.find(item => item.id && item.id === route.query.template
+        && (!selectedClass.value || (item.targetKind === "EQUIP_CLASS" && item.targetRef === selectedClass.value)));
+      if (linked?.id) selectedId.value = linked.id;
+      return;
+    }
+    if (selectedClass.value) {
+      const bound = items.find(t => t.targetKind === "EQUIP_CLASS" && t.targetRef === selectedClass.value);
+      if (bound?.id) selectedId.value = bound.id;
+      else if (canEdit.value) newTemplate();
+      return;
+    }
+    if (items[0]?.id) selectedId.value = items[0].id;
   },
   { immediate: true },
 );
@@ -228,6 +246,7 @@ async function publishDraft(): Promise<void> {
         v-if="creating || detail"
         :key="creating ? 'create' : selectedId"
         :detail="detail"
+        :selected-class="selectedClass"
         :version="activeVersion"
         :dictionaries="dictionaries"
         :can-edit="canEdit && allowWrite"
@@ -243,6 +262,11 @@ async function publishDraft(): Promise<void> {
       >
         请选择已有模板，或点击「新建」。
       </p>
+      <TemplateMigration
+        v-if="detailReady && detail?.targetKind === 'EQUIP_CLASS' && detail.currentVersionId && canPublish"
+        :key="detail.id + '/' + detail.version"
+        :detail="detail"
+      />
     </main>
   </section>
 </template>

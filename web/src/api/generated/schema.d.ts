@@ -3215,6 +3215,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/config/packages/asset-defaults/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按本机版本预览新厂建库配置，规则与审批只建草稿 */
+        post: operations["config_assetDefaults_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/number-rules": {
         parameters: {
             query?: never;
@@ -3429,6 +3446,23 @@ export interface paths {
         put?: never;
         /** 异步执行属性迁移 */
         post: operations["attr_migration_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/verify-records/{id}/actions/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 原复核人撤回关联的未办理重要申请 */
+        post: operations["asset_verifyRecord_withdraw"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3908,6 +3942,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["submitEquipmentCreation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset/equipment-applications/{id}/actions/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 原申请人撤回未处理的设备申请 */
+        post: operations["asset_application_withdraw"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4662,6 +4713,23 @@ export interface paths {
         };
         /** 原人原机读取现场草稿或已提交核对进度 */
         get: operations["asset_verifyRecord_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/asset/verify-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 核对原设备时仅选可见同厂同子类型号 */
+        get: operations["asset_verifyModels_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6521,6 +6589,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按授权装置和子类汇总完整度并下钻缺项 */
+        get: operations["asset_quality_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset/models/{id}/bom": {
         parameters: {
             query?: never;
@@ -6928,26 +7013,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            long?: boolean;
-            number?: boolean;
-            string?: boolean;
-            pojo?: boolean;
-            binary?: boolean;
-            int?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            short?: boolean;
-            boolean?: boolean;
-            double?: boolean;
+            integralNumber?: boolean;
+            valueNode?: boolean;
+            container?: boolean;
             missingNode?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            valueNode?: boolean;
-            container?: boolean;
-            integralNumber?: boolean;
-            bigDecimal?: boolean;
             floatingPointNumber?: boolean;
+            bigDecimal?: boolean;
             bigInteger?: boolean;
+            long?: boolean;
+            number?: boolean;
+            binary?: boolean;
+            pojo?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            short?: boolean;
+            string?: boolean;
+            int?: boolean;
+            double?: boolean;
+            boolean?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -9985,10 +10070,11 @@ export interface components {
             id?: string;
             status?: string;
         };
-        VerificationReviewParams: {
+        VerificationCompleteParams: {
             /** Format: int32 */
             version: number;
-            comment?: string;
+            /** Format: uuid */
+            reviewId: string;
         };
         VerificationPhoto: {
             /** Format: uuid */
@@ -10047,11 +10133,10 @@ export interface components {
             /** Format: uuid */
             installationId?: string;
         };
-        VerificationCompleteParams: {
+        VerificationReviewParams: {
             /** Format: int32 */
             version: number;
-            /** Format: uuid */
-            reviewId: string;
+            comment?: string;
         };
         RunEventVoidParams: {
             /** Format: uuid */
@@ -10426,6 +10511,28 @@ export interface components {
             values: {
                 [key: string]: string;
             };
+        };
+        EquipmentApplications: {
+            applications?: components["schemas"]["SingleEquipmentView"][];
+            availableActions?: string[];
+        };
+        SingleEquipmentView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            instanceId?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            name?: string;
+            reason?: string;
+            /** Format: date-time */
+            submittedAt?: string;
+            result?: string;
+            /** Format: uuid */
+            previousId?: string;
+            changes?: components["schemas"]["JsonNode"];
+            requestBody?: components["schemas"]["JsonNode"];
+            availableActions?: string[];
         };
         SingleEquipmentInput: {
             /** Format: uuid */
@@ -11389,6 +11496,7 @@ export interface components {
             tagNo?: string;
             /** Format: date-time */
             installedAt?: string;
+            locationName?: string;
             /** Format: date-time */
             asOf: string;
             availableActions: components["schemas"]["ActionInfo"][];
@@ -11416,6 +11524,17 @@ export interface components {
             status: "DRAFT" | "PENDING" | "CONFIRMED" | "REJECTED" | "REFERRED" | "APPLIED";
             photos: components["schemas"]["VerificationPhoto"][];
             availableActions: components["schemas"]["ActionInfo"][];
+        };
+        VerificationChoices: {
+            target: components["schemas"]["VerificationTarget"];
+            items: components["schemas"]["VerificationModelChoice"][];
+            more: boolean;
+        };
+        VerificationModelChoice: {
+            /** Format: uuid */
+            id: string;
+            modelNo: string;
+            manufacturer: string;
         };
         AssetScanView: {
             /**
@@ -12915,6 +13034,44 @@ export interface components {
             /** Format: int64 */
             size?: number;
         };
+        PageResultQualityDevice: {
+            items?: components["schemas"]["QualityDevice"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            page?: number;
+            /** Format: int64 */
+            size?: number;
+        };
+        QualityDevice: {
+            /** Format: uuid */
+            id?: string;
+            equipCode?: string;
+            name?: string;
+            tagNo?: string;
+            /** Format: int32 */
+            missingFields?: number;
+            issues?: ("ALL" | "REQUIRED" | "TEMPLATE" | "REGISTRATION" | "ASSESSMENT" | "LABEL" | "UNVERIFIED" | "DIFFERENCE")[];
+        };
+        QualityGroup: {
+            /** Format: uuid */
+            unitId?: string;
+            unitName?: string;
+            /** Format: uuid */
+            classId?: string;
+            className?: string;
+            /** Format: int32 */
+            total?: number;
+            /** Format: int32 */
+            missingFields?: number;
+            counts?: {
+                [key: string]: number;
+            };
+        };
+        QualityReport: {
+            groups?: components["schemas"]["QualityGroup"][];
+            devices?: components["schemas"]["PageResultQualityDevice"];
+        };
         PageResultModelView: {
             items?: components["schemas"]["ModelView"][];
             /** Format: int64 */
@@ -13197,28 +13354,6 @@ export interface components {
             /** Format: date-time */
             submittedAt?: string;
             changes?: components["schemas"]["JsonNode"][];
-            availableActions?: string[];
-        };
-        EquipmentApplications: {
-            applications?: components["schemas"]["SingleEquipmentView"][];
-            availableActions?: string[];
-        };
-        SingleEquipmentView: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            instanceId?: string;
-            /** Format: uuid */
-            equipmentId?: string;
-            name?: string;
-            reason?: string;
-            /** Format: date-time */
-            submittedAt?: string;
-            result?: string;
-            /** Format: uuid */
-            previousId?: string;
-            changes?: components["schemas"]["JsonNode"];
-            requestBody?: components["schemas"]["JsonNode"];
             availableActions?: string[];
         };
         EquipmentFormTemplate: {
@@ -19554,6 +19689,26 @@ export interface operations {
             };
         };
     };
+    config_assetDefaults_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PreviewResult"];
+                };
+            };
+        };
+    };
     config_numberRule_list: {
         parameters: {
             query?: never;
@@ -19996,6 +20151,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AttrMigrationAccepted"];
+                };
+            };
+        };
+    };
+    asset_verifyRecord_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationCompleteParams"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerificationRecordView"];
                 };
             };
         };
@@ -20823,6 +21004,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    asset_application_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentApplications"];
                 };
             };
         };
@@ -21961,6 +22164,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["VerificationMobileView"];
+                };
+            };
+        };
+    };
+    asset_verifyModels_list: {
+        parameters: {
+            query: {
+                content: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerificationChoices"];
                 };
             };
         };
@@ -24423,6 +24649,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ReplacementView"];
+                };
+            };
+        };
+    };
+    asset_quality_get: {
+        parameters: {
+            query?: {
+                unitId?: string;
+                classId?: string;
+                unassigned?: boolean;
+                metric?: "ALL" | "REQUIRED" | "TEMPLATE" | "REGISTRATION" | "ASSESSMENT" | "LABEL" | "UNVERIFIED" | "DIFFERENCE";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QualityReport"];
                 };
             };
         };

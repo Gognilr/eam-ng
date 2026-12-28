@@ -5,6 +5,7 @@ import { assetPageSize } from "@/api/asset";
 import { getCriticalityHistory } from "@/api/equipment-history";
 import type { components } from "@/api/generated/schema";
 import { ApiError, httpStatus } from "@/api/problem";
+import { localRegisteredRoute } from "@/app/router";
 import { useAuthStore } from "@/app/stores/auth";
 import { formatDateTime } from "@/utils/date-time";
 import { assetUuid } from "../history-display";
@@ -79,6 +80,12 @@ function toggle() {
   >
     <header class="tool-heading">
       <h2>关键性评估历史</h2>
+      <router-link
+        v-if="!historical && localRegisteredRoute('/imports')"
+        :to="{ path: '/imports', query: { definition: 'T12_CRITICALITY' } }"
+      >
+        按当前设备版本 {{ version }} 追加评估
+      </router-link>
       <el-button
         :aria-expanded="open"
         @click="toggle"

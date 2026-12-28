@@ -14,6 +14,7 @@ const labels: Record<string, string> = {
   parameters: "参数与模板", attrs: "设备参数", attr_version_id: "参数模板版本", owner_org_id: "属地",
   dynamic_seal_count: "动密封点", static_seal_count: "静密封点", use_status: "使用状态",
   tech_status: "技术状态", custodian_org_id: "保管单位", location_id: "安装位置",
+  unit_code: "装置编码", area_code: "单元编码", position_code: "拟建位置编码", pipeline_tag: "管线号",
   specialty_code: "专业", domain_code: "设备域",
 };
 function value(v: unknown): string {

@@ -153,8 +153,21 @@ public class EquipmentMasterReviews {
             String specialty,
             String domain,
             EquipmentCreateRequest request) {
-        return new Line(
-                origin, null, owner, specialty, domain, null, null, json.valueToTree(request));
+        var after = (tools.jackson.databind.node.ObjectNode) json.valueToTree(request);
+        if (origin.startsWith("PIPELINE/")) {
+            var plans = db.query("""
+                    select unit_code,area_code,position_code,tag_no
+                    from asset.pipeline_position_plan where id=? and class_id=? and created_by=?
+                    """,(rs,n)->List.of(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4)),
+                    request.getLocationId(),request.getClassId(),actor());
+            if (plans.size()!=1) throw denied();
+            var plan=plans.getFirst();
+            after.put("unitCode",plan.get(0));
+            after.put("areaCode",plan.get(1));
+            after.put("positionCode",plan.get(2));
+            after.put("pipelineTag",plan.get(3));
+        }
+        return new Line(origin, null, owner, specialty, domain, null, null, after);
     }
 
     boolean authorized(UUID uid, String permission, Line line) {
@@ -169,6 +182,24 @@ public class EquipmentMasterReviews {
                         target,
                         new DocumentScope(orgs, line.specialty, line.domain, true, true, true),
                         true)) return false;
+        if (line.origin.startsWith("PIPELINE/")) {
+            if (!permissions.has(uid,"asset:location:view") || !permissions.has(uid,"asset:class:view"))
+                return false;
+            var plans=db.query("""
+                    select unit_id,area_id,class_id from asset.pipeline_position_plan
+                    where id=?::uuid and class_id=?::uuid and unit_code=? and area_code=?
+                    and position_code=? and tag_no=?
+                    """,(rs,n)->List.of(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),
+                            rs.getObject(3,UUID.class)),line.after.path("locationId").asText(),
+                    line.after.path("classId").asText(),line.after.path("unitCode").asText(),
+                    line.after.path("areaCode").asText(),line.after.path("positionCode").asText(),
+                    line.after.path("pipelineTag").asText());
+            if (plans.size()!=1) return false;
+            var plan=plans.getFirst();
+            return verifications.covers(uid,"ASSET_LOCATION",plan.get(0),false,null)
+                    && verifications.covers(uid,"ASSET_LOCATION",plan.get(1),false,null)
+                    && verifications.covers(uid,"ASSET_CLASS",plan.get(2),false,null);
+        }
         if (line.equipment == null) return true;
         if (!filter.includesDocument(
                 target,
@@ -191,6 +222,30 @@ public class EquipmentMasterReviews {
                         line.owner,
                         line.specialty,
                         line.domain));
+    }
+
+    boolean withdrawable(UUID review) {
+        var actor=actor();
+        var ids=db.queryForList("""
+                select instance_id from asset.equipment_review where id=? and applicant_id=?
+                and result='PENDING' and instance_id is not null
+                """,UUID.class,review,actor);
+        if(ids.size()!=1)return false;
+        var instance=queries.current(DOC,review,GATE).orElse(null);
+        return instance!=null && ids.getFirst().equals(instance.id())
+                && actor.equals(instance.applicantUserId()) && "RUNNING".equals(instance.status())
+                && instance.history().stream().noneMatch(h->Set.of("APPROVE","REJECT","RETURN").contains(h.action()));
+    }
+
+    void withdraw(UUID review) {
+        if(!withdrawable(review))throw denied();
+        var instance=queries.current(DOC,review,GATE).orElseThrow(EquipmentMasterReviews::denied);
+        if(lines(review).stream().anyMatch(line->!authorized(actor(),EDIT,line)))throw denied();
+        approvals.withdraw(instance.id());
+        if(!Boolean.TRUE.equals(db.queryForObject("""
+                select exists(select 1 from asset.equipment_review where id=? and instance_id=?
+                and applicant_id=? and result='WITHDRAWN')
+                """,Boolean.class,review,instance.id(),actor())))throw denied();
     }
 
     void validateSnapshot(Line line) {

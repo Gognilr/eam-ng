@@ -91,6 +91,17 @@ function review(row:Application){
   selected.value=row;changes.value=summaryRows(row.changes);reason.value=row.reason??"";
   available.value=row.availableActions??[];stage.value="original";
 }
+function withdraw(){
+  const id=selected.value?.id;
+  if(!id||!available.value.includes("withdraw")||!window.confirm("确认撤回本人未办理的申请并保留原件？"))return;
+  return run(async signal=>{
+    const result=await unwrap(await client.POST("/api/v1/asset/equipment-applications/{id}/actions/withdraw",{params:{path:{id}},signal}));
+    if(signal.aborted)return;
+    if(!result.applications?.some(item=>item.id===id&&item.result==="WITHDRAWN"))throw new Error("请重新核对申请状态");
+    clear();stage.value="desk";rows.value=result.applications;available.value=result.availableActions??[];
+    notice.value="申请已撤回，台账未修改。";
+  },true);
+}
 function commit(action:"submit"|"save"|"apply"){
   if(!available.value.includes(action))return;
   return run(async signal=>{
@@ -292,6 +303,13 @@ function commit(action:"submit"|"save"|"apply"){
           @click="edit(selected.equipmentId,selected)"
         >
           修改后重提
+        </el-button>
+        <el-button
+          v-if="selected&&available.includes('withdraw')"
+          :disabled="busy"
+          @click="withdraw"
+        >
+          撤回申请
         </el-button>
         <el-button
           v-if="selected&&available.includes('apply')"

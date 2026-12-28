@@ -42,6 +42,7 @@ import kotlinx.serialization.Contextual
  * @param locationCode
  * @param tagNo
  * @param installedAt
+ * @param locationName
  */
 @Serializable
 
@@ -69,7 +70,10 @@ data class VerificationTargetView (
     val tagNo: kotlin.String? = null,
 
     @Contextual @SerialName(value = "installedAt")
-    val installedAt: java.time.OffsetDateTime? = null
+    val installedAt: java.time.OffsetDateTime? = null,
+
+    @SerialName(value = "locationName")
+    val locationName: kotlin.String? = null
 
 ) {
 

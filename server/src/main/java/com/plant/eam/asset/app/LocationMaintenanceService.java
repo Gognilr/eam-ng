@@ -60,10 +60,13 @@ public class LocationMaintenanceService {
     }
 
     public UUID create(LocationCreateRequest request) {
+        return createPlanned(request, ids.newId());
+    }
+
+    UUID createPlanned(LocationCreateRequest request, UUID id) {
         var actor = lock();
         var rows = rows();
         var type = type(request.nodeType());
-        UUID id = ids.newId();
         if (request.parentId() != null) {
             var parent = find(rows, request.parentId());
             require(scope(actor, true), parent);

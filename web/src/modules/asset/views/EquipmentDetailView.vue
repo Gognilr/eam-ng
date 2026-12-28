@@ -25,6 +25,7 @@ import AssetReadState from "../components/AssetReadState.vue";
 import EquipmentBom from "../components/EquipmentBom.vue";
 import EquipmentHistory from "../components/EquipmentHistory.vue";
 import EquipmentState from "../components/EquipmentState.vue";
+import ChangeDraft from "../components/ChangeDraft.vue";
 import ScrapDraft from "../components/ScrapDraft.vue";
 import SpecialRegistrationCard from "../components/SpecialRegistrationCard.vue";
 import { assetUuid, belongsTo, installationState } from "../history-display";
@@ -350,7 +351,13 @@ function retry() {
           >
             使用受限：{{ record.usageBlockReason || '请核对设备登记信息' }}
           </p>
+          <ChangeDraft
+            v-if="!selected && record.useStatus !== 'SCRAPPED'"
+            :key="record.id + ':change:' + record.version"
+            :equipment="record"
+          />
           <ScrapDraft
+            v-if="!selected"
             :key="record.id + ':' + record.version"
             :equipment="record"
             @refresh="detail.refetch()"
@@ -376,8 +383,11 @@ function retry() {
         />
         <SpecialRegistrationCard
           v-if="record.specialEquipment === true && auth.can('asset:equipment:edit')"
-          :key="id"
+          :key="id + ':' + record.version"
           :equipment-id="id"
+          :version="selected ? undefined : record.version"
+          :kind="record.seKindCode"
+          @saved="detail.refetch()"
         />
         <EquipmentBom
           :key="record.id + ':' + (record.modelId ?? '') + ':' + record.version"
