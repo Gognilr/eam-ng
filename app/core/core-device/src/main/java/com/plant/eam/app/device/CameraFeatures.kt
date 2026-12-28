@@ -309,6 +309,7 @@ object WatermarkedPhotoProcessor {
         val locationText =
             when (val location = plan.location) {
                 is WatermarkLocation.Qr -> "扫码位置：${location.value}"
+                is WatermarkLocation.Training -> "核身终端 ${location.terminal}"
                 is WatermarkLocation.Nfc -> "NFC 位置：${location.uid}"
                 is WatermarkLocation.Inspection -> "巡检点 ${location.point} · ${location.equipment}"
             }

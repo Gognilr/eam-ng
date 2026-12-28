@@ -2,10 +2,21 @@
         displayName = "外来人员与入厂",
         allowedDependencies = {
             "common",
-            "common::api",
-            "common::security",
             "common::module",
+            "common::security",
+            "common::api",
+            "file::spi",
+            "lifecycle::spi",
+            "org::api",
             "authz::api",
-            "org::api"
+            "iam::api",
+            "file::api",
+            "approval::api",
+            "rule::api",
+            "audit::api",
+            "config::api",
+            "notify::api",
+            "lifecycle::api",
+            "knowledge::api"
         })
 package com.plant.eam.contractor;

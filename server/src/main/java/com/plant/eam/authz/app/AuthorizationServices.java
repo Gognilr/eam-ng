@@ -54,7 +54,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Service
 class AuthorizationServices
-        implements PermissionApi,
+        implements PermissionApi, com.plant.eam.authz.api.RoleMembershipApi,
                 ParticipantApi,
                 UserScopeApi,
                 DataScopeChecker,
@@ -467,8 +467,24 @@ class AuthorizationServices
                 orgIds, allOrganizations, specialtyCodes, allSpecialties, domainCodes, allDomains);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean canReadForDelivery(UUID userId, String docType, UUID docId) {
+        if (userId == null || docId == null) return false;
+        try {
+            requireScope(docType, docId, false, userId);
+            return true;
+        } catch (BizException exception) {
+            if (exception.status() != CommonErrors.NOT_FOUND.status()) throw exception;
+            return false;
+        }
+    }
+
     private void requireScope(String docType, UUID docId, boolean writeAccess) {
-        UUID userId = currentUserApi.current().id();
+        requireScope(docType, docId, writeAccess, currentUserApi.current().id());
+    }
+
+    private void requireScope(String docType, UUID docId, boolean writeAccess, UUID userId) {
         if (userQueryApi
                 .user(userId)
                 .filter(UserRef::active)
@@ -502,6 +518,11 @@ class AuthorizationServices
                         docId,
                         userId);
         return Boolean.TRUE.equals(found);
+    }
+
+    @Override
+    public boolean holds(UUID userId, UUID roleId) {
+        return roleId != null && roleIds(userId).contains(roleId);
     }
 
     private List<UUID> roleIds(UUID userId) {

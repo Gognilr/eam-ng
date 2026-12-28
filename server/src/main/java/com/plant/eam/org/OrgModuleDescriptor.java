@@ -56,7 +56,7 @@ class OrgModuleDescriptor implements EamModule {
 
     @Override
     public List<ModuleMenuDef> menus() {
-        return List.of();
+        return List.of(new ModuleMenuDef("org:person:list","org",null,"人员任职与资格","/org/appointments",null,"sys:person:view",105));
     }
 
     @Override

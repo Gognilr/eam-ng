@@ -16,6 +16,7 @@ import { importsRoutes } from "@/modules/imports/routes";
 import { printRoutes } from "@/modules/print/routes";
 import { searchRoutes } from "@/modules/search/routes";
 import { opsRoutes } from "@/modules/ops/routes";
+import { learningRoutes } from "@/modules/knowledge/routes";
 import { repairRoutes } from "@/modules/maint/routes";
 import { fieldRoutes, inspectionAnomalyRoutes, inspectionMenus, inspectionPlanRoutes, inspectionRecordRoutes, inspectionReportRoutes, inspectionRouteRoutes, inspectionStandardRoutes, inspectionTaskRoutes } from "@/modules/inspection/routes";
 
@@ -86,6 +87,7 @@ const routeSets: Record<string, RouteRecordRaw[]> = {
   "/print/templates": printRoutes,
   "/search": searchRoutes,
   "/ops": opsRoutes,
+  ...learningRoutes,
   ...repairRoutes,
   ...fieldRoutes,
   [inspectionMenus.standard]: inspectionStandardRoutes,

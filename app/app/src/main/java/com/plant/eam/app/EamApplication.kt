@@ -362,6 +362,12 @@ class EamApplication :
         current: () -> Boolean,
     ) = VerificationStore(RoomVerificationRows(EamDatabase.get(this)), queueOwner(user, registration), clock, current)
 
+    internal fun learningApi(session: ActiveMobileSession, registration: TerminalRegistration): AppApiBundle =
+        apiFactory.forRegisteredTerminal(this, registration) {
+            if (!activeTerminal(session, registration) || requiredAppVersion != null) throw IOException("学习会话已变化")
+            session.accessToken
+        }
+
     internal fun verificationApi(
         session: ActiveMobileSession,
         registration: TerminalRegistration,

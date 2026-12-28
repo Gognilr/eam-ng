@@ -24,6 +24,12 @@ sealed interface WatermarkLocation {
         }
     }
 
+    data class Training(val terminal: String) : WatermarkLocation {
+        init {
+            require(terminal.isNotBlank())
+        }
+    }
+
     data class Nfc(
         val uid: String,
     ) : WatermarkLocation {

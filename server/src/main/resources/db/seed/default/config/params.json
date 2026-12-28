@@ -54,5 +54,12 @@
   {"code":"iam.pin.max-fails","name":"PIN 连续失败锁定阈值","content":{"moduleCode":"iam","valueType":"INTEGER","value":"5","description":"P1 3.3、09 第 15.11 节"}},
   {"code":"iam.pin.lock-minutes","name":"PIN 连续失败锁定分钟数","content":{"moduleCode":"iam","valueType":"INTEGER","value":"15","description":"P1 3.3、09 第 15.11 节"}},
   {"code":"sync.max-clock-skew-minutes","name":"终端时钟最大偏差分钟数","content":{"moduleCode":"sync","valueType":"INTEGER","value":"10","description":"P4 6.3、09 第 15.11 节"}},
-  {"code":"sync.min-app-version","name":"最低可用 App 版本","content":{"moduleCode":"sync","valueType":"STRING","value":"0.0.0","description":"P4 6.2、09 第 15.11 节；发布管理员按严格三段数字版本维护，默认不强制升级"}}
+  {"code":"sync.min-app-version","name":"最低可用 App 版本","content":{"moduleCode":"sync","valueType":"STRING","value":"0.0.0","description":"P4 6.2、09 第 15.11 节；发布管理员按严格三段数字版本维护，默认不强制升级"}},
+  {"code":"contractor.admission-months","name":"单位准入有效月数","content":{"moduleCode":"contractor","valueType":"INTEGER","value":"12","description":"B07 第 3 节"}},
+  {"code":"contractor.face-retention-months","name":"清退后人脸保留月数","content":{"moduleCode":"contractor","valueType":"INTEGER","value":"12","description":"B07 第 3 节"}},
+  {"code":"contractor.blacklist-months","name":"记分黑名单月数","content":{"moduleCode":"contractor","valueType":"INTEGER","value":"12","description":"B07 第 3 节"}},
+  {"code":"contractor.person-retrain-points","name":"年度个人暂停及复训分值","content":{"moduleCode":"contractor","valueType":"INTEGER","value":"6","description":"Q-005，09 第 15.3 节，未发布处置规则时使用"}},
+  {"code":"contractor.person-blacklist-points","name":"年度个人黑名单分值","content":{"moduleCode":"contractor","valueType":"INTEGER","value":"12","description":"Q-005，09 第 15.3 节，未发布处置规则时使用"}},
+  {"code":"contractor.company-suspend-points","name":"年度单位暂停准入分值","content":{"moduleCode":"contractor","valueType":"INTEGER","value":"24","description":"Q-005，09 第 15.3 节，未发布处置规则时使用"}},
+  {"code":"contractor.company-blacklist-points","name":"年度单位黑名单分值","content":{"moduleCode":"contractor","valueType":"INTEGER","value":"48","description":"Q-005，09 第 15.3 节，未发布处置规则时使用"}}
 ]

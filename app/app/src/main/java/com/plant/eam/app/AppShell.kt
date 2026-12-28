@@ -36,6 +36,8 @@ import com.plant.eam.app.feature.inspection.ui.AnomalyScreen
 import com.plant.eam.app.feature.inspection.ui.RepairScreen
 import com.plant.eam.app.feature.inspection.ui.FieldWorkScreen
 import com.plant.eam.app.feature.inspection.ui.InspectionScreen
+import com.plant.eam.app.feature.learning.LearningScreen
+import com.plant.eam.app.feature.learning.ScreenHelp
 import com.plant.eam.app.feature.scan.ui.AssetScanButton
 import com.plant.eam.app.feature.scan.ui.AssetScanScreen
 import com.plant.eam.app.feature.scan.ui.OFFLINE_NOTE
@@ -102,6 +104,7 @@ fun EamAppShell(
     var verifying by remember(registration, login, offline, canVerify) { mutableStateOf(false) }
     val onVerify: (() -> Unit)? = if (canVerify) ({ verifying = true }) else null
     var showingExample by remember(offline, registration, login, allowExample) { mutableStateOf(false) }
+    var learning by remember(login, registration, offline) { mutableStateOf(false) }
     var showingLicenses by remember { mutableStateOf(false) }
     var scanTarget by remember { mutableStateOf<ScanTarget?>(null) }
     var loginQrCallback by remember { mutableStateOf<((String) -> Unit)?>(null) }
@@ -113,6 +116,12 @@ fun EamAppShell(
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize()) {
                 when {
+                    learning && registration != null && verifyUser != null -> {
+                        key(login, verifyUser, registration) {
+                            LearningScreen(app, registration, session, verifyUser) { learning = false }
+                        }
+                    }
+
                     showingLicenses -> {
                         OpenSourceLicensesScreen(onBack = { showingLicenses = false })
                     }
@@ -195,6 +204,7 @@ fun EamAppShell(
                             lastSyncAt = app.lastSuccessfulSync?.let(::formatInstant) ?: "尚无成功同步记录",
                             status = app.statusMessage,
                             minimumVersion = app.requiredAppVersion,
+                            onLearn = { learning = true },
                             onFieldWork = onFieldWork,
                             onRepair = onRepair,
                             onAnomalies = onAnomalies,
@@ -213,6 +223,7 @@ fun EamAppShell(
                     offline != null -> {
                         OfflineShell(
                             status = app.statusMessage,
+                            onLearn = { learning = true },
                             onFieldWork = onFieldWork,
                             onRepair = onRepair,
                             onAnomalies = onAnomalies,
@@ -255,6 +266,23 @@ fun EamAppShell(
                         )
                     }
                 }
+                if (registration != null && verifyUser != null && scanTarget == null && !showingLicenses && app.requiredAppVersion == null) {
+                    val page = when {
+                        learning -> "app.contractor.exam"
+                        fieldWork -> "app.field"
+                        repairing -> "app.maint.repair"
+                        urgent != null -> "app.hazard"
+                        inspecting != null -> "app.inspection.execute"
+                        verifying -> "app.verify"
+                        scanOwner != null -> "app.scan"
+                        else -> "app.home"
+                    }
+                    key(page, session, registration, verifyUser) {
+                        Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+                            ScreenHelp(app, registration, session, verifyUser, page)
+                        }
+                    }
+                }
                 if (!showingLicenses && scanTarget == null && registration != null && session == null && offline == null) {
                     Button(
                         onClick = { showingLicenses = true },
@@ -289,6 +317,7 @@ private fun DashboardShell(
     lastSyncAt: String,
     status: String?,
     minimumVersion: String?,
+    onLearn: () -> Unit,
     onFieldWork: (() -> Unit)?,
     onRepair: (() -> Unit)?,
     onAnomalies: (() -> Unit)?,
@@ -317,6 +346,7 @@ private fun DashboardShell(
         status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
+        AssetScanButton("学习、考试与人员建档", onLearn)
         if (onUrgent != null) AssetScanButton("紧急异常上报", onUrgent)
         if (onFieldWork != null) AssetScanButton("启停切换、专项特护与隐患", onFieldWork)
         if (onRepair != null) AssetScanButton("报修与我的工单", onRepair)
@@ -337,6 +367,7 @@ private fun DashboardShell(
 @Composable
 private fun OfflineShell(
     status: String?,
+    onLearn: () -> Unit,
     onFieldWork: (() -> Unit)?,
     onRepair: (() -> Unit)?,
     onAnomalies: (() -> Unit)?,
@@ -352,6 +383,7 @@ private fun OfflineShell(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
+        AssetScanButton("学习、考试与人员建档", onLearn)
         if (onUrgent != null) AssetScanButton("紧急异常 · 仅本机，须电话通知", onUrgent)
         if (onFieldWork != null) AssetScanButton("隐患随手拍 · 仅存采集稿", onFieldWork)
         if (onRepair != null) AssetScanButton("报修 · 仅存本机采集稿", onRepair)

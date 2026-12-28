@@ -8,6 +8,8 @@ import com.plant.eam.app.generated.api.InspectionApi
 import com.plant.eam.app.generated.api.FieldrunApi
 import com.plant.eam.app.generated.api.HazardApi
 import com.plant.eam.app.generated.api.MaintApi
+import com.plant.eam.app.generated.api.MobileContractorApi
+import com.plant.eam.app.generated.api.MobileKnowledgeApi
 import com.plant.eam.app.generated.api.MobileAuthControllerApi
 import com.plant.eam.app.generated.api.MobileDeviceControllerApi
 import com.plant.eam.app.generated.api.MobileSyncControllerApi
@@ -28,6 +30,8 @@ data class AppApiBundle(
     val maint: MaintApi,
     val fieldRun: FieldrunApi,
     val hazard: HazardApi,
+    val library: MobileKnowledgeApi,
+    val contractor: MobileContractorApi,
 )
 
 /** 所有生成客户端共用相同的 HTTPS origin、私有根和可选终端 mTLS 身份。 */
@@ -82,6 +86,8 @@ class AppApiFactory(
             maint = retrofit.create(MaintApi::class.java),
             fieldRun = retrofit.create(FieldrunApi::class.java),
             hazard = retrofit.create(HazardApi::class.java),
+            library = retrofit.create(MobileKnowledgeApi::class.java),
+            contractor = retrofit.create(MobileContractorApi::class.java),
         )
     }
 }

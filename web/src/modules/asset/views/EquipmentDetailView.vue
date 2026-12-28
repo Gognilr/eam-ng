@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EquipmentDocuments from "@/modules/knowledge/EquipmentDocuments.vue";
 import WorkOrders from "@/modules/maint/WorkOrders.vue";
 import EquipmentReplacement from "../components/EquipmentReplacement.vue";
 import EquipmentApplication from "../components/EquipmentApplication.vue";
@@ -371,6 +372,7 @@ function retry() {
           :version="record.version"
           :historical="!!selected"
         />
+        <EquipmentDocuments v-if="id" :key="revision + id" :equipment-id="id" />
         <EquipmentParameters
           :archive="{ id, version: record.version, attrVersionId: record.attrVersionId, revision }"
           @refresh="detail.refetch()"

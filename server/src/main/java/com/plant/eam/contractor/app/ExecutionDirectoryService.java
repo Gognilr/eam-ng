@@ -21,9 +21,11 @@ class ExecutionDirectoryService implements ExecutionDirectory {
     private final UserScopeApi scopes;
     private final OrgQueryApi org;
     private final Clock clock;
+    private final QualificationLedger ledger;
 
     ExecutionDirectoryService(JdbcTemplate db, PermissionApi rights, DataScopeChecker access,
-            UserScopeApi scopes, OrgQueryApi org, Clock clock) {
+            UserScopeApi scopes, OrgQueryApi org, Clock clock, QualificationLedger ledger) {
+        this.ledger=ledger;
         this.db = db;
         this.rights = rights;
         this.access = access;
@@ -59,12 +61,13 @@ class ExecutionDirectoryService implements ExecutionDirectory {
                   and (valid_to is null or valid_to>?) order by name,id
                 """, (r,n) -> new CompanyChoice(r.getObject(1, UUID.class), r.getString(2),
                         r.getObject(3, UUID.class)), owner, specialty, at, at).stream()
+                .filter(c -> ledger.usable(c.id(),false))
                 .filter(c -> c.linkedOrgId() == null || "ACTIVE".equals(org.unit(c.linkedOrgId()).status())).toList();
     }
 
     public boolean assigned(UUID order, UUID company, UUID owner, String specialty, UUID organization) {
         var user = actor(order);
-        if (user == null || organization == null || user.personId() == null
+        if (user == null || organization == null || user.personId() == null || !ledger.usable(company,false)
                 || !org.currentPostOrgUnitIds(user.personId()).contains(organization)
                 || !"ACTIVE".equals(org.unit(organization).status())) return false;
         var at = OffsetDateTime.now(clock);

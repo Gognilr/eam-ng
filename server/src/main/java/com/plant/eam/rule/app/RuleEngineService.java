@@ -30,7 +30,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
-public class RuleEngineService implements RuleEngine {
+public class RuleEngineService implements RuleEngine, com.plant.eam.rule.api.RuleMatchesApi {
 
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
@@ -49,6 +49,26 @@ public class RuleEngineService implements RuleEngine {
         this.clock = clock;
         this.conditionEvaluator = conditionEvaluator;
         this.typeCatalog = typeCatalog;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Optional<Matches> matchingRows(String typeCode, Facts facts) {
+        typeCatalog.require(typeCode);
+        var versions = jdbcTemplate.queryForList("""
+                select v.id from sys.rule_set s join sys.rule_set_version v on v.rule_set_id=s.id
+                where s.type_code=? and v.status='PUBLISHED' and v.effective_from<=?
+                order by v.effective_from desc,v.version_no desc limit 1
+                """, UUID.class, typeCode, OffsetDateTime.now(clock));
+        if (versions.isEmpty()) return java.util.Optional.empty();
+        UUID version = versions.getFirst();
+        try {
+            var result = evaluateInternal(typeCode, version, facts, false);
+            return java.util.Optional.of(new Matches(version, result.rows()));
+        } catch (BizException exception) {
+            if (!exception.code().equals(RuleErrors.NO_RULE_MATCHED.code())) throw exception;
+            return java.util.Optional.of(new Matches(version, List.of()));
+        }
     }
 
     @Override
@@ -193,7 +213,7 @@ public class RuleEngineService implements RuleEngine {
                         matchedIds,
                         outputs,
                         Map.of("hitPolicy", hitPolicy.name(), "rows", rowTraces));
-        return new EvaluationSummary(decision, factsUsed);
+        return new EvaluationSummary(decision, factsUsed, matched.stream().map(MatchedRule::outputs).toList());
     }
 
     private PreparedStatement insertDecision(
@@ -283,7 +303,7 @@ public class RuleEngineService implements RuleEngine {
 
     private record MatchedRule(UUID id, Map<String, Object> outputs) {}
 
-    private record EvaluationSummary(Decision decision, Map<String, Object> factsUsed) {}
+    private record EvaluationSummary(Decision decision, Map<String, Object> factsUsed, List<Map<String,Object>> rows) {}
 
     private record VersionRef(UUID ruleSetId, UUID versionId, OffsetDateTime effectiveFrom) {}
 

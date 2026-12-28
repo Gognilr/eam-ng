@@ -156,6 +156,7 @@ private fun render(
             when (val sourceLocation = plan.location) {
                 is WatermarkLocation.Qr -> listOf("位置 ${sourceLocation.value.removePrefix("EAM1:LOC:")}")
                 is WatermarkLocation.Inspection -> listOf("巡检点 ${sourceLocation.point}", "设备 ${sourceLocation.equipment}")
+                is WatermarkLocation.Training -> listOf("核身终端 ${sourceLocation.terminal}")
                 is WatermarkLocation.Nfc -> error("巡检照片请使用任务点名称")
             }
         val lines = listOf(plan.capturedAt.toString(), plan.person) + location + "$documentLabel ${plan.documentNumber}"

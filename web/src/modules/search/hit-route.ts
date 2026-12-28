@@ -8,5 +8,8 @@ export function hitRoute(hit: SearchHit): string | undefined {
   if (hit.docType === "EQUIPMENT" && (!hit.docId || hit.detailRoute !== "/asset/equipments/" + hit.docId)) {
     return undefined;
   }
+  if (hit.docType === "KB_DOC" && (!hit.docId || hit.detailRoute !== "/knowledge/documents/" + hit.docId)) {
+    return undefined;
+  }
   return localRegisteredRoute(hit.detailRoute);
 }

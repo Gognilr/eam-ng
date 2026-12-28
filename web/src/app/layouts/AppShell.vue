@@ -5,6 +5,7 @@ import { useRoute, useRouter } from "vue-router";
 import type { components } from "@/api/generated/schema";
 import { useAuthStore } from "@/app/stores/auth";
 import { flattenMenuTree, localRegisteredRoute } from "@/app/router";
+import PageHelp from "@/modules/knowledge/PageHelp.vue";
 import CommandPalette from "@/components/CommandPalette/CommandPalette.vue";
 import MaintenanceNoticeBanner from "@/modules/ops/components/MaintenanceNoticeBanner.vue";
 import { beginFeedback, clearFeedbackContext } from "@/modules/ops/feedback-context";
@@ -145,6 +146,7 @@ onBeforeUnmount(() => stream?.close());
           设备资产管理系统
         </div>
         <div class="account-area">
+          <PageHelp v-if="auth.user && !auth.user.mustChangePassword" />
           <el-button
             text
             @click="paletteOpen = true"

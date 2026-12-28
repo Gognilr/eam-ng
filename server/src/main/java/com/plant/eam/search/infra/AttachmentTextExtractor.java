@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 import org.xml.sax.*;
 
 @Component
-public class AttachmentTextExtractor {
+public class AttachmentTextExtractor implements com.plant.eam.search.api.SourceTextApi {
     private static final int TEXT_BYTES = 5 * 1024 * 1024; // hardcode-ok: P3 6 单文件正文最多 5 MB
     private final FileApi files;
 

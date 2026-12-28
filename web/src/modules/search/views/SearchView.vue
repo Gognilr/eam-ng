@@ -144,7 +144,7 @@ const rows = computed(() =>
     id: `${hit.docType}:${hit.docId}`,
     title: hit.title || hit.docId || "未命名",
     detailRoute: hitRoute(hit),
-    docType: hit.docType === "EQUIPMENT" ? "设备" : hit.docType ?? "",
+    docType: hit.docType === "EQUIPMENT" ? "设备" : hit.docType === "KB_DOC" ? "受控资料" : hit.docType === "WO" ? "故障案例" : hit.docType ?? "",
     docId: hit.docId ?? "",
     snippet: hit.highlightedSnippet ?? hit.snippet ?? "",
   })),

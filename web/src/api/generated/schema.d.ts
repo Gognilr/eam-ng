@@ -300,6 +300,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/knowledge/questions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 换题并保留原卷 */
+        put: operations["knowledge_question_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integration/configs/{code}": {
         parameters: {
             query?: never;
@@ -479,6 +496,24 @@ export interface paths {
         };
         get?: never;
         put: operations["updateCategoryRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/companies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 单位及人员档案 */
+        get: operations["contractor_dossier"];
+        /** 更新单位和驻厂映射 */
+        put: operations["contractor_update"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1020,6 +1055,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/knowledge/release-notes/{id}/actions/mark-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 关闭版本说明 */
+        post: operations["mobileKnowledge_dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/knowledge/read-campaigns/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 阅读原版与确认 */
+        post: operations["mobileKnowledge_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/inspection/switches/{id}/actions/complete": {
         parameters: {
             query?: never;
@@ -1325,6 +1394,91 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["initialize_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/persons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按本次同意建档 */
+        post: operations["mobileContractor_enroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/persons/{id}/actions/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 监考人核身 */
+        post: operations["mobileContractor_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/exams/{id}/actions/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 交卷和幂等判分 */
+        post: operations["mobileContractor_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/exams/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 实名在线组卷 */
+        post: operations["mobileContractor_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 现场手写告知同意 */
+        post: operations["mobileContractor_consent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2260,6 +2414,233 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/knowledge/release-notes/{id}/actions/mark-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 关闭版本说明 */
+        post: operations["knowledge_dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/regulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 法规标准 */
+        get: operations["knowledge_regulations"];
+        put?: never;
+        /** 登记标准 */
+        post: operations["knowledge_addRegulation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/regulations/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 替代或废止 */
+        post: operations["knowledge_replace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/read-campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人发起的宣贯统计 */
+        get: operations["knowledge_statistics"];
+        put?: never;
+        /** 发起宣贯 */
+        post: operations["knowledge_campaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/read-campaigns/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 阅读原版与确认 */
+        post: operations["knowledge_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按类别查看试题 */
+        get: operations["knowledge_questions"];
+        put?: never;
+        /** 编制试题 */
+        post: operations["knowledge_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/questions/{id}/actions/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 停止抽取原题 */
+        post: operations["knowledge_question_disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/questions/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 同一批次编题 */
+        post: operations["knowledge_question_batch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/internal-trainings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 内部培训履历 */
+        get: operations["knowledge_history"];
+        put?: never;
+        /** 登记内部培训 */
+        post: operations["knowledge_register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/help-topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 绑定已发布帮助 */
+        post: operations["knowledge_bind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 资料与原版 */
+        get: operations["knowledge_documents"];
+        put?: never;
+        /** 新建不可变原稿 */
+        post: operations["knowledge_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/documents/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 送审、复核或废止 */
+        post: operations["knowledge_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分类树 */
+        get: operations["knowledge_categories"];
+        put?: never;
+        /** 新增分类 */
+        post: operations["knowledge_addCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integration/recon-runs/{id}/actions/resolve": {
         parameters: {
             query?: never;
@@ -3158,6 +3539,144 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["attach"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/persons/{id}/actions/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 审计后显示完整号码 */
+        post: operations["contractor_reveal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/exam-schemes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 培训方案 */
+        get: operations["contractor_schemes"];
+        put?: never;
+        /** 登记考试方案原件 */
+        post: operations["contractor_scheme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 可见单位名录 */
+        get: operations["contractor_companies"];
+        put?: never;
+        /** 新建承包商 */
+        post: operations["contractor_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/companies/{id}/evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 年度或项目评价 */
+        post: operations["contractor_evaluate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/companies/{id}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记资质、证书和保险 */
+        post: operations["contractor_credential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/companies/{id}/blacklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记限制 */
+        post: operations["contractor_block"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/companies/{id}/actions/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 提交首次准入或复审 */
+        post: operations["contractor_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/blacklist/{id}/actions/lift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 解除原条目 */
+        post: operations["contractor_lift"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4501,6 +5020,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/knowledge/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按当前权限查询资料与故障案例 */
+        get: operations["mobileKnowledge_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/knowledge/release-notes/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前版本说明 */
+        get: operations["mobileKnowledge_unread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/knowledge/my-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人待读 */
+        get: operations["mobileKnowledge_assigned"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/knowledge/help": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前页面帮助 */
+        get: operations["mobileKnowledge_help"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/knowledge/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 原版及可办动作 */
+        get: operations["mobileKnowledge_original"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/knowledge/documents/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 核权后回读受控原件 */
+        get: operations["mobileKnowledge_media"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/inspection/tasks/{id}/execution": {
         parameters: {
             query?: never;
@@ -4679,6 +5300,125 @@ export interface paths {
         };
         /** 本人实名初报及进度 */
         get: operations["hazard_mmine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/rights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本终端允许的实名与培训任务 */
+        get: operations["mobileContractor_rights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 受控告知原件 */
+        get: operations["mobileContractor_notices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/exams/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本机未交原卷 */
+        get: operations["mobileContractor_pending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/exam-schemes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 培训方案 */
+        get: operations["mobileContractor_schemes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/exam-schemes/{id}/course": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 原版课件 */
+        get: operations["mobileContractor_course"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 可见单位名录 */
+        get: operations["mobileContractor_companies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/companies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 单位及人员档案 */
+        get: operations["mobileContractor_dossier"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5550,6 +6290,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/knowledge/release-notes/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前版本说明 */
+        get: operations["knowledge_unread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/my-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人待读 */
+        get: operations["knowledge_assigned"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/help": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前页面帮助 */
+        get: operations["knowledge_help"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 原版及可办动作 */
+        get: operations["knowledge_original"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integration/recon-runs": {
         parameters: {
             query?: never;
@@ -6273,6 +7081,57 @@ export interface paths {
             cookie?: never;
         };
         get: operations["list_6"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/training-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 人员历次成绩 */
+        get: operations["contractor_records"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/certificate-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前证书类型 */
+        get: operations["contractor_types"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/admissions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 审批回读单位 */
+        get: operations["contractor_admission"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7013,26 +7872,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            integralNumber?: boolean;
+            number?: boolean;
+            long?: boolean;
             valueNode?: boolean;
             container?: boolean;
+            floatingPointNumber?: boolean;
             missingNode?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            floatingPointNumber?: boolean;
+            integralNumber?: boolean;
             bigDecimal?: boolean;
             bigInteger?: boolean;
-            long?: boolean;
-            number?: boolean;
-            binary?: boolean;
-            pojo?: boolean;
+            string?: boolean;
+            double?: boolean;
             /** @deprecated */
             textual?: boolean;
-            short?: boolean;
-            string?: boolean;
             int?: boolean;
-            double?: boolean;
             boolean?: boolean;
+            pojo?: boolean;
+            binary?: boolean;
+            short?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -7481,6 +8340,14 @@ export interface components {
             attachmentCategoryCodes?: string[];
             deprecated?: boolean;
         };
+        QuestionInput: {
+            category: string;
+            kind: string;
+            stem: string;
+            choices: string[];
+            answer: string[];
+            explanation: string;
+        };
         IntegrationConfigCommand: {
             enabled: boolean;
             mode?: string;
@@ -7873,6 +8740,46 @@ export interface components {
             /** Format: int32 */
             imageMaxEdge?: number;
             retention?: components["schemas"]["JsonNode"];
+        };
+        CompanyForm: {
+            name: string;
+            /** Format: uuid */
+            ownerOrgId: string;
+            specialty: string;
+            /** Format: uuid */
+            linkedOrgId?: string;
+            creditCode: string;
+            tags: string;
+            contact: string;
+            /** Format: date-time */
+            validFrom: string;
+            /** Format: date-time */
+            validTo?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        Company: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: uuid */
+            ownerOrgId?: string;
+            specialty?: string;
+            /** Format: uuid */
+            linkedOrgId?: string;
+            creditCode?: string;
+            tags?: string;
+            /** Format: date-time */
+            validFrom?: string;
+            /** Format: date-time */
+            validTo?: string;
+            /** Format: date */
+            admittedUntil?: string;
+            admitted?: boolean;
+            blocked?: boolean;
+            /** Format: int32 */
+            version?: number;
+            availableActions?: string[];
         };
         ParameterValueRequest: {
             value?: string;
@@ -8739,6 +9646,10 @@ export interface components {
             version: number;
             reason?: string;
         };
+        ReadReceipt: {
+            /** Format: uuid */
+            value?: string;
+        };
         SwitchCommand: {
             /** Format: int32 */
             version: number;
@@ -8990,6 +9901,91 @@ export interface components {
             received?: number[];
             /** Format: date-time */
             expiresAt?: string;
+        };
+        Registration: {
+            /** Format: uuid */
+            consentId: string;
+            name: string;
+            identity: string;
+            phone: string;
+            photo: string;
+        };
+        RegistrationReceipt: {
+            /** Format: uuid */
+            value?: string;
+        };
+        IdentityCheck: {
+            identity: string;
+        };
+        Portrait: {
+            photo?: string;
+        };
+        Selection: {
+            /** Format: uuid */
+            questionId: string;
+            choices: string[];
+        };
+        Submission: {
+            answers: components["schemas"]["Selection"][];
+            acknowledged?: boolean;
+        };
+        ExamResult: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            personId?: string;
+            /** Format: uuid */
+            schemeId?: string;
+            /** Format: int32 */
+            attemptNo?: number;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: int32 */
+            score?: number;
+            passed?: boolean;
+            /** Format: date */
+            validTo?: string;
+        };
+        StartExam: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            personId: string;
+            /** Format: uuid */
+            schemeId: string;
+            identity: string;
+            photo: string;
+            confirmed?: boolean;
+        };
+        Item: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            stem?: string;
+            choices?: string[];
+        };
+        Paper: {
+            /** Format: uuid */
+            id?: string;
+            questions?: components["schemas"]["Item"][];
+        };
+        Sitting: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            personId?: string;
+            /** Format: uuid */
+            schemeId?: string;
+            /** Format: int32 */
+            attemptNo?: number;
+            paper?: components["schemas"]["Paper"];
+        };
+        ConsentForm: {
+            /** Format: uuid */
+            companyId: string;
+            /** Format: uuid */
+            noticeId: string;
+            ink: string;
         };
         RunEventCreate: {
             /** Format: uuid */
@@ -9465,6 +10461,123 @@ export interface components {
         LinkRemovalRequest: {
             reason: string;
         };
+        Statute: {
+            number: string;
+            title: string;
+            issuer: string;
+            kind: string;
+            /** Format: date */
+            effective?: string;
+            specialty?: string;
+            /** Format: uuid */
+            fileId?: string;
+        };
+        Change: {
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            replacement?: string;
+        };
+        Audience: {
+            everyone?: boolean;
+            /** Format: uuid */
+            orgId?: string;
+            /** Format: uuid */
+            postId?: string;
+            specialty?: string;
+            /** Format: uuid */
+            roleId?: string;
+        };
+        Start: {
+            sourceType?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            audience?: components["schemas"]["Audience"];
+            /** Format: date */
+            due?: string;
+            mandatory?: boolean;
+        };
+        QuestionBatch: {
+            items: components["schemas"]["QuestionInput"][];
+        };
+        Training: {
+            /** Format: uuid */
+            courseId: string;
+            /** Format: uuid */
+            personId: string;
+            /** Format: date-time */
+            heldAt: string;
+            /** Format: int32 */
+            score?: number;
+        };
+        Binding: {
+            page: string;
+            /** Format: uuid */
+            documentId: string;
+            /** Format: uuid */
+            roleId?: string;
+            disabled?: boolean;
+        };
+        Draft: {
+            number: string;
+            category: string;
+            title: string;
+            body: string;
+            changeNote: string;
+            /** Format: date */
+            effective: string;
+            /** Format: int32 */
+            reviewDays?: number;
+            audience: components["schemas"]["Audience"];
+            /** Format: uuid */
+            fileId?: string;
+            /** Format: uuid */
+            regulationId?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            classId?: string;
+            /** Format: uuid */
+            previousId?: string;
+            /** Format: uuid */
+            posterId?: string;
+        };
+        Edition: {
+            /** Format: uuid */
+            id?: string;
+            number?: string;
+            /** Format: int32 */
+            revision?: number;
+            category?: string;
+            title?: string;
+            body?: string;
+            changeNote?: string;
+            /** Format: date */
+            effective?: string;
+            /** Format: date */
+            reviewDue?: string;
+            audience?: components["schemas"]["Audience"];
+            /** Format: uuid */
+            fileId?: string;
+            mime?: string;
+            /** Format: uuid */
+            regulationId?: string;
+            /** Format: uuid */
+            equipmentId?: string;
+            /** Format: uuid */
+            classId?: string;
+            status?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            posterId?: string;
+            availableActions?: string[];
+        };
+        Category: {
+            code: string;
+            name: string;
+            parentCode?: string;
+        };
         IntegrationActionCommand: {
             reason?: string;
             payload?: components["schemas"]["JsonNode"];
@@ -9862,6 +10975,64 @@ export interface components {
             /** Format: uuid */
             fileId: string;
             category: string;
+        };
+        Identity: {
+            number?: string;
+        };
+        DrawRule: {
+            category?: string;
+            /** Format: int32 */
+            count?: number;
+        };
+        SchemeInput: {
+            code: string;
+            name: string;
+            /** Format: uuid */
+            courseId: string;
+            entryType: string;
+            level: string;
+            rules: components["schemas"]["DrawRule"][];
+            /** Format: int32 */
+            passScore?: number;
+            /** Format: int32 */
+            maxRetries?: number;
+            /** Format: int32 */
+            validMonths?: number;
+        };
+        Assessment: {
+            /** Format: int32 */
+            safety?: number;
+            /** Format: int32 */
+            quality?: number;
+            /** Format: int32 */
+            progress?: number;
+            note: string;
+        };
+        CredentialForm: {
+            /** Format: uuid */
+            personId?: string;
+            kind: string;
+            typeCode: string;
+            number: string;
+            issuer: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: string;
+            critical?: boolean;
+            /** Format: uuid */
+            fileId?: string;
+        };
+        Restriction: {
+            /** Format: uuid */
+            personId?: string;
+            reason: string;
+            /** Format: date */
+            untilOn?: string;
+        };
+        AdmissionRequest: {
+            /** Format: int32 */
+            version: number;
         };
         PackageApplyRequest: {
             selectedItems?: {
@@ -11107,6 +12278,53 @@ export interface components {
             measure?: string;
             typical?: boolean;
         };
+        Hit: {
+            /** @enum {string} */
+            group?: "EQUIPMENT" | "RECORD" | "DOCUMENT";
+            docType?: string;
+            /** Format: uuid */
+            docId?: string;
+            title?: string;
+            snippet?: string;
+            highlightedSnippet?: string;
+            detailRoute?: string;
+            /** Format: date-time */
+            sourceUpdatedAt?: string;
+        };
+        SearchPage: {
+            items?: components["schemas"]["Hit"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        HelpList: {
+            items?: components["schemas"]["Edition"][];
+        };
+        Assignment: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            title?: string;
+            route?: string;
+            /** Format: date */
+            due?: string;
+            mandatory?: boolean;
+            /** Format: date-time */
+            openedAt?: string;
+            /** Format: date-time */
+            confirmedAt?: string;
+            availableActions?: string[];
+        };
+        ReadingList: {
+            items?: components["schemas"]["Assignment"][];
+        };
+        SourceMedia: {
+            value?: string;
+        };
         CheckOptions: {
             methods?: components["schemas"]["InspectionOption"][];
             units?: components["schemas"]["InspectionOption"][];
@@ -11488,6 +12706,115 @@ export interface components {
             duplicateOf?: string;
             availableActions?: string[];
         };
+        TerminalRights: {
+            enroll?: boolean;
+            proctor?: boolean;
+        };
+        Course: {
+            /** Format: uuid */
+            id?: string;
+            title?: string;
+            body?: string;
+            /** Format: uuid */
+            fileId?: string;
+            mime?: string;
+        };
+        NoticeList: {
+            items?: components["schemas"]["Course"][];
+        };
+        SittingList: {
+            items?: components["schemas"]["Sitting"][];
+        };
+        Scheme: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            /** Format: uuid */
+            courseId?: string;
+            entryType?: string;
+            level?: string;
+            rules?: components["schemas"]["DrawRule"][];
+            /** Format: int32 */
+            passScore?: number;
+            /** Format: int32 */
+            maxRetries?: number;
+            /** Format: int32 */
+            validMonths?: number;
+        };
+        SchemeList: {
+            items?: components["schemas"]["Scheme"][];
+        };
+        CompanyList: {
+            items?: components["schemas"]["Company"][];
+        };
+        Block: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            personId?: string;
+            reason?: string;
+            source?: string;
+            /** Format: date */
+            untilOn?: string;
+            liftReason?: string;
+            availableActions?: string[];
+        };
+        Credential: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            personId?: string;
+            kind?: string;
+            typeCode?: string;
+            issuer?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
+            critical?: boolean;
+            /** Format: uuid */
+            fileId?: string;
+        };
+        Dossier: {
+            company?: components["schemas"]["Company"];
+            persons?: components["schemas"]["Person"][];
+            credentials?: components["schemas"]["Credential"][];
+            restrictions?: components["schemas"]["Block"][];
+            evaluations?: components["schemas"]["Assessment"][];
+            admissions?: components["schemas"]["Review"][];
+        };
+        Evidence: {
+            admitted?: boolean;
+            blocked?: boolean;
+            insured?: boolean;
+            certificates?: string[];
+            passedLevels?: string[];
+            /** Format: int32 */
+            generation?: number;
+            /** Format: date */
+            admittedUntil?: string;
+        };
+        Person: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            identityMask?: string;
+            evidence?: components["schemas"]["Evidence"];
+            availableActions?: string[];
+        };
+        Review: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            companyId?: string;
+            status?: string;
+            /** Format: date */
+            validTo?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            original?: string;
+        };
         VerificationTargetView: {
             target: components["schemas"]["VerificationTarget"];
             original?: components["schemas"]["VerificationProposal"];
@@ -11665,28 +12992,6 @@ export interface components {
             code?: string;
             message?: string;
             timeSuspect?: boolean;
-        };
-        Hit: {
-            /** @enum {string} */
-            group?: "EQUIPMENT" | "RECORD" | "DOCUMENT";
-            docType?: string;
-            /** Format: uuid */
-            docId?: string;
-            title?: string;
-            snippet?: string;
-            highlightedSnippet?: string;
-            detailRoute?: string;
-            /** Format: date-time */
-            sourceUpdatedAt?: string;
-        };
-        SearchPage: {
-            items?: components["schemas"]["Hit"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
         };
         ModuleRuleFactDef: {
             key?: string;
@@ -12213,6 +13518,40 @@ export interface components {
             equipmentName?: string;
             organizationName?: string;
             route?: string;
+        };
+        Regulation: {
+            /** Format: uuid */
+            id?: string;
+            number?: string;
+            title?: string;
+            issuer?: string;
+            kind?: string;
+            /** Format: date */
+            effective?: string;
+            specialty?: string;
+            /** Format: uuid */
+            fileId?: string;
+            status?: string;
+            /** Format: uuid */
+            replacement?: string;
+            /** Format: int32 */
+            version?: number;
+            availableActions?: string[];
+        };
+        Pending: {
+            /** Format: uuid */
+            orgId?: string;
+            name?: string;
+        };
+        Progress: {
+            /** Format: uuid */
+            id?: string;
+            title?: string;
+            /** Format: int32 */
+            total?: number;
+            /** Format: int32 */
+            confirmed?: number;
+            pending?: components["schemas"]["Pending"][];
         };
         IntegrationReconRunView: {
             /** Format: uuid */
@@ -12793,6 +14132,13 @@ export interface components {
             id?: string;
             username?: string;
             displayName?: string;
+        };
+        Type: {
+            code?: string;
+            name?: string;
+            /** Format: int32 */
+            remindDays?: number;
+            attachmentRequired?: boolean;
         };
         FormDef: {
             code?: string;
@@ -14031,6 +15377,32 @@ export interface operations {
             };
         };
     };
+    knowledge_question_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     updateConfig: {
         parameters: {
             query?: never;
@@ -14436,6 +15808,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FileCategoryRuleView"];
+                };
+            };
+        };
+    };
+    contractor_dossier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Dossier"];
+                };
+            };
+        };
+    };
+    contractor_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Company"];
                 };
             };
         };
@@ -15676,6 +17096,51 @@ export interface operations {
             };
         };
     };
+    mobileKnowledge_dismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReadReceipt"];
+                };
+            };
+        };
+    };
+    mobileKnowledge_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReadReceipt"];
+                };
+            };
+        };
+    };
     inspection_switchComplete: {
         parameters: {
             query?: never;
@@ -16149,6 +17614,130 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FileUploadSessionView"];
+                };
+            };
+        };
+    };
+    mobileContractor_enroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Registration"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegistrationReceipt"];
+                };
+            };
+        };
+    };
+    mobileContractor_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityCheck"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Portrait"];
+                };
+            };
+        };
+    };
+    mobileContractor_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Submission"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExamResult"];
+                };
+            };
+        };
+    };
+    mobileContractor_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartExam"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Sitting"];
+                };
+            };
+        };
+    };
+    mobileContractor_consent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegistrationReceipt"];
                 };
             };
         };
@@ -17952,6 +19541,446 @@ export interface operations {
             };
         };
     };
+    knowledge_dismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    knowledge_regulations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Regulation"][];
+                };
+            };
+        };
+    };
+    knowledge_addRegulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Statute"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    knowledge_replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    knowledge_statistics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Progress"][];
+                };
+            };
+        };
+    };
+    knowledge_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Start"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    knowledge_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    knowledge_questions: {
+        parameters: {
+            query: {
+                category: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Item"][];
+                };
+            };
+        };
+    };
+    knowledge_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    knowledge_question_disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    knowledge_question_batch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionBatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string[];
+                };
+            };
+        };
+    };
+    knowledge_history: {
+        parameters: {
+            query: {
+                personId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Training"][];
+                };
+            };
+        };
+    };
+    knowledge_register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Training"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    knowledge_bind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Binding"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    knowledge_documents: {
+        parameters: {
+            query?: {
+                number?: string;
+                equipmentId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Edition"][];
+                };
+            };
+        };
+    };
+    knowledge_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Draft"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Edition"];
+                };
+            };
+        };
+    };
+    knowledge_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Edition"];
+                };
+            };
+        };
+    };
+    knowledge_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Category"][];
+                };
+            };
+        };
+    };
+    knowledge_addCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Category"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     resolveReconciliation: {
         parameters: {
             query?: never;
@@ -19614,6 +21643,246 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    contractor_reveal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Identity"];
+                };
+            };
+        };
+    };
+    contractor_schemes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Scheme"][];
+                };
+            };
+        };
+    };
+    contractor_scheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchemeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    contractor_companies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Company"][];
+                };
+            };
+        };
+    };
+    contractor_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Company"];
+                };
+            };
+        };
+    };
+    contractor_evaluate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Assessment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    contractor_credential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CredentialForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    contractor_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Restriction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    contractor_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdmissionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    contractor_lift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Restriction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
             };
         };
     };
@@ -21885,6 +24154,135 @@ export interface operations {
             };
         };
     };
+    mobileKnowledge_search: {
+        parameters: {
+            query: {
+                q: string;
+                page: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SearchPage"];
+                };
+            };
+        };
+    };
+    mobileKnowledge_unread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HelpList"];
+                };
+            };
+        };
+    };
+    mobileKnowledge_assigned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReadingList"];
+                };
+            };
+        };
+    };
+    mobileKnowledge_help: {
+        parameters: {
+            query: {
+                page: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HelpList"];
+                };
+            };
+        };
+    };
+    mobileKnowledge_original: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Edition"];
+                };
+            };
+        };
+    };
+    mobileKnowledge_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SourceMedia"];
+                };
+            };
+        };
+    };
     inspection_field_task: {
         parameters: {
             query?: never;
@@ -22120,6 +24518,150 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["HazardDesk"];
+                };
+            };
+        };
+    };
+    mobileContractor_rights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TerminalRights"];
+                };
+            };
+        };
+    };
+    mobileContractor_notices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NoticeList"];
+                };
+            };
+        };
+    };
+    mobileContractor_pending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SittingList"];
+                };
+            };
+        };
+    };
+    mobileContractor_schemes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SchemeList"];
+                };
+            };
+        };
+    };
+    mobileContractor_course: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Course"];
+                };
+            };
+        };
+    };
+    mobileContractor_companies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompanyList"];
+                };
+            };
+        };
+    };
+    mobileContractor_dossier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Dossier"];
                 };
             };
         };
@@ -23260,6 +25802,90 @@ export interface operations {
             };
         };
     };
+    knowledge_unread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Edition"][];
+                };
+            };
+        };
+    };
+    knowledge_assigned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Assignment"][];
+                };
+            };
+        };
+    };
+    knowledge_help: {
+        parameters: {
+            query: {
+                page: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Edition"][];
+                };
+            };
+        };
+    };
+    knowledge_original: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Edition"];
+                };
+            };
+        };
+    };
     reconciliationRuns: {
         parameters: {
             query?: never;
@@ -24249,6 +26875,70 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApproverOption"][];
+                };
+            };
+        };
+    };
+    contractor_records: {
+        parameters: {
+            query: {
+                personId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExamResult"][];
+                };
+            };
+        };
+    };
+    contractor_types: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Type"][];
+                };
+            };
+        };
+    };
+    contractor_admission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
