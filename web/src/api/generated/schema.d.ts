@@ -1054,6 +1054,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/project/projects/{id}/site/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 现场记录与原件回读 */
+        post: operations["inspection_projectRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/project/projects/{id}/sign": {
         parameters: {
             query?: never;
@@ -1992,6 +2009,23 @@ export interface paths {
         put?: never;
         /** 工程申请 */
         post: operations["project_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/project/projects/{id}/turnaround/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 办理范围、网络、检查与移交 */
+        post: operations["project_turnaroundAct"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5965,6 +5999,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/project/projects/{id}/site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人日报、盲板和审查清单 */
+        get: operations["inspection_projectSite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/print/model": {
         parameters: {
             query?: never;
@@ -6974,6 +7025,40 @@ export interface paths {
         };
         /** 工程详情和办理记录 */
         get: operations["project_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/project/projects/{id}/turnaround": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 大修调度、验收和移交原件 */
+        get: operations["project_turnaround"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/project/projects/{id}/turnaround/spare-demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 导出已纳入待办的备件需求 */
+        get: operations["project_turnaroundDemand"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9514,26 +9599,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            bigDecimal?: boolean;
-            integralNumber?: boolean;
+            string?: boolean;
+            pojo?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            short?: boolean;
+            double?: boolean;
+            boolean?: boolean;
+            int?: boolean;
+            binary?: boolean;
             valueNode?: boolean;
-            bigInteger?: boolean;
+            integralNumber?: boolean;
+            missingNode?: boolean;
             container?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            missingNode?: boolean;
             floatingPointNumber?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
             long?: boolean;
             number?: boolean;
-            string?: boolean;
-            short?: boolean;
-            int?: boolean;
-            double?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            boolean?: boolean;
-            binary?: boolean;
-            pojo?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -11410,6 +11495,123 @@ export interface components {
             /** Format: date-time */
             recorded?: string;
         };
+        SiteNote: {
+            /** Format: uuid */
+            actor?: string;
+            /** Format: uuid */
+            device?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            target?: string;
+            kind?: string;
+            /** Format: uuid */
+            item?: string;
+            /** Format: uuid */
+            order?: string;
+            /** Format: int32 */
+            percent?: number;
+            /** Format: int32 */
+            sourceVersion?: number;
+            /** Format: date-time */
+            observed?: string;
+            /** Format: uuid */
+            file?: string;
+            title?: string;
+            note?: string;
+            /** Format: uuid */
+            person?: string;
+            /** Format: date */
+            date?: string;
+            measure?: string;
+            before?: boolean;
+        };
+        BlindEntry: {
+            state?: string;
+            /** Format: uuid */
+            actor?: string;
+            /** Format: date-time */
+            observed?: string;
+            /** Format: date-time */
+            received?: string;
+            /** Format: uuid */
+            photo?: string;
+            note?: string;
+        };
+        BlindSpec: {
+            code?: string;
+            /** Format: uuid */
+            location?: string;
+            pipe?: string;
+            specification?: string;
+            material?: string;
+            medium?: string;
+            temperature?: string;
+            pressure?: string;
+            /** Format: uuid */
+            installer?: string;
+            /** Format: uuid */
+            remover?: string;
+        };
+        DayReport: {
+            /** Format: uuid */
+            item?: string;
+            /** Format: uuid */
+            order?: string;
+            /** Format: int32 */
+            originalVersion?: number;
+            /** Format: date */
+            day?: string;
+            /** Format: int32 */
+            percent?: number;
+            /** Format: uuid */
+            actor?: string;
+            /** Format: date-time */
+            observed?: string;
+            /** Format: date-time */
+            received?: string;
+            content?: string;
+        };
+        SafetyCheck: {
+            /** Format: uuid */
+            id?: string;
+            category?: string;
+            title?: string;
+            /** Format: uuid */
+            person?: string;
+            result?: string;
+            note?: string;
+            /** Format: date-time */
+            observed?: string;
+            /** Format: date-time */
+            received?: string;
+        };
+        SiteBlind: {
+            /** Format: uuid */
+            id?: string;
+            spec?: components["schemas"]["BlindSpec"];
+            state?: string;
+            confirmed?: boolean;
+            history?: components["schemas"]["BlindEntry"][];
+            availableActions?: string[];
+        };
+        SiteWindow: {
+            /** Format: uuid */
+            actor?: string;
+            /** Format: uuid */
+            device?: string;
+            /** Format: uuid */
+            project?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            refreshed?: string;
+            blinds?: components["schemas"]["SiteBlind"][];
+            checks?: components["schemas"]["SafetyCheck"][];
+            daily?: components["schemas"]["DayReport"][];
+            orders?: string[];
+            availableActions?: string[];
+        };
         ProjectFieldInk: {
             /** Format: int32 */
             version?: number;
@@ -12813,6 +13015,470 @@ export interface components {
             recorded?: string;
             locked?: boolean;
             input?: components["schemas"]["ManualInput"];
+        };
+        EquipmentCreateRequest: {
+            name: string;
+            /** Format: uuid */
+            classId: string;
+            /** Format: uuid */
+            manufacturerId: string;
+            /** Format: uuid */
+            modelId: string;
+            /** Format: uuid */
+            locationId?: string | null;
+            /** Format: uuid */
+            custodianOrgId?: string | null;
+            useStatus: string;
+            techStatus: string;
+            serialNo?: string | null;
+            /** Format: date */
+            manufactureDate?: string | null;
+            /** Format: date */
+            commissionDate?: string | null;
+            specialEquipment: boolean;
+            seKindCode?: string | null;
+            seCatalogCode?: string | null;
+            assetCategoryCode?: string | null;
+            finAssetNo?: string | null;
+            designTagNo?: string | null;
+            /** Format: int32 */
+            dynamicSealCount?: number | null;
+            /** Format: int32 */
+            staticSealCount?: number | null;
+            remark?: string | null;
+            /** Format: uuid */
+            attrVersionId: string;
+            attrs: {
+                [key: string]: unknown;
+            };
+        };
+        ScopeSelection: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        TaskDependency: {
+            /** Format: uuid */
+            from?: string;
+            /** Format: uuid */
+            to?: string;
+            relation?: string;
+            /** Format: int32 */
+            lag?: number;
+        };
+        TaskPlan: {
+            /** Format: uuid */
+            item?: string;
+            /** Format: uuid */
+            order?: string;
+            group?: string;
+            /** Format: int32 */
+            days?: number;
+            /** Format: uuid */
+            executor?: string;
+            hours?: number;
+        };
+        TurnaroundInput: {
+            /** Format: int32 */
+            version?: number;
+            /** Format: int32 */
+            sourceVersion?: number;
+            /** Format: int32 */
+            percent?: number;
+            /** Format: uuid */
+            actor?: string;
+            /** Format: uuid */
+            device?: string;
+            /** Format: uuid */
+            ink?: string;
+            /** Format: uuid */
+            target?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            source?: string;
+            /** Format: uuid */
+            person?: string;
+            /** Format: uuid */
+            file?: string;
+            /** Format: uuid */
+            order?: string;
+            /** Format: uuid */
+            item?: string;
+            /** Format: uuid */
+            location?: string;
+            /** Format: uuid */
+            signature?: string;
+            kind?: string;
+            title?: string;
+            note?: string;
+            reason?: string;
+            measure?: string;
+            code?: string;
+            group?: string;
+            reference?: string;
+            cost?: number;
+            /** Format: date */
+            date?: string;
+            /** Format: date-time */
+            observed?: string;
+            before?: boolean;
+            selection?: components["schemas"]["ScopeSelection"][];
+            tasks?: components["schemas"]["TaskPlan"][];
+            edges?: components["schemas"]["TaskDependency"][];
+            blinds?: components["schemas"]["BlindSpec"][];
+            assignment?: {
+                [key: string]: string;
+            };
+            responses?: {
+                [key: string]: string;
+            };
+            requirements?: string[];
+            asset?: components["schemas"]["EquipmentCreateRequest"];
+        };
+        Blind: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            confirmedBy?: string;
+            spec?: components["schemas"]["BlindSpec"];
+            state?: string;
+            basis?: string;
+            history?: components["schemas"]["BlindEntry"][];
+        };
+        Conclusion: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            revision?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            installation?: string;
+            kind?: string;
+            code?: string;
+            status?: string;
+            result?: string;
+            /** Format: date-time */
+            observed?: string;
+            /** Format: uuid */
+            report?: string;
+            reportNo?: string;
+            /** Format: uuid */
+            order?: string;
+            /** Format: uuid */
+            moc?: string;
+            /** Format: int32 */
+            mocVersion?: number;
+            /** Format: int32 */
+            round?: number;
+            /** Format: int32 */
+            repairs?: number;
+            current?: boolean;
+        };
+        FindingsMeeting: {
+            /** Format: date-time */
+            at?: string;
+            /** Format: uuid */
+            chair?: string;
+            record?: string;
+        };
+        FollowUp: {
+            /** Format: uuid */
+            actor?: string;
+            /** Format: date-time */
+            at?: string;
+            content?: string;
+        };
+        ItemProof: {
+            /** Format: uuid */
+            clearance?: string;
+            /** Format: uuid */
+            item?: string;
+            /** Format: uuid */
+            order?: string;
+            /** Format: uuid */
+            completion?: string;
+            /** Format: uuid */
+            decision?: string;
+            /** Format: int32 */
+            orderVersion?: number;
+            /** Format: uuid */
+            reviewer?: string;
+            opinion?: string;
+            /** Format: uuid */
+            file?: string;
+            evidence?: {
+                [key: string]: components["schemas"]["Conclusion"];
+            };
+        };
+        Network: {
+            windows?: {
+                [key: string]: components["schemas"]["TaskWindow"];
+            };
+            groups?: {
+                [key: string]: components["schemas"]["WeightedProgress"];
+            };
+            total?: components["schemas"]["WeightedProgress"];
+            delayed?: string[];
+            /** Format: int32 */
+            days?: number;
+        };
+        NewAsset: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            confirmedBy?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            author?: string;
+            /** Format: uuid */
+            review?: string;
+            /** Format: uuid */
+            applicant?: string;
+            /** Format: uuid */
+            signature?: string;
+            code?: string;
+            input?: components["schemas"]["EquipmentCreateRequest"];
+        };
+        ProjectControl: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            title?: string;
+            result?: string;
+            /** Format: uuid */
+            proof?: string;
+        };
+        ProjectFinding: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            check?: string;
+            /** Format: uuid */
+            photo?: string;
+            /** Format: uuid */
+            owner?: string;
+            /** Format: uuid */
+            closedBy?: string;
+            /** Format: uuid */
+            proof?: string;
+            /** Format: uuid */
+            item?: string;
+            /** Format: uuid */
+            order?: string;
+            kind?: string;
+            task?: string;
+            measure?: string;
+            conclusion?: string;
+            before?: boolean;
+            /** Format: date */
+            due?: string;
+            log?: components["schemas"]["FollowUp"][];
+        };
+        ProjectSubmission: {
+            category?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            file?: string;
+            title?: string;
+        };
+        ReviewTemplate: {
+            type?: string;
+            /** Format: uuid */
+            location?: string;
+            /** Format: int32 */
+            version?: number;
+            entries?: {
+                [key: string]: string;
+            };
+        };
+        ScopeDecision: {
+            /** Format: uuid */
+            line?: string;
+            action?: string;
+            /** Format: uuid */
+            approval?: string;
+            reason?: string;
+            outcome?: string;
+            /** Format: date-time */
+            at?: string;
+        };
+        ScopeLine: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            location?: string;
+            /** Format: uuid */
+            source?: string;
+            /** Format: uuid */
+            reviewer?: string;
+            /** Format: uuid */
+            item?: string;
+            /** Format: int32 */
+            sourceVersion?: number;
+            kind?: string;
+            title?: string;
+            status?: string;
+            opinion?: string;
+            specialty?: string;
+            cost?: number;
+        };
+        SignOff: {
+            /** Format: uuid */
+            actor?: string;
+            /** Format: uuid */
+            original?: string;
+            record?: string;
+            /** Format: date-time */
+            at?: string;
+        };
+        SiteResource: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            title?: string;
+            quantity?: number;
+            /** Format: uuid */
+            company?: string;
+            /** Format: uuid */
+            file?: string;
+            note?: string;
+        };
+        TaskWindow: {
+            /** Format: int32 */
+            earliest?: number;
+            /** Format: int32 */
+            latest?: number;
+            /** Format: int32 */
+            slack?: number;
+        };
+        TurnaroundBoard: {
+            /** Format: uuid */
+            project?: string;
+            /** Format: int32 */
+            version?: number;
+            stage?: string;
+            /** Format: date-time */
+            refreshed?: string;
+            data?: components["schemas"]["TurnaroundDossier"];
+            network?: components["schemas"]["Network"];
+            summary?: components["schemas"]["TurnaroundSummary"];
+            controls?: {
+                [key: string]: components["schemas"]["ProjectControl"][];
+            };
+            warnings?: string[];
+            template?: components["schemas"]["ReviewTemplate"];
+            availableActions?: string[];
+        };
+        TurnaroundDossier: {
+            frozen?: boolean;
+            archived?: boolean;
+            /** Format: int32 */
+            baseline?: number;
+            /** Format: int32 */
+            applied?: number;
+            /** Format: uuid */
+            finalClearance?: string;
+            /** Format: uuid */
+            commander?: string;
+            /** Format: uuid */
+            scopePin?: string;
+            /** Format: uuid */
+            approval?: string;
+            /** Format: uuid */
+            signature?: string;
+            /** Format: uuid */
+            approvalProof?: string;
+            /** Format: uuid */
+            clearance?: string;
+            gate?: string;
+            pssr?: string;
+            reviewNumber?: string;
+            opinion?: string;
+            /** Format: date */
+            started?: string;
+            /** Format: date */
+            finished?: string;
+            /** Format: int32 */
+            reviewVersion?: number;
+            pool?: components["schemas"]["ScopeLine"][];
+            decisions?: components["schemas"]["ScopeDecision"][];
+            tasks?: components["schemas"]["TaskPlan"][];
+            edges?: components["schemas"]["TaskDependency"][];
+            daily?: components["schemas"]["DayReport"][];
+            blinds?: components["schemas"]["Blind"][];
+            resources?: components["schemas"]["SiteResource"][];
+            meetings?: components["schemas"]["FindingsMeeting"][];
+            issues?: components["schemas"]["ProjectFinding"][];
+            checks?: components["schemas"]["SafetyCheck"][];
+            requirements?: {
+                [key: string]: string[];
+            };
+            evidence?: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["Conclusion"];
+                };
+            };
+            accepted?: {
+                [key: string]: components["schemas"]["ItemProof"];
+            };
+            documents?: components["schemas"]["ProjectSubmission"][];
+            assets?: components["schemas"]["NewAsset"][];
+            retired?: {
+                [key: string]: string;
+            };
+            required?: string[];
+            applicability?: {
+                [key: string]: string;
+            };
+            trial?: components["schemas"]["SignOff"];
+            acceptance?: components["schemas"]["SignOff"];
+            handover?: components["schemas"]["SignOff"];
+            evaluation?: components["schemas"]["SignOff"];
+            evaluationNotes?: {
+                [key: string]: string;
+            };
+            contractors?: {
+                [key: string]: string;
+            };
+        };
+        TurnaroundSummary: {
+            /** Format: int64 */
+            planDays?: number;
+            /** Format: int64 */
+            actualDays?: number;
+            /** Format: int64 */
+            deviation?: number;
+            costs?: components["schemas"]["ProjectExpense"];
+            /** Format: int64 */
+            completed?: number;
+            changeRate?: number;
+            /** Format: int64 */
+            safety?: number;
+            /** Format: int64 */
+            quality?: number;
+            /** Format: int64 */
+            carried?: number;
+            /** Format: int64 */
+            changes?: number;
+            /** Format: int64 */
+            approvedVisas?: number;
+        };
+        WeightedProgress: {
+            /** Format: double */
+            actual?: number;
+            /** Format: double */
+            planned?: number;
+            /** Format: double */
+            deviation?: number;
         };
         PrintPdfRequest: {
             template: string;
@@ -14717,42 +15383,6 @@ export interface components {
             /** @description 同类设备或位置编号，按打印顺序排列，不可重复 */
             docIds: string[];
         };
-        EquipmentCreateRequest: {
-            name: string;
-            /** Format: uuid */
-            classId: string;
-            /** Format: uuid */
-            manufacturerId: string;
-            /** Format: uuid */
-            modelId: string;
-            /** Format: uuid */
-            locationId?: string | null;
-            /** Format: uuid */
-            custodianOrgId?: string | null;
-            useStatus: string;
-            techStatus: string;
-            serialNo?: string | null;
-            /** Format: date */
-            manufactureDate?: string | null;
-            /** Format: date */
-            commissionDate?: string | null;
-            specialEquipment: boolean;
-            seKindCode?: string | null;
-            seCatalogCode?: string | null;
-            assetCategoryCode?: string | null;
-            finAssetNo?: string | null;
-            designTagNo?: string | null;
-            /** Format: int32 */
-            dynamicSealCount?: number | null;
-            /** Format: int32 */
-            staticSealCount?: number | null;
-            remark?: string | null;
-            /** Format: uuid */
-            attrVersionId: string;
-            attrs: {
-                [key: string]: unknown;
-            };
-        };
         EquipmentCreatedRef: {
             /** Format: uuid */
             equipmentId: string;
@@ -15223,6 +15853,16 @@ export interface components {
             standards?: components["schemas"]["Standard"][];
             checklist?: string[];
             availableActions?: string[];
+            previous?: number;
+            /** Format: date */
+            previousDate?: string;
+            threshold?: number;
+            /** Format: date */
+            firstDue?: string;
+            /** Format: date */
+            finalDue?: string;
+            result?: string;
+            status?: string;
         };
         SpecWindow: {
             /** Format: uuid */
@@ -20717,6 +21357,35 @@ export interface operations {
             };
         };
     };
+    inspection_projectRecord: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SiteWindow"];
+                };
+            };
+        };
+    };
     inspection_projectSign: {
         parameters: {
             query?: never;
@@ -22249,6 +22918,36 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
+    project_turnaroundAct: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "X-Reauth"?: string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TurnaroundInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TurnaroundBoard"];
                 };
             };
         };
@@ -29410,6 +30109,28 @@ export interface operations {
             };
         };
     };
+    inspection_projectSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SiteWindow"];
+                };
+            };
+        };
+    };
     mobile_print_model: {
         parameters: {
             query: {
@@ -30725,6 +31446,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
+    project_turnaround: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TurnaroundBoard"];
+                };
+            };
+        };
+    };
+    project_turnaroundDemand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
         };

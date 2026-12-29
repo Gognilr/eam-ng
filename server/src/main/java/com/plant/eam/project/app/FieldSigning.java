@@ -56,9 +56,28 @@ public class FieldSigning implements com.plant.eam.audit.spi.HistoricalSignableC
         this.scope=scope;
     }
 
+    private record ReviewSigning(UUID id,UUID actor,String purpose,JsonNode content) implements TransactionSynchronization {}
+    @org.springframework.beans.factory.annotation.Autowired private ObjectProvider<SignatureApi> signing;
+    public UUID signReview(ProjectFile f,String purpose,Object original,String credential){
+        var actor=s.require("PSSR_SIGN".equals(purpose)?"pssr:manage":"handover:manage");
+        check(actor.deviceId()==null&&credential!=null&&!credential.isBlank());
+        var content=json.valueToTree(Map.of("project",f.id,"version",f.version,"purpose",purpose,"original",original));
+        TransactionSynchronizationManager.registerSynchronization(new ReviewSigning(f.id,actor.id(),purpose,content));
+        var signature=signing.getObject().sign(new SignRequest(DOC,f.id,purpose,"PASSWORD",credential,null,null,null,true));
+        expect(signature!=null);
+        db.update("insert into project.review_signature(id,project_id,version,purpose,content,created_by,created_at) values(?,?,?,?,?::jsonb,?,?)",
+            signature,f.id,f.version,purpose,s.encode(content),actor.id(),s.now());
+        var status=signing.getObject().verify(signature);
+        expect(status.valid()&&actor.id().equals(status.signerUserId())&&"REAUTH_INK".equals(status.level())&&purpose.equals(status.purpose()));
+        return signature;
+    }
     private record Signing(UUID project,JsonNode content) implements TransactionSynchronization {}
     public String docType(){return DOC;}
     public JsonNode signableContent(UUID id,String purpose){
+        if(("PSSR_SIGN".equals(purpose)||"PRJ_HANDOVER".equals(purpose))&&TransactionSynchronizationManager.isSynchronizationActive())
+            return TransactionSynchronizationManager.getSynchronizations().stream().filter(ReviewSigning.class::isInstance)
+                .map(ReviewSigning.class::cast).filter(t->t.id().equals(id)&&t.purpose().equals(purpose)&&s.actor().id().equals(t.actor()))
+                .map(ReviewSigning::content).findFirst().orElse(null);
         if(!"PRJ_FIELD".equals(purpose)||!TransactionSynchronizationManager.isSynchronizationActive())return null;
         return TransactionSynchronizationManager.getSynchronizations().stream().filter(Signing.class::isInstance).map(Signing.class::cast)
             .filter(t->t.project().equals(id)).map(Signing::content).findFirst().orElse(null);
@@ -70,6 +89,9 @@ public class FieldSigning implements com.plant.eam.audit.spi.HistoricalSignableC
     public JsonNode signedContent(UUID id,String purpose,UUID signature){
         scope.requireRead(DOC,id);
         if(!site.visible(s.get(id,false)))throw hidden();
+        if("PSSR_SIGN".equals(purpose)||"PRJ_HANDOVER".equals(purpose))
+            return db.query("select content from project.review_signature where id=? and project_id=? and purpose=?",
+                (r,n)->json.readTree(r.getString(1)),signature,id,purpose).stream().findFirst().orElse(null);
         if(!"PRJ_FIELD".equals(purpose))return null;
         return db.query("select content from project.field_signature where id=? and project_id=?",
             (r,n)->json.readTree(r.getString(1)),signature,id).stream().findFirst().orElse(null);
@@ -110,7 +132,7 @@ public class FieldSigning implements com.plant.eam.audit.spi.HistoricalSignableC
         if(f.changes.stream().anyMatch(v->v.id().equals(ink.target())))s.require("change:apply");else s.require("project:manage");
         var old=s.replay(op,id,"sign",ink);
         if(old!=null)return old;
-        expect(f.version==ink.version());
+        expect(f.version==ink.version()&&f.approval==null);
         var t=target(f,ink.target(),ink.person());
         var snapshot=json.valueToTree(Map.of("project",id,"number",f.number,"content",t.original(),"intent",ink,"device",u.deviceId(),"witness",u.id()));
         TransactionSynchronizationManager.registerSynchronization(new Signing(id,snapshot));

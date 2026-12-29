@@ -64,7 +64,7 @@ public class OrderGeneration {
         expect(of(e).equals(row.owner())&&runnable(e.useStatus())&&!e.usageBlocked());
         return e;
     }
-    private Task task(UUID source,Work w,Row proc){
+    Task task(UUID source,Work w,Row proc){
         var p=proc==null?null:s.body(proc,Procedure.class);
         var estimate=estimate(w,p);
         List<Operation> actions=p==null?List.of():p.steps().stream().map(v->new Operation(UUID.randomUUID(),

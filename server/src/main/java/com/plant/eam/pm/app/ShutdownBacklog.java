@@ -164,4 +164,37 @@ public class ShutdownBacklog implements com.plant.eam.pm.api.ProjectBacklogApi,c
         var row=s.raw("BACKLOG",id,true);
         return row.is("DONE")&&project.equals(row.target())&&order.equals(row.order());
     }
+
+    @org.springframework.beans.factory.annotation.Autowired private ObjectProvider<OrderGeneration> generator;
+    @org.springframework.beans.factory.annotation.Autowired private ObjectProvider<Demand> demand;
+    @org.springframework.beans.factory.annotation.Autowired private ObjectProvider<Procedures> procedure;
+    public void release(UUID id,int version,UUID project){
+        var actor=s.require("backlog:edit");
+        scope.requireWrite("PROJECT",project);
+        var row=s.get("BACKLOG",id,true);
+        expect(row.is("PLANNED")&&row.version()==version+1&&project.equals(row.target())&&row.order()==null);
+        s.move(row,"PENDING",null,null,actor,"project-release");
+    }
+    public BigDecimal capacity(UUID executor){
+        if(!s.has(s.actor(),"plan:view"))return null;
+        return s.find("CAPACITY",executor.toString()).filter(v->s.visible(v,false))
+            .map(v->s.body(v,Capacity.class).dailyHours()).orElse(null);
+    }
+    public MaintenanceOrderApi.Task procedure(UUID project,UUID backlog,UUID equipment,UUID source,String level){
+        scope.requireWrite("PROJECT",project);scope.requireRead("EQUIPMENT",equipment);
+        var machine=assets.lockEquipment(equipment);
+        Work work=null;
+        if(backlog!=null){
+            s.require("backlog:view");
+            var row=s.get("BACKLOG",backlog,false);
+            expect(row.is("PLANNED")&&project.equals(row.target())&&equipment.equals(row.equipment()));
+            work=s.body(row,Backlog.class).work();level=work.level();
+        }
+        var doc=procedure.getObject().forOrder(s.actor(),machine.classId(),level).orElseThrow(PmStore::conflict);
+        return generator.getObject().task(source,work==null?s.body(doc,Procedure.class).work():work,doc);
+    }
+    public byte[] demand(UUID project,List<UUID> ids) throws java.io.IOException{
+        scope.requireRead("PROJECT",project);
+        return demand.getObject().projectSheet(project,ids);
+    }
 }

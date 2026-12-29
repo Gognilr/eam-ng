@@ -1,0 +1,83 @@
+[
+  {
+    "code": "PRJ_PSSR_STD",
+    "name": "开车前安全审查结论",
+    "content": {
+      "name": "开车前安全审查结论",
+      "flowCode": "PRJ_PSSR_STD",
+      "docType": "PROJECT",
+      "gateCode": "PSSR",
+      "entryNodeCode": "safety",
+      "nodes": [
+        {
+          "nodeCode": "safety",
+          "nodeName": "安全管理部门负责人",
+          "approvers": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "SAFETY_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "SAFETY_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "production",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        },
+        {
+          "nodeCode": "production",
+          "nodeName": "分管生产领导",
+          "approvers": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "LEADERSHIP",
+              "dutyCode": "VGM_PROD"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "LEADERSHIP",
+              "dutyCode": "VGM_PROD"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "end",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

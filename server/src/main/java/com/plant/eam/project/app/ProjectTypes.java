@@ -64,6 +64,9 @@ public class ProjectTypes implements org.springframework.boot.ApplicationRunner 
         check(stages!=null&&stages.equals(STAGES.stream().filter(stages::contains).toList())
             &&stages.containsAll(List.of("APPLY","APPROVAL","PREPARE","EXECUTE","FINAL_ACCEPT","HANDOVER"))
             &&(!t.needsMoc()&&!t.designApproval()||stages.contains("DESIGN"))
+            &&(!t.turnaround()||t.needsPssr()&&"GANTT".equals(t.progress()))
+            &&(!Set.of("TURNAROUND","NEW_INSTALL","TECH_REFORM").contains(t.code())||t.needsPssr())
+            &&(!"TURNAROUND".equals(t.code())||t.turnaround())
             &&Set.of("GANTT","MILESTONE").contains(text(t.progress()))&&t.fields()!=null&&t.requiredDocs()!=null);
         var updated=new ProjectType(t.code(),t.name(),t.version()+1,t.enabled(),stages,t.needsMoc(),t.needsPssr(),
             t.turnaround(),t.designApproval(),t.progress(),t.numbering(),t.fields(),t.requiredDocs(),t.pssrTemplate());

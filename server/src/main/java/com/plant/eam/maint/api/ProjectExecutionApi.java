@@ -15,4 +15,13 @@ public interface ProjectExecutionApi {
     Work read(UUID id);
     Closed proof(UUID id);
     boolean converted(UUID origin,int version,UUID project,UUID equipment);
+
+    @io.swagger.v3.oas.annotations.media.Schema(name="ProjectControl")
+    record Control(UUID id,String kind,String title,String result,UUID proof){}
+    List<Control> controls(UUID order);
+    void progress(UUID project,UUID item,int revision,UUID order,int version,LocalDate day,int percent);
+    void bindSteps(UUID project,UUID item,UUID order,MaintenanceOrderApi.Task task);
+
+    UUID corrective(UUID project,UUID issue,UUID equipment,UUID location,String title);
+    boolean corrects(UUID project,UUID issue,UUID order);
 }

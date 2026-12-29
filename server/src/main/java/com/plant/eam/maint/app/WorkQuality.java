@@ -65,7 +65,7 @@ public class WorkQuality {
 
     void freeze(State s,UUID completion,Proof proof) {
         if (sources.isEmpty() || sources.size()==1 && sources.getFirst() instanceof MaintenanceQuality
-                && !Set.of("PM","PLANNED").contains(s.type())) return;
+                && !Set.of("PM","PLANNED","PROJECT").contains(s.type())) return;
         var plan=plan(s.id(),s.device(),s.version()).orElseThrow(()->missing("本轮质量清单"));
         if (!plan.reference().equals(proof.sources().get("QUALITY"))) throw stale();
         var rows=items(s);

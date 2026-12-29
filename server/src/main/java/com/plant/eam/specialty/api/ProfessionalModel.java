@@ -71,7 +71,9 @@ public final class ProfessionalModel {
     public record SpecBoard(List<SpecFile> rows,List<String> availableActions,List<SpecRate> rates,OffsetDateTime asOf){}
     public record SpecPerson(UUID id,String name){}
     public record SpecJob(UUID id,int version,String kind,String code,String equipment,String part,LocalDate due,
-        String unit,String method,String segment,List<Standard> standards,List<String> checklist,List<String> availableActions){}
+        String unit,String method,String segment,List<Standard> standards,List<String> checklist,List<String> availableActions,
+        BigDecimal previous,LocalDate previousDate,BigDecimal threshold,LocalDate firstDue,LocalDate finalDue,
+        String result,String status){}
     public record SpecWindow(UUID actor,UUID device,List<SpecJob> tasks){}
     public record SpecReceipt(UUID operation,UUID id,int version,String result,String status,OffsetDateTime recorded){}
 }

@@ -19,6 +19,18 @@
         },
         {
           "seq": 2,
+          "name": "开车前安全审查",
+          "condition": {
+            "fact": "gate",
+            "op": "eq",
+            "value": "PSSR"
+          },
+          "outputs": {
+            "flowCode": "PRJ_PSSR_STD"
+          }
+        },
+        {
+          "seq": 3,
           "name": "默认",
           "condition": {
             "always": true

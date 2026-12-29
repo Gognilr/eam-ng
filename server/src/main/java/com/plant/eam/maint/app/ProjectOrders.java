@@ -111,4 +111,53 @@ public class ProjectOrders implements ProjectExecutionApi,ProjectTransfer.Sender
               and p.subitem_id is null for share of w
             """,UUID.class,origin,equipment,version,version,project).isEmpty();
     }
+
+    @org.springframework.beans.factory.annotation.Autowired private WorkQuality quality;
+    public List<Control> controls(UUID order){
+        read(order);
+        return quality.items(orders.load(order,false)).stream()
+            .map(x->new Control(x.id(),x.kind(),x.title(),x.result(),x.evidence())).toList();
+    }
+    public void progress(UUID project,UUID item,int revision,UUID order,int version,LocalDate day,int percent){
+        access.requireWrite("PROJECT",project);
+        var actor=orders.actor().userId();
+        var locked=orders.load(order,true);
+        var w=read(order);
+        if(!rights.has(actor,"project:progress:report")||!project.equals(w.project())||!item.equals(w.item())
+            ||!"IN_PROGRESS".equals(locked.status())||locked.version()!=version||percent<0||percent>=100)
+            throw WorkOrderService.stale();
+        db.update("""
+            insert into maint.project_progress(wo_id,wo_version,project_id,subitem_id,version,created_at,created_by,day_reported,percent)
+            values(?,?,?,?,?,?,?,?,?)
+            """,order,version,project,item,revision,OffsetDateTime.now(clock),actor,day,percent);
+    }
+    public void bindSteps(UUID project,UUID item,UUID order,com.plant.eam.maint.api.MaintenanceOrderApi.Task task){
+        access.requireWrite("PROJECT",project);
+        var actor=orders.actor().userId();
+        var w=read(order);
+        if(!rights.has(actor,"maint:wo:create")||!project.equals(w.project())||!item.equals(w.item())
+            ||!"DRAFT".equals(w.state()))throw WorkOrderService.stale();
+        var original=new com.plant.eam.maint.api.MaintenanceOrderApi.Order(item,actor,w.equipment(),"PROJECT",List.of(task),null,null,null);
+        db.update("insert into maint.wo_maintenance(wo_id,source_key,original,created_at,created_by) values(?,?,?::jsonb,?,?)",
+            order,item,json.writeValueAsString(original),OffsetDateTime.now(clock),actor);
+    }
+
+    public UUID corrective(UUID project,UUID issue,UUID equipment,UUID location,String title){
+        access.requireWrite("PROJECT",project);
+        var actor=orders.actor().userId();
+        if(!rights.has(actor,"maint:wo:create")||!rights.has(actor,"maint:wo:view"))throw WorkOrderService.absent();
+        var now=OffsetDateTime.now(clock);
+        var match=locations.require(equipment,location,now);
+        var row=orders.create(new WorkOrderService.FaultReport(equipment,location,match.installationId(),now,title),"PROJECT","PROJECT",null);
+        db.update("insert into maint.project_correction(wo_id,project_id,issue_id,created_at,created_by) values(?,?,?,?,?)",
+            row.id(),project,issue,now,actor);
+        return read(row.id()).id();
+    }
+    public boolean corrects(UUID project,UUID issue,UUID order){
+        access.requireRead("PROJECT",project);
+        var original=read(order);
+        return original.project()==null&&Boolean.TRUE.equals(db.queryForObject(
+            "select exists(select 1 from maint.project_correction where project_id=? and issue_id=? and wo_id=?)",
+            Boolean.class,project,issue,original.id()));
+    }
 }

@@ -227,4 +227,13 @@ public class ProfessionalStore implements ProfessionalEvidenceApi,com.plant.eam.
     public void notify(SpecFile f,String topic){
         notices.publishEvent(new NotifyEventCommand(ids.newId(),topic,Map.of(),DOC,f.id));
     }
+
+    public Origin source(UUID equipment,UUID id,int version){
+        var f=get(id,false);
+        if(!equipment.equals(f.plan.equipment)||version!=f.version)throw missing();
+        return new Origin(f.sourceType,f.source,f.sourceVersion,f.backlog);
+    }
+    public com.plant.eam.specialty.api.Compliance.ComplianceTask inspection(UUID id){
+        return store.task(id,false);
+    }
 }

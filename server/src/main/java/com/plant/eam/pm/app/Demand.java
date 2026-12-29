@@ -64,6 +64,19 @@ public class Demand {
                 parts.addAll(s.body(row,Backlog.class).work().parts());
             }
         }
+        return combine(parts);
+    }
+    public byte[] projectSheet(UUID project,List<UUID> ids)throws java.io.IOException{
+        s.require("backlog:view");
+        var parts=new ArrayList<Part>();
+        for(var id:new LinkedHashSet<>(ids)){
+            var row=s.get("BACKLOG",id,false);
+            expect(project.equals(row.target())&&(row.is("PLANNED")||row.is("DONE")));
+            parts.addAll(s.body(row,Backlog.class).work().parts());
+        }
+        return render(combine(parts));
+    }
+    private List<Line> combine(List<Part> parts){
         var positions=stock.positions();
         return parts.stream().collect(java.util.stream.Collectors.groupingBy(v->List.of(v.code(),v.unit())))
                 .values().stream().map(values->{
@@ -74,6 +87,9 @@ public class Demand {
                 }).sorted(Comparator.comparing(Line::code).thenComparing(Line::unit)).toList();
     }
     public byte[] sheet(Selection selection)throws java.io.IOException{
+        return render(compute(selection));
+    }
+    private byte[] render(List<Line> lines)throws java.io.IOException{
         try(var book=new org.apache.poi.xssf.usermodel.XSSFWorkbook();var out=new java.io.ByteArrayOutputStream()){
             var sheet=book.createSheet("检修需求");
             var header=sheet.createRow(0);
@@ -81,7 +97,7 @@ public class Demand {
             for(var label:List.of("存货编码","名称","单位","需求","分仓参考数量与时间","在途","机旁库存与时间","缺口"))
                 header.createCell(c++).setCellValue(label);
             int i=0;
-            for(var line:compute(selection)){
+            for(var line:lines){
                 var row=sheet.createRow(++i);
                 row.createCell(0).setCellValue(line.code());
                 row.createCell(1).setCellValue(line.name());

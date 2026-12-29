@@ -105,6 +105,8 @@ public class ProfessionalMeasurements {
             expect(f.threshold.signum()>0&&first>0&&last>=first);
             f.firstDue=null;f.finalDue=null;f.firstRepair=null;f.repaired=null;f.leak=null;f.backlog=null;
         }
+        f.last=c.value;
+        f.lastDate=day;
         if(!leaks(c.value,f.threshold)){
             if(retest)f.repaired=day;
             return true;

@@ -155,7 +155,7 @@ public class ProfessionalActions {
             if(actions.isEmpty())continue;
             var p=f.plan;
             jobs.add(new SpecJob(f.id,f.version,p.kind,p.code,f.equipmentCode,p.part,f.due,p.unit,p.method,p.segment,
-                p.standards,p.checklist,actions));
+                p.standards,p.checklist,actions,f.last,f.lastDate,f.threshold,f.firstDue,f.finalDue,f.result,f.status));
         }
         return new SpecWindow(actor.id(),actor.deviceId(),jobs);
     }

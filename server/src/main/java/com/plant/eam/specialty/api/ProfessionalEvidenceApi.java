@@ -10,4 +10,8 @@ public interface ProfessionalEvidenceApi {
         String code,String status,String result,OffsetDateTime observed,UUID report,String reportNo,
         UUID order,UUID moc,Integer mocVersion,int round,int repairs,boolean current){}
     Conclusion original(UUID equipment,UUID id,int version);
+
+    record Origin(String type,UUID source,Integer version,UUID backlog){}
+    Origin source(UUID equipment,UUID id,int version);
+    Compliance.ComplianceTask inspection(UUID id);
 }

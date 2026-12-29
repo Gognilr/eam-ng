@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import { ctr, read, write, textList, useWork, type Models } from "../knowledge/work";
+import { useRoute } from "vue-router";
 import GateLocation from "./GateLocation.vue";
 const props = defineProps<{ entry: boolean; parent?: Models["EntryCard"]; link?: Models["EntryCard"] }>();
 const emit = defineEmits<{ saved: [id: string]; cancel: [] }>();
@@ -11,6 +12,7 @@ const people = ref<Models["Person"][]>([]);
 const picked = ref<string[]>([]);
 const certs = reactive<Record<string,string>>({});
 const locations = ref<Models["LocationRef"][]>([]);
+const route = useRoute();
 const source = props.parent?.input ?? props.link?.input;
 const form = reactive({ company: source?.companyId ?? "", purpose: source?.purpose ?? "", type: source?.entryType ?? "CONSTRUCTION",
   start: "", end: props.parent?.validTo ?? "", escort: source?.escortId ?? "", kind: "GOODS", back: "", amount: "" });
@@ -30,6 +32,13 @@ onMounted(() => run(async () => {
   if (props.entry) employees.value = await read("/api/v1/org/persons/options");
   if (props.parent) locations.value = props.parent.zones?.map(z => ({ id: z.locationId, name: z.name })) ?? [];
   await companyChanged();
+  const project = route.query.project;
+  if (props.entry && !source && typeof project === "string" && /^[0-9a-f-]{36}$/i.test(project)) {
+    const original = await read<Models["ProjectView"]>("/api/v1/project/projects/" + encodeURIComponent(project));
+    if (route.query.project === project && !form.purpose && original.file?.number) {
+      form.purpose = "项目 " + original.file.number + " 入厂";
+    }
+  }
 }));
 function submit() {
   void run(async () => {

@@ -51,7 +51,8 @@ class DemoRuleSeedRunner implements ApplicationRunner {
                         "db/seed/default/rule/SPEC_LDAR_THRESHOLD.json",
                         "db/seed/default/rule/MOC_FLOW.json",
                         "db/seed/default/rule/PRJ_FLOW.json",
-                        "db/seed/default/rule/PRJ_CHANGE_FLOW.json");
+                        "db/seed/default/rule/PRJ_CHANGE_FLOW.json",
+                        "db/seed/default/rule/PRJ_SCOPE_CHANGE_FLOW.json");
         for (String path : resources) {
             ClassPathResource resource = new ClassPathResource(path);
             try (InputStream input = resource.getInputStream()) {

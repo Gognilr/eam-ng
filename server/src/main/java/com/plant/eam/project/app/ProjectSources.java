@@ -119,6 +119,7 @@ public class ProjectSources implements ProjectTransfer {
             a.manager(),a.estimate(),a.start(),a.end(),a.extra(),a.backlog(),a.backlogVersion());
         define(f,a);
         if(a.backlog()!=null){
+            check(!f.settings.turnaround());
             check(a.backlogVersion()!=null);
             var b=pending.pending(a.backlog(),a.backlogVersion());
             expect(bound(f.equipment,b.equipment(),b.version(),a.backlogVersion()));
@@ -148,7 +149,7 @@ public class ProjectSources implements ProjectTransfer {
         if("WO".equals(type))links.getObject().link(new DocRef("PROJECT",f.id,null),new DocRef(type,source,null),LinkType.SOURCE);
         return f.id;
     }
-    private void add(ProjectFile f,Subitem item,UUID actor){
+    void add(ProjectFile f,Subitem item,UUID actor){
         db.update("insert into project.assignment(project_id,equipment_id,subitem_id,backlog_id,created_by,created_at) values(?,?,?,?,?,?)",
             f.id,item.equipment(),item.id(),item.backlog(),actor,s.now());
     }

@@ -96,7 +96,16 @@ internal fun ProfessionalScreen(
     if (scanning) {
         CameraPermissionGate {
             CameraQrScanner(
-                onPayload = { text -> filter = text.trim(); scanning = false },
+                onPayload = { text ->
+                    val target = scannedEquipment(text) ?: text.trim().takeIf { raw -> jobs.any { it.code == raw } }
+                    if (target != null) {
+                        filter = target
+                        message = ""
+                    } else {
+                        message = "请扫描设备或当前任务点位码"
+                    }
+                    scanning = false
+                },
                 onError = { scanning = false; message = "未读到对象编号" },
             )
         }
@@ -107,6 +116,7 @@ internal fun ProfessionalScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         TextButton(onClick = { if (current != null) current = null else exit() }) { Text("返回") }
+        ComplianceRecords(store, session != null)
         Text("专业检测与焊接", style = MaterialTheme.typography.titleLarge)
         if (session == null) Text("离线记录仅保存在本机，联网后需本人续传。")
         if (message.isNotBlank()) Text(message)
@@ -136,7 +146,8 @@ internal fun ProfessionalScreen(
                 val input = it.input
                 HorizontalDivider()
                 Text(input.code + " · " + titles[it.action] + " · 第 " + proof.version + " 版")
-                Text((titles[proof.result] ?: "已入账") + " · " + proof.recorded)
+                Text("采集 " + input.observed + " · 受理 " + proof.recorded)
+                Text((titles[proof.result] ?: proof.result.orEmpty()) + " · " + proof.status.orEmpty())
                 input.value?.let { reading -> Text(reading.toPlainString() + " " + input.unit.orEmpty()) }
                 input.readings?.let { list -> Text(list.joinToString(" / ") { n -> n.toPlainString() }) }
                 input.checks?.let { list -> Text(list.joinToString(" / ") { ok -> if (ok) "合格" else "不合格" }) }
@@ -161,6 +172,16 @@ internal fun ProfessionalScreen(
 private fun ReadingForm(job: SpecJob, busy: Boolean, save: (String, SpecInput) -> Unit) {
     var chosen by remember { mutableStateOf(job.availableActions.orEmpty().firstOrNull()) }
     Text(job.code + " · " + job.part + " · " + job.equipment)
+    if (job.kind == "TML" || job.kind == "LDAR") {
+        val previous = job.previous
+        Text(if (previous == null) "暂无可比的上次读数" else
+            "上次 " + job.previousDate + " · " + previous.toPlainString() + " " + job.unit.orEmpty())
+        if (job.kind == "LDAR") {
+            job.threshold?.let { Text("本轮判定限 " + it.toPlainString() + " " + job.unit.orEmpty()) }
+            job.firstDue?.let { Text("首次修复期限 $it") }
+            job.finalDue?.let { Text("最终修复期限 $it") }
+        }
+    }
     job.availableActions.orEmpty().forEach { name ->
         OutlinedButton(onClick = { chosen = name }, enabled = !busy && name != chosen) { Text(titles[name] ?: name) }
     }

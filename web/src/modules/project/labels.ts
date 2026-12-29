@@ -1,4 +1,6 @@
+import { actions } from "./turnaround";
 export const names:Record<string,string>={
+  ...Object.fromEntries(Object.entries(actions).map(([key,title])=>["ta-"+key,title])),
   create:"申请",configure:"维护项目类型",template:"配置验证清单",edit:"补充申请",submit:"提交申请",assessed:"完成风险评估",
   task:"新增实施任务",done:"回报完成","to-verify":"进入验证",verify:"记录验证",close:"验证并关闭",extend:"申请延期",
   "restore-done":"确认恢复原状",cancel:"取消单据",design:"技术方案与预算",contract:"登记中标及合同",proposal:"提交施工方案",

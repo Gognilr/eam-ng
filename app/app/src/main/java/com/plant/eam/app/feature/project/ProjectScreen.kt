@@ -233,16 +233,23 @@ internal fun ProjectScreen(
             }
         } else {
             val actions = detail?.availableActions.orEmpty()
+            var waiting by remember(id) { mutableStateOf(true) }
             Text("${file.number}　${file.title} · 第 ${file.version} 版", style = MaterialTheme.typography.titleLarge)
             Text("现场开工须另核人员、机具、票据及隔离。")
             for (r in detail?.readiness.orEmpty()) Text("${r.state}　${r.missing.orEmpty().joinToString("、")}")
+            key(id, file.version) {
+                SiteRecords(app, store, requireNotNull(detail), session != null, busy || pending,
+                    { waiting = it }, { version ->
+                        runAction { detail = withContext(Dispatchers.IO) { store.detail(id, version) } }
+                    })
+            }
             if (pending) Button(enabled = !busy && session != null, onClick = { write(id) }) { Text("续传原操作") }
             for (item in file.items.orEmpty()) {
                 key(item.id, file.version) {
                     HorizontalDivider()
                     val order = detail?.orders.orEmpty().firstOrNull { it.id == item.order }
                     Text("${item.title} · ${order?.no ?: "未生成工单"} · ${item.percent}%")
-                    if (!pending && "progress" in actions && order != null) {
+                    if (!waiting && !pending && "progress" in actions && order != null) {
                         var percent by remember { mutableStateOf((item.percent ?: 0).toFloat()) }
                         Slider(percent, { percent = it }, valueRange = 0f..99f)
                         Button(enabled = !busy, onClick = {
@@ -254,7 +261,7 @@ internal fun ProjectScreen(
             for (m in file.milestones.orEmpty()) {
                 key(m.id, file.version) {
                     Text("${m.title} · 计划 ${m.planned} · ${m.percent}%")
-                    if ("milestone" in actions && !pending) {
+                    if ("milestone" in actions && !waiting && !pending) {
                         var pct by remember { mutableStateOf((m.percent ?: 0).toFloat()) }
                         Slider(pct, { pct = it }, valueRange = 0f..100f)
                         Button(enabled = !busy, onClick = {
@@ -265,7 +272,7 @@ internal fun ProjectScreen(
                 }
             }
             for (b in file.briefings.orEmpty()) Text("第 ${b.revision} 版 · 已签 ${b.signed.orEmpty().size}/${b.attendees.orEmpty().size} 人　${b.content}")
-            if (session != null && "sign" in actions && !pending) {
+            if (session != null && "sign" in actions && !waiting && !pending) {
                 for (row in intents(file)) {
                     Button(enabled = !busy, onClick = {
                         signing = row

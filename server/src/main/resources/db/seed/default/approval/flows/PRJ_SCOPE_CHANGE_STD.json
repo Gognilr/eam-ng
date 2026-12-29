@@ -1,0 +1,47 @@
+[
+  {
+    "code": "PRJ_SCOPE_CHANGE_STD",
+    "name": "大修范围变更",
+    "content": {
+      "name": "大修范围变更",
+      "flowCode": "PRJ_SCOPE_CHANGE_STD",
+      "docType": "PROJECT",
+      "gateCode": "SCOPE",
+      "entryNodeCode": "commander",
+      "nodes": [
+        {
+          "nodeCode": "commander",
+          "nodeName": "大修总指挥",
+          "approvers": [
+            {
+              "type": "FIELD",
+              "field": "commanderId"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "FIELD",
+              "field": "commanderId"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "end",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

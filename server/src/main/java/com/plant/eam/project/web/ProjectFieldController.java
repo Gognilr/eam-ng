@@ -51,4 +51,15 @@ public class ProjectFieldController {
     public ProjectView sign(@PathVariable UUID id,@RequestBody ProjectSignature input){
         device();return desk.view(signing.sign(id,input.op(),input.intent(),input.code()));
     }
+
+    @org.springframework.beans.factory.annotation.Autowired private TurnaroundDesk turnaround;
+    @GetMapping(ROOT+"/{id}/site")
+    @Operation(operationId="inspection_projectSite",summary="本人日报、盲板和审查清单")
+    public com.plant.eam.project.api.Turnaround.SiteWindow site(@PathVariable UUID id){device();return turnaround.field(id);}
+    @PostMapping(ROOT+"/{id}/site/actions/{action}")
+    @Operation(operationId="inspection_projectRecord",summary="现场记录与原件回读")
+    public com.plant.eam.project.api.Turnaround.SiteWindow record(@PathVariable UUID id,@PathVariable String action,
+            @RequestHeader("Idempotency-Key") UUID key,@RequestBody com.plant.eam.project.api.Turnaround.SiteNote input){
+        device();return turnaround.record(id,action,key,input);
+    }
 }

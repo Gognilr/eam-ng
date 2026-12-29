@@ -38,7 +38,9 @@ class DemoApprovalFlowSeedRunner implements ApplicationRunner {
                         "db/seed/default/approval/flows/PRJ_APPROVAL_STD.json",
                         "db/seed/default/approval/flows/PRJ_DESIGN_STD.json",
                         "db/seed/default/approval/flows/PRJ_CHANGE_STD.json",
-                        "db/seed/default/approval/flows/PRJ_CHANGE_LARGE.json");
+                        "db/seed/default/approval/flows/PRJ_CHANGE_LARGE.json",
+                        "db/seed/default/approval/flows/PRJ_SCOPE_CHANGE_STD.json",
+                        "db/seed/default/approval/flows/PRJ_PSSR_STD.json");
         for (String path : resources) {
             ClassPathResource resource = new ClassPathResource(path);
             try (InputStream input = resource.getInputStream()) {

@@ -6,6 +6,7 @@ import { ApiError, errorMessage } from "@/api/problem";
 import { useAuthStore } from "@/app/stores/auth";
 import type { components } from "@/api/generated/schema";
 import ApplicationForm from "./ApplicationForm.vue";
+import TurnaroundPanel from "./TurnaroundPanel.vue";
 import ProjectEvidence from "./ProjectEvidence.vue";
 import ChangeEvidence from "./ChangeEvidence.vue";
 import { names, label } from "./labels";
@@ -90,6 +91,7 @@ watch([()=>route.fullPath,()=>auth.user],()=>{
     <ApplicationForm v-if="action" :key="action" :moc="moc" :register="register" :changes="changes"
       :project="project" :change="change" :action="action" :busy="busy" @save="load" @cancel="action=''" />
     <ChangeEvidence v-if="change" :detail="change" />
+    <TurnaroundPanel v-if="project?.file?.id" :key="project.file.id" :detail="project" :busy="busy" @changed="load()" />
     <ProjectEvidence v-if="project" :detail="project" />
     <section v-if="current"><h2>办理记录</h2>
       <ol><li v-for="h in current.history" :key="h.revision">第 {{h.version}} 版　{{label(h.action)}}　{{h.at}}　{{h.actor??"系统回执"}}</li></ol>

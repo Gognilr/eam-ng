@@ -383,8 +383,8 @@ private fun DashboardShell(
         minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
         if (onGate != null) AssetScanButton("门卫核验与进出登记", onGate)
-        if (onProfessional != null) AssetScanButton("专业检测与焊接记录", onProfessional)
-        if (onProject != null) AssetScanButton("工程进度、交底与验收", onProject)
+        if (onProfessional != null) AssetScanButton("合规任务、专业检测与焊接", onProfessional)
+        if (onProject != null) AssetScanButton("工程进度、交底、盲板与审查", onProject)
         AssetScanButton("学习、考试与人员建档", onLearn)
         if (onUrgent != null) AssetScanButton("紧急异常上报", onUrgent)
         if (onFieldWork != null) AssetScanButton("启停切换、专项特护与隐患", onFieldWork)
@@ -426,8 +426,8 @@ private fun OfflineShell(
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
         if (onGate != null) AssetScanButton("门卫核验与进出登记", onGate)
-        if (onProfessional != null) AssetScanButton("专业检测与焊接记录", onProfessional)
-        if (onProject != null) AssetScanButton("工程进度、交底与验收", onProject)
+        if (onProfessional != null) AssetScanButton("合规任务、专业检测与焊接", onProfessional)
+        if (onProject != null) AssetScanButton("工程进度、交底、盲板与审查", onProject)
         AssetScanButton("学习、考试与人员建档", onLearn)
         if (onUrgent != null) AssetScanButton("紧急异常 · 仅本机，须电话通知", onUrgent)
         if (onFieldWork != null) AssetScanButton("隐患随手拍 · 仅存采集稿", onFieldWork)

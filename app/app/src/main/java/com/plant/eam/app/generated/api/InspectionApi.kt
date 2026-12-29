@@ -31,6 +31,8 @@ import com.plant.eam.app.generated.model.ProjectIdentity
 import com.plant.eam.app.generated.model.ProjectScan
 import com.plant.eam.app.generated.model.ProjectSignature
 import com.plant.eam.app.generated.model.ProjectView
+import com.plant.eam.app.generated.model.SiteNote
+import com.plant.eam.app.generated.model.SiteWindow
 import com.plant.eam.app.generated.model.SpecInput
 import com.plant.eam.app.generated.model.SpecReceipt
 import com.plant.eam.app.generated.model.SpecWindow
@@ -316,6 +318,22 @@ interface InspectionApi {
     suspend fun inspectionProjectPass(@Path("id") id: java.util.UUID, @Body projectScan: ProjectScan): Response<ProjectIdentity>
 
     /**
+     * POST mapi/v1/project/projects/{id}/site/actions/{action}
+     * 现场记录与原件回读
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param action
+     * @param idempotencyKey
+     * @param siteNote
+     * @return [SiteWindow]
+     */
+    @POST("mapi/v1/project/projects/{id}/site/actions/{action}")
+    suspend fun inspectionProjectRecord(@Path("id") id: java.util.UUID, @Path("action") action: kotlin.String, @Header("Idempotency-Key") idempotencyKey: java.util.UUID, @Body siteNote: SiteNote): Response<SiteWindow>
+
+    /**
      * POST mapi/v1/project/projects/{id}/sign
      * 现场手写签认
      *
@@ -328,6 +346,19 @@ interface InspectionApi {
      */
     @POST("mapi/v1/project/projects/{id}/sign")
     suspend fun inspectionProjectSign(@Path("id") id: java.util.UUID, @Body projectSignature: ProjectSignature): Response<ProjectView>
+
+    /**
+     * GET mapi/v1/project/projects/{id}/site
+     * 本人日报、盲板和审查清单
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @return [SiteWindow]
+     */
+    @GET("mapi/v1/project/projects/{id}/site")
+    suspend fun inspectionProjectSite(@Path("id") id: java.util.UUID): Response<SiteWindow>
 
     /**
      * GET mapi/v1/project/projects/{id}

@@ -1,0 +1,21 @@
+[
+  {
+    "code": "PRJ_SCOPE_CHANGE_FLOW",
+    "name": "大修范围变更",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {
+          "seq": 1,
+          "name": "范围增减",
+          "condition": {
+            "always": true
+          },
+          "outputs": {
+            "flowCode": "PRJ_SCOPE_CHANGE_STD"
+          }
+        }
+      ]
+    }
+  }
+]

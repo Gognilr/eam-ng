@@ -37,6 +37,7 @@ import static com.plant.eam.project.domain.ProjectRules.*;
 @Transactional
 @NoDataScope(reason="按当前任职和动作权限逐件核对原件范围，系统回执仅按绑定来源和持久化版本办理")
 public class Engineering implements ProjectOriginalApi {
+    @org.springframework.beans.factory.annotation.Autowired private ObjectProvider<TurnaroundRecords> records;
     private final ProjectStore s;
     private final ProjectTypes types;
     private final ProjectSources sources;
@@ -109,7 +110,7 @@ public class Engineering implements ProjectOriginalApi {
                     result.add("machine");
                 }
                 case "EXECUTE"->{
-                    if(s.hasExternal("maint:wo:create")&&s.hasExternal("maint:wo:view")&&f.items.stream().anyMatch(i->i.order()==null))result.add("order");
+                    if(!f.settings.turnaround()&&s.hasExternal("maint:wo:create")&&s.hasExternal("maint:wo:view")&&f.items.stream().anyMatch(i->i.order()==null))result.add("order");
                     result.addAll(List.of("change","progress","intermediate","machine","safety-note"));
                     if(f.changes.stream().anyMatch(c->"DRAFT".equals(c.status())))result.addAll(List.of("submit-change","cancel-change"));
                 }
@@ -120,6 +121,13 @@ public class Engineering implements ProjectOriginalApi {
                 &&(f.briefings.stream().anyMatch(b->b.revision()==f.reviews.size()&&!b.signed().containsAll(b.attendees()))
                 ||f.acceptance.stream().anyMatch(a->a.signature()==null)||f.changes.stream().anyMatch(c->c.person()!=null&&c.signature()==null)))result.add("sign");
         }
+        if(f.settings.turnaround()){
+            result.removeAll(List.of("progress","order"));
+            if(records.getObject().read(f.id).pool.stream().anyMatch(l->!"REJECTED".equals(l.status)&&!"REMOVED".equals(l.status)))
+                result.removeAll(List.of("cancel","return-stage"));
+        }
+        if(f.status.equals("EXECUTE")&&!f.settings.stages().contains("MID_ACCEPT"))result.remove("next-stage");
+        if(Set.of("FINAL_ACCEPT","HANDOVER","POST_EVAL").contains(f.status))result.remove("cancel");
         return result.stream().filter(a->a.equals("sign")||s.has(right(a))&&(web||Set.of("progress","milestone","intermediate","safety-note").contains(a))).toList();
     }
     private long delay(Milestone m){
@@ -159,8 +167,12 @@ public class Engineering implements ProjectOriginalApi {
                 if(f.settings.designApproval()){gate(f,"DESIGN");return;}
             }
             case "TENDER"->expect(!f.contracts.isEmpty());
-            case "PREPARE"->site.prepare(f);
+            case "PREPARE"->{
+                site.prepare(f);
+                if(f.settings.turnaround())expect(records.getObject().prepared(f));
+            }
             case "EXECUTE"->{
+                expect(records.getObject().readyForAcceptance(f));
                 expect(!f.items.isEmpty()&&f.items.stream().allMatch(x->x.completion()!=null)
                     &&site.orders(f).stream().allMatch(w->w.holdReleased())
                     &&f.changes.stream().noneMatch(c->Set.of("DRAFT","PENDING_APPROVAL").contains(c.status())));

@@ -45,6 +45,13 @@ import kotlinx.serialization.Contextual
  * @param standards
  * @param checklist
  * @param availableActions
+ * @param previous
+ * @param previousDate
+ * @param threshold
+ * @param firstDue
+ * @param finalDue
+ * @param result
+ * @param status
  */
 @Serializable
 
@@ -87,7 +94,28 @@ data class SpecJob (
     val checklist: kotlin.collections.List<kotlin.String>? = null,
 
     @SerialName(value = "availableActions")
-    val availableActions: kotlin.collections.List<kotlin.String>? = null
+    val availableActions: kotlin.collections.List<kotlin.String>? = null,
+
+    @Contextual @SerialName(value = "previous")
+    val previous: java.math.BigDecimal? = null,
+
+    @Contextual @SerialName(value = "previousDate")
+    val previousDate: java.time.LocalDate? = null,
+
+    @Contextual @SerialName(value = "threshold")
+    val threshold: java.math.BigDecimal? = null,
+
+    @Contextual @SerialName(value = "firstDue")
+    val firstDue: java.time.LocalDate? = null,
+
+    @Contextual @SerialName(value = "finalDue")
+    val finalDue: java.time.LocalDate? = null,
+
+    @SerialName(value = "result")
+    val result: kotlin.String? = null,
+
+    @SerialName(value = "status")
+    val status: kotlin.String? = null
 
 ) {
 

@@ -26,6 +26,7 @@ import tools.jackson.databind.*;
 @Transactional
 @NoDataScope(reason="按当前任职和动作权限逐件核对原件范围，系统回执仅按绑定来源和持久化版本办理")
 public class ProjectSummary implements com.plant.eam.lifecycle.spi.DocSummaryProvider,com.plant.eam.lifecycle.spi.DocLinkPermissionProvider {
+    @org.springframework.beans.factory.annotation.Autowired private ObjectProvider<TurnaroundRecords> records;
     private final ProjectStore store;
     private final JdbcTemplate db;
 
@@ -48,6 +49,22 @@ public class ProjectSummary implements com.plant.eam.lifecycle.spi.DocSummaryPro
         fields.add(new ApprovalField("估算",Objects.toString(f.estimate,"待填")));
         if(f.design!=null)fields.add(new ApprovalField("方案",f.design));
         if(f.budget!=null)fields.add(new ApprovalField("预算",f.budget.toPlainString()));
+        if(f.approval!=null&&("PSSR".equals(f.approvalGate)||"SCOPE".equals(f.approvalGate))){
+            var d=records.getObject().visible(f);
+            if("SCOPE".equals(f.approvalGate)){
+                var last=d.decisions.getLast();
+                var row=d.pool.stream().filter(v->last.line().equals(v.id)).findFirst().orElseThrow(ProjectStore::hidden);
+                fields.add(new ApprovalField("大修范围",("ADD".equals(last.action())?"追加":"删减")+" · "+row.title));
+                fields.add(new ApprovalField("条目预估",row.cost.toPlainString()));
+                fields.add(new ApprovalField("专业意见",row.opinion));
+                fields.add(new ApprovalField("变更原因",last.reason()));
+            }else{
+                fields.add(new ApprovalField("审查单",d.reviewNumber));
+                fields.add(new ApprovalField("审查结论",d.opinion));
+                fields.add(new ApprovalField("检查项",Integer.toString(d.checks.size())));
+                fields.add(new ApprovalField("开车后遗留",Long.toString(d.issues.stream().filter(i->i.check!=null&&i.closedBy==null).count())));
+            }
+        }
         return new ApprovalCard(fields,List.of());
     }
     public String permissionCode(DocRef from){
