@@ -74,7 +74,7 @@ function Get-PackageFileSnapshot([string]$Path,[switch]$Archive) {
     }
 }
 function Add-MemberFile([IO.FileInfo]$File,[string]$Relative) {
-    if($members.Count -ge 99998) { throw '发布成员超过技术上限。' }
+    if($members.Count -ge 99997) { throw '发布成员超过技术上限。' }
     Add-PackageDestinationName $Relative
     $snapshot=Get-PackageFileSnapshot $File.FullName
     if($snapshot.Length -gt 4294967296-$script:totalBytes) { throw '发布输入总量超过4GiB。' }
@@ -218,6 +218,7 @@ try {
         if($relative.StartsWith('app/web/assets/',[StringComparison]::OrdinalIgnoreCase) -and $members[$relative].Length -gt 0) { $hasWebAsset=$true; break }
     }
     if(-not $hasWebAsset) { throw '预检快照缺少非空Web资产。' }
+    Add-PackageDestinationName 'release-inventory.json'
     Add-PackageDestinationName 'release-manifest.json'
     Add-PackageDestinationName 'checksums.sha256'
     foreach($relative in $members.Keys) { Assert-PackageRelativePath ('eam-'+$version+'/'+$relative) }
@@ -249,12 +250,16 @@ try {
     Write-NewUtf8 $manifestPath (ConvertTo-Json $actual -Depth 8) ([Math]::Min(1048576L,4294967296-$copyBudget.TotalBytes))
     $manifestSnapshot=Get-PackageFileSnapshot $manifestPath
     $copyBudget.TotalBytes+=$manifestSnapshot.Length
+    $null=New-EamReleaseInventory -ReleaseRoot $releaseRoot -Manifest $actual -MaximumBytes (4294967296L-$copyBudget.TotalBytes)
+    $inventorySnapshot=Get-PackageFileSnapshot (Join-Path $releaseRoot 'release-inventory.json')
+    $copyBudget.TotalBytes+=$inventorySnapshot.Length
     $zipPlans=New-Object 'Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
     foreach($relative in $members.Keys) {
         $plan=$members[$relative]
         $zipPlans.Add($relative,[pscustomobject]@{Source=(Join-Path $releaseRoot $relative.Replace('/','\'));Length=$plan.Length;Sha256=$plan.Sha256})
     }
     $zipPlans.Add('release-manifest.json',$manifestSnapshot)
+    $zipPlans.Add('release-inventory.json',$inventorySnapshot)
     $checksumsPath=Join-Path $releaseRoot 'checksums.sha256'
     $checksumStream=[IO.File]::Open($checksumsPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
     $encoding=New-Object Text.UTF8Encoding($false,$true)

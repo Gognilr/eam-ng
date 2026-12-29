@@ -14,7 +14,8 @@ function Assert-EamReleaseOrdinaryPath {
 function Get-EamJarReleaseManifest {
     # 规格：08 4.1 / Q-269；只读同一 JAR，不启动应用、不连接数据库。
     [CmdletBinding()]
-    param([Parameter(Mandatory = $true)][string]$JarPath)
+    param([Parameter(Mandatory = $true)][string]$JarPath,
+          [Collections.IDictionary]$Inventory)
     $jar = Assert-EamReleaseOrdinaryPath -Path $JarPath
     if ($jar.PSIsContainer) { throw '应用制品必须为普通 JAR。' }
     Initialize-EamDeploymentJsonReader
@@ -81,7 +82,32 @@ namespace Eam.Deployment {
         }
         $versions = New-Object 'Collections.Generic.HashSet[string]'
         $rows = New-Object Collections.Generic.List[object]
+        [long]$inventoryBytes = 0
         foreach ($entry in $archive.Entries) {
+            if ($null -ne $Inventory -and -not $entry.FullName.EndsWith('/') -and
+                $entry.FullName -cmatch '^BOOT-INF/(lib/|classes/(db/seed/|application(?:-prod)?\.yml\z))') {
+                $name = $entry.FullName
+                if ($name.Length -gt 512 -or $name -match '[\\:\x00-\x1f]|(^|/)\.{1,2}(/|$)|//' -or
+                    $Inventory.Contains($name) -or $Inventory.Count -ge 4096 -or
+                    $entry.Length -le 0 -or $entry.Length -gt (1073741824L - $inventoryBytes)) {
+                    throw '运行依赖或默认配置资源名称、唯一性或大小无效。'
+                }
+                $inventoryBytes += $entry.Length
+                $source = $entry.Open()
+                $bounded = $null
+                $sha = $null
+                try {
+                    $bounded = New-Object Eam.Deployment.ReleaseMemberReadStream($source,[long]$entry.Length,[long]1073741824)
+                    $sha = [Security.Cryptography.SHA256]::Create()
+                    $hash = [BitConverter]::ToString($sha.ComputeHash($bounded)).Replace('-','').ToLowerInvariant()
+                    $bounded.CheckComplete()
+                    $Inventory.Add($name,[ordered]@{ path=$name; sizeBytes=[long]$entry.Length; sha256=$hash })
+                } finally {
+                    if ($null -ne $sha) { $sha.Dispose() }
+                    if ($null -ne $bounded) { $bounded.Dispose() }
+                    $source.Dispose()
+                }
+            }
             if (-not $entry.FullName.StartsWith('BOOT-INF/classes/db/migration/', [StringComparison]::Ordinal) -or
                 $entry.FullName.EndsWith('/')) { continue }
             if ($entry.Name -notmatch '^V([0-9]{12})__(.+)\.sql$' -or $entry.Length -gt 10485760) {
@@ -133,6 +159,67 @@ function Assert-EamDeclaredReleaseManifest {
         throw '发布清单最低App版本变更意图无效。'
     }
 }
+function Assert-EamCatalogArchive {
+    param([Parameter(Mandatory=$true)][string]$CatalogRoot,
+          [Parameter(Mandatory=$true)][ValidatePattern('^[a-fA-F0-9]{64}\z')][string]$ExpectedSha256)
+    $root = Assert-EamReleaseOrdinaryPath -Path $CatalogRoot
+    $path = Join-Path $root.FullName ($ExpectedSha256.ToLowerInvariant() + '.zip')
+    $file = Assert-EamReleaseOrdinaryPath -Path $path
+    if (-not $root.PSIsContainer -or $file.PSIsContainer -or $file.Length -le 0) { throw '缺少目录制品。' }
+    $stream = [IO.File]::Open($file.FullName,'Open','Read','Read')
+    try {
+        $length = $stream.Length
+        $digest = Get-FileHash -InputStream $stream -Algorithm SHA256 -ErrorAction Stop
+        if ($length -ne $file.Length -or $stream.Position -ne $length -or $length -ne $stream.Length -or
+            $digest.Hash -ine $ExpectedSha256) { throw '恢复目录制品与受信包不一致。' }
+    } finally { $stream.Dispose() }
+}
+
+function Get-EamInventoryText {
+    param([Collections.IDictionary]$Inventory,$Manifest)
+    [string[]]$names = @($Inventory.Keys)
+    [Array]::Sort($names,[StringComparer]::Ordinal)
+    if (-not ($names -cmatch '^BOOT-INF/lib/[^/]+\.jar\z') -or
+        -not ($names -cmatch '^BOOT-INF/classes/db/seed/default/.+\.json\z') -or
+        $names -cnotcontains 'BOOT-INF/classes/application.yml' -or
+        $names -cnotcontains 'BOOT-INF/classes/application-prod.yml') {
+        throw '应用制品缺少运行库、生产配置或默认包。'
+    }
+    $body = [ordered]@{
+        schemaVersion=1
+        artifactVersion=$Manifest.artifactVersion
+        buildId=$Manifest.buildId
+        jarSha256=$Manifest.jarSha256
+        resources=@(foreach ($name in $names) { $Inventory[$name] })
+    }
+    return ConvertTo-Json -InputObject $body -Depth 5 -Compress -ErrorAction Stop
+}
+
+function New-EamReleaseInventory {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string]$ReleaseRoot,
+          [Parameter(Mandatory=$true)]$Manifest,
+          [long]$MaximumBytes=1048576)
+    $root = Assert-EamReleaseOrdinaryPath -Path $ReleaseRoot
+    $resources = @{}
+    $actual = Get-EamJarReleaseManifest -JarPath (Join-Path $root.FullName 'app\eam.jar') -Inventory $resources
+    if ($actual.jarSha256 -cne $Manifest.jarSha256 -or $actual.buildId -cne $Manifest.buildId -or
+        $actual.artifactVersion -cne $Manifest.artifactVersion) { throw '应用制品身份已改变。' }
+    $text = Get-EamInventoryText -Inventory $resources -Manifest $actual
+    $target = Join-Path $root.FullName 'release-inventory.json'
+    $bytes = (New-Object Text.UTF8Encoding($false,$true)).GetBytes($text)
+    if ($bytes.Length -gt $MaximumBytes -or $bytes.Length -gt 1048576) { throw '依赖清单超出预算。' }
+    $null = Assert-EamReleaseOrdinaryPath -Path $root.FullName
+    $stream = [IO.File]::Open($target,'CreateNew','Write','None')
+    try { $stream.Write($bytes,0,$bytes.Length); $stream.Flush($true) }
+    finally { $stream.Dispose() }
+    $check = Read-EamOrdinaryMetadataSnapshot -Path $target -MaximumBytes 1048576
+    if ($check.Length -ne $bytes.Length -or -not [string]::Equals($check.Text,$text,[StringComparison]::Ordinal)) {
+        throw '依赖清单写入与回读不一致。'
+    }
+    return $text
+}
+
 function Get-EamVerifiedReleaseManifest {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$ReleaseRoot)
@@ -144,7 +231,14 @@ function Get-EamVerifiedReleaseManifest {
     if(-not $snapshot.Text.TrimStart().StartsWith('{')) { throw '发布清单JSON根必须为对象。' }
     $declared=ConvertFrom-EamMetadataJsonObject -Text $snapshot.Text
     Assert-EamDeclaredReleaseManifest -Manifest $declared
-    $actual = Get-EamJarReleaseManifest -JarPath (Join-Path $root.FullName 'app\eam.jar')
+    $resources = @{}
+    $actual = Get-EamJarReleaseManifest -JarPath (Join-Path $root.FullName 'app\eam.jar') -Inventory $resources
+    $inventory = Read-EamOrdinaryMetadataSnapshot -Path (Join-Path $root.FullName 'release-inventory.json') -MaximumBytes 1048576
+    $expected = Get-EamInventoryText -Inventory $resources -Manifest $actual
+    if (-not [string]::Equals($inventory.Text,$expected,[StringComparison]::Ordinal) -or
+        $inventory.Length -ne [Text.Encoding]::UTF8.GetByteCount($expected)) {
+        throw '依赖或配置清单与同包 JAR 不一致。'
+    }
     if ($declared.schemaVersion -ne 1 -or $declared.databaseName -cne 'eam' -or
         $declared.artifactVersion -cne $actual.artifactVersion -or $declared.buildId -cne $actual.buildId -or
         $declared.jarSha256 -cne $actual.jarSha256) { throw '发布清单与同一 JAR 不一致。' }
@@ -205,4 +299,4 @@ function Assert-EamWebRelease {
     }
 }
 
-Export-ModuleMember -Function Get-EamJarReleaseManifest, Get-EamVerifiedReleaseManifest, Assert-EamReleaseOrdinaryPath, Assert-EamWebRelease
+Export-ModuleMember -Function Assert-EamCatalogArchive, New-EamReleaseInventory, Get-EamJarReleaseManifest, Get-EamVerifiedReleaseManifest, Assert-EamReleaseOrdinaryPath, Assert-EamWebRelease

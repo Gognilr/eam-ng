@@ -18,6 +18,36 @@ function Assert-Throws([scriptblock]$Action,[string]$Message) {
 function Invoke-RestoreModule([scriptblock]$Action,[object[]]$Arguments) {
     & $module $Action @Arguments
 }
+# AC-OPS-006 在任何解包、写状态或启动之前验证目录边界。这里只传虚构目录名。
+& $module {
+    Assert-EamRecoverySeparation -Directories @('X:\Fixtures\archive','X:\Fixtures\archive-new','X:\Fixtures\status','X:\Fixtures\stage')
+}
+foreach ($pair in @(@('X:\Fixtures\ARCHIVE','X:\Fixtures\archive\stage'),
+                    @('X:\Fixtures\archive\copy','X:\Fixtures\archive'),
+                    @('X:\Fixtures\restore','X:\Fixtures\RESTORE\'))) {
+    Assert-Throws { & $module { param($Roots) Assert-EamRecoverySeparation -Directories $Roots } $pair } '恢复、暂存、状态和备份目录不得重叠'
+}
+# 使用虚构验证器确认只对全备直接调用，增量须合成后再核完整目录。
+& $module {
+    function Invoke-EamPostgresBackupCommand {
+        param($Path,$Arguments)
+        if ($Path -cne 'fixture' -or $Arguments.Count -ne 2 -or $Arguments[0] -cne '--exit-on-error' -or
+            $Arguments[1] -cne 'fixture-base') { throw '验证器入参不符' }
+        return 0
+    }
+    $base = [pscustomobject]@{Path='fixture-base'; Record=[pscustomobject]@{kind='DB_FULL'}}
+    $increment = [pscustomobject]@{Path='fixture-incr'; Record=[pscustomobject]@{kind='DB_INCR'}}
+    Assert-EamRestoreBase -Chain @($base,$increment) -Verifier 'fixture'
+    $denied = $false
+    try { Assert-EamRestoreBase -Chain @($increment) -Verifier 'fixture' } catch { $denied = $true }
+    if (-not $denied) { throw '增量不能单独恢复' }
+    foreach ($value in @(1,'0',$false)) {
+        function Invoke-EamPostgresBackupCommand { return $value }
+        $denied = $false
+        try { Assert-EamRestoreBase -Chain @($base) -Verifier 'fixture' } catch { $denied = $true }
+        if (-not $denied) { throw '验证退出值不明确不能合成' }
+    }
+}
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..'))
 $devRoot = Join-Path $repoRoot '.tools\dev'
 if (-not (Test-Path -LiteralPath $devRoot -PathType Container)) {

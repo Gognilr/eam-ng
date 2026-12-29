@@ -46,12 +46,20 @@ function Test-OnlineCase([string]$Case, [bool]$Expected) {
         function Invoke-EamRobocopy {
             param($Path,$Arguments)
             $Capture.Calls++
+            if ($Case -eq 'removed') { [IO.File]::Move((Join-Path $Source 'photos\2025\12\sample.bin'),(Join-Path $Source 'removed.bin')) }
+            if ($Case -eq 'expanded') { $null = [IO.Directory]::CreateDirectory((Join-Path $Source 'other\2025')) }
             if ($Case -eq 'copy-error') { return 8 }
             return 0
         }
         function Write-EamBackupStatus {
-            param($StatusDirectory,$Kind,$StartedAt,$FinishedAt,$Succeeded,$SizeBytes,$TargetId)
+            param($StatusDirectory,$Kind,$StartedAt,$FinishedAt,$Succeeded,$SizeBytes,$TargetId,$FileScope)
             $Capture.Reports += $Succeeded
+            if ($Succeeded) {
+                if ($FileScope.Count -ne 1 -or $FileScope[0].fileCount -ne 1 -or $FileScope[0].sizeBytes -ne 8 -or
+                    $FileScope[0].treeSha256 -cnotmatch '^[0-9a-f]{64}$' -or $FileScope[0].categorySha256 -cnotmatch '^[0-9a-f]{64}$') {
+                    throw '缺少本次实际文件范围和摘要。'
+                }
+            }
             return 'fixture'
         }
         try {
@@ -71,7 +79,7 @@ try {
     Test-OnlineCase 'excluded' $true
     Test-OnlineCase 'year-first' $false
     Test-OnlineCase 'mixed' $false
-    foreach ($name in @('missing','changed','longer','time','copy-error')) { Test-OnlineCase $name $false }
+    foreach ($name in @('missing','changed','longer','time','copy-error','removed','expanded')) { Test-OnlineCase $name $false }
     Write-Output "run=$script:checks failed=$script:failed skipped=0"
     if ($script:failed) { throw '日常文件核对结果不符。' }
 } finally {

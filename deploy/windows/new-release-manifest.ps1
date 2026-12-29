@@ -32,6 +32,7 @@ try {
         $stream=$null
         $actual=Read-EamOrdinaryMetadataSnapshot -Path $target -MaximumBytes 1048576
         if ($actual.Length -ne $bytes.Length -or $actual.Sha256 -cne $expected) { throw '发布清单实际字节与生成内容不一致。' }
+        $null=New-EamReleaseInventory -ReleaseRoot $root.FullName -Manifest $manifest
         $verified=Get-EamVerifiedReleaseManifest -ReleaseRoot $root.FullName
         if ($verified.jarSha256 -cne $manifest.jarSha256 -or $verified.minimumAppVersion -cne $manifest.minimumAppVersion) { throw '生成期间JAR或最低App版本变化。' }
     } finally {
@@ -44,5 +45,5 @@ try {
             }
         }
     }
-    Write-Output '发布清单已生成；随后须生成包含该文件的 checksums.sha256 和包外可信 ZIP 摘要。'
+    Write-Output '发布清单已生成；随后须生成包含迁移清单和依赖配置清单的 checksums.sha256 和包外可信 ZIP 摘要。'
 } catch { [Console]::Error.WriteLine('生成发布清单失败。'); exit 1 }

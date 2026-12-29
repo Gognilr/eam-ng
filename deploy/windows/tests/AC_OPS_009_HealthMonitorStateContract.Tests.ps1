@@ -41,6 +41,8 @@ function Assert-True([bool]$Condition, [string]$Message) {
     $script:probeResult = $false
     $script:probeCalls = 0
     $script:publicationCalls = 0
+    $script:failAfterRestart = $false
+    $script:failBeforeRestart = $false
     $script:serviceCalls = 0
     $script:lastPublished = $null
     function script:Assert-EamBackupTaskIdentity { param($ExpectedTaskIdentitySid) }
@@ -71,6 +73,10 @@ function Assert-True([bool]$Condition, [string]$Message) {
     function script:Write-EamHealthMonitorStatus {
         param($Directory, $Result, $MonitorSid, $ReaderSid)
         $script:publicationCalls++
+        if ($script:failAfterRestart -and $Result.restartAttempted) { throw '虚构重启结果发布失败' }
+        if ($script:failBeforeRestart -and $Result.restartBlocked -and $Result.status -eq 'DOWN') {
+            throw '虚构保护记录未落盘'
+        }
         $script:lastPublished = [pscustomobject]$Result
         return 'controlled-publication-only'
     }
@@ -135,4 +141,22 @@ Save-ControlledHistory $result
 $result=Invoke-EamHealthMonitor @arguments
 Assert-True ($result.status -ceq 'DOWN' -and $result.consecutiveFailures -eq 1 -and -not $result.restartAttempted) 'After UP, failure must start a new sequence.'
 Assert-True ([Eam.Deployment.HealthServiceControl]::Calls -eq 1) 'New sequence must still wait for threshold.'
+# 两次受控故障后，先验证保护写失败不重启，再验证重启后无法发布结果时的下一轮。
+Save-ControlledHistory $result
+$prior = Invoke-EamHealthMonitor @arguments
+Save-ControlledHistory $prior
+& $module { $script:failBeforeRestart=$true }
+$denied=$false
+try { Invoke-EamHealthMonitor @arguments | Out-Null } catch { $denied=$true }
+Assert-True ($denied -and [Eam.Deployment.HealthServiceControl]::Calls -eq 1) '保护记录失败不能请求重启。'
+& $module { $script:failBeforeRestart=$false; $script:failAfterRestart=$true }
+$denied=$false
+try { Invoke-EamHealthMonitor @arguments | Out-Null } catch { $denied=$true }
+Assert-True ($denied -and [Eam.Deployment.HealthServiceControl]::Calls -eq 2) '受控重启后返回写入错误。'
+$guard=Read-ControlledPublished
+Assert-True ($guard.status -ceq 'DOWN' -and $guard.restartBlocked -and -not $guard.restartAttempted) '预记不能冒充已执行。'
+Save-ControlledHistory $guard
+& $module { $script:failAfterRestart=$false }
+$result=Invoke-EamHealthMonitor @arguments
+Assert-True ($result.restartBlocked -and [Eam.Deployment.HealthServiceControl]::Calls -eq 2) '结果不明不得再次重启。'
 Write-Output ('PASS: AC-OPS-009 health monitor state contract ('+$script:assertions+' assertions); identity, ACL, probe and service restart are controlled, actual deployment remains unverified')

@@ -123,6 +123,7 @@ try {
             [IO.Path]::GetFullPath($task.Configuration.resultPath) -ine [IO.Path]::GetFullPath($RestoreResultPath) -or
             [IO.Path]::GetFullPath($task.Parameters['BackupArchiveRoot']) -ine [IO.Path]::GetFullPath($BackupArchiveRoot) -or
             [IO.Path]::GetFullPath($task.Parameters['RestoreRoot']) -ine [IO.Path]::GetFullPath($RestoreRoot)) { throw '实际回滚任务配置没有指向本次请求和恢复目标。' }
+        Assert-EamCatalogArchive -CatalogRoot $task.Configuration.releaseCatalogRoot -ExpectedSha256 $oldPackage.Sha256
         if (-not $context.backupId) { throw '缺少升级前数据库恢复点。' }
         $backupKindRoot = if ([string]$context.backupId -match '-full$') { 'base' } else { 'incr' }
         $backupPath = Join-Path (Join-Path $BackupArchiveRoot $backupKindRoot) $context.backupId
@@ -134,7 +135,7 @@ try {
         if (Test-Path -LiteralPath $requestPath) { throw '旧恢复请求仍存在，拒绝覆盖。' }
         $request = [pscustomobject][ordered]@{ schemaVersion=1; targetBackupId=$context.backupId; expectedPackageSha256=$oldPackage.Sha256; createdAt=$preparedAt.ToString('o') }
         Write-EamRollbackPreparationRequest -Path $requestPath -Request $request -IdentitySid $RestoreTaskIdentitySid
-        $null = Invoke-EamControlledTask -InstallRoot $root.FullName -TaskName 'EAM-PrepareRollback' -ExpectedIdentitySid $RestoreTaskIdentitySid
+        $null = Invoke-EamControlledTask -ExpectedConfiguration $task -InstallRoot $root.FullName -TaskName 'EAM-PrepareRollback' -ExpectedIdentitySid $RestoreTaskIdentitySid
         $resultFile = Assert-EamReleaseOrdinaryPath -Path $RestoreResultPath
         Assert-EamServiceDirectoryAcl -Path $resultFile.FullName -IdentitySid $RestoreTaskIdentitySid -Rights Modify
         if ($resultFile.PSIsContainer -or $resultFile.LastWriteTimeUtc -lt $preparedAt.UtcDateTime -or $resultFile.Length -gt 1048576) { throw '未取得本次低权隔离恢复结果。' }

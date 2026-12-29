@@ -22,6 +22,9 @@ it("AC-OPS-006：备份成功不会覆盖最新恢复失败；离线、撤权、
     { id: "failed", kind: "DB_FULL", status: "FAILED", startedAt: "2026-01-03T16:00:00Z" },
     { id: "db", kind: "DB_FULL", status: "OK", startedAt: "2026-01-03T01:00:00Z", finishedAt: "2026-01-03T02:00:00Z", sizeBytes: 100, target: "do-not-render-target" },
     { id: "restore-failed", kind: "RESTORE_TEST", status: "FAILED", startedAt: "2026-01-03T00:00:00Z", sourceFile: "do-not-render-source" },
+    { id: "files", kind: "FILES", status: "OK", startedAt: "2026-01-02T11:00:00Z", finishedAt: "2026-01-02T11:01:00Z",
+      target: "online-files-2026", message: "在线文件 2026 年 · 1 个分类 · 2 个文件", sizeBytes: 40 },
+    { id: "archive", kind: "FILES", status: "OK", target: "archive-files-2025", message: "do-not-render" },
     { id: "restore-old-ok", kind: "RESTORE_TEST", status: "OK", startedAt: "2026-01-02T00:00:00Z", finishedAt: "2026-01-02T01:00:00Z" },
   ];
   const handler = vi.fn(async (request: Request) => {
@@ -62,6 +65,7 @@ it("AC-OPS-006：备份成功不会覆盖最新恢复失败；离线、撤权、
     const database = () => pane.get('[aria-label="数据库备份状态"]');
     const restore = () => pane.get('[aria-label="最近恢复演练记录"]');
     await vi.waitFor(() => expect(database().text()).toContain("2026-01-03 10:00"));
+    expect(pane.get('[aria-label="日常文件范围"]').text()).toContain("1 个分类 · 2 个文件");
     expect(restore().text()).toContain("失败");
     expect(restore().text()).toContain("2026-01-03 08:00");
     expect(restore().text()).not.toContain("2026-01-02");

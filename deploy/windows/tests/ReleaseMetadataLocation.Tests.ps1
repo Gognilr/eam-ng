@@ -44,6 +44,42 @@ function Test-Metadata($Name, [string[]]$Paths, $Expected, $Text=$props, $SqlCou
     if (-not $match) { $script:fail++ }
 }
 try {
+    # AC-OPS-006 仅用虚构 JAR 核同包清单，不运行任何包内成员。
+    $app = [IO.Directory]::CreateDirectory((Join-Path $folder 'app'))
+    $jar = Join-Path $app.FullName 'eam.jar'
+    $zip = [IO.Compression.ZipFile]::Open($jar,[IO.Compression.ZipArchiveMode]::Create)
+    try {
+        Add-TestEntry $zip $boot $props
+        Add-TestEntry $zip 'BOOT-INF/classes/db/migration/test/V202501011010__test.sql' 'select 1;'
+        Add-TestEntry $zip 'BOOT-INF/classes/application.yml' 'fixture: do-not-export'
+        Add-TestEntry $zip 'BOOT-INF/classes/application-prod.yml' 'fixture: do-not-export'
+        Add-TestEntry $zip 'BOOT-INF/classes/db/seed/default/config/sample.json' '{"fixture":1}'
+        Add-TestEntry $zip 'BOOT-INF/lib/fixture-1.2.3.jar' 'fixture'
+    } finally { $zip.Dispose() }
+    $sample = Get-EamJarReleaseManifest -JarPath $jar
+    $sample | Add-Member -NotePropertyName minimumAppVersion -NotePropertyValue $null
+    $utf8 = New-Object Text.UTF8Encoding($false)
+    [IO.File]::WriteAllText((Join-Path $folder 'release-manifest.json'), (ConvertTo-Json $sample -Depth 8),$utf8)
+    # 只核虚构目录和摘要，使用临时 ZIP 夹具作为目录成员。
+    $catalog = [IO.Directory]::CreateDirectory((Join-Path $folder 'catalog'))
+    $catalogMember = Join-Path $catalog.FullName ($sample.jarSha256 + '.zip')
+    $absent = $false
+    try { Assert-EamCatalogArchive $catalog.FullName $sample.jarSha256 } catch { $absent = $true }
+    if (-not $absent) { throw '缺少回退制品未被阻断。' }
+    [IO.File]::Copy($jar,$catalogMember)
+    Assert-EamCatalogArchive $catalog.FullName $sample.jarSha256
+    [IO.File]::AppendAllText($catalogMember,'changed')
+    $corrupt = $false
+    try { Assert-EamCatalogArchive $catalog.FullName $sample.jarSha256 } catch { $corrupt = $true }
+    if (-not $corrupt) { throw '回退制品与包外摘要不符。' }
+    $inventory = New-EamReleaseInventory -ReleaseRoot $folder -Manifest $sample
+    if ($inventory -match 'do-not-export' -or $inventory -notmatch 'fixture-1.2.3.jar' -or
+        $inventory -notmatch 'sample.json' -or $inventory -notmatch 'application-prod.yml') { throw '清单范围或保密错误。' }
+    $null = Get-EamVerifiedReleaseManifest -ReleaseRoot $folder
+    [IO.File]::WriteAllText((Join-Path $folder 'release-inventory.json'),$inventory.Replace('1.2.3.jar','1.2.4.jar'),$utf8)
+    $blocked = $false
+    try { $null = Get-EamVerifiedReleaseManifest -ReleaseRoot $folder } catch { $blocked = $true }
+    if (-not $blocked) { throw '错误版本清单未被拦截。' }
     Test-Metadata root @($root) $true
     Test-Metadata boot @($boot) $true
     Test-Metadata missing @() $false

@@ -1,4 +1,5 @@
 ﻿Set-StrictMode -Version Latest
+Import-Module (Join-Path $PSScriptRoot 'restore-test.psm1') -Force -Function Get-EamRestoreChain
 Import-Module (Join-Path $PSScriptRoot 'upgrade-journal.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'metadata-json.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'ops-session.psm1') -Force
@@ -87,16 +88,48 @@ function Enter-EamMaintenanceMutex {
     } catch { if ($acquired) { $mutex.ReleaseMutex() }; $mutex.Dispose(); throw }
 }
 
+function Assert-EamTaskReadback {
+    param($Task,[string]$Name,[string]$Sid,[string]$ExpectedSid)
+    if ($Sid -cne $ExpectedSid -or $Sid -cnotmatch '^S-1-5-21-\d+-\d+-\d+-\d+\z' -or
+        [string]$Task.TaskName -cne $Name -or [string]$Task.TaskPath -cne '\EAM\' -or
+        [string]$Task.Principal.RunLevel -cne 'Limited' -or [string]$Task.Principal.LogonType -cne 'Password' -or
+        [string]$Task.State -cne 'Ready' -or @($Task.Actions).Count -ne 1 -or
+        -not [string]::IsNullOrEmpty([string]$Task.Actions[0].WorkingDirectory)) {
+        throw '运维任务身份、登录模式、动作或状态不符合契约。'
+    }
+}
+
+function Assert-EamSameTaskInput {
+    param($Expected,$Actual)
+    if ($Expected.SnapshotSha256 -cnotmatch '^[a-f0-9]{64}\z' -or
+        $Expected.SnapshotSha256 -cne $Actual.SnapshotSha256 -or
+        -not [string]::Equals($Expected.Path,$Actual.Path,[StringComparison]::OrdinalIgnoreCase)) {
+        throw '受控任务路径或配置已变更，需重新预检。'
+    }
+}
+
+function Assert-EamTaskResult {
+    param($Info,[datetime]$Previous,[datetime]$Observed)
+    if ($Info.LastRunTime -isnot [datetime] -or $Info.LastRunTime -le $Previous -or
+        $Info.LastRunTime -gt $Observed -or
+        ($Info.LastTaskResult -isnot [uint32] -and $Info.LastTaskResult -isnot [int]) -or
+        $Info.LastTaskResult -ne 0) {
+        throw '低权运维任务失败或未取得本轮结果。'
+    }
+}
+
 function Get-EamControlledTaskConfiguration {
     param([Parameter(Mandatory = $true)][string]$InstallRoot,
           [Parameter(Mandatory = $true)][ValidateSet('EAM-UpgradeBackup','EAM-PrepareRollback','EAM-WeeklyRestore')][string]$TaskName,
           [Parameter(Mandatory = $true)][string]$ExpectedIdentitySid)
     $task = Get-ScheduledTask -TaskPath '\EAM\' -TaskName $TaskName -ErrorAction Stop
-    $identity = New-Object Security.Principal.NTAccount($task.Principal.UserId)
-    $sid = $identity.Translate([Security.Principal.SecurityIdentifier]).Value
-    if ($sid -ne $ExpectedIdentitySid -or $sid -in @('S-1-5-18','S-1-5-19','S-1-5-20') -or
-        [string]$task.Principal.RunLevel -ne 'Limited' -or [string]$task.Principal.LogonType -ne 'Password' -or
-        [string]$task.State -ne 'Ready' -or @($task.Actions).Count -ne 1) { throw '运维任务身份、登录模式或状态不符合契约。' }
+    $principal = [string]$task.Principal.UserId
+    $sid = if ($principal -match '^S-1-') {
+        (New-Object Security.Principal.SecurityIdentifier($principal)).Value
+    } else {
+        (New-Object Security.Principal.NTAccount($principal)).Translate([Security.Principal.SecurityIdentifier]).Value
+    }
+    Assert-EamTaskReadback $task $TaskName $sid $ExpectedIdentitySid
     $action = $task.Actions[0]
     $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
     if ($action.Execute -ine $powershell -or $action.Arguments -notmatch '^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "([^"\r\n]+)" -ConfigurationPath "([^"\r\n]+)"$') {
@@ -152,9 +185,17 @@ function Invoke-EamControlledTask {
     param([Parameter(Mandatory = $true)][string]$InstallRoot,
           [Parameter(Mandatory = $true)][ValidateSet('EAM-UpgradeBackup','EAM-PrepareRollback','EAM-WeeklyRestore')][string]$TaskName,
           [Parameter(Mandatory = $true)][string]$ExpectedIdentitySid,
-          [int]$TimeoutSeconds = 7200)
-    $null = Get-EamControlledTaskConfiguration -InstallRoot $InstallRoot -TaskName $TaskName -ExpectedIdentitySid $ExpectedIdentitySid
+          [int]$TimeoutSeconds = 7200,
+          [object]$ExpectedConfiguration)
+    $initial = Get-EamControlledTaskConfiguration -InstallRoot $InstallRoot -TaskName $TaskName -ExpectedIdentitySid $ExpectedIdentitySid
+    if ($PSBoundParameters.ContainsKey('ExpectedConfiguration')) {
+        Assert-EamSameTaskInput $ExpectedConfiguration $initial
+    }
     $previous = Get-ScheduledTaskInfo -TaskPath '\EAM\' -TaskName $TaskName -ErrorAction Stop
+    if ($previous.LastRunTime -isnot [datetime] -or $previous.LastRunTime -gt [datetime]::Now) {
+        throw '受控任务原始时间无效。'
+    }
+    $requested = [datetime]::Now
     Start-ScheduledTask -TaskPath '\EAM\' -TaskName $TaskName -ErrorAction Stop
     $deadline = [DateTimeOffset]::UtcNow.AddSeconds($TimeoutSeconds)
     while ([DateTimeOffset]::UtcNow -lt $deadline) {
@@ -162,7 +203,13 @@ function Invoke-EamControlledTask {
         $info = Get-ScheduledTaskInfo -TaskPath '\EAM\' -TaskName $TaskName -ErrorAction Stop
         $state = Get-ScheduledTask -TaskPath '\EAM\' -TaskName $TaskName -ErrorAction Stop
         if ($info.LastRunTime -gt $previous.LastRunTime -and [string]$state.State -ne 'Running') {
-            if ($info.LastTaskResult -ne 0) { throw '低权运维任务执行失败。' }
+            Assert-EamTaskResult $info $previous.LastRunTime ([datetime]::Now)
+            # 任务计划程序的 LastRunTime 按秒返回。
+            if ($info.LastRunTime -lt $requested.AddTicks(-($requested.Ticks % [TimeSpan]::TicksPerSecond))) {
+                throw '受控任务结果不属于本次请求。'
+            }
+            $completed = Get-EamControlledTaskConfiguration -InstallRoot $InstallRoot -TaskName $TaskName -ExpectedIdentitySid $ExpectedIdentitySid
+            Assert-EamSameTaskInput $initial $completed
             return $info.LastRunTime
         }
     }
@@ -293,6 +340,7 @@ function Invoke-EamUpgrade {
         $backupTask.Parameters['ExpectedReleaseSha256'] -ine $oldPackage.Sha256 -or
         [IO.Path]::GetFullPath($backupTask.Parameters['InstalledJarPath']) -ine (Join-Path $app.FullName 'eam.jar')) { throw '升级备份任务没有绑定当前安装根/制品/归档根。' }
     $restoreTask = Get-EamControlledTaskConfiguration -InstallRoot $root.FullName -TaskName 'EAM-PrepareRollback' -ExpectedIdentitySid $rollbackParameters['RestoreTaskIdentitySid']
+    Assert-EamCatalogArchive -CatalogRoot $restoreTask.Configuration.releaseCatalogRoot -ExpectedSha256 $oldPackage.Sha256
     foreach ($pair in @(@('requestPath','RestoreRequestPath'),@('resultPath','RestoreResultPath'))) {
         if ([IO.Path]::GetFullPath($restoreTask.Configuration.($pair[0])) -ine [IO.Path]::GetFullPath($rollbackParameters[$pair[1]])) { throw '回滚任务请求/结果路径与编排不符。' }
     }
@@ -369,8 +417,19 @@ function Invoke-EamUpgrade {
         $phase = 'STOPPED'
         Write-EamUpgradeJournal -JournalPath $journal -Phase $phase -Context $context
         $backupStart = [DateTimeOffset]::UtcNow
-        $null = Invoke-EamControlledTask -InstallRoot $root.FullName -TaskName 'EAM-UpgradeBackup' -ExpectedIdentitySid $BackupTaskIdentitySid
+        $null = Invoke-EamControlledTask -ExpectedConfiguration $backupTask -InstallRoot $root.FullName -TaskName 'EAM-UpgradeBackup' -ExpectedIdentitySid $BackupTaskIdentitySid
         $backup = Get-EamFreshUpgradeBackup -BackupArchiveRoot $BackupArchiveRoot -NotBefore $backupStart -CurrentManifest $current -CurrentPackageSha256 $oldPackage.Sha256
+        $preparedRestore = Get-EamControlledTaskConfiguration -InstallRoot $root.FullName -TaskName 'EAM-PrepareRollback' -ExpectedIdentitySid $rollbackParameters['RestoreTaskIdentitySid']
+        Assert-EamSameTaskInput $restoreTask $preparedRestore
+        Assert-EamCatalogArchive -CatalogRoot $preparedRestore.Configuration.releaseCatalogRoot -ExpectedSha256 $oldPackage.Sha256
+        $chain = @(Get-EamRestoreChain -BackupArchiveRoot $BackupArchiveRoot -TargetBackupId $backup.backupId)
+        if ($chain.Count -lt 2 -or $chain[0].Record.kind -cne 'DB_FULL' -or
+            $chain[-1].Record.backupId -cne $backup.backupId -or
+            $chain[-1].Record.backupManifestSha256 -cne $backup.backupManifestSha256 -or
+            $chain[-1].Record.releasePackageSha256 -cne $oldPackage.Sha256 -or
+            $chain[-1].Record.migrationManifestSha256 -cne $backup.migrationManifestSha256) {
+            throw '不能从本次升级增量回溯到同一份可用恢复链。'
+        }
         $context.backupId = $backup.backupId
         $phase = 'BACKUP_VERIFIED'
         Write-EamUpgradeJournal -JournalPath $journal -Phase $phase -Context $context

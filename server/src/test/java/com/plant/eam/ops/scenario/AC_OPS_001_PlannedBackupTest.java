@@ -76,6 +76,41 @@ class AC_OPS_001_PlannedBackupTest extends DemoScenarioSupport {
                         record.path("backupManifestSha256").asText());
     }
 
+    @Test
+    @DisplayName("AC-OPS-006 分类与隔离恢复回读只留受控摘要，范围重复、字节数不符及跨任务借证拒绝")
+    void separateEvidence() throws Exception {
+        var files = objectMapper.createObjectNode()
+                .put("kind", "FILES").put("target", "online-files-2026")
+                .put("status", "OK").put("sizeBytes", 8)
+                .put("message", "不应转发的路径")
+                .put("startedAt", clock.instant().minusSeconds(30).toString())
+                .put("finishedAt", clock.instant().minusSeconds(12).toString());
+        var scope = files.putArray("fileScope");
+        var category = scope.addObject().put("fileCount", 1).put("sizeBytes", 8)
+                .put("categorySha256", "b".repeat(64)).put("treeSha256", "d".repeat(64));
+        report(files);
+        report(files.deepCopy().put("sizeBytes", 9));
+        report(files.deepCopy().put("kind", "DB_FULL"));
+        scope.add(category.deepCopy());
+        report(files.put("sizeBytes", 16));
+        files.remove("fileScope");
+        files.put("kind", "RESTORE_TEST").put("target", "isolated");
+        var proof = files.putObject("restoreProof").put("backupId", "20260929-1200-full")
+                .put("chainLength", 1).put("releasePackageSha256", "a".repeat(64))
+                .put("backupManifestSha256", "c".repeat(64));
+        report(files);
+        proof.put("chainLength", 2);
+        report(files);
+        proof.put("backupId", "20260929-1300-incr").put("chainLength", "2");
+        report(files);
+        assertThat(state().path("overdue").asBoolean()).isTrue();
+        backups.scan();
+        assertThat(backups.runs(20)).hasSize(2)
+                .extracting(run -> run.message())
+                .containsExactlyInAnyOrder("在线文件 2026 年 · 1 个分类 · 1 个文件",
+                        "结构核验 20260929-1200-full · 1 份备份");
+    }
+
     @AfterEach
     void clear() {
         SecurityContextHolder.clearContext();

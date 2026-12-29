@@ -225,6 +225,32 @@ function Invoke-EamRestoreSql {
     catch { throw '隔离库只读查询响应无效。' }
 }
 
+function Assert-EamRecoverySeparation {
+    param([Parameter(Mandatory=$true)][string[]]$Directories)
+    $roots = New-Object 'Collections.Generic.List[string]'
+    foreach ($path in $Directories) {
+        $full = [IO.Path]::GetFullPath($path).TrimEnd('\') + '\'
+        foreach ($existing in $roots) {
+            if ($existing.StartsWith($full,[StringComparison]::OrdinalIgnoreCase) -or
+                $full.StartsWith($existing,[StringComparison]::OrdinalIgnoreCase)) {
+                throw '隔离恢复、暂存、状态与源归档必须使用互不包含的目录。'
+            }
+        }
+        $roots.Add($full)
+    }
+}
+
+function Assert-EamRestoreBase {
+    param([Parameter(Mandatory=$true)][object[]]$Chain,
+          [Parameter(Mandatory=$true)][string]$Verifier)
+    if ($Chain[0].Record.kind -cne 'DB_FULL') { throw '恢复链必须从全量开始。' }
+    for ($i = 1; $i -lt $Chain.Count; $i++) {
+        if ($Chain[$i].Record.kind -cne 'DB_INCR') { throw '全备后仅可连接增量。' }
+    }
+    $result = Invoke-EamPostgresBackupCommand -Path $Verifier -Arguments @('--exit-on-error',$Chain[0].Path)
+    if ($result -isnot [int] -or $result -ne 0) { throw '恢复链起点全备校验失败。' }
+}
+
 function Invoke-EamIsolatedRestoreTest {
     # 规格：08 5.1 / Q-263；真实合并→校验→启动，源备份始终只读。
     [CmdletBinding()]
@@ -247,9 +273,17 @@ function Invoke-EamIsolatedRestoreTest {
     $started = $false
     $dataPath = $null
     $archiveMutex = $null
+    $statusSafe = $false
     $priorPgpass = [Environment]::GetEnvironmentVariable('PGPASSFILE', 'Process')
     try {
         Assert-EamBackupTaskIdentity -ExpectedTaskIdentitySid $ExpectedTaskIdentitySid
+        $directories = foreach ($location in @($BackupArchiveRoot,$RestoreRoot,$StagingDirectory,$StatusDirectory)) {
+            $directory = Assert-EamReleaseOrdinaryPath -Path $location
+            if (-not $directory.PSIsContainer) { throw '恢复使用的目录不存在。' }
+            $directory.FullName
+        }
+        Assert-EamRecoverySeparation -Directories $directories
+        $statusSafe = $true
         Assert-EamPgpassFileAcl -Path $RestorePgpassPath -ExpectedTaskIdentitySid $ExpectedTaskIdentitySid
         foreach ($tool in @($PgCombineBackupPath, $PgVerifyBackupPath, $PgCtlPath, $PsqlPath)) {
             $file = Assert-EamReleaseOrdinaryPath -Path $tool
@@ -279,6 +313,8 @@ function Invoke-EamIsolatedRestoreTest {
                 throw '未配置外部表空间的隔离映射，拒绝恢复。'
             }
         }
+        # 08 第 5 节。已逐份核关联与清单，增量不得当作完整目录单独验证。
+        Assert-EamRestoreBase -Chain $chain -Verifier $PgVerifyBackupPath
         $root = Assert-EamReleaseOrdinaryPath -Path $RestoreRoot
         if (-not $root.PSIsContainer -or $root.FullName -match '[\r\n\x27\x22]') { throw '隔离恢复根目录无效。' }
         # Q-276：在复制数据前检查，不由任务扩大自己或其他主体的权限。
@@ -344,11 +380,19 @@ from pg_roles r where r.rolname=current_user
         if ($stopExitCode -isnot [int] -or $stopExitCode -ne 0) { throw '隔离 PostgreSQL 未能确认停止。' }
         $started = $false
         $size = (Invoke-EamOrdinaryTreeScan -Path $dataPath).SizeBytes
-        $null = Write-EamBackupStatus -StatusDirectory $StatusDirectory -Kind RESTORE_TEST -StartedAt $startedAt `
+        $proof = [pscustomobject][ordered]@{
+            backupId = $targetRecord.backupId
+            chainLength = $chain.Count
+            releasePackageSha256 = $targetRecord.releasePackageSha256
+            backupManifestSha256 = $targetRecord.backupManifestSha256
+        }
+        $null = Write-EamBackupStatus -RestoreProof $proof -StatusDirectory $StatusDirectory -Kind RESTORE_TEST -StartedAt $startedAt `
             -FinishedAt ([DateTimeOffset]::UtcNow) -Succeeded $true -SizeBytes $size -TargetId $TargetId
         return [pscustomobject]@{ DataPath = $dataPath; BackupId = $targetRecord.backupId; StructureVerified = $true; ReleaseManifest = $release }
     } catch {
-        try { $null = Write-EamBackupStatus -StatusDirectory $StatusDirectory -Kind RESTORE_TEST -StartedAt $startedAt -Succeeded $false -SizeBytes $null -TargetId $TargetId } catch { }
+        if ($statusSafe) {
+            try { $null = Write-EamBackupStatus -StatusDirectory $StatusDirectory -Kind RESTORE_TEST -StartedAt $startedAt -Succeeded $false -SizeBytes $null -TargetId $TargetId } catch { }
+        }
         throw '隔离恢复演练失败，源备份保持原状；不得计为验收通过。'
     } finally {
         [Environment]::SetEnvironmentVariable('PGPASSFILE', $priorPgpass, 'Process')

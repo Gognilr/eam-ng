@@ -40,6 +40,7 @@ try {
     # Q-399：先绑定同包脚本，再索取真实服务凭据；不执行解包代码。
     $package = Expand-EamVerifiedReleasePackage -PackagePath $PackagePath -ExpectedSha256 $ExpectedSha256 -StagingDirectory $StagingDirectory
     $manifest = Get-EamVerifiedReleaseManifest -ReleaseRoot $package.RootPath
+    Assert-EamCatalogArchive -CatalogRoot (Join-Path $root.FullName 'release-catalog') -ExpectedSha256 $package.Sha256
     $deploymentCode = Get-EamDeploymentCodeSnapshot -Files $package.Files
     $null = Assert-EamDeploymentCodeDirectory -Path $PSScriptRoot -Snapshot $deploymentCode
     $null = Assert-EamDeploymentCodeDirectory -Path (Join-Path $root.FullName 'scripts') -Snapshot $deploymentCode

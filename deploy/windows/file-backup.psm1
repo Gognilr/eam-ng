@@ -160,6 +160,67 @@ function Get-EamArchivedFileTreeManifest {
         return [pscustomobject]@{ FileCount=$builder.FileCount; TreeSha256=$digest }
     } finally { $builder.Dispose() }
 }
+# 在线任务按同次源卷扫描次序累计规范记录，不落地文件名，不要求写归档摘要临时段的权限。
+function Get-EamOnlineManifest {
+    param([string]$Root)
+    $source = Get-EamFileBackupDirectory -Path $Root
+    $hash = [Security.Cryptography.SHA256]::Create()
+    $encoding = New-Object Text.UTF8Encoding($false,$true)
+    try {
+        $stats = Invoke-EamOrdinaryTreeScan -Path $source.FullName -OnFile {
+            param($file)
+            $relative = $file.FullName.Substring($source.FullName.TrimEnd('\').Length + 1).Replace('\','/')
+            $value = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256 -ErrorAction Stop).Hash
+            if ($value -notmatch '^[a-fA-F0-9]{64}\z') { throw '未取得日常文件摘要。' }
+            $entry = [ordered]@{path=$relative;sizeBytes=[long]$file.Length;sha256=$value.ToLowerInvariant()}
+            $line = (ConvertTo-Json -InputObject $entry -Compress -ErrorAction Stop) + [char]10
+            $bytes = $encoding.GetBytes($line)
+            $null = $hash.TransformBlock($bytes,0,$bytes.Length,$bytes,0)
+        }
+        $null = $hash.TransformFinalBlock([byte[]]@(),0,0)
+        return [pscustomobject]@{
+            FileCount=[long]$stats.FileCount
+            SizeBytes=[long]$stats.SizeBytes
+            TreeSha256=[BitConverter]::ToString($hash.Hash).Replace('-','').ToLowerInvariant()
+        }
+    } finally { $hash.Dispose() }
+}
+
+function Get-EamOnlineCategories {
+    param([string]$Root,[string]$Year)
+    foreach ($categoryPath in [IO.Directory]::GetDirectories($Root)) {
+        $categoryName = [IO.Path]::GetFileName($categoryPath)
+        if ($categoryName -ceq 'temp') {
+            continue
+        }
+        Assert-EamFileBackupNoReparse -Path $categoryPath
+        # 08 §5.1 只复制“分类/当年”。不能把直接按年存放的文件静默漏掉并报成功。
+        if ($categoryName -ceq $year -and (Invoke-EamOrdinaryTreeScan -Path $categoryPath).FileCount -gt 0) {
+            throw '发现不符合日备份目录约定的当年文件。'
+        }
+
+        $sourceYear = Join-Path $categoryPath $year
+        $category = Assert-EamOrdinaryPath -Path $sourceYear -AllowMissingTail
+        if ($null -eq $category) {
+            continue
+        }
+        if (-not $category.PSIsContainer) {
+            throw '当前年份路径不是目录。'
+        }
+
+        $categoryName
+    }
+}
+
+function Get-EamCategoryDigest {
+    param([string]$Name)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = (New-Object Text.UTF8Encoding($false,$true)).GetBytes($Name)
+        return [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','').ToLowerInvariant()
+    } finally { $sha.Dispose() }
+}
+
 function Invoke-EamOnlineFileBackup {
     # 规格：08 第 5.1 节、14 第 10 节及非功能需求规格第 4.5 节。
     [CmdletBinding()]
@@ -189,27 +250,11 @@ function Invoke-EamOnlineFileBackup {
         $jobs = New-Object 'System.Collections.Generic.List[object]'
         [long]$copiedBytes = 0
 
-        foreach ($categoryPath in [IO.Directory]::GetDirectories($onlineRoot.FullName)) {
-            $categoryName = [IO.Path]::GetFileName($categoryPath)
-            if ($categoryName -ceq 'temp') {
-                continue
-            }
-            Assert-EamFileBackupNoReparse -Path $categoryPath
-            # 08 §5.1 只复制“分类/当年”。不能把直接按年存放的文件静默漏掉并报成功。
-            if ($categoryName -ceq $year -and (Invoke-EamOrdinaryTreeScan -Path $categoryPath).FileCount -gt 0) {
-                throw '发现不符合日备份目录约定的当年文件。'
-            }
-
-            $sourceYear = Join-Path $categoryPath $year
-            $category = Assert-EamOrdinaryPath -Path $sourceYear -AllowMissingTail
-            if ($null -eq $category) {
-                continue
-            }
-            if (-not $category.PSIsContainer) {
-                throw '当前年份路径不是目录。'
-            }
-
-            $sizeBytes = Get-EamFileBackupTreeBytes -Root $sourceYear
+        $categories = @(Get-EamOnlineCategories -Root $onlineRoot.FullName -Year $year)
+        foreach ($categoryName in $categories) {
+            $sourceYear = Join-Path (Join-Path $onlineRoot.FullName $categoryName) $year
+            $manifest = Get-EamOnlineManifest -Root $sourceYear
+            $sizeBytes = $manifest.SizeBytes
             if ($sizeBytes -gt ([long]::MaxValue - $copiedBytes)) {
                 throw '在线文件备份总大小超出支持范围。'
             }
@@ -222,6 +267,9 @@ function Invoke-EamOnlineFileBackup {
                 throw 'NAS 目标路径不是目录。'
             }
             $jobs.Add([pscustomobject]@{
+                Category = $categoryName
+                Manifest = $manifest
+                SizeBytes = $sizeBytes
                 Source = $sourceYear
                 Destination = $destinationYear
             })
@@ -237,12 +285,30 @@ function Invoke-EamOnlineFileBackup {
             if (-not [IO.Directory]::Exists($job.Destination)) {
                 throw 'Robocopy 未创建当前年份目标目录。'
             }
+        }
+        $scope = New-Object 'Collections.Generic.List[object]'
+        foreach ($job in $jobs) {
             # Q-631：复制工具可能跳过同长同时间的不同内容，必须回读核对。
             Assert-EamFileBackupMatchesSource -Source $job.Source -Destination $job.Destination -VerifySha256
+            $checked = Get-EamOnlineManifest -Root $job.Source
+            if ($job.Manifest.TreeSha256 -cne $checked.TreeSha256 -or $job.Manifest.FileCount -ne $checked.FileCount -or
+                $job.SizeBytes -ne $checked.SizeBytes) {
+                throw '复制期间文件集合或内容变化，请重新备份。'
+            }
+            $scope.Add([pscustomobject][ordered]@{
+                categorySha256 = Get-EamCategoryDigest -Name $job.Category
+                fileCount = $checked.FileCount
+                sizeBytes = $job.SizeBytes
+                treeSha256 = $checked.TreeSha256
+            })
         }
-
+        $actual = @(Get-EamOnlineCategories -Root $onlineRoot.FullName -Year $year)
+        if ($actual.Count -ne $categories.Count) { throw '复制期间备份分类改变。' }
+        foreach ($name in $categories) {
+            if ($actual -cnotcontains $name) { throw '复制期间备份分类改变。' }
+        }
         $finishedAt = [DateTimeOffset]::Now
-        $statusPath = Write-EamBackupStatus -StatusDirectory $statusRoot.FullName -Kind 'FILES' -StartedAt $startedAt -FinishedAt $finishedAt -Succeeded $true -SizeBytes $copiedBytes -TargetId $targetId
+        $statusPath = Write-EamBackupStatus -StatusDirectory $statusRoot.FullName -Kind 'FILES' -StartedAt $startedAt -FinishedAt $finishedAt -Succeeded $true -SizeBytes $copiedBytes -TargetId $targetId -FileScope $scope.ToArray()
         return [pscustomobject]@{
             Year = $Now.LocalDateTime.Year
             CategoryCount = $jobs.Count

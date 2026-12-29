@@ -41,6 +41,16 @@ const dailyFull = computed(() => (evidence.value?.runs ?? []).filter((run) =>
 ));
 // 服从服务器 startedAt DESC、id DESC 和最近 100 条记录的边界，不挑最近成功覆盖最新失败。
 const latestRestore = computed(() => evidence.value?.runs?.find((run) => run.kind === "RESTORE_TEST"));
+const latestOnline = computed(() => evidence.value?.runs?.find((run) =>
+  run.kind === "FILES" && /^online-files-[0-9]{4}$/.test(run.target ?? "")));
+function scopeLabel(run: components["schemas"]["BackupRunView"]) {
+  if (run.status !== "OK") return statusLabel(run.status);
+  const message = run.message ?? "";
+  if (run.kind === "FILES" && /^在线文件 [0-9]{4} 年 · \d+ 个分类 · \d+ 个文件$/.test(message)
+    && run.target === "online-files-" + message.slice(5, 9)) return message;
+  if (run.kind === "RESTORE_TEST" && /^结构核验 \d{8}-\d{4}-(full|incr) · \d+ 份备份$/.test(message)) return message;
+  return "仅有任务报告，依据待核";
+}
 const kindLabels: Readonly<Record<string, string>> = {
   DB_FULL: "数据库全量备份",
   DB_INCR: "数据库增量备份",
@@ -52,6 +62,9 @@ function statusLabel(status?: string): string {
   return status === "OK" ? "成功" : status === "FAILED" ? "失败" : "未确认";
 }
 function reportStatus(run: components["schemas"]["BackupRunView"]): string {
+  if (run.kind === "RESTORE_TEST" || (run.kind === "FILES" && run.target?.startsWith("online-files-"))) {
+    return scopeLabel(run);
+  }
   if (run.kind !== "DB_FULL" || run.status !== "OK") return statusLabel(run.status);
   const started = Date.parse(run.startedAt ?? "");
   const finished = Date.parse(run.finishedAt ?? "");
@@ -141,12 +154,21 @@ function reportStatus(run: components["schemas"]["BackupRunView"]): string {
             :closable="false"
           />
         </section>
+        <section aria-label="日常文件范围">
+          <h3>最近在线文件备份</h3>
+          <template v-if="latestOnline">
+            <p>{{ scopeLabel(latestOnline) }}</p>
+            <p>开始 {{ formatDateTime(latestOnline.startedAt, "未记录") }} · 完成 {{ formatDateTime(latestOnline.finishedAt, "未记录") }}</p>
+            <p>仅核对本次分类和年份，归档卷另查。</p>
+          </template>
+          <p v-else>最近 100 条中未见在线文件备份报告。</p>
+        </section>
         <section aria-label="最近恢复演练记录">
           <h3>最近恢复演练记录</h3>
           <template v-if="latestRestore">
-            <p>演练状态报告：<strong>{{ statusLabel(latestRestore.status) }}</strong></p>
+            <p>演练状态报告：<strong>{{ scopeLabel(latestRestore) }}</strong></p>
             <p>开始 {{ formatDateTime(latestRestore.startedAt, "未记录") }} · 完成 {{ formatDateTime(latestRestore.finishedAt, "未记录") }}</p>
-            <p>仅为最近 100 条中的演练状态报告，不代表恢复验收。</p>
+            <p>仅为最近 100 条中的演练状态报告，不代表恢复验收。业务记录和附件需另行抽查。</p>
           </template>
           <p v-else>
             近 100 条记录中未见恢复演练，不代表已通过恢复验证。

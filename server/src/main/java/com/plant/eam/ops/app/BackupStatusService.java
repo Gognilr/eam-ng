@@ -47,7 +47,9 @@ public class BackupStatusService {
                     "runId",
                     "backupId",
                     "verification",
-                    "backupManifestSha256");
+                    "backupManifestSha256",
+                    "fileScope",
+                    "restoreProof");
     private static final ZoneId PLANT_ZONE = ZoneId.of("Asia/Shanghai");
     private static final java.time.format.DateTimeFormatter BACKUP_ID =
             java.time.format.DateTimeFormatter.ofPattern("uuuuMMdd-HHmm'-full'", Locale.ROOT)
@@ -212,6 +214,14 @@ public class BackupStatusService {
             }
             String target = json.path("target").isString() ? json.path("target").asString() : null;
             if (target != null && !target.matches("[A-Za-z0-9_.-]{1,128}")) target = null;
+            String summary = status.equals("OK") ? "备份状态报告成功" : "备份状态报告失败";
+            if (json.has("fileScope") || json.has("restoreProof")) {
+                if (!status.equals("OK") || target == null || sizeBytes == null
+                        || json.has("fileScope") == json.has("restoreProof")) return;
+                summary = json.has("fileScope")
+                        ? fileSummary(json.path("fileScope"), kind, target, sizeBytes)
+                        : restoreSummary(json.path("restoreProof"), kind);
+            }
             LocalDate planned = null;
             UUID run = null;
             String backup = null, hash = null, verification = null;
@@ -256,7 +266,7 @@ public class BackupStatusService {
                     status,
                     sizeBytes,
                     target,
-                    status.equals("OK") ? "备份状态报告成功" : "备份状态报告失败",
+                    summary,
                     filename,
                     planned,
                     run,
@@ -268,6 +278,57 @@ public class BackupStatusService {
         } catch (IOException | RuntimeException ex) {
             /* 只忽略非法状态输入，不保存解析异常或原始内容。 */
         }
+    }
+
+    // WP-1.18：受保护的任务报告保留逐分类明细，控制台只回传合计。禁止转发文件路径或任务正文。
+    private String fileSummary(JsonNode scope, String kind, String target, long expectedBytes) {
+        if (!kind.equals("FILES") || !target.matches("online-files-[0-9]{4}") || !scope.isArray())
+            throw new IllegalArgumentException("文件备份范围无效");
+        var categories = new HashSet<String>();
+        long count = 0;
+        long bytes = 0;
+        for (var item : scope) {
+            if (!item.isObject() || item.size() != 4 // hardcode-ok: 分类范围四个固定字段
+                    || !categories.add(digest(item, "categorySha256")))
+                throw new IllegalArgumentException("文件分类无效或重复");
+            digest(item, "treeSha256");
+            long files = nonNegative(item.path("fileCount"));
+            long size = nonNegative(item.path("sizeBytes"));
+            if (files == 0 && size > 0) throw new IllegalArgumentException("空分类大小无效");
+            count = Math.addExact(count, files);
+            bytes = Math.addExact(bytes, size);
+        }
+        if (bytes != expectedBytes) throw new IllegalArgumentException("文件合计与范围不符");
+        return "在线文件 " + target.substring("online-files-".length()) + " 年 · "
+                + categories.size() + " 个分类 · " + count + " 个文件";
+    }
+
+    private String restoreSummary(JsonNode proof, String kind) {
+        if (!kind.equals("RESTORE_TEST") || !proof.isObject()
+                || proof.size() != 4) // hardcode-ok: 结构恢复四个固定字段
+            throw new IllegalArgumentException("恢复依据无效");
+        digest(proof, "releasePackageSha256");
+        digest(proof, "backupManifestSha256");
+        String id = string(proof, "backupId");
+        long length = nonNegative(proof.path("chainLength"));
+        if (!id.matches("[0-9]{8}-[0-9]{4}-(full|incr)") || length < 1
+                || length > 128 // hardcode-ok: Get-EamRestoreChain 链长技术上限
+                || (length == 1) != id.endsWith("-full"))
+            throw new IllegalArgumentException("恢复点与依赖不一致");
+        LocalDateTime.parse(id.replace("-incr", "-full"), BACKUP_ID);
+        return "结构核验 " + id + " · " + length + " 份备份";
+    }
+
+    private long nonNegative(JsonNode n) {
+        if (!n.isIntegralNumber() || !n.canConvertToLong() || n.asLong() < 0)
+            throw new IllegalArgumentException("备份计数无效");
+        return n.asLong();
+    }
+
+    private String digest(JsonNode node, String key) {
+        String value = string(node, key);
+        if (!value.matches("[0-9a-f]{64}")) throw new IllegalArgumentException("备份摘要无效");
+        return value;
     }
 
     private String string(JsonNode json, String key) {

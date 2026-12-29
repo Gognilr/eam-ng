@@ -186,6 +186,12 @@ function Write-EamHealthMonitorStatus {
         $published=Assert-EamOrdinaryPath -Path $path
         if($published.PSIsContainer -or $published.Length -ne $bytes.Length){throw '健康状态发布后路径或长度改变。'}
         Assert-EamHealthStatusAcl -Path $path -MonitorSid $MonitorSid -ReaderSid $ReaderSid
+        $persisted=Read-EamOrdinaryMetadataSnapshot -Path $path -MaximumBytes 4096
+        $latest=Get-EamLatestHealthHistory -Directory $root.FullName
+        if ($null -eq $latest -or $latest.FullName -ine $path -or $persisted.Length -ne $bytes.Length -or
+            -not [string]::Equals($persisted.Text,[Text.Encoding]::UTF8.GetString($bytes),[StringComparison]::Ordinal)) {
+            throw '健康状态未按本次内容成为最新记录。'
+        }
         return $path
     } finally {
         try { if($null -ne $stream){$stream.Dispose()} }
@@ -292,11 +298,16 @@ function Invoke-EamHealthMonitor {
         if ($result.consecutiveFailures -ge $FailureThreshold) {
             $result.alarmRequired=$true
             if (-not $result.restartAttempted -and -not $result.restartBlocked) {
-                $result.restartAttempted=$true
                 $service=Get-CimInstance Win32_Service -Filter "Name='EAM-Server'" -ErrorAction Stop
                 if ($null -eq $service -or $service.PathName.Trim('"') -ine (Join-Path $root.FullName 'app\eam-service.exe') -or
                     $service.StartName -in @('LocalSystem','NT AUTHORITY\SYSTEM')) { throw '实际 EAM 服务不符合本安装根。' }
                 Initialize-EamHealthServiceControlType
+                # AC-OPS-009：进程或结果发布中断时，下一轮先看到封锁，不能凭旧计数再重启。
+                $guard=[ordered]@{}
+                foreach ($key in $result.Keys) { $guard[$key]=$result[$key] }
+                $guard.restartBlocked=$true
+                $null=Write-EamHealthMonitorStatus -Directory $status.FullName -Result $guard -MonitorSid $ExpectedTaskIdentitySid -ReaderSid $readerSid
+                $result.restartAttempted=$true
                 [Eam.Deployment.HealthServiceControl]::Restart($ServiceWaitSeconds)
                 $result.restartSucceeded=Test-EamLocalHealthProbe -TimeoutSeconds $CheckTimeoutSeconds
                 if ($result.restartSucceeded) { $result.status='UP'; $result.consecutiveFailures=0 }

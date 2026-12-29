@@ -4,6 +4,19 @@ Import-Module (Join-Path $PSScriptRoot 'ordinary-path.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'release-manifest.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'database-backup.psm1') -Force
 
+function Assert-EamNasTarget {
+    param([Parameter(Mandatory=$true)][string]$Path)
+    if ($Path -cnotmatch '^\\\\[^\\]+\\[^\\]+(?:\\[^\\]+)*\\?\z' -or
+        $Path -match '[\x00-\x1f/:*?"<>|]') {
+        throw '无人值守 NAS 目标必须为明确 UNC，不接受映射盘或本地回退。'
+    }
+    foreach ($part in $Path.Substring(2).TrimEnd('\').Split('\')) {
+        if ([string]::IsNullOrWhiteSpace($part) -or $part.EndsWith('.') -or $part.EndsWith(' ')) {
+            throw 'NAS 共享不得包含相对段或不明确的目标。'
+        }
+    }
+}
+
 function Read-EamTaskConfiguration {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Path,
@@ -17,6 +30,9 @@ function Read-EamTaskConfiguration {
     if(-not $snapshot.Text.TrimStart().StartsWith('{')) { throw '任务配置JSON根必须为对象。' }
     $config=ConvertFrom-EamMetadataJsonObject -Text $snapshot.Text
     if($config -isnot [pscustomobject] -or $config.parameters -isnot [pscustomobject]) { throw '任务配置及parameters必须为对象。' }
+    if ($config.job -isnot [string] -or $config.expectedIdentitySid -isnot [string]) {
+        throw '任务类型和低权身份必须是文本。'
+    }
     $job = [string]$config.job
     $definitions = @{
         DB_FULL = @('BackupRoot','StatusDirectory','TargetId','PgBaseBackupPath','PgVerifyBackupPath','ReleasePackagePath','ExpectedReleaseSha256','StagingDirectory','InstalledJarPath')
@@ -101,7 +117,7 @@ function Read-EamTaskConfiguration {
         throw '恢复请求和结果不能共用文件。'
     }
     $nasParameter = if ($job -eq 'FILES') { 'BackupDirectory' } elseif ($job -eq 'ARCHIVED_FILES') { 'BackupRoot' } elseif ($job -eq 'DB_NAS') { 'NasRoot' } else { $null }
-    if ($nasParameter -and $parameters[$nasParameter] -notmatch '^\\\\[^\\]+\\[^\\]+(?:\\.*)?$') { throw '无人值守 NAS 目标必须为明确 UNC，不接受映射盘或本地回退。' }
+    if ($nasParameter) { Assert-EamNasTarget -Path $parameters[$nasParameter] }
     return [pscustomobject]@{ Path=$file.FullName; Configuration=$config; Parameters=$parameters; SnapshotSha256=$snapshot.Sha256; Length=$snapshot.Length }
 }
 

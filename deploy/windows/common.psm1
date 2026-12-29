@@ -214,7 +214,9 @@ function Write-EamBackupStatus {
         [string]$PlannedDay,
         [string]$PlanRunId,
         [object]$ScheduleRun,
-        [object]$VerifiedAssociation
+        [object]$VerifiedAssociation,
+        [AllowEmptyCollection()][object[]]$FileScope,
+        [object]$RestoreProof
     )
 
     $Kind=$Kind.ToUpperInvariant()
@@ -281,6 +283,39 @@ function Write-EamBackupStatus {
             $document.backupManifestSha256=$VerifiedAssociation.backupManifestSha256
             $document.verification='PG_VERIFYBACKUP'
         }elseif($null -ne $VerifiedAssociation){throw '失败记录不能包含校验成功证据。'}
+    }
+    if ($PSBoundParameters.ContainsKey('FileScope')) {
+        if (-not $Succeeded -or $Kind -cne 'FILES' -or $TargetId -cnotmatch '^online-files-[0-9]{4}\z' -or $null -eq $FileScope) {
+            throw '仅在线文件备份成功时可登记范围。'
+        }
+        $seen = New-Object 'Collections.Generic.HashSet[string]'
+        [long]$total = 0
+        foreach ($item in $FileScope) {
+            if ($item -isnot [pscustomobject] -or @($item.PSObject.Properties).Count -ne 4 -or
+                $item.categorySha256 -isnot [string] -or $item.categorySha256 -cnotmatch '^[0-9a-f]{64}\z' -or
+                -not $seen.Add($item.categorySha256) -or
+                $item.treeSha256 -isnot [string] -or $item.treeSha256 -cnotmatch '^[0-9a-f]{64}\z' -or
+                $item.fileCount -isnot [long] -or $item.fileCount -lt 0 -or
+                $item.sizeBytes -isnot [long] -or $item.sizeBytes -lt 0 -or
+                ($item.fileCount -eq 0 -and $item.sizeBytes -gt 0) -or $item.sizeBytes -gt ([long]::MaxValue - $total)) {
+                throw '在线文件备份范围无效。'
+            }
+            $total += $item.sizeBytes
+        }
+        if ($total -ne $SizeBytes) { throw '在线文件备份合计与实际不符。' }
+        $document.fileScope = $FileScope
+    }
+    if ($PSBoundParameters.ContainsKey('RestoreProof')) {
+        if (-not $Succeeded -or $Kind -cne 'RESTORE_TEST' -or $RestoreProof -isnot [pscustomobject] -or
+            @($RestoreProof.PSObject.Properties).Count -ne 4 -or
+            $RestoreProof.backupId -isnot [string] -or $RestoreProof.backupId -cnotmatch '^[0-9]{8}-[0-9]{4}-(full|incr)\z' -or
+            $RestoreProof.chainLength -isnot [int] -or $RestoreProof.chainLength -lt 1 -or $RestoreProof.chainLength -gt 128 -or
+            ($RestoreProof.chainLength -eq 1) -ne $RestoreProof.backupId.EndsWith('-full') -or
+            $RestoreProof.releasePackageSha256 -isnot [string] -or $RestoreProof.releasePackageSha256 -cnotmatch '^[0-9a-f]{64}\z' -or
+            $RestoreProof.backupManifestSha256 -isnot [string] -or $RestoreProof.backupManifestSha256 -cnotmatch '^[0-9a-f]{64}\z') {
+            throw '恢复结构核验依据无效。'
+        }
+        $document.restoreProof = $RestoreProof
     }
     $json = ConvertTo-Json -InputObject $document -Depth 3 -Compress
     $encoding = New-Object System.Text.UTF8Encoding($false)
