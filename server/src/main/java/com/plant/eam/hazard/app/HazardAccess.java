@@ -51,6 +51,10 @@ class HazardAccess implements DocScopeApi {
         if (mobile) terminal.getObject().requireTerminal();
         return u;
     }
+    UserPrincipal actorCurrent(){
+        var auth=SecurityContextHolder.getContext().getAuthentication();
+        return actor(auth!=null&&auth.getPrincipal() instanceof UserPrincipal p&&p.deviceId()!=null);
+    }
     boolean has(UserPrincipal p,String permission) { return permissions.getObject().has(p.userId(),permission); }
     boolean read(String type,UUID id) { return id==null || checker.getObject().canRead(type,id); }
     void write(UUID id) { checker.getObject().requireWrite(DOC,id); }

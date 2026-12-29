@@ -30,6 +30,21 @@ private val codes = ordinary + setOf(SPECIAL, HAZARDS)
 private const val PAGE_LIMIT = 1000
 private const val PAGE_GUARD = 100_000
 
+// 巡检版本是内容摘要，不能比较大小。只有隐患版本来自递增的单据版本。
+internal fun acceptFieldPage(
+    prior: DownloadedDatasetRow?,
+    next: DownloadedDatasetRow,
+    withdrawn: Boolean,
+    documentVersion: Boolean = true,
+) {
+    check(!withdrawn && next.version >= 0 && (next.syncSeq ?: -1L) >= 0)
+    if (prior != null) {
+        check(prior.id == next.id && checkNotNull(next.syncSeq) >= (prior.syncSeq ?: 0L))
+        check(!documentVersion || next.version >= prior.version)
+        check(next.version != prior.version || next.json == prior.json)
+    }
+}
+
 internal interface InspectionRows {
     fun read(): Map<String, List<DownloadedDatasetRow>>
 
@@ -170,6 +185,7 @@ internal class InspectionWindow(
                 }
             guard()
             val first = gateway.pull(clean.copy(windowed = clean.windowed + versions(codes).filterValues { it.isNotEmpty() }))
+            val withdrawn = codes.associateWith { mutableSetOf<String>() }
             val selected = first.datasets.map { it.code }.toSet().intersect(codes)
             val execute = first.modules["inspection"] == true && InspectionAccess.EXECUTE in first.permissions
             val verify = first.modules["hazard"] == true && HAZARD_VIEW in first.permissions
@@ -193,7 +209,7 @@ internal class InspectionWindow(
                     error("巡检同步期间异常权限已变化")
                 }
                 check(response.sharedSessionIdleSeconds == first.sharedSessionIdleSeconds) { "巡检同步期间终端空闲策略已变化" }
-                pages.forEach { page -> applyPage(page, local.getValue(page.code)) }
+                pages.forEach { page -> applyPage(page, local.getValue(page.code), withdrawn.getValue(page.code)) }
                 if (pages.none { it.hasMore }) {
                     if (ANOMALY_VIEW !in response.permissions) local.getValue(OPEN).clear()
                     val next = local.filterKeys { it in selected && if (it == HAZARDS) verify else execute }
@@ -201,6 +217,7 @@ internal class InspectionWindow(
                     for ((code, key) in mapOf(SPECIAL to "subtaskId", HAZARDS to "hazardId")) {
                         for (row in next[code].orEmpty()) {
                             val item = Json.parseToJsonElement(row.json).jsonObject
+                            if (code == HAZARDS) check(item.getValue("version").jsonPrimitive.int.toLong() == row.version)
                             check(item.getValue(key).jsonPrimitive.content == row.id && item.getValue("version").jsonPrimitive.int >= 0)
                         }
                     }
@@ -222,17 +239,20 @@ internal class InspectionWindow(
     private fun applyPage(
         page: DownloadedDatasetPage,
         local: MutableMap<String, DownloadedDatasetRow>,
+        withdrawn: MutableSet<String>,
     ) {
         check(page.cursor == null && page.rows.size + page.deletes.size <= PAGE_LIMIT) { "巡检分页无效" }
         val seen = mutableSetOf<String>()
         var advanced = false
         for (id in page.deletes) {
             check(seen.add(id)) { "巡检撤回编号重复" }
+            withdrawn.add(id)
             if (local.remove(id) != null) advanced = true
         }
         for (row in page.rows) {
             check(seen.add(row.id) && row.version >= 0 && (row.syncSeq ?: -1L) >= 0) { "巡检行版本或编号无效" }
             check(runCatching { UUID.fromString(row.id).toString() == row.id }.getOrDefault(false)) { "巡检编号无效" }
+            acceptFieldPage(local[row.id], row, row.id in withdrawn, page.code == HAZARDS)
             val old = local.put(row.id, row)
             if (old?.version != row.version) advanced = true
         }

@@ -61,6 +61,11 @@ import com.plant.eam.app.generated.model.AnomalyPhoto
 import com.plant.eam.app.generated.model.CareInput
 import com.plant.eam.app.generated.model.CareValue
 import com.plant.eam.app.generated.model.FieldRun
+import com.plant.eam.app.feature.inspection.data.governanceActions
+import com.plant.eam.app.generated.model.HazardChoice
+import com.plant.eam.app.generated.model.Participant
+import com.plant.eam.app.generated.model.HazardFieldInput
+import com.plant.eam.app.generated.model.HazardHistory
 import com.plant.eam.app.generated.model.HazardDecision
 import com.plant.eam.app.generated.model.HazardDesk
 import com.plant.eam.app.generated.model.HazardPhoto
@@ -96,6 +101,7 @@ private class FieldDraft {
     var uid by mutableStateOf<String?>(null)
     var text by mutableStateOf("")
     var selection by mutableStateOf("")
+    var involved by mutableStateOf<List<Participant>>(emptyList())
     var category by mutableStateOf<String?>(null)
     var level by mutableStateOf<String?>(null)
     var seq by mutableStateOf(0)
@@ -121,6 +127,7 @@ private class FieldDraft {
         selection = ""
         code = ""
         category = null
+        involved = emptyList()
         level = null
         seq = 0
         layer = ""
@@ -142,7 +149,11 @@ private class FieldData {
     var switches by mutableStateOf<List<SwitchTask>>(emptyList())
     var special by mutableStateOf<InspectionDesk?>(null)
     var care by mutableStateOf<InspectionDesk?>(null)
+    var history by mutableStateOf<HazardHistory?>(null)
+    var picture by mutableStateOf<android.graphics.Bitmap?>(null)
+    var points by mutableStateOf<String?>(null)
     var hazards by mutableStateOf<HazardDesk?>(null)
+    var behaviors by mutableStateOf<List<HazardChoice>>(emptyList())
     var own by mutableStateOf<Pair<UUID, UUID>?>(null)
     var ledger by mutableStateOf<List<FieldEntry>>(emptyList())
 }
@@ -223,7 +234,8 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                 val snapshot = checkNotNull(app.activeOfflineSnapshot())
                 check(snapshot.verificationSnapshot(ticket.user, app.clock.instant()) == ticket.epoch)
                 if (next == "lube") result.lube = store.lubrication(checkNotNull(ticket.epoch))
-                person = snapshot.credentials.single { it.userId == ticket.user }.name
+                val identity = snapshot.credentials.single { it.userId == ticket.user }
+                person = checkNotNull(identity.name).also { check(it.isNotBlank()) }
             } else {
                 val repo = repository.value
                 person = repo.user(right)
@@ -241,8 +253,10 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                     }
                     "mine", "verify" -> {
                         result.hazards = repo.hazards(next == "mine")
+                        if (next == "mine") result.points = repo.tools().personalPoints?.toPlainString()
                         if (result.hazards?.reports.orEmpty().any { "verify" in it.availableActions.orEmpty() }) {
                             result.own = repo.ownResponsibility()
+                            result.behaviors = repo.tools().behaviors.orEmpty()
                         }
                     }
                 }
@@ -255,7 +269,7 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
         }
     }
 
-    fun send(input: FieldInput) {
+    fun post(input: FieldInput, credential: String?) {
         load {
             if (!offline) repository.value.user(input.right)
             if (offline && input.action == "lube") {
@@ -264,7 +278,7 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                 check(store.lubrication(checkNotNull(ticket.epoch)).items.orEmpty().any { it.id.toString() == input.subject })
             }
             val entry = store.startField(input, !offline)
-            val message = if (offline) "仅保存本人本机采集稿。联网后重新核对，尚未上报。" else repository.value.send(entry)
+            val message = if (offline) "仅保存本人本机采集稿。联网后重新核对，尚未上报。" else repository.value.send(entry, credential)
             if (current()) {
                 home()
                 notice = message
@@ -272,9 +286,12 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
         }
     }
 
+    fun send(input: FieldInput) = post(input, null)
+
     fun back() {
         when {
             busy -> leave()
+            data.picture != null -> data.picture = null
             draft.preview != null -> draft.preview = null
             draft.capture != null -> draft.capture = null
             draft.scan -> draft.scan = false
@@ -312,6 +329,10 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
         val preview = draft.preview
         when {
             busy -> FieldText("正在核对本人、本机和原件…")
+            data.picture != null -> Column(Modifier.safeDrawingPadding().padding(12.dp)) {
+                FieldButton("返回原件") { data.picture = null }
+                data.picture?.let { Image(it.asImageBitmap(), "隐患整改证据", Modifier.fillMaxWidth()) }
+            }
             preview != null -> {
                 var bitmap by remember(preview) { mutableStateOf<android.graphics.Bitmap?>(null) }
                 var failed by remember(preview) { mutableStateOf(false) }
@@ -380,12 +401,12 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                         }
                         if (CARE_RECORD in rights) FieldButton("特护参数与联合检查") { open("care", CARE_RECORD) }
                         if (HAZARD_REPORT in rights) FieldButton(if (offline) "随手拍 · 仅采集" else "随手拍与我的上报") { open("mine", HAZARD_REPORT) }
-                        if (HAZARD_VIEW in rights) FieldButton("隐患核实") { open("verify", HAZARD_VIEW) }
+                        if (HAZARD_VIEW in rights) FieldButton("隐患核实、整改与验收") { open("verify", HAZARD_VIEW) }
                         FieldButton("本机回执与原号续传") {
                             load {
                                 val rows = store.fieldEntries().filter { it.input.right in rights && (!offline || it.attempt == null || it.input.action == "lube" && it.pending) }
-                                if (!offline) rows.map { it.input.right }.distinct().forEach { repository.value.user(it) }
-                                data.ledger = rows.filterNot { entry ->
+                                val visible = if (offline) rows else repository.value.visibleEntries(rows)
+                                data.ledger = visible.filterNot { entry ->
                                     entry.attempt == null && rows.any { it.input.draftKey == entry.key && (it.pending || it.result != null) }
                                 }
                                 page = "ledger"
@@ -395,9 +416,23 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                     "ledger" -> data.ledger.forEach { entry ->
                         if (entry.input.action == "lube") FieldText("润滑任务 · " + entry.input.subject)
                         FieldText(entry.collected + " · " + (entry.result ?: if (entry.attempt == null) "未上报" else if (entry.pending) "未确认" else "已拒绝"))
-                        if (entry.pending && !offline) FieldButton("按原号续传") {
+                        entry.attempt?.let { op ->
+                            FieldText("原号 " + op.opId + " · 附件 " + op.photoIndex + "/" + entry.input.photos.size)
+                        }
+                        entry.input.photos.forEachIndexed { index, photo ->
+                            FieldButton("核对留存照片 " + (index + 1)) { draft.preview = photo }
+                        }
+                        var pin by remember(entry.key) { mutableStateOf("") }
+                        val signing = entry.input.action == "accept"
+                        if (entry.pending && !offline && signing) {
+                            FieldText("上次验收结果未明，请核对原件后用本人 PIN 按原号恢复。")
+                            PinField(pin) { pin = it }
+                        }
+                        if (entry.pending && !offline) FieldButton("按原号续传", enabled = !signing || pin.isNotBlank()) {
+                            val credential = pin.takeIf { signing }
+                            pin = ""
                             load {
-                                val message = repository.value.send(entry)
+                                val message = repository.value.send(entry, credential)
                                 home()
                                 notice = message
                             }
@@ -439,7 +474,25 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                         }
                     }
                     "care" -> CareForm(data.care, draft, now, ::send)
-                    "mine", "verify" -> HazardForm(data.hazards, data.own, draft, page == "mine", offline, now, ::send)
+                    "mine", "verify" -> {
+                        data.points?.let { FieldText("本年度累计积分 " + it, strong = true) }
+                        HazardForm(
+                            data.hazards, data.own, draft, page == "mine", offline, now, ::send, ::post, data.history, data.behaviors,
+                            { id ->
+                                load {
+                                    val original = repository.value.history(id)
+                                    repository.value.user(HAZARD_VIEW)
+                                    data.history = original
+                                }
+                            },
+                            { id, file ->
+                                load {
+                                    val bytes = repository.value.photo(id, file)
+                                    data.picture = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -704,6 +757,15 @@ private fun HazardChoices(desk: HazardDesk?, d: FieldDraft, verify: Boolean) {
 }
 
 @Composable
+private fun PinField(value: String, update: (String) -> Unit) {
+    OutlinedTextField(
+        value, update, Modifier.fillMaxWidth(), singleLine = true,
+        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+        label = { FieldText("本人 PIN · 仅本次核验，不保存") },
+    )
+}
+
+@Composable
 private fun HazardForm(
     desk: HazardDesk?,
     own: Pair<UUID, UUID>?,
@@ -712,6 +774,11 @@ private fun HazardForm(
     offline: Boolean,
     now: FieldClock,
     send: SendField,
+    post: (FieldInput, String?) -> Unit,
+    history: HazardHistory?,
+    behaviors: List<HazardChoice>,
+    readHistory: (UUID) -> Unit,
+    viewPhoto: (UUID, UUID) -> Unit,
 ) {
     if (mine && d.action.isEmpty() && (offline || "report" in desk?.availableActions.orEmpty())) {
         FieldText(if (offline) "随手拍 · 仅本人本机暂存" else "隐患初报", strong = true)
@@ -747,6 +814,12 @@ private fun HazardForm(
             "DUPLICATE" -> "重复上报"
             "PENDING_MAJOR_CONFIRM" -> "待重大确认"
             "PENDING_RECTIFY" -> "待整改"
+            "PENDING_PLAN" -> "待提交治理方案"
+            "PLAN_APPROVAL" -> "治理方案审批中"
+            "RECTIFYING" -> "整改中"
+            "PENDING_ACCEPT" -> "待验收"
+            "PENDING_EVALUATION" -> "待公司评估"
+            "CLOSED" -> "已销号"
             else -> row.status.orEmpty()
         }
         FieldText(row.no.orEmpty() + " · " + status, strong = true)
@@ -757,8 +830,31 @@ private fun HazardForm(
         row.measures?.let { FieldText("措施 " + it + " · 截止 " + factory(row.dueAt)) }
         val id = row.id?.toString() ?: return@forEach
         val version = row.version ?: return@forEach
-        val actions = mapOf("report" to "补证上报", "verify" to "核实隐患", "reject-not-hazard" to "不属隐患", "mark-duplicate" to "重复上报")
+        val subject = UUID.fromString(id)
+        val loaded = history?.takeIf { it.original?.id == subject && it.original?.version == version }
+        if (!mine) {
+            FieldButton("核对本轮记录与前后照片") { readHistory(subject) }
+            loaded?.let { evidence ->
+                if (evidence.supervised == true) FieldText("重大隐患 · 挂牌督办", strong = true)
+                evidence.temporaryAt?.let { FieldText("临时措施落实 " + factory(it)) }
+                evidence.history.orEmpty().forEach { step ->
+                    if (!step.note.isNullOrBlank()) FieldText(factory(step.at) + " · " + step.note)
+                }
+                row.photoIds.orEmpty().forEachIndexed { i, file ->
+                    FieldButton("整改前 " + (i + 1)) { viewPhoto(subject, file) }
+                }
+                evidence.after.orEmpty().forEachIndexed { i, file ->
+                    FieldButton("整改后 " + (i + 1)) { viewPhoto(subject, file) }
+                }
+            }
+        }
+        val actions = mapOf(
+            "report" to "补证上报", "verify" to "核实隐患", "reject-not-hazard" to "不属隐患", "mark-duplicate" to "重复上报",
+            "record-temp-measures" to "登记临时措施", "complete" to "完成整改", "add-photos" to "补充整改照片",
+            "accept" to "签名验收", "accept-fail" to "退回整改",
+        )
         for (key in row.availableActions.orEmpty()) {
+            if (mine && key != "report") continue
             val label = actions[key] ?: continue
             FieldButton(label) {
                 d.switchTo(id)
@@ -766,6 +862,28 @@ private fun HazardForm(
             }
         }
         if (d.id != id || d.action !in row.availableActions.orEmpty()) return@forEach
+        if (d.action in governanceActions) {
+            val needsPhoto = d.action in setOf("complete", "add-photos")
+            val signing = d.action == "accept"
+            var pin by remember(id, d.action) { mutableStateOf("") }
+            Input(if (d.action == "accept-fail") "退回原因与要求" else "办理说明", d.text) { d.text = it }
+            if (needsPhoto) Photos(d, "hazard")
+            if (signing) {
+                if (loaded == null) FieldText("请先读取本轮记录，核对整改前后照片。")
+                PinField(pin) { pin = it }
+            }
+            FieldButton(
+                "确认" + actions[d.action], main = true,
+                enabled = d.text.isNotBlank() && (!needsPhoto || d.hazardPhotos().isNotEmpty()) &&
+                    (!signing || pin.isNotBlank() && !loaded?.after.isNullOrEmpty()),
+            ) {
+                val body = HazardFieldInput(version, d.hazardPhotos(), note = d.text)
+                val credential = pin.takeIf { signing }
+                pin = ""
+                post(fieldInput(d.action, id, body, HAZARD_VIEW, d.photos["hazard"].orEmpty()), credential)
+            }
+            return@forEach
+        }
         val body = when (d.action) {
             "report" -> {
                 Photos(d, "hazard")
@@ -788,6 +906,38 @@ private fun HazardForm(
             }
             "verify" -> {
                 HazardChoices(desk, d, true)
+                if (d.category == "BEHAVIOR") {
+                    FieldText("涉及人员和行为 · 外来人员核实后按规则计分")
+                    d.involved.forEach { participant ->
+                        val name = behaviors.firstOrNull { it.code == participant.behavior }?.name.orEmpty()
+                        FieldText((participant.company?.toString() ?: "本厂") + " · " + participant.person + " · " + name)
+                        FieldButton("移除此人本次行为") { d.involved = d.involved - participant }
+                    }
+                    val worker = d.values["worker"].orEmpty()
+                    val company = d.values["company"].orEmpty()
+                    Input("涉及人员编号", worker) { d.values = d.values + ("worker" to it.trim()) }
+                    Input("外来单位编号（本厂留空）", company) { d.values = d.values + ("company" to it.trim()) }
+                    if (worker.isNotEmpty() || company.isNotEmpty()) {
+                        val personId = runCatching { UUID.fromString(worker) }.getOrNull()
+                        val companyId = runCatching { UUID.fromString(company) }.getOrNull()
+                        FieldButton("取消本次添加") { d.values = d.values - "worker" - "company" }
+                        if (personId != null && (company.isEmpty() || companyId != null)) {
+                            behaviors.forEach option@{ kind ->
+                                val code = kind.code ?: return@option
+                                FieldButton("添加 · " + kind.name.orEmpty(), enabled = d.involved.none { it.person == personId && it.behavior == code }) {
+                                    d.involved = d.involved + Participant(personId, code, companyId)
+                                    d.values = d.values - "worker" - "company"
+                                }
+                            }
+                        } else {
+                            FieldText("请核对完整编号，填写后选择行为。")
+                        }
+                        return@forEach
+                    }
+                } else if (d.involved.isNotEmpty()) {
+                    FieldText("已登记行为，请先切回作业行为核对。")
+                    return@forEach
+                }
                 Input("整改措施", d.text) { d.text = it }
                 Input("整改期限（工厂时间，例如 2027-01-08 14:30）", d.values["due"].orEmpty()) { d.values = d.values + ("due" to it) }
                 FieldButton("临时措施", main = d.selection == "temporary") { d.selection = "temporary" }
@@ -800,6 +950,7 @@ private fun HazardForm(
                 HazardDecision(
                     version, emptyList(), categoryCode = d.category, levelCode = d.level, respOrgId = own.first,
                     respPersonId = own.second, dueAt = due, measures = d.text, temporary = d.selection == "temporary",
+                    participants = d.involved.takeIf { d.category == "BEHAVIOR" },
                 )
             }
             else -> return@forEach

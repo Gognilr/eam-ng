@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import tools.jackson.databind.ObjectMapper;
@@ -27,7 +28,7 @@ import com.plant.eam.contractor.api.ContractorQualificationApi;
 @Service
 @Transactional
 @NoDataScope(reason = "仅向已核权的业务来源按精确单位和人员配对提供资格事实，定时任务仅清到期影像")
-public class QualificationLedger implements ContractorQualificationApi {
+public class QualificationLedger implements ContractorQualificationApi,com.plant.eam.contractor.api.ViolationBalanceApi {
     private final JdbcTemplate db;
     private final ContractorAccess gate;
     private final OrgQueryApi org;
@@ -127,6 +128,63 @@ public class QualificationLedger implements ContractorQualificationApi {
         if(value==null)throw conflict();
         return value instanceof List<?> list?list:List.of(value);
     }
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<DictionaryApi> behaviors;
+
+    static int score(Optional<RuleMatchesApi.Matches> policy,Object fallback){
+        if(policy.isPresent()&&policy.get().rows().size()!=1)throw conflict();
+        Object raw=policy.isPresent()?policy.get().rows().getFirst().get("points"):fallback;
+        if(!(raw instanceof Number number))throw conflict();
+        try{
+            int points=new java.math.BigDecimal(number.toString()).intValueExact();
+            valid(points>0);
+            return points;
+        }catch(ArithmeticException ex){throw conflict();}
+    }
+
+    @Transactional(propagation=Propagation.MANDATORY)
+    public int confirmed(UUID company,UUID person,UUID source,String category,String level,String behavior){
+        valid("BEHAVIOR".equals(category)&&level!=null&&source!=null&&behavior!=null);
+        if(!gate.person(person,true).equals(company))throw absent();
+        var earlier=db.query("""
+            select company_id,person_id,behavior_code,hazard_level,points,reversed_at
+            from contractor.violation where source_id=? for update
+            """,(q,n)->{
+                if(!company.equals(q.getObject(1,UUID.class))||!person.equals(q.getObject(2,UUID.class))
+                        ||!behavior.equals(q.getString(3))||!level.equals(q.getString(4))||q.getObject(6)!=null)throw conflict();
+                return q.getInt(5);
+            },source);
+        if(!earlier.isEmpty())return earlier.getFirst();
+        var item=behaviors.getObject().requireEnabledForReference("VIOLATION_BEHAVIOR",behavior);
+        var match=rules.matchingRows("CTR_VIOLATION_POINTS",new Facts(Map.of("hazard.category",category,
+                "hazard.level",level,"hazard.behaviorCode",behavior)));
+        int points=score(match,item.extra().get("points"));
+        violation(company,person,source,points);
+        if(db.update("""
+            update contractor.violation set behavior_code=?,hazard_level=?,score_rule_id=?
+            where company_id=? and person_id=? and source_id=? and behavior_code is null and reversed_at is null
+            """,behavior,level,match.map(RuleMatchesApi.Matches::versionId).orElse(null),company,person,source)!=1)
+            throw conflict();
+        return points;
+    }
+    public void requirePair(UUID company,UUID person){
+        if(!gate.person(person,false).equals(company))throw absent();
+    }
+    public boolean matches(UUID company,UUID person,UUID source,int points,boolean reversed){
+        requirePair(company,person);
+        return !db.queryForList("""
+            select id from contractor.violation where company_id=? and person_id=? and source_id=? and points=?
+            and (reversed_at is not null)=?
+            """,UUID.class,company,person,source,points,reversed).isEmpty();
+    }
+    public void reverse(UUID company,UUID person,UUID source,int points){
+        if(!gate.person(person,true).equals(company))throw absent();
+        if(db.update("""
+            update contractor.violation set reversed_at=?,reversed_by=? where company_id=? and person_id=?
+              and source_id=? and points=? and reversed_at is null
+            """,gate.now(),gate.actor(),company,person,source,points)>0)gate.log("violation.reverse",source);
+        if(!matches(company,person,source,points,true))throw conflict();
+    }
     public void violation(UUID company,UUID person,UUID source,int points){
         valid(source!=null&&points>0);
         db.queryForObject("select id from contractor.company where id=? for update",UUID.class,company);
@@ -143,7 +201,7 @@ public class QualificationLedger implements ContractorQualificationApi {
         db.update("update contractor.ext_person set generation=generation+1,updated_at=?,version=version+1 where id=?",gate.now(),person);
         var sums=db.queryForMap("""
             select sum(points) filter(where person_id=?) as personal,sum(points) as total from contractor.violation
-            where company_id=? and period=?
+            where company_id=? and period=? and reversed_at is null
             """,person,company,year);
         var decision=rules.matchingRows("CTR_VIOLATION_ACTION",new Facts(Map.of("person.periodPoints",sums.get("personal"),
                 "company.periodPoints",sums.get("total"))));
@@ -187,7 +245,7 @@ public class QualificationLedger implements ContractorQualificationApi {
         }
         restrict(company,person,"RETRAIN");
         if(actions.stream().anyMatch(value->value.startsWith("COMPANY:")))restrict(company,null,"COMPANY_POINTS");
-        audit.log(new AuditCommand("BUSINESS","contractor.violation.record","contractor",null,person,null,null,"违章重新培训",Map.of("sourceId",source)));
+        if(audit.log(new AuditCommand("BUSINESS","contractor.violation.record","contractor",null,person,null,null,"违章重新培训",Map.of("sourceId",source)))==null)throw conflict();
     }
     @org.springframework.scheduling.annotation.Scheduled(cron="0 0 1 * * *",zone="Asia/Shanghai")
     public void expire(){

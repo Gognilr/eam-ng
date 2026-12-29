@@ -55,11 +55,25 @@ class PlanStore {
     Plan find(UUID id, boolean lock) {
         String query =
                 lock
-                        ? "select * from inspection.plan where id=? and not risk_check for update"
-                        : "select * from inspection.plan where id=? and not risk_check";
+                        ? "select * from inspection.plan where id=? and (not risk_check or risk_measure_id is not null) for update"
+                        : "select * from inspection.plan where id=? and (not risk_check or risk_measure_id is not null)";
         return db.query(query, this::row, id).stream()
                 .findFirst()
                 .orElseThrow(InspectionAccess::missing);
+    }
+
+    void verifyRiskMaterial(UUID id,TaskSnapshot snapshot){
+        db.query("""
+            select risk_equipment,risk_item,risk_content from inspection.plan where id=? and risk_check
+            """,q->{TaskMaterial.requireRisk(snapshot,q.getObject(1,UUID.class),q.getObject(2,UUID.class),q.getString(3));},id);
+    }
+
+    boolean risk(UUID id){
+        return Boolean.TRUE.equals(db.queryForObject("select risk_check from inspection.plan where id=?",Boolean.class,id));
+    }
+
+    boolean stopped(UUID id){
+        return Boolean.TRUE.equals(db.queryForObject("select risk_paused from inspection.plan where id=?",Boolean.class,id));
     }
 
     static String organizations(ScopeFilter scope) {
@@ -76,7 +90,7 @@ class PlanStore {
             Boolean paused) {
         return db.query(
                 """
-                select * from inspection.plan where not risk_check and (? or owner_org_id=any(cast(? as uuid[])))
+                select * from inspection.plan where (not risk_check or risk_measure_id is not null) and (? or owner_org_id=any(cast(? as uuid[])))
                 and position(lower(?) in lower(code || ' ' || name))>0
                 and (cast(? as uuid) is null or unit_id=?) and (cast(? as uuid) is null or exec_org_id=?)
                 and (cast(? as uuid) is null or exec_post_id=?)
@@ -102,7 +116,7 @@ class PlanStore {
     List<UUID> enabled(LocalDate today, LocalDate until) {
         return db.queryForList(
                 """
-                select id from inspection.plan where enabled and not paused and not unit_paused and not risk_check
+                select id from inspection.plan where enabled and not paused and not unit_paused and not risk_paused and (not risk_check or risk_measure_id is not null)
                 and valid_from<=? and (valid_to is null or valid_to>=?) order by id
                 """,
                 UUID.class,
@@ -120,7 +134,7 @@ class PlanStore {
         return Boolean.TRUE.equals(
                 db.queryForObject(
                         """
-                        select exists(select 1 from inspection.plan where unit_id=? and unit_paused and not risk_check)
+                        select exists(select 1 from inspection.plan where unit_id=? and unit_paused and (not risk_check or risk_measure_id is not null))
                         """,
                         Boolean.class,
                         unit));
@@ -129,7 +143,7 @@ class PlanStore {
     List<UUID> byUnit(UUID unit) {
         return db.queryForList(
                 """
-                select id from inspection.plan where unit_id=? and not risk_check order by id for update
+                select id from inspection.plan where unit_id=? and (not risk_check or risk_measure_id is not null) order by id for update
                 """,
                 UUID.class,
                 unit);
@@ -200,7 +214,7 @@ class PlanStore {
                                       enabled=:enabled,paused=:paused,pause_reason=:reason,unit_paused=:unitPaused,
                                       unit_pause_reason=:unitReason,keep_through=:keep,
                                       definition=cast(:definition as jsonb),target_snapshot=cast(:target as jsonb)
-                                    where id=:id and version=:old and not risk_check
+                                    where id=:id and version=:old and (not risk_check or risk_measure_id is not null)
                                     """,
                                     p));
     }

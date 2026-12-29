@@ -1,0 +1,7 @@
+[
+  {"code":"ACT_LEVEL/INVALID","name":"无效","content":{"typeCode":"ACT_LEVEL","code":"INVALID","name":"无效","parentCode":null,"sort":0,"color":null,"extra":{"points":0},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"ACT_LEVEL/NORMAL","name":"一般发现","content":{"typeCode":"ACT_LEVEL","code":"NORMAL","name":"一般发现","parentCode":null,"sort":1,"color":null,"extra":{"points":1},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"ACT_LEVEL/VALUABLE","name":"有价值发现","content":{"typeCode":"ACT_LEVEL","code":"VALUABLE","name":"有价值发现","parentCode":null,"sort":2,"color":null,"extra":{"points":3},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"ACT_LEVEL/IMPORTANT","name":"重要发现","content":{"typeCode":"ACT_LEVEL","code":"IMPORTANT","name":"重要发现","parentCode":null,"sort":3,"color":null,"extra":{"points":5},"builtin":false,"enabled":true,"remark":null}},
+  {"code":"ACT_LEVEL/MAJOR","name":"重大发现","content":{"typeCode":"ACT_LEVEL","code":"MAJOR","name":"重大发现","parentCode":null,"sort":4,"color":null,"extra":{"points":10},"builtin":false,"enabled":true,"remark":null}}
+]

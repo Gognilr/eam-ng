@@ -17,7 +17,8 @@ public final class HazardModel {
             @NotNull List<@NotNull @Valid HazardPhoto> photos,boolean draft) implements Strict {}
     public record HazardDecision(@NotNull Integer version,String reason,String categoryCode,String levelCode,
             UUID respOrgId,UUID respPersonId,OffsetDateTime dueAt,@Size(max=1000) String measures,
-            Boolean temporary,UUID duplicateOf,@NotNull List<@NotNull @Valid HazardPhoto> photos) implements Strict {}
+            Boolean temporary,UUID duplicateOf,@NotNull List<@NotNull @Valid HazardPhoto> photos,
+            List<PreventionModel.@NotNull @Valid Participant> participants) implements Strict {}
     public record HazardView(UUID id,String no,int version,String status,String source,UUID ownerOrgId,UUID equipmentId,
             UUID locationId,UUID reporterId,OffsetDateTime foundAt,OffsetDateTime receivedAt,String description,
             List<UUID> photoIds,UUID anomalyId,UUID occurrenceId,String categoryCode,String suggestedLevel,

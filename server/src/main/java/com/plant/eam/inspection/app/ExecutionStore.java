@@ -66,7 +66,7 @@ class ExecutionStore {
 
     Task load(UUID id, boolean lock, boolean switching) {
         if (lock && db.queryForList("""
-                select id from inspection.task where id=? and not risk_check and (target_kind='SWITCH')=? for update
+                select id from inspection.task where id=? and (not risk_check or risk_measure_id is not null) and (target_kind='SWITCH')=? for update
                 """,UUID.class,id,switching).isEmpty()) throw missing();
         Map<Integer,Point> points = new LinkedHashMap<>();
         for (var p : db.query("""
@@ -84,7 +84,7 @@ class ExecutionStore {
         return db.query("""
                 select plan_version,version,status,snapshot,window_start,window_end,started_at,executor_id,time_suspect,
                 (select max(device_time) from inspection.execution where task_id=t.id and not time_suspect)
-                from inspection.task t where id=? and not risk_check and (target_kind='SWITCH')=?
+                from inspection.task t where id=? and (not risk_check or risk_measure_id is not null) and (target_kind='SWITCH')=?
                 """,(r,n) -> new Task(id,r.getInt(1),r.getInt(2),r.getString(3),
                         json.readValue(r.getString(4), TaskSnapshot.class),r.getObject(5,OffsetDateTime.class),
                         r.getObject(6,OffsetDateTime.class),r.getObject(7,OffsetDateTime.class),
@@ -141,7 +141,7 @@ class ExecutionStore {
                     point_done=point_done+?,nfc_abnormal_count=nfc_abnormal_count+?,item_total=item_total+?,
                     item_done=item_done+?,abnormal_count=abnormal_count+?,suspicious=suspicious or ?,
                     time_suspect=time_suspect or ?,updated_at=?,updated_by=?,version=version+1
-                where id=? and status in ('PENDING','IN_PROGRESS','MISSED') and not risk_check
+                where id=? and status in ('PENDING','IN_PROGRESS','MISSED') and (not risk_check or risk_measure_id is not null)
                 """,a.at(),identify ? a.actor().personId() : null,firstVisit ? 1 : 0,DAMAGE.equals(a.code()) ? 1 : 0,
                 totalDelta,additionalItems,abnormal,suspicious || a.suspect(),a.suspect(),a.received(),a.actor().userId(),task.id()));
     }

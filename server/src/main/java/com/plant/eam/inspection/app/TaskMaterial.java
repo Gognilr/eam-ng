@@ -246,6 +246,13 @@ class TaskMaterial {
                 shifts);
     }
 
+    static void requireRisk(TaskSnapshot snapshot,UUID equipment,UUID item,String content){
+        require(equipment!=null&&item!=null&&content!=null);
+        require(snapshot.checks().stream().filter(c->equipment.equals(c.equipmentId()))
+                .flatMap(c->c.items().stream()).anyMatch(c->item.equals(c.id())
+                        &&c.item().enabled()&&content.equals(c.item().name())));
+    }
+
     static int count(TaskSnapshot snapshot) {
         var byMachine = new HashMap<UUID, List<CheckItem>>();
         for (var c : snapshot.checks()) byMachine.put(c.equipmentId(), c.items());

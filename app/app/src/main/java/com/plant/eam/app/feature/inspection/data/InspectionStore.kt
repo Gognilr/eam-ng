@@ -106,6 +106,27 @@ internal fun settleInspection(
     }
 }
 
+// 只接受原操作的下一步。业务回执、分片合并与下一张照片不能相互代替。
+internal fun advanceEvidence(old: VerificationAttempt, next: VerificationAttempt, count: Int, result: String?) {
+    check(old.opId == next.opId && old.seq == next.seq && old.at == next.at)
+    check(old.photoIndex in 0..count && (next.step == VerificationStep.APPLIED) == !result.isNullOrBlank())
+    when (old.step) {
+        VerificationStep.PARTS -> {
+            check(old.photoIndex < count && next.photoIndex == old.photoIndex)
+            check(next.received.containsAll(old.received) && next.step in setOf(VerificationStep.PARTS, VerificationStep.COMPLETE))
+        }
+        VerificationStep.COMPLETE -> {
+            check(next.photoIndex == old.photoIndex + 1 && next.photoIndex <= count && next.received.isEmpty())
+            check(next.step == if (next.photoIndex == count) VerificationStep.PUSH else VerificationStep.PARTS)
+        }
+        VerificationStep.PUSH -> {
+            check(old.photoIndex == count && next.photoIndex == count)
+            check(next.step == VerificationStep.APPLIED || next.step == VerificationStep.REJECTED)
+        }
+        else -> error("本机回执已终止或待核对")
+    }
+}
+
 // SQLCipher 的私有行，附件常驻密文分块。两类原件分区，采集稿没有 P4 操作号和发送路径。
 internal class InspectionStore(
     private val rows: VerificationRows,
@@ -172,6 +193,11 @@ internal class InspectionStore(
             input.draftKey?.let { source ->
                 val draft = prior.single { it.key == source && it.owner == owner && it.attempt == null }
                 check(online && input.action == "hazard" && draft.input.action == input.action && draft.input.subject == input.subject)
+                check(input.photos.containsAll(draft.input.photos))
+                val codec = Serializer.kotlinxSerializationJson
+                val sourceReport = codec.decodeFromString<com.plant.eam.app.generated.model.HazardReport>(draft.input.body)
+                val confirmation = codec.decodeFromString<com.plant.eam.app.generated.model.HazardReport>(input.body)
+                check(sourceReport.foundAt == confirmation.foundAt && sourceReport.code == confirmation.code && sourceReport.location == confirmation.location)
                 check(prior.none { it.input.draftKey == source && it.attempt?.step != VerificationStep.REJECTED })
             }
             val key = newId(now)
@@ -188,6 +214,7 @@ internal class InspectionStore(
             check(entry.pending && entry.owner == owner && fieldEntries().single { it.key == entry.key } == entry)
             val old = checkNotNull(entry.attempt)
             check(op.opId == old.opId && op.at == old.at && op.seq == old.seq && op.photoIndex in old.photoIndex..entry.input.photos.size)
+            advanceEvidence(old, op, entry.input.photos.size, result)
             val next = entry.copy(attempt = op, result = result)
             persist(fieldRows, entry.key, Json.encodeToString(next))
             next
@@ -216,6 +243,7 @@ internal class InspectionStore(
             val old = checkNotNull(entry.attempt)
             check(op.opId == old.opId && op.at == old.at && op.seq == old.seq)
             check(op.photoIndex in old.photoIndex..entry.input.photos.size)
+            advanceEvidence(old, op, entry.input.photos.size, result)
             val next = entry.copy(attempt = op, result = result)
             persist(repairRows, entry.key, Json.encodeToString(next))
             next

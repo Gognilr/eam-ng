@@ -25,12 +25,13 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import tools.jackson.databind.ObjectMapper;
 import com.plant.eam.pm.api.PmModel.*;
+import com.plant.eam.pm.api.HazardBacklogApi;
 import static com.plant.eam.pm.app.PmStore.*;
 
 @Service
 @Transactional
 @NoDataScope(reason = "按当前任职、动作权限、所属范围与实物逐条核验，后台仅处理已绑定来源")
-public class ShutdownBacklog implements com.plant.eam.pm.api.BacklogApi,com.plant.eam.maint.spi.ShutdownPool {
+public class ShutdownBacklog implements HazardBacklogApi,com.plant.eam.pm.api.BacklogApi,com.plant.eam.maint.spi.ShutdownPool {
     private final PmStore s;
     private final AssetReferenceLockApi assets;
     private final NumberingApi numbers;
@@ -43,6 +44,35 @@ public class ShutdownBacklog implements com.plant.eam.pm.api.BacklogApi,com.plan
         this.numbers=numbers;
         this.scope=scope;
         this.rights=rights;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @Override public UUID fromHazard(UUID hazard,int version,Backlog command){
+        var actor=s.require("backlog:edit");
+        scope.requireWrite("HAZARD",hazard);
+        check(version>=0 && command.work().stop()!=null);
+        var owner=of(assets.lockEquipment(command.equipment()));
+        var key="HAZARD/"+hazard+"/"+version;
+        s.mutex(key);
+        var prior=s.find("BACKLOG",key);
+        if(prior.isPresent()){
+            var row=prior.get();
+            expect(row.is("PENDING")&&s.visible(row,true)&&s.body(row,Backlog.class).equals(command));
+            s.guard(row,true);
+            return row.id();
+        }
+        var item=s.add("BACKLOG",owner,hazard,key,numbers.next("PM_BACKLOG",Map.of())+" · "+command.work().title(),
+                "PENDING",command,null,null,null,actor);
+        s.notice(item,"backlog:view","backlog.added","新增停机待办",actor);
+        s.guard(item,true);
+        return item.id();
+    }
+    @Override public boolean proven(Cancelled event){
+        var e=s.raw("BACKLOG",event.item(),true);
+        return e.is("CANCELLED")&&e.version()==event.version()&&event.hazard().equals(e.parent())
+                &&e.key().startsWith("HAZARD/"+event.hazard()+"/");
     }
 
     @Override public UUID add(String source,UUID origin,Backlog command){
@@ -97,7 +127,9 @@ public class ShutdownBacklog implements com.plant.eam.pm.api.BacklogApi,com.plan
         var e=s.get("BACKLOG",id,true);
         check(reason!=null&&!reason.isBlank());
         expect(e.version()==version&&e.is("PENDING")&&!e.key().startsWith("DUE/"));
-        s.move(e,"CANCELLED",null,null,actor,reason);
+        var cancelled=s.move(e,"CANCELLED",null,null,actor,reason);
+        if(e.parent()!=null&&e.key().startsWith("HAZARD/"+e.parent()+"/"))
+            events.publishEvent(new Cancelled(e.parent(),e.id(),cancelled.version()));
     }
 
 }

@@ -34,13 +34,13 @@ class InspectionScopes {
                         case "INSP_PLAN" ->
                                 db.queryForList(
                                         "select owner_org_id from inspection.plan where id=? and"
-                                                + " not risk_check",
+                                                + " (not risk_check or risk_measure_id is not null)",
                                         UUID.class,
                                         id);
                         case "INSP_TASK" ->
                                 db.queryForList(
                                         "select owner_org_id from inspection.task where id=? and"
-                                                + " not risk_check",
+                                                + " (not risk_check or risk_measure_id is not null)",
                                         UUID.class,
                                         id);
                         default -> List.<UUID>of();

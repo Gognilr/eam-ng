@@ -154,6 +154,11 @@ internal class RepairRepository(
         val id = UUID.fromString(input.subject)
         var op = checkNotNull(original.attempt)
         while (op.photoIndex < input.photos.size) {
+            user(right)
+            if (input.action in executionLabels) {
+                val currentOrder = execution(id)
+                if (currentOrder.version != input.version || currentOrder.id != id) throw InspectionChanged()
+            }
             val photo = input.photos[op.photoIndex]
             uploader.upload(op, photo, store.photo(photo), input.photos.size, "repair.jpg") {
                 entry = store.updateRepair(entry, it)
@@ -182,7 +187,7 @@ internal class RepairRepository(
                 call { api.maint.maintFieldAct(key, id, input.action, action) }
             }
         } catch (failure: MobileHttpResponseException) {
-            if (failure.statusCode in setOf(400, 409, 422) || failure.statusCode == 404 && input.action in executionLabels) {
+            if (failure.statusCode in setOf(400, 404, 409, 422)) {
                 store.updateRepair(entry, op.copy(step = VerificationStep.REJECTED))
             }
             throw failure
@@ -190,6 +195,7 @@ internal class RepairRepository(
         val order = checkNotNull(receipt.id)
         check(receipt.appliedVersion != null && (input.action == "create" || order == id))
         if (input.action in executionLabels) check(receipt.appliedVersion == checkNotNull(input.version) + 1)
+        user(right)
         store.updateRepair(entry, op.copy(step = VerificationStep.APPLIED), order.toString())
         return order
     }

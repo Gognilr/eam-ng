@@ -37,6 +37,10 @@ import tools.jackson.databind.ObjectMapper;
 @Transactional
 @NoDataScope(reason="逐单核对隐患范围、当前目标和本人或核实规则，紧急订阅只接受原始分支")
 public class HazardService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<GovernanceDesk> governance;
+    @org.springframework.beans.factory.annotation.Autowired
+    private HazardViolations violations;
     private final ObjectProvider<DocLinkApi> links;
     private final HazardAccess access;
     private final JdbcTemplate db;
@@ -81,7 +85,7 @@ public class HazardService {
         this.providers=List.copyOf(providers);
     }
     private OffsetDateTime now() { return OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS); }
-    private List<HazardChoice> options(String type) {
+    List<HazardChoice> options(String type) {
         return catalog.all().stream().filter(t->type.equals(t.code())).flatMap(t->t.items().stream())
                 .filter(DictionaryItemView::enabled).map(v->new HazardChoice(v.code(),v.name())).toList();
     }
@@ -92,7 +96,7 @@ public class HazardService {
                 || !accounts.activeAccountIds(selected.userIds()).equals(selected.userIds())) return null;
         return selected;
     }
-    private boolean assigned(UserPrincipal user,HazardView row) {
+    boolean assigned(UserPrincipal user,HazardView row) {
         if (!access.has(user,VIEW) || !access.covers(user,row.ownerOrgId(),true)) return false;
         var current=assignment(row.source(),row.suggestedLevel(),row.categoryCode(),row.ownerOrgId());
         return current!=null && current.userIds().contains(user.userId()) && !db.queryForList("""
@@ -120,6 +124,7 @@ public class HazardService {
             actions.add("report");
         if ("PENDING_VERIFY".equals(row.status()) && assigned(user,row))
             actions.addAll(List.of("verify","reject-not-hazard","mark-duplicate"));
+        if (access.has(user,VIEW)) governance.getObject().actions(user,row);
         if (!access.visible(user,id)) throw missing();
         return row;
     }
@@ -136,13 +141,13 @@ public class HazardService {
         return new HazardDesk(rows,options("HAZARD_CATEGORY"),options("HAZARD_LEVEL"),
                 access.has(user,REPORT) ? List.of("report") : List.of());
     }
-    private HazardReceipt replay(UUID op,UserPrincipal user,String hash) {
+    HazardReceipt replay(UUID op,UserPrincipal user,String hash) {
         db.queryForList("select pg_advisory_xact_lock(hashtextextended(cast(? as text),0))",op);
         return db.query("""
                 select a.hazard_id,h.doc_no,a.stage,a.doc_version,a.created_by,a.device_id,a.binding
                 from hazard.intake_action a join hazard.hazard h on h.id=a.hazard_id where op_id=?
                 """,(r,n)->{
-            if (!r.getObject(5,UUID.class).equals(user.userId()) || !Objects.equals(r.getObject(6,UUID.class),user.deviceId())
+            if (!user.userId().equals(r.getObject(5,UUID.class)) || !Objects.equals(r.getObject(6,UUID.class),user.deviceId())
                     || !r.getString(7).equals(hash)) throw changed();
             var id=r.getObject(1,UUID.class);
             if (!access.visible(user,id)) throw missing();
@@ -209,6 +214,9 @@ public class HazardService {
         if (level!=null) catalog.requireEnabledForReference("HAZARD_LEVEL",level);
     }
     private HazardReceipt insert(UserPrincipal user,HazardReport body,Origin origin,UUID key,String hash) {
+        return insert(user,body,origin,key,hash,null);
+    }
+    HazardReceipt insert(UserPrincipal user,HazardReport body,Origin origin,UUID key,String hash,UUID visit) {
         boolean urgent=origin!=null && origin.urgent();
         var target=target(body,origin);
         if (target.owner()==null || !urgent && !access.covers(user,target.owner(),true)) throw missing();
@@ -220,7 +228,7 @@ public class HazardService {
         if (origin!=null) attachments.addAll(origin.photos());
         body.photos().forEach(p->attachments.add(p.fileId()));
         if (attachments.isEmpty() && origin==null && !body.draft() || new HashSet<>(attachments).size()!=attachments.size()) throw bad();
-        var source=urgent ? "URGENT" : origin!=null ? "ANOMALY" : "SNAPSHOT";
+        var source=visit!=null?"EXTERNAL":urgent ? "URGENT" : origin!=null ? "ANOMALY" : "SNAPSHOT";
         String suggested=body.suggestedLevel();
         UUID ruleId=null;
         if (urgent) {
@@ -250,6 +258,7 @@ public class HazardService {
                 body.categoryCode(),suggested,origin==null ? null : origin.branch(),origin==null ? null : origin.anomaly(),
                 origin==null ? null : origin.occurrence(),assignment==null ? new UUID[0] : assignment.userIds().toArray(UUID[]::new),
                 assignment==null ? null : assignment.ruleVersion(),ruleId);
+        if (visit!=null) db.update("update hazard.hazard set ext_id=? where id=?",visit,id);
         if (!urgent) access.write(id);
         photos.bind(user.userId(),user.deviceId()!=null,id,body.photos());
         if (origin!=null && !urgent) {
@@ -290,7 +299,7 @@ public class HazardService {
         db.queryForList("select id from hazard.hazard where id=? for update",UUID.class,id);
         access.write(id);
         var row=get(user,id);
-        if (body.version()!=row.version() || !row.availableActions().contains(action)) throw changed();
+        if (!Set.of("DRAFT","PENDING_VERIFY").contains(row.status()) || body.version()!=row.version() || !row.availableActions().contains(action)) throw changed();
         var now=now();
         if (!"report".equals(action) && !body.photos().isEmpty()) throw bad();
         switch (action) {
@@ -322,6 +331,8 @@ public class HazardService {
                         || body.temporary()==null || body.dueAt()==null || !body.dueAt().isAfter(now)
                         || body.respOrgId()==null || body.respPersonId()==null) throw bad();
                 dictionary(body.categoryCode(),body.levelCode());
+                governance.getObject().verifyPolicy(body);
+                violations.confirm(user,id,body);
                 if (!access.has(user,"sys:org:view") || !access.has(user,"sys:person:view")
                         || !access.read("ORG_UNIT",body.respOrgId()) || !access.read("ORG_PERSON",body.respPersonId())) throw missing();
                 var person=org.person(body.respPersonId());

@@ -96,14 +96,16 @@ class HazardOrigins implements HazardOriginApi {
                     and (hazard_version is null or hazard_version<?)
                 """,hazard,no,at,at,status,version,branch,occurrence,version,hazard,no,version);
         if (changedRows==0) return;
-        var actor=user.actor();
+        var actor=version==0?user.actor():null;
+        var response=AnomalyRules.response("HAZARD",status,s.dual());
+        var next=response==null?"HANDLING":response;
         written(store.db.update("""
-                update inspection.anomaly set status='HANDLING',version=version+1,updated_at=?,updated_by=?,
-                handling_mode=?,handling_doc_type=?,handling_doc_id=?,handling_doc_no=?,handled_by=?,handled_at=?
-                where id=? and version=?
-                """,at,actor.userId(),s.dual() ? "DUAL" : "HAZARD",s.dual()?null:"HAZARD",s.dual()?null:hazard,
-                s.dual()?null:no,actor.personId(),at,s.id(),s.version()));
-        store.history(s.id(),s.version()+1,"STATE_HAZARD",s.status(),"HANDLING",
+                update inspection.anomaly set status=?,version=version+1,updated_at=?,updated_by=?,
+                handling_mode=?,handling_doc_type=?,handling_doc_id=?,handling_doc_no=?,handled_by=coalesce(handled_by,?),handled_at=coalesce(handled_at,?),
+                closed_at=? where id=? and version=?
+                """,next,at,actor==null?null:actor.userId(),s.dual() ? "DUAL" : "HAZARD",s.dual()?null:"HAZARD",s.dual()?null:hazard,
+                s.dual()?null:no,actor==null?null:actor.personId(),at,"ELIMINATED".equals(next)?at:null,s.id(),s.version()));
+        store.history(s.id(),s.version()+1,"STATE_HAZARD",s.status(),next,
                 AnomalyStore.Origin.system(at,at),null,null,List.of(),occurrence);
         user.record("anomaly.hazard",DOC,s.id(),actor,Map.of("branch",branch,"version",version,"state",status));
     }

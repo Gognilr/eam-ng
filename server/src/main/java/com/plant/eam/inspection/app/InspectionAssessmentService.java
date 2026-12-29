@@ -41,7 +41,7 @@ public class InspectionAssessmentService {
     List<UUID> due() {
         return store.db.queryForList("""
                 select id from inspection.task where status in ('PENDING','IN_PROGRESS')
-                and not risk_check and target_kind<>'SWITCH' and window_end<? order by window_end,id
+                and (not risk_check or risk_measure_id is not null) and target_kind<>'SWITCH' and window_end<? order by window_end,id
                 """,UUID.class,access.now());
     }
 

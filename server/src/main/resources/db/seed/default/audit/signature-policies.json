@@ -9,6 +9,7 @@
   {"code":"PERMIT_SUSPEND","name":"叫停","content":{"level":"SESSION","allowSample":false}},
   {"code":"PERMIT_CLOSE","name":"作业许可关闭","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人已确认作业完成、现场清理完毕、隔离已解除"}},
   {"code":"BRIEFING","name":"交底","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人确认已理解作业内容和风险"}},
+  {"code":"HAZARD_ACCEPT","name":"隐患验收","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人已核对本轮整改证据，确认验收合格"}},
   {"code":"WO_ACCEPT","name":"工单验收","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人已验收，维修质量符合要求"}},
   {"code":"PSSR_SIGN","name":"开车前安全审查签字","content":{"level":"REAUTH_INK","allowSample":true}},
   {"code":"PRJ_HANDOVER","name":"设备移交确认","content":{"level":"REAUTH_INK","allowSample":true}}

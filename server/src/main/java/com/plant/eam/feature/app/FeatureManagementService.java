@@ -30,7 +30,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class FeatureManagementService
-        implements ModuleStatusApi, com.plant.eam.feature.api.FeatureOperationsApi {
+        implements ModuleStatusApi, com.plant.eam.feature.api.FeatureGuardApi, com.plant.eam.feature.api.FeatureOperationsApi {
 
     private final JdbcTemplate jdbcTemplate;
     private final Ids ids;
@@ -187,6 +187,13 @@ public class FeatureManagementService
                         "select module.enabled and coalesce(parent.enabled, true) from sys.mod_module module left join sys.mod_module parent on parent.code = module.parent_code where module.code = ?",
                         rs -> rs.next() ? rs.getBoolean(1) : null,
                         moduleCode));
+    }
+
+    @Override
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public boolean enabledForWrite(String code) {
+        return jdbcTemplate.query("select enabled from sys.mod_module where code=? for share",
+            rs -> rs.next() && rs.getBoolean(1),code) && isEnabled(code);
     }
 
     private ModuleStateView requireModule(String moduleCode) {

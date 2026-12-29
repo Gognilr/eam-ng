@@ -52,7 +52,7 @@ public class InspectionRecords implements InspectionQueryApi {
         if (task != null) require(task);
         var scope = access.scope(TASK,false);
         var groups = store.db.query("""
-                select array_agg(id order by id) from inspection.task where not risk_check and (? or target_kind<>'SWITCH')
+                select array_agg(id order by id) from inspection.task where (not risk_check or risk_measure_id is not null) and (? or target_kind<>'SWITCH')
                 and (? or owner_org_id=any(cast(? as uuid[]))) and id=any(cast(? as uuid[]))
                 group by plan_id,plan_version
                 """,(r,n) -> (UUID[])r.getArray(1).getArray(),VIEW.equals(permission),scope.allOrganizations(),
@@ -219,7 +219,7 @@ public class InspectionRecords implements InspectionQueryApi {
         var actor = access.require(VIEW);
         range(from,to);
         var candidates = store.db.queryForList("""
-                select id from inspection.task where not risk_check and status<>'CANCELLED'
+                select id from inspection.task where (not risk_check or risk_measure_id is not null) and status<>'CANCELLED'
                 and window_start>=? and window_start<? and (cast(? as uuid) is null or exec_org_id=?)
                 and (cast(? as uuid) is null or exec_post_id=?) and (cast(? as uuid) is null or route_id=?)
                 and (cast(? as uuid) is null or executor_id=?) and (cast(? as uuid) is null or plan_id=?)

@@ -13,6 +13,7 @@ const revision = ref(0);
 const views = {
   special: defineAsyncComponent(() => import("./SpecialView.vue")),
   care: defineAsyncComponent(() => import("./CareView.vue")),
+  risk: defineAsyncComponent(() => import("./RiskView.vue")),
   hazard: defineAsyncComponent(() => import("./HazardView.vue")),
   standard: defineAsyncComponent(() => import("./StandardView.vue")),
   catalog: defineAsyncComponent(() => import("./CatalogListView.vue")),

@@ -178,7 +178,8 @@ internal fun RepairScreen(
             val list = if (offline) {
                 val snapshot = checkNotNull(app.activeOfflineSnapshot())
                 check(snapshot.verificationSnapshot(ticket.user, app.clock.instant()) == ticket.epoch)
-                person = snapshot.credentials.single { it.userId == ticket.user }.name
+                val identity = snapshot.credentials.single { it.userId == ticket.user }
+                person = checkNotNull(identity.name).also { check(it.isNotBlank()) }
                 null
             } else {
                 person = service.value.user(WORK_VIEW)
@@ -190,6 +191,7 @@ internal fun RepairScreen(
                     else -> repairRight(it.input.action) in ticket.repairRights
                 }
             }
+            if (!offline) entries.map { repairRight(it.input.action) }.distinct().forEach { service.value.user(it) }
             RepairPage.Home(entries, list, number)
         }
     }
@@ -363,6 +365,14 @@ internal fun RepairScreen(
                             FieldText("本机记录", strong = true)
                             shown.entries.forEach { entry ->
                                 val input = entry.input
+                                entry.attempt?.let { transfer ->
+                                    FieldText("原操作 " + entry.key + " · 附件 " + transfer.photoIndex + "/" + input.photos.size)
+                                    if (entry.pending || transfer.step == VerificationStep.REJECTED) {
+                                        input.photos.forEach { photo ->
+                                            FieldButton("核对留存照片") { load { RepairPage.Preview(store.photo(photo), shown) } }
+                                        }
+                                    }
+                                }
                                 when {
                                     entry.attempt == null -> {
                                         val label = if (input.action == "collect-work") "工单" else if (input.localTag) "位号" else "设备"

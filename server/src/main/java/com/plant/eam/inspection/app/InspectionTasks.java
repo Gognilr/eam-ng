@@ -87,7 +87,7 @@ public class InspectionTasks {
         return db
                 .query(
                         """
-                        select snapshot from inspection.task where id=? and not risk_check
+                        select snapshot from inspection.task where id=? and (not risk_check or risk_measure_id is not null)
                         """,
                         (r, n) -> json.readValue(r.getString(1), TaskSnapshot.class),
                         id)
@@ -149,7 +149,7 @@ public class InspectionTasks {
                         select distinct on (plan_id,plan_version) plan_id,plan_version,id,
                         count(*) over (partition by plan_id,plan_version) as matches
                         from inspection.task
-                        where not risk_check and (:all or owner_org_id=any(cast(:orgs as uuid[])))
+                        where (not risk_check or risk_measure_id is not null) and (:all or owner_org_id=any(cast(:orgs as uuid[])))
                         and (cast(:plan as uuid) is null or plan_id=:plan)
                         and (cast(:team as uuid) is null or exec_org_id=:team)
                         and (cast(:post as uuid) is null or exec_post_id=:post)
@@ -182,7 +182,7 @@ public class InspectionTasks {
                         exec_org_id,exec_post_id,exec_post_org_id,window_start,window_end,status,started_at,completed_at,
                         executor_id,point_total,point_done,item_total,item_done,abnormal_count,suspicious,withdrawn_at,
                         withdraw_reason,event_id,snapshot from inspection.task
-                        where not risk_check and (:all or owner_org_id=any(cast(:orgs as uuid[])))
+                        where (not risk_check or risk_measure_id is not null) and (:all or owner_org_id=any(cast(:orgs as uuid[])))
                         and (plan_id,plan_version) in (
                             select v.plan,v.version from jsonb_to_recordset(cast(:versions as jsonb)) as v(plan uuid,version integer))
                         and (cast(:plan as uuid) is null or plan_id=:plan)
@@ -212,7 +212,7 @@ public class InspectionTasks {
                         .query(
                                 """
                                 select t.*,coalesce(route_id,obj_group_id,position_group_id) as target_id
-                                from inspection.task t where id=? and not risk_check
+                                from inspection.task t where id=? and (not risk_check or risk_measure_id is not null)
                                 """,
                                 this::summary,
                                 id)

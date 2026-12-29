@@ -471,6 +471,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hazard/risk/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 保存四色图及位置区域 */
+        put: operations["hazard_map"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/file/volumes/{code}": {
         parameters: {
             query?: never;
@@ -1364,6 +1381,23 @@ export interface paths {
         put?: never;
         /** 原核实人按版本办理 */
         post: operations["hazard_mdecide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/hazard/governance/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 办理隐患并保留原号 */
+        post: operations["hazard_mgovern"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3654,6 +3688,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hazard/risk/objects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取风险对象、措施和四色图 */
+        get: operations["hazard_riskBoard"];
+        put?: never;
+        /** 按已发布因子计算风险等级 */
+        post: operations["hazard_assess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/risk/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 维护评价方法 */
+        post: operations["hazard_method"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/risk/measures/{id}/actions/sync-check-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 生成或改排巡检排查计划 */
+        post: operations["hazard_schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/major-criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按版本维护重大判定依据 */
+        post: operations["hazard_criterion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hazard/hazards": {
         parameters: {
             query?: never;
@@ -3683,6 +3786,91 @@ export interface paths {
         put?: never;
         /** 原核实人按版本办理 */
         post: operations["hazard_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/governance/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 办理隐患并保留原号 */
+        post: operations["hazard_govern"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/ext-inspections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记外部检查 */
+        post: operations["hazard_visit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/ext-inspections/{id}/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记检查问题 */
+        post: operations["hazard_issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/ext-inspections/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 开始整改、生成反馈或关闭 */
+        post: operations["hazard_handleVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/act/rankings/actions/generate-ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 生成已结束期间排名 */
+        post: operations["hazard_rank"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5805,6 +5993,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/hazard/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人积分、治理选项与外部检查 */
+        get: operations["hazard_mtools"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/hazard/my-reports": {
         parameters: {
             query?: never;
@@ -5814,6 +6019,40 @@ export interface paths {
         };
         /** 本人实名初报及进度 */
         get: operations["hazard_mmine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/hazard/hazards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 隐患治理记录和对账 */
+        get: operations["hazard_mhistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/hazard/hazards/{id}/photos/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 在当前范围核对整改前后照片 */
+        get: operations["hazard_mphoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7545,6 +7784,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hazard/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人积分、治理选项与外部检查 */
+        get: operations["hazard_tools"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/risk/check-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 关联排查记录 */
+        get: operations["hazard_checks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hazard/my-reports": {
         parameters: {
             query?: never;
@@ -7554,6 +7827,57 @@ export interface paths {
         };
         /** 本人实名初报及进度 */
         get: operations["hazard_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/hazards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 隐患治理记录和对账 */
+        get: operations["hazard_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/ext-inspections/{id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 回读冻结反馈 */
+        get: operations["hazard_feedback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hazard/act/rankings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按周期读取排名 */
+        get: operations["hazard_rankings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8607,26 +8931,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            floatingPointNumber?: boolean;
-            bigDecimal?: boolean;
-            valueNode?: boolean;
-            bigInteger?: boolean;
-            container?: boolean;
-            missingNode?: boolean;
-            integralNumber?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            integralNumber?: boolean;
+            missingNode?: boolean;
+            valueNode?: boolean;
+            container?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
+            floatingPointNumber?: boolean;
             long?: boolean;
             number?: boolean;
+            boolean?: boolean;
             pojo?: boolean;
-            int?: boolean;
-            binary?: boolean;
-            double?: boolean;
+            string?: boolean;
             /** @deprecated */
             textual?: boolean;
-            boolean?: boolean;
-            string?: boolean;
             short?: boolean;
+            double?: boolean;
+            binary?: boolean;
+            int?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -9418,6 +9742,19 @@ export interface components {
             fingerprint?: string;
             /** Format: date-time */
             notAfter?: string;
+        };
+        HazardMap: {
+            name?: string;
+            /** Format: uuid */
+            image?: string;
+            areas?: components["schemas"]["RiskArea"][];
+            /** Format: int32 */
+            version?: number;
+        };
+        RiskArea: {
+            /** Format: uuid */
+            location?: string;
+            polygon?: number[][];
         };
         FileVolumeCommand: {
             code?: string;
@@ -10647,6 +10984,21 @@ export interface components {
             /** Format: uuid */
             duplicateOf?: string;
             photos: components["schemas"]["HazardPhoto"][];
+            participants?: components["schemas"]["Participant"][];
+        };
+        Participant: {
+            /** Format: uuid */
+            person: string;
+            /** Format: uuid */
+            company?: string;
+            behavior: string;
+        };
+        HazardFieldInput: {
+            /** Format: int32 */
+            version: number;
+            note?: string;
+            files: components["schemas"]["HazardPhoto"][];
+            credential?: string;
         };
         FileInfo: {
             /** Format: uuid */
@@ -11876,6 +12228,141 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        RiskAssessment: {
+            target: components["schemas"]["RiskTarget"];
+            unit?: string;
+            event?: string;
+            consequence?: string;
+            method?: string;
+            /** Format: int32 */
+            methodVersion?: number;
+            factors?: number[];
+            measure: components["schemas"]["RiskMeasure"];
+        };
+        RiskMeasure: {
+            category?: string;
+            content?: string;
+            referenceType?: string;
+            /** Format: uuid */
+            reference?: string;
+        };
+        RiskTarget: {
+            code?: string;
+            name?: string;
+            /** Format: uuid */
+            owner?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            location?: string;
+            workType?: string;
+            /** Format: uuid */
+            mainOwner?: string;
+            /** Format: uuid */
+            technicalOwner?: string;
+            /** Format: uuid */
+            operator?: string;
+        };
+        RiskLine: {
+            /** Format: uuid */
+            id?: string;
+            detail?: components["schemas"]["RiskAssessment"];
+            score?: number;
+            level?: string;
+            highest?: string;
+            /** Format: uuid */
+            plan?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        RiskMethod: {
+            code?: string;
+            name?: string;
+            factors?: string[];
+            choices?: number[][];
+            matrix?: number[][];
+            limits?: number[];
+            enabled?: boolean;
+            /** Format: int32 */
+            version?: number;
+        };
+        RiskPlan: {
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            checkItem?: string;
+            content?: string;
+            definition: components["schemas"]["PlanDefinition"];
+        };
+        Criterion: {
+            code?: string;
+            content?: string;
+            standard?: string;
+            enabled?: boolean;
+            /** Format: int32 */
+            version?: number;
+        };
+        Governance: {
+            /** Format: int32 */
+            version: number;
+            note?: string;
+            level?: string;
+            criteria?: string[];
+            commitments?: string[];
+            /** Format: uuid */
+            org?: string;
+            /** Format: uuid */
+            person?: string;
+            /** Format: date-time */
+            dueAt?: string;
+            files?: components["schemas"]["HazardPhoto"][];
+            backlog?: components["schemas"]["PmBacklog"];
+        };
+        HazardActionInput: {
+            data: components["schemas"]["Governance"];
+            credential?: string;
+        };
+        CheckVisit: {
+            title?: string;
+            kind?: string;
+            organization?: string;
+            reference?: string;
+            /** Format: date */
+            date?: string;
+            inspectors?: string;
+        };
+        VisitView: {
+            /** Format: uuid */
+            id?: string;
+            visit?: components["schemas"]["CheckVisit"];
+            /** Format: int32 */
+            version?: number;
+            status?: string;
+            issues?: string[];
+            availableActions?: string[];
+        };
+        ExternalIssue: {
+            /** Format: int32 */
+            version: number;
+            report: components["schemas"]["HazardReport"];
+        };
+        ActRow: {
+            /** Format: uuid */
+            user?: string;
+            points?: number;
+            /** Format: int64 */
+            reports?: number;
+            /** Format: int64 */
+            valid?: number;
+        };
+        ActSheet: {
+            period?: string;
+            rows?: components["schemas"]["ActRow"][];
+            /** Format: date-time */
+            generatedAt?: string;
         };
         FileArchiveJobCommand: {
             /** Format: int32 */
@@ -13867,6 +14354,14 @@ export interface components {
             code?: string;
             name?: string;
         };
+        HazardTools: {
+            availableActions?: string[];
+            criteria?: components["schemas"]["Criterion"][];
+            ratings?: components["schemas"]["HazardChoice"][];
+            behaviors?: components["schemas"]["HazardChoice"][];
+            personalPoints?: number;
+            inspections?: components["schemas"]["VisitView"][];
+        };
         HazardDesk: {
             reports?: components["schemas"]["HazardView"][];
             categories?: components["schemas"]["HazardChoice"][];
@@ -13914,6 +14409,48 @@ export interface components {
             /** Format: uuid */
             duplicateOf?: string;
             availableActions?: string[];
+        };
+        HazardHistory: {
+            original?: components["schemas"]["HazardView"];
+            history?: components["schemas"]["HazardTrail"][];
+            violations?: components["schemas"]["ViolationBalance"][];
+            /** Format: uuid */
+            target?: string;
+            targetType?: string;
+            /** Format: uuid */
+            approval?: string;
+            supervised?: boolean;
+            /** Format: date-time */
+            temporaryAt?: string;
+            after?: string[];
+        };
+        HazardTrail: {
+            /** Format: int32 */
+            version?: number;
+            action?: string;
+            state?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: uuid */
+            actor?: string;
+            note?: string;
+            files?: string[];
+            /** Format: uuid */
+            signature?: string;
+            evidence?: string;
+        };
+        ViolationBalance: {
+            /** Format: uuid */
+            source?: string;
+            /** Format: uuid */
+            company?: string;
+            /** Format: uuid */
+            person?: string;
+            behavior?: string;
+            /** Format: int32 */
+            points?: number;
+            reversed?: boolean;
+            matched?: boolean;
         };
         TerminalRights: {
             enroll?: boolean;
@@ -15357,6 +15894,20 @@ export interface components {
             headerName?: string;
             parameterName?: string;
             token?: string;
+        };
+        RiskBoard: {
+            methods?: components["schemas"]["RiskMethod"][];
+            measures?: components["schemas"]["RiskLine"][];
+            map?: components["schemas"]["HazardMap"];
+            availableActions?: string[];
+        };
+        HazardFeedback: {
+            /** Format: uuid */
+            id?: string;
+            visit?: components["schemas"]["CheckVisit"];
+            issues?: components["schemas"]["HazardHistory"][];
+            /** Format: date-time */
+            generatedAt?: string;
         };
         ModuleToggleLogView: {
             /** Format: uuid */
@@ -17131,6 +17682,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CaView"];
+                };
+            };
+        };
+    };
+    hazard_map: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HazardMap"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardMap"];
                 };
             };
         };
@@ -18937,6 +19514,35 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["HazardDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardReceipt"];
+                };
+            };
+        };
+    };
+    hazard_mgovern: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HazardFieldInput"];
             };
         };
         responses: {
@@ -23099,6 +23705,132 @@ export interface operations {
             };
         };
     };
+    hazard_riskBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RiskBoard"];
+                };
+            };
+        };
+    };
+    hazard_assess: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiskAssessment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RiskLine"];
+                };
+            };
+        };
+    };
+    hazard_method: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiskMethod"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    hazard_schedule: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiskPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RiskLine"];
+                };
+            };
+        };
+    };
+    hazard_criterion: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Criterion"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     hazard_hazards: {
         parameters: {
             query?: never;
@@ -23170,6 +23902,138 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["HazardReceipt"];
+                };
+            };
+        };
+    };
+    hazard_govern: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HazardActionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardReceipt"];
+                };
+            };
+        };
+    };
+    hazard_visit: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckVisit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VisitView"];
+                };
+            };
+        };
+    };
+    hazard_issue: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalIssue"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardReceipt"];
+                };
+            };
+        };
+    };
+    hazard_handleVisit: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VisitView"];
+                };
+            };
+        };
+    };
+    hazard_rank: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ActSheet"];
                 };
             };
         };
@@ -26690,6 +27554,26 @@ export interface operations {
             };
         };
     };
+    hazard_mtools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardTools"];
+                };
+            };
+        };
+    };
     hazard_mmine: {
         parameters: {
             query?: never;
@@ -26706,6 +27590,51 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["HazardDesk"];
+                };
+            };
+        };
+    };
+    hazard_mhistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardHistory"];
+                };
+            };
+        };
+    };
+    hazard_mphoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyThumbnail"];
                 };
             };
         };
@@ -28989,6 +29918,48 @@ export interface operations {
             };
         };
     };
+    hazard_tools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardTools"];
+                };
+            };
+        };
+    };
+    hazard_checks: {
+        parameters: {
+            query: {
+                measureId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InspectionReading"][];
+                };
+            };
+        };
+    };
     hazard_mine: {
         parameters: {
             query?: never;
@@ -29005,6 +29976,72 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["HazardDesk"];
+                };
+            };
+        };
+    };
+    hazard_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardHistory"];
+                };
+            };
+        };
+    };
+    hazard_feedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HazardFeedback"];
+                };
+            };
+        };
+    };
+    hazard_rankings: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ActSheet"];
                 };
             };
         };

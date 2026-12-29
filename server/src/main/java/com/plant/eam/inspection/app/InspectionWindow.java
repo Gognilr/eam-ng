@@ -80,7 +80,7 @@ class InspectionWindow {
         return store.db.query("""
                 select id,sync_seq,plan_id,owner_org_id,unit_id,exec_org_id,exec_post_id,exec_post_org_id,
                        coalesce(route_id,obj_group_id),target_kind
-                from inspection.task where not risk_check and target_kind in ('ROUTE','OBJ_GROUP')
+                from inspection.task where (not risk_check or risk_measure_id is not null) and target_kind in ('ROUTE','OBJ_GROUP')
                   and status<>'CANCELLED' and withdrawn_at is null and window_end>=? and window_start<=?
                   and (exec_org_id=? or exec_post_id=any(cast(? as uuid[])))
                   and (? or owner_org_id=any(cast(? as uuid[])))

@@ -44,6 +44,11 @@ class WorkOrigins {
 
     void changed(UUID order, int version, String action) {
         db.query("""
+            select r.hazard_id,a.to_state,a.acted_at from maint.wo_rectification r
+            join maint.wo_action a on a.wo_id=r.wo_id where r.wo_id=? and a.version=?
+            """,r->{events.publishEvent(new RectificationApi.Transition(r.getObject(1,UUID.class),order,
+                    version,r.getString(2),r.getObject(3,OffsetDateTime.class)));},order,version);
+        db.query("""
             select w.equipment_id,w.status,a.acted_at from maint.work_order w join maint.wo_maintenance m on m.wo_id=w.id
                 join maint.wo_action a on a.wo_id=w.id and a.version=w.version
             where w.id=? and w.version=?

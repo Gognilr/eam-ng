@@ -46,7 +46,11 @@ class HazardPhotos implements BusinessFileOwnerProvider {
         } catch (BizException rejected) { return false; }
     }
     void bind(UUID user,boolean mobile,UUID id,List<HazardPhoto> input) {
+        bind(user,mobile,id,input,false);
+    }
+    void bind(UUID user,boolean mobile,UUID id,List<HazardPhoto> input,boolean document) {
         if (input.isEmpty()) return;
+        if (document && mobile) throw bad();
         TransactionSynchronizationManager.registerSynchronization(new Binding(user,id,mobile));
         var ids=input.stream().map(HazardPhoto::fileId).toList();
         if (new HashSet<>(ids).size()!=ids.size()) throw bad();
@@ -55,7 +59,7 @@ class HazardPhotos implements BusinessFileOwnerProvider {
                     || !mobile && p.sha256()!=null) throw bad();
             if (!p.fileId().equals(refs.getObject().bind(p.fileId(),DOC,id))) throw missing();
         }
-        if (!files.getObject().forDocument(DOC,id).stream().filter(f -> "PHOTO".equals(f.category())
+        if (!files.getObject().forDocument(DOC,id).stream().filter(f -> document ? "HAZARD_DOCUMENT".equals(f.category()) : "PHOTO".equals(f.category())
                 && f.mimeType()!=null && f.mimeType().startsWith("image/")).map(FileInfo::id).toList().containsAll(ids)) throw bad();
     }
 }

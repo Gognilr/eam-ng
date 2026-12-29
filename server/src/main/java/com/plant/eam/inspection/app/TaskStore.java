@@ -32,7 +32,7 @@ class TaskStore {
     int pendingCount(UUID plan, OffsetDateTime now) {
         return db.queryForObject(
                 """
-                select count(*) from inspection.task t where plan_id=? and not risk_check and status='PENDING'
+                select count(*) from inspection.task t where plan_id=? and (not risk_check or risk_measure_id is not null) and status='PENDING'
                 and started_at is null and window_end>? and completed_at is null and executor_id is null
                 and point_done=0 and item_done=0 and not exists
                 (select 1 from inspection.task_point p where p.task_id=t.id and (p.status<>'PENDING' or p.checkin_at is not null))
@@ -45,7 +45,7 @@ class TaskStore {
     List<Pending> pending(UUID plan, OffsetDateTime now) {
         return db.query(
                 """
-                select id,version,window_start,snapshot from inspection.task t where plan_id=? and not risk_check
+                select id,version,window_start,snapshot from inspection.task t where plan_id=? and (not risk_check or risk_measure_id is not null)
                 and status='PENDING' and started_at is null and window_end>? and completed_at is null
                 and executor_id is null and point_done=0 and item_done=0
                 and not exists (select 1 from inspection.task_point p where p.task_id=t.id
@@ -67,7 +67,7 @@ class TaskStore {
                 db.update(
                         """
                         update inspection.task t set status='CANCELLED',withdraw_reason=?,withdrawn_at=?,updated_by=?,
-                        updated_at=?,version=version+1 where id=? and plan_id=? and version=? and not risk_check
+                        updated_at=?,version=version+1 where id=? and plan_id=? and version=? and (not risk_check or risk_measure_id is not null)
                         and status='PENDING' and started_at is null and completed_at is null and window_end>?
                         and executor_id is null and point_done=0 and item_done=0
                         and not exists (select 1 from inspection.task_point p where p.task_id=t.id
@@ -116,10 +116,10 @@ class TaskStore {
                         """
                         insert into inspection.task(id,created_at,created_by,plan_id,plan_version,plan_name,layer,target_kind,
                             route_id,obj_group_id,position_group_id,owner_org_id,unit_id,exec_org_id,exec_post_id,exec_post_org_id,
-                            window_start,window_end,event_id,snapshot,point_total,item_total)
+                            window_start,window_end,event_id,snapshot,point_total,item_total,risk_check,risk_measure_id,risk_equipment,risk_item,risk_content)
                         select ?,?,?,id,version,name,layer,target_kind,route_id,obj_group_id,position_group_id,owner_org_id,
-                            unit_id,exec_org_id,exec_post_id,exec_post_org_id,?,?,?,cast(? as jsonb),?,?
-                        from inspection.plan where id=? and version=? and enabled and not paused and not unit_paused and not risk_check
+                            unit_id,exec_org_id,exec_post_id,exec_post_org_id,?,?,?,cast(? as jsonb),?,?,risk_check,risk_measure_id,risk_equipment,risk_item,risk_content
+                        from inspection.plan where id=? and version=? and enabled and not paused and not unit_paused and not risk_paused and (not risk_check or risk_measure_id is not null)
                         on conflict (plan_id,window_start) where status<>'CANCELLED' do nothing
                         """,
                         id,

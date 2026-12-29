@@ -7,7 +7,7 @@ import { named, type Choice } from "../references";
 import { useInspectionRead, validVersion } from "../requests";
 import type { Pending } from "../plan-input";
 
-const props = defineProps<{ original?: S["PlanView"] }>();
+const props = defineProps<{ original?: S["PlanView"]; riskDraft?: boolean }>();
 const emit = defineEmits<{ save: [S["PlanDefinition"], Pending | undefined] }>();
 const original = props.original?.definition;
 const code = ref(original?.code ?? "");
@@ -245,6 +245,7 @@ function submit() {
           >
             <option
               v-for="(title, value) in targetKinds"
+              :disabled="props.riskDraft && value === 'SWITCH'"
               :key="value"
               :value="value"
             >
@@ -510,13 +511,14 @@ function submit() {
         <label
           ><input
             v-model="enabled"
+            :disabled="props.riskDraft"
             type="checkbox"
           />启用计划</label
         >
       </div>
     </fieldset>
     <fieldset
-      v-if="original"
+      v-if="original && !props.riskDraft"
       class="inspection-stack"
     >
       <legend>已生成任务的影响</legend>
@@ -551,7 +553,7 @@ function submit() {
       type="submit"
       class="inspection-primary"
     >
-      保存计划
+      {{ props.riskDraft ? "采用此排程，继续选择检查项" : "保存计划" }}
     </button>
   </form>
 </template>

@@ -76,7 +76,7 @@ public class InspectionPlans {
         var d = p.definition();
         var actions = new ArrayList<String>();
         if (directory.writable(PLAN, d.ownerOrgId())) {
-            actions.add("edit");
+            if (!plans.risk(p.id())) actions.add("edit");
             actions.add(p.reason() == null ? "pause" : "resume");
             if (d.unitId() != null)
                 actions.add(p.unitReason() == null ? "pause-by-unit" : "resume-by-unit");
@@ -187,7 +187,7 @@ public class InspectionPlans {
         plans.serializeChanges();
         if (request.replay() != null) return replay(request);
         var old = id == null ? null : checked(id, true);
-        if (old != null && old.version() != body.version()) throw changed();
+        if (old != null && (plans.risk(old.id()) || old.version() != body.version())) throw changed();
         var d = body.definition();
         if (old != null
                 && old.unitReason() != null

@@ -24,6 +24,7 @@
 package com.plant.eam.app.generated.model
 
 import com.plant.eam.app.generated.model.HazardPhoto
+import com.plant.eam.app.generated.model.Participant
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -43,6 +44,7 @@ import kotlinx.serialization.Contextual
  * @param measures
  * @param temporary
  * @param duplicateOf
+ * @param participants
  */
 @Serializable
 
@@ -79,7 +81,10 @@ data class HazardDecision (
     val temporary: kotlin.Boolean? = null,
 
     @Contextual @SerialName(value = "duplicateOf")
-    val duplicateOf: java.util.UUID? = null
+    val duplicateOf: java.util.UUID? = null,
+
+    @SerialName(value = "participants")
+    val participants: kotlin.collections.List<Participant>? = null
 
 ) {
 

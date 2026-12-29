@@ -29,13 +29,15 @@ class HazardWindow implements SyncDatasetProvider {
         var rows=new TreeMap<UUID,Row>();
         if (!access.has(actor,VIEW)) return rows;
         var selected=access.db.queryForList("""
-                select id from hazard.hazard where status='PENDING_VERIFY' and ?=any(verifier_ids)
+                select id from hazard.hazard where (status='PENDING_VERIFY' and ?=any(verifier_ids))
+                   or (status in ('PENDING_RECTIFY','RECTIFYING','PENDING_ACCEPT','PENDING_EVALUATION') and resp_person_id=?)
+                   or status='PENDING_ACCEPT'
                 order by id for share
-                """,UUID.class,actor.userId());
+                """,UUID.class,actor.userId(),actor.personId());
         for (var id:selected) {
             if (!access.visible(actor,id)) continue;
             var task=service.get(actor,id);
-            if (!task.availableActions().contains("verify")) continue;
+            if (Collections.disjoint(task.availableActions(),List.of("verify","complete","accept","accept-fail","record-temp-measures","add-photos"))) continue;
             var seq=access.db.queryForObject("select sync_seq from hazard.hazard where id=?",Long.class,id);
             rows.put(id,new Row(id,task.version(),seq,Map.of("hazardId",id,"version",task.version(),
                     "no",task.no(),"status",task.status(),"foundAt",task.foundAt())));

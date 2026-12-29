@@ -3,6 +3,8 @@ import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { inspection, type InspectionSchema as S } from "@/api/inspection";
 import { formatDateTime } from "@/utils/date-time";
+import GovernancePanel from "../components/GovernancePanel.vue";
+import PreventionTools from "../components/PreventionTools.vue";
 import AnomalyPhotos from "../components/AnomalyPhotos.vue";
 import PhotoEvidence from "../components/PhotoEvidence.vue";
 import ReferencePicker from "../components/ReferencePicker.vue";
@@ -16,6 +18,8 @@ const mine = computed(() => route.name === "hazard.hazard.report");
 const source = computed(() => mine.value && typeof route.query.source === "string" ? route.query.source : undefined);
 const origin = useInspectionRead(() => source.value, inspection.anomaly);
 const desk = useInspectionRead(() => mine.value ? "hazard/my-reports" : "hazard/hazards", readField<S["HazardDesk"]>);
+const tools = useInspectionRead(() => "hazard/tools", readField<S["HazardTools"]>);
+const people = ref<{ person: string; company?: string; behavior: string }[]>([]);
 const rows = computed(() => desk.data.value?.reports?.filter(r => !route.params.id || r.id === route.params.id) ?? []);
 const write = fieldWrite();
 const text = ref("");
@@ -36,6 +40,8 @@ const person = ref<Choice>();
 const unit = ref<Choice>();
 const duplicate = ref("");
 const stages: Record<string,string> = {
+  PENDING_PLAN: "待制定治理方案", PLAN_APPROVAL: "治理方案审批中", RECTIFYING: "整改中",
+  PENDING_ACCEPT: "待验收", PENDING_EVALUATION: "待评估", CLOSED: "已销号",
   DRAFT: "待补证或分派核实人", PENDING_VERIFY: "待核实", PENDING_RECTIFY: "待整改",
   PENDING_MAJOR_CONFIRM: "待重大确认", NOT_HAZARD: "不属于隐患", DUPLICATE: "重复上报",
 };
@@ -47,11 +53,13 @@ function reset() {
   person.value = undefined;
   unit.value = undefined;
   photos.value = [];
+  people.value = [];
   write.reset();
 }
 function saved(receipt: S["HazardReceipt"]) {
   notify.value = (receipt.no || "隐患原件") + " · " + (stages[receipt.status ?? ""] ?? "请刷新核对");
   reset();
+  tools.refresh();
   desk.refresh();
   if (source.value) void router.replace("/hazard/my-reports");
 }
@@ -77,6 +85,7 @@ function decide() {
   void write.send<S["HazardReceipt"]>("hazard/hazards/" + row.id + "/actions/" + action.value, {
     version: row.version, photos: photos.value, categoryCode: category.value || undefined, levelCode: level.value || undefined,
     respOrgId: unit.value?.id, respPersonId: person.value?.id, dueAt: factoryTime(due.value),
+    participants: action.value === "verify" && category.value === "BEHAVIOR" ? people.value : undefined,
     temporary: temporary.value, measures: measures.value, reason: reason.value, duplicateOf: duplicate.value || undefined,
   },saved);
 }
@@ -84,9 +93,12 @@ function decide() {
 <template>
   <main class="inspection-stack">
     <div class="inspection-line">
-      <h1>{{ mine ? "随手拍与我的上报" : "隐患核实" }}</h1>
+      <h1>{{ mine ? "随手拍与我的上报" : "隐患治理" }}</h1>
       <button :disabled="uploading || write.busy.value" @click="reset(); desk.refresh(); origin.refresh()">刷新原件</button>
     </div>
+    <p v-if="tools.failure.value" role="alert">{{ tools.failure.value }}</p>
+    <p v-if="mine">本年度累计积分 {{ tools.data.value?.personalPoints ?? "待核对" }}</p>
+    <PreventionTools v-else-if="tools.data.value" :tools="tools.data.value" @refresh="tools.refresh(); desk.refresh()" />
     <p v-if="notify" role="status">{{ notify }}</p>
     <p v-if="desk.failure.value || write.failure.value || origin.failure.value" role="alert">{{ desk.failure.value || write.failure.value || origin.failure.value }}</p>
     <fieldset class="inspection-stack" :disabled="write.busy.value || write.conflict.value">
@@ -121,7 +133,9 @@ function decide() {
         <p v-if="row.measures">{{ row.measures }} · 整改期限 {{ formatDateTime(row.dueAt) }}</p>
         <PhotoEvidence :file-ids="row.photoIds ?? []" />
         <RouterLink v-if="row.anomalyId && router.hasRoute('inspection.anomaly.detail')" :to="'/inspection/anomalies/' + row.anomalyId">巡检原件与分支</RouterLink>
-        <div class="inspection-line"><button v-for="a in row.availableActions" :key="a" :disabled="uploading" @click="select(row,a)">{{ labels[a] }}</button></div>
+        <div class="inspection-line"><button v-for="a in row.availableActions?.filter(k => labels[k])" :key="a" :disabled="uploading" @click="select(row,a)">{{ labels[a] }}</button></div>
+        <GovernancePanel v-if="!mine && row.id && tools.data.value" :key="row.id + '/' + row.version" :row="row"
+          :tools="tools.data.value" :levels="desk.data.value?.levels ?? []" @saved="saved" />
         <form v-if="target && target.id === row.id" class="inspection-stack" @submit.prevent="decide">
           <label v-if="action === 'reject-not-hazard'">退回原因 <textarea v-model.trim="reason" maxlength="500" required /></label>
           <label v-if="action === 'mark-duplicate'">并入原单 <select v-model="duplicate" required><option v-for="other in desk.data.value?.reports?.filter(o => o.id !== row.id)" :key="other.id" :value="other.id">{{ other.no }}</option></select></label>
@@ -131,6 +145,16 @@ function decide() {
             <label>级别 <select v-model="level" required><option v-for="opt in desk.data.value?.levels" :key="opt.code" :value="opt.code">{{ opt.name }}</option></select></label>
             <ReferencePicker kind="org" caption="责任单位" :selected="unit" @select="unit = $event; person = undefined" />
             <ReferencePicker v-if="unit" kind="person" caption="责任人" :parent-id="unit.id" :selected="person" @select="person = $event" />
+            <fieldset v-if="category === 'BEHAVIOR'">
+              <legend>涉及人员 · 外来人员按单位与人员配对记分，内部员工只登记</legend>
+              <div v-for="(entry,index) in people" :key="index" class="inspection-line">
+                <label>人员编号<input v-model.trim="entry.person" required /></label>
+                <label>外来单位编号（内部留空）<input v-model.trim="entry.company" @change="entry.company ||= undefined" /></label>
+                <label>行为<select v-model="entry.behavior" required><option v-for="item in tools.data.value?.behaviors" :key="item.code" :value="item.code">{{ item.name }}</option></select></label>
+                <button type="button" @click="people.splice(index, 1)">移除</button>
+              </div>
+              <button type="button" @click="people.push({person:'', behavior:''})">增加人员</button>
+            </fieldset>
             <label>整改期限 <input v-model="due" type="datetime-local" required /></label>
             <label>整改措施 <textarea v-model.trim="measures" required /></label>
             <label>临时措施 <select v-model="temporary" required><option :value="true">需要</option><option :value="false">不需要</option></select></label>

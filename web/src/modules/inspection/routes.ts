@@ -36,6 +36,7 @@ export const fieldRoutes = {
   "/inspection/care": [entry("/inspection/care", "inspection.care.form", "/inspection/care", "inspection:care:record", "care"),
     entry("/inspection/care/" + id, "inspection.care.original", "/inspection/care", "inspection:care:record", "care")],
   "/inspection/care-units": [entry("/inspection/care-units", "inspection.care.units", "/inspection/care-units", "inspection:care:edit", "care")],
+  "/hazard/risk": [entry("/hazard/risk", "hazard.risk.list", "/hazard/risk", "hazard:risk:view", "risk")],
   "/hazard/hazards": [entry("/hazard/hazards", "hazard.hazard.list", "/hazard/hazards", "hazard:hazard:view", "hazard"),
     entry("/hazard/hazards/" + id, "hazard.hazard.detail", "/hazard/hazards", "hazard:hazard:view", "hazard")],
   "/hazard/my-reports": [entry("/hazard/my-reports", "hazard.hazard.report", "/hazard/my-reports", "hazard:hazard:report", "hazard")],

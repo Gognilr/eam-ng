@@ -40,7 +40,7 @@ public class InspectionGeneration {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int fill(UUID id) {
         var plan = plans.find(id, true);
-        if (!plan.active()) return 0;
+        if (!plan.active() || plans.stopped(plan.id())) return 0;
         var now = access.now();
         return issue(plan, now, List.of(), null);
     }
@@ -62,7 +62,7 @@ public class InspectionGeneration {
                     && old.start().plusMinutes(d.windowMinutes()).isAfter(now)) from = old.start();
         }
         var schedule = calendar.schedule(d, from, until);
-        if (!plan.active()) return 0;
+        if (!plan.active() || plans.stopped(plan.id())) return 0;
         var existing = tasks.existing(plan.id(), from, until);
         var windows =
                 schedule.windows().stream()
@@ -81,6 +81,7 @@ public class InspectionGeneration {
                         .toList();
         if (windows.isEmpty()) return 0;
         var snapshot = material.freeze(plan, schedule.shifts());
+        plans.verifyRiskMaterial(plan.id(),snapshot);
         String payload = json.writeValueAsString(snapshot);
         int total = TaskMaterial.count(snapshot);
         var created = new ArrayList<UUID>();

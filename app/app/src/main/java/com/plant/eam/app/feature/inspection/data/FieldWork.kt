@@ -7,6 +7,7 @@ import com.plant.eam.app.feature.verify.data.VerificationStep
 import com.plant.eam.app.generated.infrastructure.Serializer
 import com.plant.eam.app.generated.model.CareInput
 import com.plant.eam.app.generated.model.HazardDecision
+import com.plant.eam.app.generated.model.HazardFieldInput
 import com.plant.eam.app.generated.model.HazardReport
 import com.plant.eam.app.generated.model.LubeInput
 import com.plant.eam.app.generated.model.PmDeferral
@@ -22,6 +23,7 @@ import retrofit2.Response
 import java.time.Clock
 import java.util.UUID
 
+internal val governanceActions = setOf("record-temp-measures", "complete", "add-photos", "accept", "accept-fail")
 internal const val HAZARD_REPORT = "hazard:hazard:report"
 internal const val HAZARD_VIEW = "hazard:hazard:view"
 internal const val RUN_RECORD = "asset:run-event:record"
@@ -106,16 +108,60 @@ internal class FieldRepository(
 
     fun hazards(mine: Boolean) = call { if (mine) api.hazard.hazardMmine() else api.hazard.hazardMhazards() }
 
+    fun visibleEntries(entries: List<FieldEntry>): List<FieldEntry> {
+        entries.map { it.input.right }.distinct().forEach { user(it) }
+        val readable by lazy { hazards(false).reports.orEmpty().mapNotNull { it.id?.toString() }.toSet() }
+        val reports by lazy { hazards(true).reports.orEmpty() }
+        val mine by lazy { reports.mapNotNull { it.no }.toSet() }
+        return entries.filter { entry ->
+            when {
+                entry.input.action == "hazard" -> entry.result?.substringBefore(" · ")?.let { it in mine } ?: true
+                entry.input.right == HAZARD_REPORT -> reports.any { it.id?.toString() == entry.input.subject }
+                entry.input.right == HAZARD_VIEW -> entry.input.subject in readable
+                else -> true
+            }
+        }.also { check(current()) }
+    }
+
+    fun history(id: UUID) = call { api.hazard.hazardMhistory(id) }.also { check(it.original?.id == id) }
+
+    fun tools() = call { api.hazard.hazardMtools() }
+
+    fun photo(id: UUID, file: UUID): ByteArray {
+        user(HAZARD_VIEW)
+        val image = call { api.hazard.hazardMphoto(id, file) }
+        check(image.mimeType?.startsWith("image/") == true)
+        val bytes = java.util.Base64.getDecoder().decode(checkNotNull(image.base64))
+        user(HAZARD_VIEW)
+        return bytes
+    }
+
     fun machine(code: String) = call { api.fieldRun.fieldrunLookup(code.trim()) }
 
-    fun send(original: FieldEntry): String {
+    fun send(original: FieldEntry, credential: String? = null): String {
         check(original.pending && store.fieldEntries().single { it.key == original.key } == original)
         val input = original.input
         user(input.right)
         val key = UUID.fromString(original.key)
         var op = checkNotNull(original.attempt)
         var entry = original
+        val codec = Serializer.kotlinxSerializationJson
+        val action = input.action
+        val request = if (action in governanceActions) codec.decodeFromString<HazardFieldInput>(input.body) else null
+        if (request != null) {
+            check(input.right == HAZARD_VIEW && request.credential == null)
+            check(request.files.map { it.fileId.toString() to it.sha256 } == input.photos.map { it.fileId to it.sha256 })
+        }
+        if (action == "hazard" || action == "report") {
+            val files = if (action == "hazard") codec.decodeFromString<HazardReport>(input.body).photos else codec.decodeFromString<HazardDecision>(input.body).photos
+            check(files.map { it.fileId.toString() to it.sha256 } == input.photos.map { it.fileId to it.sha256 })
+        }
         while (op.photoIndex < input.photos.size) {
+            user(input.right)
+            if (request != null) {
+                val row = history(UUID.fromString(input.subject)).original
+                if (row == null || row.version != request.version || action !in row.availableActions.orEmpty()) throw InspectionChanged()
+            }
             val photo = input.photos[op.photoIndex]
             uploader.upload(op, photo, store.photo(photo), input.photos.size, "inspection.jpg") {
                 entry = store.updateField(entry, it)
@@ -124,7 +170,6 @@ internal class FieldRepository(
         }
         check(op.step == VerificationStep.PUSH && op.opId == original.key)
         user(input.right)
-        val codec = Serializer.kotlinxSerializationJson
         val result = try {
             when (input.action) {
                 "lube" -> {
@@ -162,20 +207,29 @@ internal class FieldRepository(
                 }
                 else -> {
                     val row = call {
-                        if (input.action == "hazard") {
+                        if (request != null) {
+                            api.hazard.hazardMgovern(UUID.fromString(input.subject), action, key, request.copy(credential = credential))
+                        } else if (input.action == "hazard") {
                             api.hazard.hazardMreport(key, codec.decodeFromString<HazardReport>(input.body))
                         } else {
                             api.hazard.hazardMdecide(UUID.fromString(input.subject), input.action, key, codec.decodeFromString<HazardDecision>(input.body))
                         }
                     }
-                    check(row.id != null && row.version != null)
+                    check(row.id != null && row.version != null && !row.status.isNullOrBlank())
+                    if (action != "hazard") {
+                        val version = request?.version ?: codec.decodeFromString<HazardDecision>(input.body).version
+                        check(row.id.toString() == input.subject && row.version == version + 1)
+                    } else {
+                        check(row.version == 0)
+                    }
                     checkNotNull(row.no) + if (row.status == "DRAFT") " · 已存原件，待补证或分派核实人" else " · 已收到回执"
                 }
             }
         } catch (failure: MobileHttpResponseException) {
-            if (failure.statusCode in setOf(400, 409, 422)) store.updateField(entry, op.copy(step = VerificationStep.REJECTED))
+            if (failure.statusCode in setOf(400, 404, 409, 422)) store.updateField(entry, op.copy(step = VerificationStep.REJECTED))
             throw failure
         }
+        user(input.right)
         store.updateField(entry, op.copy(step = VerificationStep.APPLIED), result)
         return result
     }
