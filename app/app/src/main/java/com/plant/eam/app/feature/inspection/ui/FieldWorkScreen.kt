@@ -45,6 +45,7 @@ import com.plant.eam.app.feature.inspection.data.FieldEntry
 import com.plant.eam.app.feature.inspection.data.FieldInput
 import com.plant.eam.app.feature.inspection.data.FieldRepository
 import com.plant.eam.app.feature.inspection.data.HAZARD_REPORT
+import com.plant.eam.app.feature.inspection.data.LUBE_EXECUTE
 import com.plant.eam.app.feature.inspection.data.HAZARD_VIEW
 import com.plant.eam.app.feature.inspection.data.InspectionAccess
 import com.plant.eam.app.feature.inspection.data.InspectionChanged
@@ -65,6 +66,9 @@ import com.plant.eam.app.generated.model.HazardDesk
 import com.plant.eam.app.generated.model.HazardPhoto
 import com.plant.eam.app.generated.model.HazardReport
 import com.plant.eam.app.generated.model.InspectionDesk
+import com.plant.eam.app.generated.model.LubeInput
+import com.plant.eam.app.generated.model.LubeWindow
+import com.plant.eam.app.generated.model.PmDeferral
 import com.plant.eam.app.generated.model.RunEventCreate
 import com.plant.eam.app.generated.model.SpecialInput
 import com.plant.eam.app.generated.model.SwitchCommand
@@ -133,6 +137,7 @@ private class FieldDraft {
 }
 
 private class FieldData {
+    var lube by mutableStateOf<LubeWindow?>(null)
     var runs by mutableStateOf<FieldRun?>(null)
     var switches by mutableStateOf<List<SwitchTask>>(emptyList())
     var special by mutableStateOf<InspectionDesk?>(null)
@@ -214,9 +219,10 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
             check(right in rights)
             val result = FieldData()
             if (offline) {
-                check(next == "mine" && right == HAZARD_REPORT)
+                check(next == "mine" && right == HAZARD_REPORT || next == "lube" && right == LUBE_EXECUTE)
                 val snapshot = checkNotNull(app.activeOfflineSnapshot())
                 check(snapshot.verificationSnapshot(ticket.user, app.clock.instant()) == ticket.epoch)
+                if (next == "lube") result.lube = store.lubrication(checkNotNull(ticket.epoch))
                 person = snapshot.credentials.single { it.userId == ticket.user }.name
             } else {
                 val repo = repository.value
@@ -225,6 +231,14 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                     "switch" -> result.switches = repo.switches()
                     "special" -> result.special = repo.special()
                     "care" -> result.care = repo.care()
+                    "lube" -> {
+                        val window = repo.lubrication()
+                        repo.user(LUBE_EXECUTE)
+                        app.activeOfflineSnapshot()?.verificationSnapshot(ticket.user, app.clock.instant())?.let {
+                            store.saveLubrication(it, window)
+                        }
+                        result.lube = window
+                    }
                     "mine", "verify" -> {
                         result.hazards = repo.hazards(next == "mine")
                         if (result.hazards?.reports.orEmpty().any { "verify" in it.availableActions.orEmpty() }) {
@@ -244,6 +258,11 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
     fun send(input: FieldInput) {
         load {
             if (!offline) repository.value.user(input.right)
+            if (offline && input.action == "lube") {
+                val snapshot = checkNotNull(app.activeOfflineSnapshot())
+                check(snapshot.verificationSnapshot(ticket.user, app.clock.instant()) == ticket.epoch && input.right in rights)
+                check(store.lubrication(checkNotNull(ticket.epoch)).items.orEmpty().any { it.id.toString() == input.subject })
+            }
             val entry = store.startField(input, !offline)
             val message = if (offline) "仅保存本人本机采集稿。联网后重新核对，尚未上报。" else repository.value.send(entry)
             if (current()) {
@@ -356,12 +375,15 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                             FieldButton("本单位专项检查") { open("special", InspectionAccess.EXECUTE) }
                         }
                         if (RUN_RECORD in rights) FieldButton("实物启停与运行履历") { open("run", RUN_RECORD) }
+                        if (LUBE_EXECUTE in rights) FieldButton(if (offline) "润滑 · 本机已下载任务" else "润滑 · 换油与补油") {
+                            open("lube", LUBE_EXECUTE)
+                        }
                         if (CARE_RECORD in rights) FieldButton("特护参数与联合检查") { open("care", CARE_RECORD) }
                         if (HAZARD_REPORT in rights) FieldButton(if (offline) "随手拍 · 仅采集" else "随手拍与我的上报") { open("mine", HAZARD_REPORT) }
                         if (HAZARD_VIEW in rights) FieldButton("隐患核实") { open("verify", HAZARD_VIEW) }
                         FieldButton("本机回执与原号续传") {
                             load {
-                                val rows = store.fieldEntries().filter { it.input.right in rights && (!offline || it.attempt == null) }
+                                val rows = store.fieldEntries().filter { it.input.right in rights && (!offline || it.attempt == null || it.input.action == "lube" && it.pending) }
                                 if (!offline) rows.map { it.input.right }.distinct().forEach { repository.value.user(it) }
                                 data.ledger = rows.filterNot { entry ->
                                     entry.attempt == null && rows.any { it.input.draftKey == entry.key && (it.pending || it.result != null) }
@@ -371,6 +393,7 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                         }
                     }
                     "ledger" -> data.ledger.forEach { entry ->
+                        if (entry.input.action == "lube") FieldText("润滑任务 · " + entry.input.subject)
                         FieldText(entry.collected + " · " + (entry.result ?: if (entry.attempt == null) "未上报" else if (entry.pending) "未确认" else "已拒绝"))
                         if (entry.pending && !offline) FieldButton("按原号续传") {
                             load {
@@ -408,6 +431,13 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                     }, ::send)
                     "switch" -> SwitchForm(data.switches, draft, now, ::send)
                     "special" -> SpecialForm(data.special, draft, now, ::send)
+                    "lube" -> LubeForm(data.lube, draft, now, offline, ::send) { request ->
+                        load {
+                            val result = repository.value.delay(request)
+                            home()
+                            notice = result
+                        }
+                    }
                     "care" -> CareForm(data.care, draft, now, ::send)
                     "mine", "verify" -> HazardForm(data.hazards, data.own, draft, page == "mine", offline, now, ::send)
                 }
@@ -777,6 +807,97 @@ private fun HazardForm(
         FieldButton("确认" + actions[d.action], main = true) {
             val right = if (d.action == "report") HAZARD_REPORT else HAZARD_VIEW
             send(fieldInput(d.action, id, body, right, d.photos["hazard"].orEmpty()))
+        }
+    }
+}
+
+@Composable
+private fun LubeForm(
+    window: LubeWindow?,
+    d: FieldDraft,
+    now: FieldClock,
+    offline: Boolean,
+    send: SendField,
+    delay: (PmDeferral) -> Unit,
+) {
+    val rows = window?.items.orEmpty()
+    if (rows.isEmpty()) FieldText("当前没有润滑任务")
+    if (offline) FieldText("联网后请在本机回执中续传。服务端确认前任务仍待执行。")
+    for (row in rows) {
+        val id = row.id ?: continue
+        val operation = when (row.type) {
+            "LUBE_CHANGE" -> "换油"
+            "LUBE_REFILL" -> "补油"
+            else -> continue
+        }
+        FieldButton("$operation · ${row.equipment} · ${row.point} · ${row.due}") {
+            d.switchTo(id.toString())
+            d.selection = row.quantity?.toPlainString().orEmpty()
+        }
+        if (d.id != id.toString()) continue
+        FieldText("原到期 ${row.originalDate} · 本次到期 ${row.due}")
+        FieldText("${row.grade} · 标准量 ${row.quantity} ${row.unit}", strong = true)
+        val actions = row.availableActions.orEmpty()
+        if (!offline && "defer" in actions) FieldButton(if (d.action == "defer") "返回执行" else "申请换油延期") {
+            val next = if (d.action == "defer") "" else "defer"
+            d.switchTo(id.toString())
+            d.action = next
+            d.selection = row.quantity?.toPlainString().orEmpty()
+        }
+        if (d.action == "defer") {
+            Input("申请日期（年-月-日）", d.code) { d.code = it }
+            val until = runCatching { java.time.LocalDate.parse(d.code.trim()) }.getOrNull()
+            for ((code, label) in listOf("PRODUCTION" to "生产不允许停机", "SPARE" to "备件未到", "RESOURCE" to "人力不足",
+                "CONDITION_OK" to "状态监测良好", "OTHER" to "其他")) {
+                FieldButton(label, main = d.category == code) { d.category = code }
+            }
+            Input("延期说明", d.text) { d.text = it }
+            FieldButton("送审", enabled = until != null && d.category != null && d.text.isNotBlank(), main = true) {
+                delay(PmDeferral(listOf(id), checkNotNull(d.category), d.text.trim(), "DEFER", checkNotNull(until)))
+            }
+            continue
+        }
+        if ("record" !in actions) continue
+        if (d.uid == null) {
+            FieldText("请读取该润滑点的 NFC 标签")
+            ReadTag {
+                d.uid = it
+                d.occurred = now()
+            }
+        } else {
+            FieldButton("已采集 · " + factory(d.occurred) + " · 重新读取") { d.uid = null; d.occurred = null }
+        }
+        Input("实际$operation 量（${row.unit}）", d.selection) { d.selection = it }
+        val quantity = d.selection.trim().takeIf { Regex("[0-9]{1,12}([.][0-9]{1,4})?").matches(it) }?.toBigDecimalOrNull()
+        FieldButton("无异常", main = d.category == null) { d.category = null }
+        for (code in window?.abnormalCodes.orEmpty()) {
+            val label = when (code) {
+                "OIL_LOW" -> "油位低"
+                "OIL_LEAK" -> "漏油"
+                "OIL_DETERIORATED" -> "油质劣化"
+                "WRONG_OIL" -> "油品不符"
+                else -> code
+            }
+            FieldButton(label, main = d.category == code) { d.category = code }
+        }
+        Input("现场说明", d.text) { d.text = it }
+        Photos(d, "lube")
+        val ready = !d.uid.isNullOrBlank() && d.occurred != null && quantity != null && quantity.signum() > 0 &&
+            row.oilId != null && row.version != null
+        FieldButton(if (offline) "保存本机待传记录" else "确认$operation 并回写", enabled = ready, main = true) {
+            val photos = d.photos["lube"].orEmpty()
+            val input = LubeInput(
+                opId = UUID.randomUUID(),
+                version = checkNotNull(row.version),
+                oilId = checkNotNull(row.oilId),
+                quantity = checkNotNull(quantity),
+                nfc = checkNotNull(d.uid),
+                capturedAt = checkNotNull(d.occurred),
+                abnormal = d.category,
+                note = d.text.trim().ifEmpty { null },
+                photos = photos.map { UUID.fromString(it.fileId) },
+            )
+            send(fieldInput("lube", d.id, input, LUBE_EXECUTE, photos))
         }
     }
 }

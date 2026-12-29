@@ -316,7 +316,7 @@ internal fun LearningScreen(
                 )
             }
             current != null && api != null -> {
-                Text("${current.title} · 第 ${current.revision} 版")
+                Text(if (current.revision == null) "${current.title} · ${current.id}" else "${current.title} · 第 ${current.revision} 版")
                 Text(current.body.orEmpty())
                 if (current.fileId != null) Button(enabled = !busy, onClick = {
                     launch { media = api.library.mobileKnowledgeMedia(requireNotNull(current.id)).accepted().value }
@@ -344,9 +344,17 @@ internal fun LearningScreen(
                     HorizontalDivider()
                     Text("我的宣贯")
                     for (row in readings) {
-                        Button(enabled = !busy && row.route?.startsWith("/knowledge/documents/") == true, onClick = {
+                        val proc = row.sourceId != null && row.route == "/pm/proc/${row.sourceId}"
+                        Button(enabled = !busy && (proc || row.route?.startsWith("/knowledge/documents/") == true), onClick = {
                             launch {
-                                val detail = api.library.mobileKnowledgeOriginal(requireNotNull(row.sourceId)).accepted()
+                                val id = requireNotNull(row.sourceId)
+                                val detail = if (proc) {
+                                    val doc = api.library.mobileKnowledgeProcedure(id).accepted()
+                                    check(doc.id == id && !doc.text.isNullOrBlank())
+                                    Edition(id = id, title = doc.title, body = doc.text)
+                                } else {
+                                    api.library.mobileKnowledgeOriginal(id).accepted()
+                                }
                                 api.library.mobileKnowledgeRead(requireNotNull(row.id), "open").accepted()
                                 assignment = api.library.mobileKnowledgeAssigned().accepted().items.orEmpty().single { it.id == row.id }
                                 mode = "阅读"
@@ -360,6 +368,15 @@ internal fun LearningScreen(
                     }) { Text("全文检索") }
                     for (hit in results) {
                         Text("${hit.title}\n${hit.snippet.orEmpty()}")
+                        if (hit.docType == "PROC") Button(enabled = !busy, onClick = {
+                            launch {
+                                val id = requireNotNull(hit.docId)
+                                val doc = api.library.mobileKnowledgeProcedure(id).accepted()
+                                check(doc.id == id && !doc.text.isNullOrBlank())
+                                original = Edition(id = id, title = doc.title, body = doc.text)
+                                mode = "原件"
+                            }
+                        }) { Text("查看本版规程") }
                         if (hit.docType == "KB_DOC") Button(enabled = !busy, onClick = {
                             launch {
                                 original = api.library.mobileKnowledgeOriginal(requireNotNull(hit.docId)).accepted()

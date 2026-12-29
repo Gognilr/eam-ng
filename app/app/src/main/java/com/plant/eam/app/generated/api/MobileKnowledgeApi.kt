@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 
 import com.plant.eam.app.generated.model.Edition
 import com.plant.eam.app.generated.model.HelpList
+import com.plant.eam.app.generated.model.PmOriginal
 import com.plant.eam.app.generated.model.ReadReceipt
 import com.plant.eam.app.generated.model.ReadingList
 import com.plant.eam.app.generated.model.SearchPage
@@ -78,6 +79,19 @@ interface MobileKnowledgeApi {
      */
     @GET("mapi/v1/knowledge/documents/{id}")
     suspend fun mobileKnowledgeOriginal(@Path("id") id: java.util.UUID): Response<Edition>
+
+    /**
+     * GET mapi/v1/pm/procedures/{id}
+     * 在本人终端读取已投递规程版本
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @return [PmOriginal]
+     */
+    @GET("mapi/v1/pm/procedures/{id}")
+    suspend fun mobileKnowledgeProcedure(@Path("id") id: java.util.UUID): Response<PmOriginal>
 
     /**
      * POST mapi/v1/knowledge/read-campaigns/{id}/actions/{action}

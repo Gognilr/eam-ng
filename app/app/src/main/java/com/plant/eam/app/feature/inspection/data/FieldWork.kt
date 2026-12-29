@@ -8,6 +8,8 @@ import com.plant.eam.app.generated.infrastructure.Serializer
 import com.plant.eam.app.generated.model.CareInput
 import com.plant.eam.app.generated.model.HazardDecision
 import com.plant.eam.app.generated.model.HazardReport
+import com.plant.eam.app.generated.model.LubeInput
+import com.plant.eam.app.generated.model.PmDeferral
 import com.plant.eam.app.generated.model.RunEventCreate
 import com.plant.eam.app.generated.model.SpecialInput
 import com.plant.eam.app.generated.model.SwitchCommand
@@ -24,7 +26,8 @@ internal const val HAZARD_REPORT = "hazard:hazard:report"
 internal const val HAZARD_VIEW = "hazard:hazard:view"
 internal const val RUN_RECORD = "asset:run-event:record"
 internal const val CARE_RECORD = "inspection:care:record"
-internal val FIELD_RIGHTS = setOf(HAZARD_REPORT, HAZARD_VIEW, RUN_RECORD, CARE_RECORD, InspectionAccess.EXECUTE)
+internal const val LUBE_EXECUTE = "pm:lube:execute"
+internal val FIELD_RIGHTS = setOf(LUBE_EXECUTE, HAZARD_REPORT, HAZARD_VIEW, RUN_RECORD, CARE_RECORD, InspectionAccess.EXECUTE)
 
 @Serializable
 internal data class FieldInput(
@@ -90,6 +93,15 @@ internal class FieldRepository(
 
     fun special() = call { api.inspection.inspectionMspecialDesk() }
 
+    fun lubrication() = call { api.inspection.inspectionLubeTasks() }
+
+    fun delay(input: PmDeferral): String {
+        user(LUBE_EXECUTE)
+        val request = call { api.inspection.inspectionLubeDelay(input) }
+        check(request.version != null)
+        return "已提交审批 · " + checkNotNull(request.id)
+    }
+
     fun care() = call { api.inspection.inspectionMcareDesk() }
 
     fun hazards(mine: Boolean) = call { if (mine) api.hazard.hazardMmine() else api.hazard.hazardMhazards() }
@@ -115,6 +127,15 @@ internal class FieldRepository(
         val codec = Serializer.kotlinxSerializationJson
         val result = try {
             when (input.action) {
+                "lube" -> {
+                    check(input.right == LUBE_EXECUTE)
+                    val actual = codec.decodeFromString<LubeInput>(input.body).copy(opId = key)
+                    val id = UUID.fromString(input.subject)
+                    check(actual.photos.orEmpty() == input.photos.map { UUID.fromString(it.fileId) })
+                    val receipt = call { api.inspection.inspectionLubeRecord(id, actual) }
+                    check(receipt.task == id && receipt.opId == key && receipt.recordedAt != null)
+                    "润滑实耗已回写 · " + checkNotNull(receipt.id)
+                }
                 "switch" -> {
                     val task = call {
                         api.inspection.inspectionSwitchComplete(UUID.fromString(input.subject), key, codec.decodeFromString<SwitchCommand>(input.body))

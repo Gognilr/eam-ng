@@ -1,0 +1,103 @@
+package com.plant.eam.pm.app;
+
+import com.plant.eam.common.*;
+import com.plant.eam.common.api.BizException;
+import com.plant.eam.common.security.*;
+import com.plant.eam.iam.api.*;
+import com.plant.eam.org.api.*;
+import com.plant.eam.authz.api.*;
+import com.plant.eam.audit.api.*;
+import com.plant.eam.asset.api.*;
+import com.plant.eam.rule.api.*;
+import com.plant.eam.approval.api.*;
+import com.plant.eam.notify.api.*;
+import com.plant.eam.config.api.*;
+import com.plant.eam.schedule.api.*;
+import com.plant.eam.maint.api.*;
+import java.time.*;
+import java.util.*;
+import java.math.BigDecimal;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import tools.jackson.databind.ObjectMapper;
+import com.plant.eam.pm.api.PmModel.*;
+import static com.plant.eam.pm.app.PmStore.*;
+
+@Service
+@Transactional
+@NoDataScope(reason = "按当前任职、动作权限、所属范围与实物逐条核验，后台仅处理已绑定来源")
+public class ShutdownBacklog implements com.plant.eam.pm.api.BacklogApi,com.plant.eam.maint.spi.ShutdownPool {
+    private final PmStore s;
+    private final AssetReferenceLockApi assets;
+    private final NumberingApi numbers;
+    private final DataScopeChecker scope;
+    private final PermissionApi rights;
+
+    public ShutdownBacklog(PmStore s, AssetReferenceLockApi assets, NumberingApi numbers, DataScopeChecker scope, PermissionApi rights) {
+        this.s=s;
+        this.assets=assets;
+        this.numbers=numbers;
+        this.scope=scope;
+        this.rights=rights;
+    }
+
+    @Override public UUID add(String source,UUID origin,Backlog command){
+        var user=s.require("backlog:edit");
+        check(Set.of("MANUAL","HAZARD","INSPECTION","SPECIALTY","LDAR").contains(source)&&origin!=null);
+        if(!"MANUAL".equals(source))scope.requireRead(switch(source){
+            case "HAZARD"->"HAZARD";case "INSPECTION"->"INSP_ANOMALY";default->"COMPLIANCE";},origin);
+        var row=insert(source,origin,command,of(assets.lockEquipment(command.equipment())),user);
+        s.guard(row,true);
+        return row.id();
+    }
+    @Override public UUID transfer(UUID order,UUID equipment,String content,String priority,String shutdown,BigDecimal hours,BigDecimal cost){
+        var user=s.actor();
+        if(!rights.has(user,"maint:wo:evaluate"))throw denied();
+        scope.requireWrite("WO",order);
+        check("UNIT".equals(shutdown)||"SWITCH".equals(shutdown));
+        var work=new Work(content,"ITEM",shutdown,hours,cost,List.of(),List.of());
+        var row=insert("WO",order,new Backlog(equipment,work,priority),of(assets.lockEquipment(equipment)),user);
+        s.guard(row,true);
+        return row.id();
+    }
+    public Row insert(String source,UUID origin,Backlog cmd,Owner owner,UUID actor){
+        var key=source+"/"+origin;
+        s.mutex(key);
+        var prior=s.find("BACKLOG",key);
+        if(prior.isPresent()){
+            expect(s.body(prior.get(),Backlog.class).equals(cmd));
+            return prior.get();
+        }
+        check(cmd.work().stop()!=null);
+        var row=s.add("BACKLOG",owner,origin,key,numbers.next("PM_BACKLOG",Map.of())+" · "+cmd.work().title(),
+                "PENDING",cmd,null,null,null,actor);
+        s.notice(row,"backlog:view","backlog.added","新增停机待办",actor);
+        return row;
+    }
+    public List<PmView> openItems(UUID unit){
+        s.require("backlog:view");
+        return s.rows("BACKLOG",null).stream().filter(e->e.is("PENDING")&&(unit==null||unit.equals(e.owner().unit())))
+                .filter(e->s.visible(e,false)).map(e->s.view(e,List.of())).toList();
+    }
+    public void markPlanned(List<UUID> ids,UUID project){
+        var actor=s.require("backlog:edit");
+        scope.requireWrite("PROJECT",project);
+        for(var id:ids.stream().distinct().sorted().toList()){
+            var e=s.get("BACKLOG",id,true);
+            expect(e.is("PENDING"));
+            s.move(e,"PLANNED",null,project,actor,"project");
+        }
+    }
+    public void cancel(UUID id,int version,String reason){
+        var actor=s.require("backlog:edit");
+        var e=s.get("BACKLOG",id,true);
+        check(reason!=null&&!reason.isBlank());
+        expect(e.version()==version&&e.is("PENDING")&&!e.key().startsWith("DUE/"));
+        s.move(e,"CANCELLED",null,null,actor,reason);
+    }
+
+}

@@ -115,12 +115,17 @@ public class ScheduleTestConfiguration {
     }
 
     @Bean
-    @org.springframework.core.annotation.Order(0) // WP-3.4：仅显式导入本夹具的旧周期场景优先使用其可控输入。
-    ScheduleScenarioFixtures scheduleScenarioFixtures() {
-        return new ScheduleScenarioFixtures();
+    ScheduleScenarioFixtures scheduleScenarioFixtures(RuntimeProvider source) {
+        // 运行模块已提供唯一的 RuntimeProvider，周期夹具只替换输入，保留生产唯一性约束。
+        var fixtures = new ScheduleScenarioFixtures();
+        org.mockito.Mockito.when(source.cumulativeHours(
+                        org.mockito.ArgumentMatchers.any(UUID.class),
+                        org.mockito.ArgumentMatchers.any(OffsetDateTime.class)))
+                .thenAnswer(call -> fixtures.runtime.get());
+        return fixtures;
     }
 
-    public static class ScheduleScenarioFixtures implements DueHandler, RuntimeProvider {
+    public static class ScheduleScenarioFixtures implements DueHandler {
 
         private final List<DueItem> received = new CopyOnWriteArrayList<>();
         private final AtomicReference<BigDecimal> runtime = new AtomicReference<>(BigDecimal.ZERO);
@@ -134,11 +139,6 @@ public class ScheduleTestConfiguration {
         @Override
         public void onDue(List<DueItem> dues) {
             received.addAll(dues);
-        }
-
-        @Override
-        public BigDecimal cumulativeHours(UUID equipmentId, OffsetDateTime at) {
-            return runtime.get();
         }
 
         public List<DueItem> received() {

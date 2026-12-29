@@ -17,7 +17,16 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 @NoDataScope(reason = "Q-500/525：设备查询绑定当前同grant范围；facts绑定自有id，基础回执与原参数行前后复核，同一主体/范围不符拒绝")
-public class EquipmentQueryService implements EquipmentApi {
+public class EquipmentQueryService implements EquipmentApi, MaintenanceAssetApi {
+    @Override
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Optional<EquipmentRef> locked(UUID actor, UUID id) {
+        if (!permissions.has(actor,"asset:equipment:view")) return Optional.empty();
+        return jdbc.query("select * from asset.equipment where id=? for share",this::row,id).stream()
+                .filter(e->scopes.scopeOf(actor,"EQUIPMENT",false).includesDocument(id,owned(e),false))
+                .findFirst();
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<EquipmentRef> sameGroup(UUID equipmentId) {

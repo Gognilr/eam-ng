@@ -57,7 +57,7 @@ public class RepairDesk {
     private static final Map<String,String> RIGHTS = Map.ofEntries(
             Map.entry("create","create"),Map.entry("describe","create"),Map.entry("submit","create"),
             Map.entry("confirm-shutdown","territory"),Map.entry("territory-confirm","territory"),
-            Map.entry("confirm-repair","evaluate"),Map.entry("evaluate","evaluate"),Map.entry("reject","evaluate"),
+            Map.entry("confirm-repair","evaluate"),Map.entry("evaluate","evaluate"),Map.entry("reject","evaluate"),Map.entry("to-backlog","evaluate"),
             Map.entry("dispatch","dispatch"),Map.entry("reassign","dispatch"),Map.entry("take","take"),
             Map.entry("refuse","take"),Map.entry("return","return"),Map.entry("cancel","create"));
 
@@ -387,7 +387,7 @@ public class RepairDesk {
             }
             if (Set.of("territory-confirm","confirm-shutdown").contains(action)
                     && !org.currentPostOrgUnitIds(u.personId()).contains(saved.owner())) throw absent();
-            if (Set.of("confirm-repair","evaluate","reject").contains(action)
+            if (Set.of("confirm-repair","evaluate","reject","to-backlog").contains(action)
                     && !org.specialtyCodes(u.personId()).contains(saved.specialty())) throw absent();
             if (saved.version()<receipt.appliedVersion()) throw stale();
         } else {
@@ -423,7 +423,7 @@ public class RepairDesk {
                             || !"ACTIVE".equals(org.unit(prior.unit()).status()))) throw absent();
                     if (Set.of("territory-confirm","confirm-shutdown").contains(action)
                             && !org.currentPostOrgUnitIds(u.personId()).contains(prior.owner())) throw absent();
-                    if (Set.of("confirm-repair","evaluate","reject").contains(action)
+                    if (Set.of("confirm-repair","evaluate","reject","to-backlog").contains(action)
                             && !org.specialtyCodes(u.personId()).contains(prior.specialty())) throw absent();
                     if (Set.of("refuse","reassign","return").contains(action)) return;
                 }

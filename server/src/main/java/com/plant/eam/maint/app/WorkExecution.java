@@ -481,11 +481,11 @@ class WorkExecution {
                         WriteKind.EVENT,
                         Map.of(
                                 "eventType",
-                                "REPAIR",
+                                Set.of("PM","PLANNED").contains(r.type())?"PM":"REPAIR",
                                 "occurredAt",
                                 now.toString(),
                                 "title",
-                                "故障维修验收关闭",
+                                Set.of("PM","PLANNED").contains(r.type())?"维护验收关闭":"故障维修验收关闭",
                                 "description",
                                 info.measure(),
                                 "attrs",

@@ -61,5 +61,9 @@
   {"code":"contractor.person-retrain-points","name":"年度个人暂停及复训分值","content":{"moduleCode":"contractor","valueType":"INTEGER","value":"6","description":"Q-005，09 第 15.3 节，未发布处置规则时使用"}},
   {"code":"contractor.person-blacklist-points","name":"年度个人黑名单分值","content":{"moduleCode":"contractor","valueType":"INTEGER","value":"12","description":"Q-005，09 第 15.3 节，未发布处置规则时使用"}},
   {"code":"contractor.company-suspend-points","name":"年度单位暂停准入分值","content":{"moduleCode":"contractor","valueType":"INTEGER","value":"24","description":"Q-005，09 第 15.3 节，未发布处置规则时使用"}},
-  {"code":"contractor.company-blacklist-points","name":"年度单位黑名单分值","content":{"moduleCode":"contractor","valueType":"INTEGER","value":"48","description":"Q-005，09 第 15.3 节，未发布处置规则时使用"}}
+  {"code":"contractor.company-blacklist-points","name":"年度单位黑名单分值","content":{"moduleCode":"contractor","valueType":"INTEGER","value":"48","description":"Q-005，09 第 15.3 节，未发布处置规则时使用"}},
+  {"code":"pm.merge-window-days","name":"合单窗口天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"7","description":"B05 维护与计划"}},
+  {"code":"pm.defer-alert-count","name":"连续延期提醒次数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"2","description":"B05 维护与计划"}},
+  {"code":"pm.plan.wo-ahead-days","name":"计划提前生成天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"7","description":"B05 维护与计划"}},
+  {"code":"pm.lube.window-days","name":"润滑下发天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"3","description":"B05 维护与计划"}}
 ]

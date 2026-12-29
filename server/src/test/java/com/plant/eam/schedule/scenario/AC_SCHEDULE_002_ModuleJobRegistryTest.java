@@ -31,6 +31,10 @@ import org.springframework.context.annotation.Import;
 
 @DemoIntegrationTest
 @Import(ScheduleTestConfiguration.class)
+@org.springframework.test.context.bean.override.mockito.MockitoBean(
+        types = com.plant.eam.schedule.spi.RuntimeProvider.class,
+        enforceOverride = true,
+        reset = org.springframework.test.context.bean.override.mockito.MockReset.NONE)
 class AC_SCHEDULE_002_ModuleJobRegistryTest extends DemoScenarioSupport {
 
     @Autowired private ScheduleJobExecutionInterceptor interceptor;

@@ -143,6 +143,8 @@ public class WorkOrderService {
     private final SideMaterialRecords materials;
     private final ApplicationEventPublisher events;
     private final StateLogApi states;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<com.plant.eam.maint.spi.ShutdownPool> pool;
     private final WorkOrigins origins;
     private final FailureChoices choices;
     private final ExecutionDirectory directory;
@@ -521,6 +523,8 @@ public class WorkOrderService {
                 } else if (expert) {
                     a.add("evaluate");
                     a.add("reject");
+                    if (pool!=null && pool.getIfUnique()!=null && "FAULT".equals(row.type)
+                            && !"INSP_ANOMALY".equals(row.source)) a.add("to-backlog");
                 }
             }
             case "PENDING_DISPATCH" -> {
@@ -849,6 +853,14 @@ public class WorkOrderService {
             throw bad();
         if (c.execContractorId != null && !"dispatch".equals(action)) throw bad();
         switch (action) {
+            case "to-backlog" -> {
+                if(blank(c.reason)||c.estimatedHours==null||c.estimatedHours.signum()<=0
+                        ||c.estCostTotal==null||c.estCostTotal.signum()<0)throw bad();
+                UUID backlog=pool.getObject().transfer(id,r.device,c.reason,r.priority,c.repairMode,c.estimatedHours,c.estCostTotal);
+                if(backlog==null||db.update("update maint.work_order set backlog_id=? where id=? and backlog_id is null",
+                        backlog,id)!=1)throw stale();
+                target="CONVERTED";
+            }
             case "reject" -> {
                 if (blank(c.reason)) throw bad();
                 target = "REJECTED";

@@ -4,6 +4,8 @@ import com.plant.eam.app.database.DatasetRowEntity
 import com.plant.eam.app.feature.verify.data.PlateMeta
 import com.plant.eam.app.feature.verify.data.PlateShot
 import com.plant.eam.app.feature.verify.data.VerificationAttempt
+import com.plant.eam.app.generated.infrastructure.Serializer
+import com.plant.eam.app.generated.model.LubeWindow
 import com.plant.eam.app.feature.verify.data.VerificationRows
 import com.plant.eam.app.feature.verify.data.VerificationStep
 import com.plant.eam.app.feature.verify.data.digest
@@ -147,13 +149,26 @@ internal class InspectionStore(
     fun fieldEntries() =
         read<FieldEntry>(fieldRows) { e, id -> e.owner == owner && e.key == id }.sortedByDescending { it.collected }
 
+    fun saveLubrication(epoch: String, window: LubeWindow) {
+        val data = Serializer.kotlinxSerializationJson.encodeToString(window)
+        transaction { persist(root + "lube", "current", Json.encodeToString(epoch + "\n" + data)) }
+    }
+
+    fun lubrication(epoch: String): LubeWindow {
+        val data = read<String>(root + "lube") { value, id ->
+            id == "current" && value.substringBefore('\n') == epoch
+        }.single()
+        return Serializer.kotlinxSerializationJson.decodeFromString(data.substringAfter('\n'))
+    }
+
     fun startField(input: FieldInput, online: Boolean): FieldEntry {
         val now = clock.instant()
         verify(input.photos, now)
-        require(online || input.action == "hazard")
+        val record = input.action == "lube" && input.right == LUBE_EXECUTE
+        require(online || input.action == "hazard" || record)
         return transaction {
             val prior = fieldEntries()
-            check(!online || prior.none { it.pending && it.input.subject == input.subject && it.input.action == input.action })
+            check((!online && !record) || prior.none { it.pending && it.input.subject == input.subject && it.input.action == input.action })
             input.draftKey?.let { source ->
                 val draft = prior.single { it.key == source && it.owner == owner && it.attempt == null }
                 check(online && input.action == "hazard" && draft.input.action == input.action && draft.input.subject == input.subject)
@@ -161,7 +176,7 @@ internal class InspectionStore(
             }
             val key = newId(now)
             val step = if (input.photos.isEmpty()) VerificationStep.PUSH else VerificationStep.PARTS
-            val op = if (online) VerificationAttempt(key, now.toString(), prior.size + 1L, step) else null
+            val op = if (online || record) VerificationAttempt(key, now.toString(), prior.size + 1L, step) else null
             val entry = FieldEntry(owner, key, now.toString(), input, op)
             persist(fieldRows, key, Json.encodeToString(entry))
             entry

@@ -968,6 +968,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/pm/lube-tasks/{id}/actions/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 复核实物标签并回写实耗 */
+        post: operations["inspection_lubeRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/pm/deferrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 换油延期送审 */
+        post: operations["inspection_lubeDelay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/ops/feedback": {
         parameters: {
             query?: never;
@@ -1700,6 +1734,227 @@ export interface paths {
         put?: never;
         /** 从当前发布版建立后续草稿 */
         post: operations["print_admin_version_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/standards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 维护标准 */
+        post: operations["pm_standard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/register/{kind}/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按当前版本办理 */
+        post: operations["pm_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/procedures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 编制规程 */
+        post: operations["pm_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 建立检修计划 */
+        post: operations["pm_createPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/plans/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 排入草稿或调整时间 */
+        post: operations["pm_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/plans/{id}/actions/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 调整申请送审 */
+        post: operations["pm_change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/oil-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记油品 */
+        post: operations["pm_oil"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/lube-points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 润滑五定 */
+        post: operations["pm_point"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 需求、机旁库存及未核口径 */
+        post: operations["pm_demand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/demand.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 导出备件清单 */
+        post: operations["pm_excel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/deferrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 申请延期或跳过 */
+        post: operations["pm_deferral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/capacities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记执行单位日负荷 */
+        post: operations["pm_capacity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/backlog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 人工停机提报 */
+        post: operations["pm_backlog"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4918,6 +5173,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/pm/procedures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 在本人终端读取已投递规程版本 */
+        get: operations["mobileKnowledge_procedure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/pm/lube-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本机润滑待办 */
+        get: operations["inspection_lubeTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/ops/maintenance-notices/current": {
         parameters: {
             query?: never;
@@ -5723,6 +6012,91 @@ export interface paths {
         };
         /** 查询打印模板和版本 */
         get: operations["print_admin_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/work-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 已授权工单的维护步骤与停机来源 */
+        get: operations["pm_origin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/register/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 维护清单与排程警告 */
+        get: operations["pm_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/register/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按当前范围回读 */
+        get: operations["pm_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/register/{kind}/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 变更原件 */
+        get: operations["pm_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/procedures/{id}/original.docx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 导出指定规程原版 */
+        get: operations["pm_word"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7872,26 +8246,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            number?: boolean;
-            long?: boolean;
-            valueNode?: boolean;
-            container?: boolean;
+            bigDecimal?: boolean;
             floatingPointNumber?: boolean;
+            bigInteger?: boolean;
+            container?: boolean;
             missingNode?: boolean;
+            valueNode?: boolean;
+            integralNumber?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            integralNumber?: boolean;
-            bigDecimal?: boolean;
-            bigInteger?: boolean;
-            string?: boolean;
-            double?: boolean;
+            long?: boolean;
+            boolean?: boolean;
+            binary?: boolean;
+            int?: boolean;
             /** @deprecated */
             textual?: boolean;
-            int?: boolean;
-            boolean?: boolean;
-            pojo?: boolean;
-            binary?: boolean;
             short?: boolean;
+            double?: boolean;
+            pojo?: boolean;
+            string?: boolean;
+            number?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -9474,6 +9848,45 @@ export interface components {
             sharedSessionIdleSeconds?: number;
             datasets?: components["schemas"]["DatasetResult"][];
         };
+        LubeInput: {
+            /** Format: uuid */
+            opId: string;
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            oilId: string;
+            quantity: number;
+            nfc: string;
+            /** Format: date-time */
+            capturedAt: string;
+            abnormal?: string;
+            note?: string;
+            photos?: string[];
+        };
+        LubeReceipt: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            task?: string;
+            /** Format: uuid */
+            opId?: string;
+            /** Format: date-time */
+            recordedAt?: string;
+        };
+        PmDeferral: {
+            ids: string[];
+            reasonCode: string;
+            reason: string;
+            action: string;
+            /** Format: date */
+            until?: string;
+        };
+        PmDelay: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+        };
         FeedbackCommand: {
             channel?: string;
             /** Format: uuid */
@@ -10149,6 +10562,203 @@ export interface components {
             enabled?: boolean;
             versions?: components["schemas"]["PrintVersionView"][];
             availableActions?: string[];
+        };
+        PmPart: {
+            code: string;
+            name: string;
+            unit: string;
+            quantity: number;
+        };
+        PmStandard: {
+            /** Format: uuid */
+            classification: string;
+            /** Format: uuid */
+            equipment?: string;
+            point: string;
+            work: components["schemas"]["PmWork"];
+            mode: string;
+            statutory?: boolean;
+            /** Format: int32 */
+            interval?: number;
+            unit?: string;
+            /** Format: int32 */
+            month?: number;
+            /** Format: date */
+            firstDate?: string;
+            runtimeHours?: number;
+            firstHours?: number;
+            /** Format: uuid */
+            checkItem?: string;
+            severity?: string;
+            /** Format: uuid */
+            post?: string;
+            failureMode?: string;
+        };
+        PmWork: {
+            title: string;
+            level: string;
+            stop?: string;
+            hours: number;
+            cost: number;
+            permits: string[];
+            parts: components["schemas"]["PmPart"][];
+        };
+        PmView: {
+            kind?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            title?: string;
+            status?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            unit?: string;
+            /** Format: uuid */
+            parent?: string;
+            /** Format: date */
+            originalDate?: string;
+            originalHours?: number;
+            /** Format: date */
+            start?: string;
+            /** Format: date */
+            end?: string;
+            /** Format: uuid */
+            order?: string;
+            /** Format: uuid */
+            destination?: string;
+            detail?: components["schemas"]["JsonNode"];
+            availableActions?: string[];
+        };
+        PmAction: {
+            /** Format: int32 */
+            version: number;
+            reason?: string;
+            /** Format: uuid */
+            target?: string;
+            /** Format: date */
+            date?: string;
+            explanations?: {
+                [key: string]: string;
+            };
+        };
+        PmProcedure: {
+            /** Format: uuid */
+            classification: string;
+            work: components["schemas"]["PmWork"];
+            /** Format: date */
+            effective: string;
+            cycle: string;
+            steps: components["schemas"]["PmStep"][];
+            scope?: string;
+        };
+        PmStep: {
+            section: string;
+            text: string;
+            standard?: string;
+            measured?: boolean;
+            lower?: number;
+            upper?: number;
+            control?: string;
+            acceptance?: boolean;
+        };
+        PmPlan: {
+            title: string;
+            type: string;
+            /** Format: date */
+            start: string;
+        };
+        PmItem: {
+            /** Format: uuid */
+            equipment: string;
+            work: components["schemas"]["PmWork"];
+            /** Format: uuid */
+            executor: string;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            /** Format: uuid */
+            backlog?: string;
+            /** Format: uuid */
+            annual?: string;
+        };
+        PmChange: {
+            type: string;
+            /** Format: uuid */
+            item?: string;
+            proposed?: components["schemas"]["PmItem"];
+            reason: string;
+            /** Format: int32 */
+            version: number;
+        };
+        PmOil: {
+            grade: string;
+            category: string;
+            code: string;
+            unit: string;
+        };
+        PmPoint: {
+            /** Format: uuid */
+            equipment: string;
+            point: string;
+            /** Format: uuid */
+            checkpoint: string;
+            /** Format: uuid */
+            oil: string;
+            refill: number;
+            /** Format: int32 */
+            refillDays: number;
+            /** Format: date */
+            refillDate: string;
+            change: number;
+            /** Format: int32 */
+            changeDays: number;
+            /** Format: date */
+            changeDate: string;
+            /** Format: uuid */
+            org?: string;
+            /** Format: uuid */
+            post?: string;
+        };
+        PmSelection: {
+            /** Format: uuid */
+            plan?: string;
+            backlog?: string[];
+        };
+        PmLine: {
+            code?: string;
+            name?: string;
+            unit?: string;
+            quantity?: number;
+            warehouse?: string;
+            side?: components["schemas"]["StockPosition"][];
+            shortage?: string;
+        };
+        StockPosition: {
+            /** Format: uuid */
+            storeId?: string;
+            storeName?: string;
+            /** Format: uuid */
+            itemId?: string;
+            code?: string;
+            name?: string;
+            unit?: string;
+            quantity?: number;
+            /** Format: date-time */
+            changedAt?: string;
+        };
+        PmCapacity: {
+            /** Format: uuid */
+            executor: string;
+            dailyHours: number;
+        };
+        PmBacklog: {
+            /** Format: uuid */
+            equipment: string;
+            work: components["schemas"]["PmWork"];
+            priority: string;
         };
         CreateUnitRequest: {
             name: string;
@@ -11949,6 +12559,37 @@ export interface components {
             };
             html?: string;
         };
+        PmOriginal: {
+            /** Format: uuid */
+            id?: string;
+            title?: string;
+            text?: string;
+        };
+        LubeTask: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            equipment?: string;
+            point?: string;
+            type?: string;
+            /** Format: date */
+            originalDate?: string;
+            /** Format: date */
+            due?: string;
+            /** Format: uuid */
+            oilId?: string;
+            grade?: string;
+            unit?: string;
+            quantity?: number;
+            /** Format: uuid */
+            checkpoint?: string;
+            availableActions?: string[];
+        };
+        LubeWindow: {
+            items?: components["schemas"]["LubeTask"][];
+            abnormalCodes?: string[];
+        };
         CurrentMaintenanceNoticeResponse: {
             current: {
                 /** Format: uuid */
@@ -12168,19 +12809,6 @@ export interface components {
             lines?: components["schemas"]["UsedSideItem"][];
             posted?: string[];
             choices?: components["schemas"]["SideChoice"][];
-        };
-        StockPosition: {
-            /** Format: uuid */
-            storeId?: string;
-            storeName?: string;
-            /** Format: uuid */
-            itemId?: string;
-            code?: string;
-            name?: string;
-            unit?: string;
-            quantity?: number;
-            /** Format: date-time */
-            changedAt?: string;
         };
         SupplyFact: {
             source?: string;
@@ -13074,6 +13702,71 @@ export interface components {
         };
         PrintHtmlResult: {
             html?: string;
+        };
+        PmOperation: {
+            /** Format: uuid */
+            id?: string;
+            section?: string;
+            text?: string;
+            standard?: string;
+            measured?: boolean;
+            lower?: number;
+            upper?: number;
+            control?: string;
+            acceptance?: boolean;
+        };
+        PmOrder: {
+            /** Format: uuid */
+            key?: string;
+            /** Format: uuid */
+            creator?: string;
+            /** Format: uuid */
+            equipment?: string;
+            type?: string;
+            tasks?: components["schemas"]["PmTask"][];
+            /** Format: uuid */
+            executor?: string;
+            /** Format: date */
+            start?: string;
+            /** Format: date */
+            end?: string;
+        };
+        PmOrigin: {
+            /** Format: uuid */
+            backlog?: string;
+            maintenance?: components["schemas"]["PmOrder"];
+        };
+        PmRequirement: {
+            code?: string;
+            name?: string;
+            unit?: string;
+            quantity?: number;
+        };
+        PmTask: {
+            /** Format: uuid */
+            source?: string;
+            /** Format: uuid */
+            procedure?: string;
+            title?: string;
+            hours?: number;
+            cost?: number;
+            permits?: string[];
+            steps?: components["schemas"]["PmOperation"][];
+            parts?: components["schemas"]["PmRequirement"][];
+        };
+        PmBoard: {
+            rows?: components["schemas"]["PmView"][];
+            availableActions?: string[];
+            warnings?: string[];
+        };
+        PmHistory: {
+            /** Format: int32 */
+            version?: number;
+            status?: string;
+            action?: string;
+            /** Format: date-time */
+            at?: string;
+            detail?: components["schemas"]["JsonNode"];
         };
         OrgChangeLogView: {
             /** Format: uuid */
@@ -16916,6 +17609,56 @@ export interface operations {
             };
         };
     };
+    inspection_lubeRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LubeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LubeReceipt"];
+                };
+            };
+        };
+    };
+    inspection_lubeDelay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmDeferral"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmDelay"];
+                };
+            };
+        };
+    };
     ops_feedback_submit: {
         parameters: {
             query?: never;
@@ -18094,6 +18837,331 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PrintVersionView"];
+                };
+            };
+        };
+    };
+    pm_standard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmStandard"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    pm_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmAction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    pm_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmProcedure"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    pm_createPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    pm_item: {
+        parameters: {
+            query: {
+                version: number;
+                item?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmItem"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    pm_change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    pm_oil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmOil"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    pm_point: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmPoint"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    pm_demand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmSelection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmLine"][];
+                };
+            };
+        };
+    };
+    pm_excel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmSelection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+        };
+    };
+    pm_deferral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmDeferral"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    pm_capacity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmCapacity"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    pm_backlog: {
+        parameters: {
+            query: {
+                opId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmBacklog"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmView"];
                 };
             };
         };
@@ -24020,6 +25088,48 @@ export interface operations {
             };
         };
     };
+    mobileKnowledge_procedure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmOriginal"];
+                };
+            };
+        };
+    };
+    inspection_lubeTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LubeWindow"];
+                };
+            };
+        };
+    };
     mobile_ops_maintenance_notice_current: {
         parameters: {
             query?: never;
@@ -25067,6 +26177,120 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PrintTemplateView"];
+                };
+            };
+        };
+    };
+    pm_origin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmOrigin"];
+                };
+            };
+        };
+    };
+    pm_list: {
+        parameters: {
+            query?: {
+                parent?: string;
+            };
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmBoard"];
+                };
+            };
+        };
+    };
+    pm_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    pm_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PmHistory"][];
+                };
+            };
+        };
+    };
+    pm_word: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": string;
                 };
             };
         };

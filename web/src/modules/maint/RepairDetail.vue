@@ -17,6 +17,8 @@ const { data, busy, failure, refresh } = useInspectionRead(() => props.id, async
   if (result.order?.id !== id || !validVersion(result.order.version)) throw new Error("工单与原件不符，请重新查询。");
   return result;
 });
+const source = useInspectionRead(() => data.value?.order?.id && props.id + "/" + data.value.order.version,
+  (_, signal) => client.GET("/api/v1/pm/work-orders/{id}", { signal, params: { path: { id: props.id } } }).then(unwrap));
 const work = computed(() => data.value?.order);
 const actions = computed(() => data.value?.availableActions ?? []);
 const op = ref("");
@@ -36,8 +38,8 @@ const image = useInspectionRead(() => photo.value, (fileId, signal) =>
 const materials = useInspectionRead(() => op.value === "materials" ? search.value : undefined, (keyword, signal) =>
   client.GET("/api/v1/maint/desk/{id}/materials", { signal, params: { path: { id: props.id }, query: { keyword } } }).then(unwrap));
 const dispatch = computed(() => ["dispatch", "reassign"].includes(op.value));
-const assessment = computed(() => ["confirm-repair", "evaluate"].includes(op.value));
-const needReason = computed(() => ["return", "reject", "cancel", "refuse", "reassign"].includes(op.value));
+const assessment = computed(() => ["confirm-repair", "evaluate", "to-backlog"].includes(op.value));
+const needReason = computed(() => ["return", "reject", "to-backlog", "cancel", "refuse", "reassign"].includes(op.value));
 const territory = computed(() => ["territory-confirm", "confirm-shutdown"].includes(op.value));
 const back = computed(() => ({
   name: route.query.mine === "1" ? "maint.work-order.mine" : "maint.work-order.list", query: route.query,
@@ -76,7 +78,7 @@ function submit() {
     if (amount.value === "" || !mode.value || Number(amount.value) < 0) return;
     body.repairMode = mode.value;
     body.estCostTotal = Number(amount.value);
-    if (action === "evaluate") body.estimatedHours = Number(hours.value);
+    if (action === "evaluate" || action === "to-backlog") body.estimatedHours = Number(hours.value);
   }
   if (territory.value) {
     if (!shutdown.value) return;
@@ -119,10 +121,19 @@ function submit() {
     <template v-if="data && work && !write.missing.value">
       <h1>{{ dispatchPage ? "派工 · " : "" }}{{ work.docNo }}　{{ formatState(work.status) }}</h1>
       <div class="inspection-line"><strong>{{ work.equipmentCode }} / {{ work.tagNo }}</strong>
-        <span>{{ data.type === "EMERGENCY" ? "事故抢修" : "故障报修" }} · {{ data.priority }}</span>
+        <span>{{ data.type === "PM" ? "预防维护" : data.type === "PLANNED" ? "计划检修" : data.type === "EMERGENCY" ? "事故抢修" : "故障报修" }} · {{ data.priority }}</span>
         <span>发生于 {{ formatDateTime(work.occurredAt) }}</span><span>第 {{ work.version }} 版</span>
       </div>
       <p class="wrap">{{ work.symptom }}</p>
+      <RouterLink v-if="source.data.value?.backlog" :to="'/pm/backlog/' + source.data.value.backlog">查看停机待办</RouterLink>
+      <article v-for="task in source.data.value?.maintenance?.tasks" :key="task.source">
+        <h3>{{ task.title }} · {{ task.hours }} 工时 · 预估 {{ task.cost }} 元</h3>
+        <RouterLink v-if="task.procedure" :to="'/pm/proc/' + task.procedure">查引用规程原版</RouterLink>
+        <p v-if="task.permits?.length">作业票需求　{{ task.permits.join("、") }}</p>
+        <ol><li v-for="step in task.steps" :key="step.id">{{ step.acceptance ? "验收" : step.section }} · {{ step.text }}
+          {{ step.standard }} {{ step.control }} {{ step.measured ? "需实测" : "" }} {{ step.lower }} {{ step.upper }}</li></ol>
+        <p v-for="part in task.parts" :key="part.code">{{ part.code }} · {{ part.name }}　{{ part.quantity }} {{ part.unit }}</p>
+      </article>
       <div v-if="data.reportPhotos?.length" class="inspection-line">
         <button v-for="(p, index) in data.reportPhotos" :key="p" @click="photo = p">报修照片 {{ index + 1 }}</button>
         <img v-if="image.data.value?.base64 && /^image\/(jpeg|png|webp)$/.test(image.data.value.mimeType ?? '')"
@@ -160,7 +171,10 @@ function submit() {
               <option value="">请选择</option><option value="SELF">自修</option><option value="OUTSOURCE">委外</option>
             </select></label>
             <label>已核预估费用（元） <input v-model="amount" required type="number" min="0" step="0.01" /></label>
-            <label v-if="op === 'evaluate'">预估工时 <input v-model="hours" required type="number" min="0.01" step="0.01" /></label>
+            <label v-if="op === 'to-backlog'">停机类型 <select v-model="mode" required>
+              <option value="">请选择</option><option value="SWITCH">切换备机</option><option value="UNIT">装置停工</option>
+            </select></label>
+            <label v-if="op === 'evaluate' || op === 'to-backlog'">预估工时 <input v-model="hours" required type="number" min="0.01" step="0.01" /></label>
           </template>
           <label v-if="territory">停机需求 <select v-model="shutdown" required>
             <option value="">请核实</option><option value="yes">需要</option><option value="no">无需</option>

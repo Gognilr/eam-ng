@@ -15,8 +15,13 @@ import com.plant.eam.app.generated.model.CareInput
 import com.plant.eam.app.generated.model.FieldResult
 import com.plant.eam.app.generated.model.FieldTask
 import com.plant.eam.app.generated.model.InspectionDesk
+import com.plant.eam.app.generated.model.LubeInput
+import com.plant.eam.app.generated.model.LubeReceipt
+import com.plant.eam.app.generated.model.LubeWindow
 import com.plant.eam.app.generated.model.PageResultAnomalySummary
 import com.plant.eam.app.generated.model.PageResultCheckpointView
+import com.plant.eam.app.generated.model.PmDeferral
+import com.plant.eam.app.generated.model.PmDelay
 import com.plant.eam.app.generated.model.SpecialInput
 import com.plant.eam.app.generated.model.SwitchCommand
 import com.plant.eam.app.generated.model.SwitchTask
@@ -92,6 +97,45 @@ interface InspectionApi {
      */
     @GET("mapi/v1/inspection/tasks/{id}/execution")
     suspend fun inspectionFieldTask(@Path("id") id: java.util.UUID): Response<FieldTask>
+
+    /**
+     * POST mapi/v1/pm/deferrals
+     * 换油延期送审
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param pmDeferral
+     * @return [PmDelay]
+     */
+    @POST("mapi/v1/pm/deferrals")
+    suspend fun inspectionLubeDelay(@Body pmDeferral: PmDeferral): Response<PmDelay>
+
+    /**
+     * POST mapi/v1/pm/lube-tasks/{id}/actions/record
+     * 复核实物标签并回写实耗
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param lubeInput
+     * @return [LubeReceipt]
+     */
+    @POST("mapi/v1/pm/lube-tasks/{id}/actions/record")
+    suspend fun inspectionLubeRecord(@Path("id") id: java.util.UUID, @Body lubeInput: LubeInput): Response<LubeReceipt>
+
+    /**
+     * GET mapi/v1/pm/lube-tasks
+     * 本机润滑待办
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [LubeWindow]
+     */
+    @GET("mapi/v1/pm/lube-tasks")
+    suspend fun inspectionLubeTasks(): Response<LubeWindow>
 
     /**
      * GET mapi/v1/inspection/care-units

@@ -43,6 +43,12 @@ class WorkOrigins {
     }
 
     void changed(UUID order, int version, String action) {
+        db.query("""
+            select w.equipment_id,w.status,a.acted_at from maint.work_order w join maint.wo_maintenance m on m.wo_id=w.id
+                join maint.wo_action a on a.wo_id=w.id and a.version=w.version
+            where w.id=? and w.version=?
+            """,r->{events.publishEvent(new MaintenanceOrderApi.Progress(order,r.getObject(1,UUID.class),
+                    r.getString(2),r.getObject(3,OffsetDateTime.class),version));},order,version);
         var rows = db.query("""
                 select d.anomaly_id,d.branch_id,w.equipment_id,w.doc_no,w.status,a.acted_at
                 from maint.wo_source_draft d join maint.work_order w on w.id=d.wo_id

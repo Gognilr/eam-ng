@@ -43,7 +43,26 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
-public class ScheduleService implements ScheduleApi {
+public class ScheduleService implements ScheduleApi, com.plant.eam.schedule.api.GeneratedDueApi {
+    @Override
+    @Transactional
+    public void reopen(UUID id,String type,UUID document) {
+        var row=loadDue(id,true);
+        if (!"GENERATED".equals(row.status()) || !Objects.equals(row.generatedDocType(),type)
+                || document==null || !document.equals(row.generatedDocId()))
+            throw new BizException(ScheduleErrors.DUE_GENERATION_CONFLICT);
+        jdbcTemplate.update("""
+                update sys.sch_due set status='UPCOMING',generated_doc_type=null,generated_doc_id=null,
+                    generated_at=null,updated_at=?,version=version+1 where id=?
+                """,OffsetDateTime.now(clock),id);
+    }
+
+    @Override
+    @Transactional(readOnly=true)
+    public RecurrenceRuleView rule(UUID id) {
+        return loadRule(id,false).view(objectMapper);
+    }
+
 
     private static final List<String> TRIGGER_KINDS = List.of("TIME", "RUNTIME", "TIME_OR_RUNTIME");
     private static final List<String> CYCLE_MODES = List.of("FLOATING", "FIXED");
@@ -284,7 +303,7 @@ public class ScheduleService implements ScheduleApi {
         DueRow due = loadDue(dueId, true);
         RuleRow rule = loadRule(due.ruleId(), true);
         if ("DONE".equals(due.status())) {
-            if (Objects.equals(due.doneAt(), doneAt)) {
+            if (due.doneAt()!=null && due.doneAt().toInstant().equals(doneAt.toInstant())) {
                 return;
             }
             throw new BizException(ScheduleErrors.DUE_STATE_CONFLICT);
@@ -293,6 +312,9 @@ public class ScheduleService implements ScheduleApi {
             throw new BizException(ScheduleErrors.DUE_STATE_CONFLICT);
         }
         Boolean onTime = isOnTime(rule, due, doneAt, runtimeHoursOrNull);
+        boolean floating = "FLOATING".equals(rule.cycleMode());
+        LocalDate base = floating ? doneAt.toLocalDate() : due.dueDate();
+        BigDecimal meter = floating && runtimeHoursOrNull != null ? runtimeHoursOrNull : due.dueRuntime();
         OffsetDateTime now = OffsetDateTime.now(clock);
         jdbcTemplate.update(
                 "update sys.sch_due set status = 'DONE', done_at = ?, on_time = ?, updated_at = ?, version = version + 1 where id = ?",
@@ -302,11 +324,11 @@ public class ScheduleService implements ScheduleApi {
                 due.id());
         LocalDate nextDate =
                 hasTimeTrigger(rule.triggerKind())
-                        ? cycleCalculator.nextDate(rule.view(objectMapper), due.dueDate())
+                        ? cycleCalculator.nextDate(rule.view(objectMapper), base)
                         : null;
         BigDecimal nextRuntime =
                 hasRuntimeTrigger(rule.triggerKind())
-                        ? due.dueRuntime().add(rule.runtimeIntervalHours())
+                        ? meter.add(rule.runtimeIntervalHours())
                         : null;
         updateRuleAfterCycle(rule, due, doneAt, runtimeHoursOrNull, nextDate, nextRuntime);
         eventPublisher.publishEvent(
@@ -426,7 +448,7 @@ public class ScheduleService implements ScheduleApi {
     public int scanDue() {
         List<RuleRow> rules =
                 jdbcTemplate.query(
-                        "select * from sys.sch_rule where enabled = true and paused = false order by owner_type, owner_id",
+                        "select * from sys.sch_rule where enabled = true and paused = false order by owner_type, owner_id for update",
                         RULE_ROW_MAPPER);
         Map<String, DueHandler> handlers =
                 uniqueByCode(dueHandlers, DueHandler::ownerType, "到期处理器重复");
@@ -478,6 +500,10 @@ public class ScheduleService implements ScheduleApi {
         boolean timeDue = false;
         if (hasTimeTrigger(rule.triggerKind())) {
             timeDue = !rule.nextDueDate().minusDays(rule.advanceDays()).isAfter(today);
+        }
+        // V01 任一先到。日期已满足时，暂缺读数不能吞掉当次到期，关单再核实际小时。
+        if (timeDue && "TIME_OR_RUNTIME".equals(rule.triggerKind())) {
+            return true;
         }
         boolean runtimeDue = false;
         if (hasRuntimeTrigger(rule.triggerKind())) {

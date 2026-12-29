@@ -18,6 +18,7 @@ import com.plant.eam.app.database.RoomOfflineLoginAttemptStore
 import com.plant.eam.app.feature.inspection.data.ANOMALY_RIGHTS
 import com.plant.eam.app.feature.inspection.data.FIELD_RIGHTS
 import com.plant.eam.app.feature.inspection.data.HAZARD_REPORT
+import com.plant.eam.app.feature.inspection.data.LUBE_EXECUTE
 import com.plant.eam.app.feature.inspection.data.RUN_RECORD
 import com.plant.eam.app.feature.inspection.data.InspectionAccess
 import com.plant.eam.app.feature.inspection.data.InspectionPacket
@@ -262,7 +263,7 @@ class EamApplication :
                 val expires = minOf(snapshot.validUntil, snapshot.credentials.single { it.userId == userId }.expiresAt)
                 inspectionTicket =
                     InspectionTicket(userId, registration, InspectionAccess.EXECUTE in held, false, from, epoch, held.intersect(ANOMALY_RIGHTS),
-                        held.intersect(WORK_RIGHTS), held.intersect(setOf(HAZARD_REPORT)),
+                        held.intersect(WORK_RIGHTS), held.intersect(setOf(HAZARD_REPORT, LUBE_EXECUTE)),
                     ) {
                         val now = clock.instant()
                         checkLogin() && now >= from && now < expires
@@ -681,13 +682,13 @@ class EamApplication :
             }.toSet()
             if ((grant.ready || manage || anomalies.isNotEmpty() || repairs.isNotEmpty() || fieldRights.isNotEmpty()) && InspectionAccess.controlled(renewed.deviceKind, renewed.mode)) {
                 val epoch =
-                    if ((grant.ready || anomalies.isNotEmpty() || WORK_CREATE in repairs || WORK_EXECUTE in repairs || HAZARD_REPORT in fieldRights) && renewed.mode == TerminalMode.SHARED) {
+                    if ((grant.ready || anomalies.isNotEmpty() || WORK_CREATE in repairs || WORK_EXECUTE in repairs || HAZARD_REPORT in fieldRights || LUBE_EXECUTE in fieldRights) && renewed.mode == TerminalMode.SHARED) {
                         activeOfflineSnapshot()?.verificationSnapshot(session.userId, clock.instant())
                     } else {
                         null
                     }
                 val snapshotRights = (if (grant.ready) anomalies + InspectionAccess.EXECUTE else anomalies) +
-                    repairs.intersect(setOf(WORK_CREATE, WORK_EXECUTE)) + fieldRights.intersect(setOf(HAZARD_REPORT))
+                    repairs.intersect(setOf(WORK_CREATE, WORK_EXECUTE)) + fieldRights.intersect(setOf(HAZARD_REPORT, LUBE_EXECUTE))
                 if (epoch != null) inspectionRows(grant, session, database)?.authorizeSnapshot(epoch, snapshotRights)
                 val ticket =
                     InspectionTicket(
