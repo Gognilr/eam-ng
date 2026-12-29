@@ -1,0 +1,188 @@
+[
+  {
+    "name": "技改技措",
+    "code": "TECH_REFORM",
+    "content": {
+      "code": "TECH_REFORM",
+      "name": "技改技措",
+      "version": 0,
+      "enabled": true,
+      "stages": [
+        "APPLY",
+        "APPROVAL",
+        "DESIGN",
+        "TENDER",
+        "PREPARE",
+        "EXECUTE",
+        "MID_ACCEPT",
+        "FINAL_ACCEPT",
+        "HANDOVER",
+        "POST_EVAL"
+      ],
+      "needsMoc": true,
+      "needsPssr": true,
+      "turnaround": false,
+      "designApproval": true,
+      "progress": "MILESTONE",
+      "numbering": "PROJECT",
+      "fields": [],
+      "requiredDocs": [],
+      "pssrTemplate": null
+    }
+  },
+  {
+    "name": "设备更新",
+    "code": "RENEWAL",
+    "content": {
+      "code": "RENEWAL",
+      "name": "设备更新",
+      "version": 0,
+      "enabled": true,
+      "stages": [
+        "APPLY",
+        "APPROVAL",
+        "DESIGN",
+        "TENDER",
+        "PREPARE",
+        "EXECUTE",
+        "MID_ACCEPT",
+        "FINAL_ACCEPT",
+        "HANDOVER",
+        "POST_EVAL"
+      ],
+      "needsMoc": false,
+      "needsPssr": false,
+      "turnaround": false,
+      "designApproval": true,
+      "progress": "MILESTONE",
+      "numbering": "PROJECT",
+      "fields": [],
+      "requiredDocs": [],
+      "pssrTemplate": null
+    }
+  },
+  {
+    "name": "新建安装",
+    "code": "NEW_INSTALL",
+    "content": {
+      "code": "NEW_INSTALL",
+      "name": "新建安装",
+      "version": 0,
+      "enabled": true,
+      "stages": [
+        "APPLY",
+        "APPROVAL",
+        "DESIGN",
+        "TENDER",
+        "PREPARE",
+        "EXECUTE",
+        "MID_ACCEPT",
+        "FINAL_ACCEPT",
+        "HANDOVER",
+        "POST_EVAL"
+      ],
+      "needsMoc": false,
+      "needsPssr": true,
+      "turnaround": false,
+      "designApproval": true,
+      "progress": "MILESTONE",
+      "numbering": "PROJECT",
+      "fields": [],
+      "requiredDocs": [],
+      "pssrTemplate": null
+    }
+  },
+  {
+    "name": "安全措施项目",
+    "code": "SAFETY",
+    "content": {
+      "code": "SAFETY",
+      "name": "安全措施项目",
+      "version": 0,
+      "enabled": true,
+      "stages": [
+        "APPLY",
+        "APPROVAL",
+        "DESIGN",
+        "TENDER",
+        "PREPARE",
+        "EXECUTE",
+        "MID_ACCEPT",
+        "FINAL_ACCEPT",
+        "HANDOVER",
+        "POST_EVAL"
+      ],
+      "needsMoc": false,
+      "needsPssr": false,
+      "turnaround": false,
+      "designApproval": true,
+      "progress": "MILESTONE",
+      "numbering": "PROJECT",
+      "fields": [],
+      "requiredDocs": [],
+      "pssrTemplate": null
+    }
+  },
+  {
+    "name": "维修项目",
+    "code": "REPAIR",
+    "content": {
+      "code": "REPAIR",
+      "name": "维修项目",
+      "version": 0,
+      "enabled": true,
+      "stages": [
+        "APPLY",
+        "APPROVAL",
+        "DESIGN",
+        "TENDER",
+        "PREPARE",
+        "EXECUTE",
+        "MID_ACCEPT",
+        "FINAL_ACCEPT",
+        "HANDOVER",
+        "POST_EVAL"
+      ],
+      "needsMoc": false,
+      "needsPssr": false,
+      "turnaround": false,
+      "designApproval": true,
+      "progress": "MILESTONE",
+      "numbering": "PROJECT",
+      "fields": [],
+      "requiredDocs": [],
+      "pssrTemplate": null
+    }
+  },
+  {
+    "name": "停工大修",
+    "code": "TURNAROUND",
+    "content": {
+      "code": "TURNAROUND",
+      "name": "停工大修",
+      "version": 0,
+      "enabled": true,
+      "stages": [
+        "APPLY",
+        "APPROVAL",
+        "DESIGN",
+        "TENDER",
+        "PREPARE",
+        "EXECUTE",
+        "MID_ACCEPT",
+        "FINAL_ACCEPT",
+        "HANDOVER",
+        "POST_EVAL"
+      ],
+      "needsMoc": false,
+      "needsPssr": true,
+      "turnaround": true,
+      "designApproval": true,
+      "progress": "GANTT",
+      "numbering": "PROJECT",
+      "fields": [],
+      "requiredDocs": [],
+      "pssrTemplate": null
+    }
+  }
+]

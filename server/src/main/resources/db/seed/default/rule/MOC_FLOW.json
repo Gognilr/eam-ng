@@ -1,0 +1,45 @@
+[
+  {
+    "code": "MOC_FLOW",
+    "name": "变更审批",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {
+          "seq": 1,
+          "name": "moc.level",
+          "condition": {
+            "fact": "moc.level",
+            "op": "eq",
+            "value": "MAJOR"
+          },
+          "outputs": {
+            "flowCode": "MOC_MAJOR"
+          }
+        },
+        {
+          "seq": 2,
+          "name": "moc.level",
+          "condition": {
+            "fact": "moc.level",
+            "op": "eq",
+            "value": "SIGNIFICANT"
+          },
+          "outputs": {
+            "flowCode": "MOC_SIGNIFICANT"
+          }
+        },
+        {
+          "seq": 3,
+          "name": "默认",
+          "condition": {
+            "always": true
+          },
+          "outputs": {
+            "flowCode": "MOC_GENERAL"
+          }
+        }
+      ]
+    }
+  }
+]

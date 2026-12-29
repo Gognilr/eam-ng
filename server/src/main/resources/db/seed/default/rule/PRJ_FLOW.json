@@ -1,0 +1,33 @@
+[
+  {
+    "code": "PRJ_FLOW",
+    "name": "项目审批",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {
+          "seq": 1,
+          "name": "gate",
+          "condition": {
+            "fact": "gate",
+            "op": "eq",
+            "value": "DESIGN"
+          },
+          "outputs": {
+            "flowCode": "PRJ_DESIGN_STD"
+          }
+        },
+        {
+          "seq": 2,
+          "name": "默认",
+          "condition": {
+            "always": true
+          },
+          "outputs": {
+            "flowCode": "PRJ_APPROVAL_STD"
+          }
+        }
+      ]
+    }
+  }
+]

@@ -8,4 +8,5 @@ public interface RectificationApi {
         implements com.plant.eam.common.api.DomainEvent {}
     WorkOrderApi.Result draft(UUID source,int version,UUID equipment,UUID location,OffsetDateTime found,String issue,String type);
     boolean proven(Transition event);
+    default boolean convertedToProject(UUID order,int version){return false;}
 }

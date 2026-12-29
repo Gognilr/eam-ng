@@ -9,7 +9,7 @@ export const states: Record<string, string> = {
 export const labels: Record<string, string> = {
   create: "保存草稿", describe: "修改现象", "confirm-repair": "确认自修及预估费用",
   "confirm-shutdown": "确认停机需求", submit: "正式提交", "territory-confirm": "属地确认",
-  "to-backlog": "转入停机待办", evaluate: "专业评估", reject: "评估驳回", dispatch: "派工", reassign: "改派", take: "接单",
+  "continue-evaluation": "按原评估继续维修", "to-project": "转工程立项", "to-backlog": "转入停机待办", evaluate: "专业评估", reject: "评估驳回", dispatch: "派工", reassign: "改派", take: "接单",
   refuse: "拒单", return: "退回草稿", cancel: "撤销", materials: "查机旁物料",
   arrive: "扫码到场", start: "在线开工", log: "工作日志", suspend: "暂停", resume: "在线恢复",
   "prepare-parts": "备料", issue: "实领", use: "装用", handover: "交接", "reverse-use": "装用冲正",

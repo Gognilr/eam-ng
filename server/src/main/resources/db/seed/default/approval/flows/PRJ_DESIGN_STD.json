@@ -1,0 +1,83 @@
+[
+  {
+    "code": "PRJ_DESIGN_STD",
+    "name": "方案与预算",
+    "content": {
+      "name": "方案与预算",
+      "flowCode": "PRJ_DESIGN_STD",
+      "docType": "PROJECT",
+      "gateCode": "DESIGN",
+      "entryNodeCode": "engineer",
+      "nodes": [
+        {
+          "nodeCode": "engineer",
+          "nodeName": "专业工程师",
+          "approvers": [
+            {
+              "type": "SPECIALTY_ENGINEER",
+              "specialtyField": "equipment.specialtyCode",
+              "orgTag": "EQUIP_MGMT"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "SPECIALTY_ENGINEER",
+              "specialtyField": "equipment.specialtyCode",
+              "orgTag": "EQUIP_MGMT"
+            }
+          ],
+          "multiMode": "ALL",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "deptHead",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        },
+        {
+          "nodeCode": "deptHead",
+          "nodeName": "设备管理部负责人",
+          "approvers": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "EQUIP_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "EQUIP_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "end",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

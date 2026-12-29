@@ -30,7 +30,14 @@ class DemoApprovalFlowSeedRunner implements ApplicationRunner {
                 List.of(
                         "db/seed/default/approval/flows/DEMO_SINGLE_APPROVAL.json",
                         "db/seed/default/approval/flows/ASSET_CHANGE_STD.json",
-                        "db/seed/default/approval/flows/ASSET_SCRAP.json");
+                        "db/seed/default/approval/flows/ASSET_SCRAP.json",
+                        "db/seed/default/approval/flows/MOC_GENERAL.json",
+                        "db/seed/default/approval/flows/MOC_SIGNIFICANT.json",
+                        "db/seed/default/approval/flows/MOC_MAJOR.json",
+                        "db/seed/default/approval/flows/PRJ_APPROVAL_STD.json",
+                        "db/seed/default/approval/flows/PRJ_DESIGN_STD.json",
+                        "db/seed/default/approval/flows/PRJ_CHANGE_STD.json",
+                        "db/seed/default/approval/flows/PRJ_CHANGE_LARGE.json");
         for (String path : resources) {
             ClassPathResource resource = new ClassPathResource(path);
             try (InputStream input = resource.getInputStream()) {

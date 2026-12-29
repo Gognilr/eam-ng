@@ -31,7 +31,7 @@ import static com.plant.eam.pm.app.PmStore.*;
 @Service
 @Transactional
 @NoDataScope(reason = "按当前任职、动作权限、所属范围与实物逐条核验，后台仅处理已绑定来源")
-public class ShutdownBacklog implements com.plant.eam.pm.api.ComplianceBacklogApi,HazardBacklogApi,com.plant.eam.pm.api.BacklogApi,com.plant.eam.maint.spi.ShutdownPool {
+public class ShutdownBacklog implements com.plant.eam.pm.api.ProjectBacklogApi,com.plant.eam.pm.api.ComplianceBacklogApi,HazardBacklogApi,com.plant.eam.pm.api.BacklogApi,com.plant.eam.maint.spi.ShutdownPool {
     private final PmStore s;
     private final AssetReferenceLockApi assets;
     private final NumberingApi numbers;
@@ -138,4 +138,30 @@ public class ShutdownBacklog implements com.plant.eam.pm.api.ComplianceBacklogAp
             events.publishEvent(new Cancelled(e.parent(),e.id(),cancelled.version()));
     }
 
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<com.plant.eam.lifecycle.spi.ProjectTransfer> projects;
+    public Pending pending(UUID id,int version){
+        s.require("backlog:view");s.require("backlog:edit");
+        var e=s.get("BACKLOG",id,true);
+        expect(e.is("PENDING")&&e.version()==version);
+        var item=s.body(e,Backlog.class);
+        return new Pending(id,version,item.equipment(),item.work().title(),item.work().cost());
+    }
+    @org.springframework.context.event.EventListener
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void executed(com.plant.eam.lifecycle.spi.ProjectTransfer.Fulfilled event){
+        if(!"PM_BACKLOG".equals(event.type()))return;
+        if(!projects.getObject().proven(event))throw conflict();
+        var e=s.raw("BACKLOG",event.source(),true);
+        expect(event.project().equals(e.target())&&event.equipment().equals(e.owner().equipment()));
+        if(e.is("DONE")&&event.order().equals(e.order()))return;
+        expect(e.is("PLANNED")&&e.version()==event.sourceVersion()+1&&e.order()==null);
+        var result=s.move(e,"DONE",event.order(),event.project(),s.actor(),"project-executed");
+        expect(result.version()==e.version()+1);
+    }
+    public boolean completed(UUID id,UUID project,UUID order){
+        var row=s.raw("BACKLOG",id,true);
+        return row.is("DONE")&&project.equals(row.target())&&order.equals(row.order());
+    }
 }

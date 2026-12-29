@@ -107,6 +107,11 @@ fun EamAppShell(
     var atGate by remember(login, registration, offline) { mutableStateOf(false) }
     val onGate: (() -> Unit)? = if (registration != null && registration.deviceKind in setOf("EX_PAD", "EX_PHONE") &&
         verifyUser != null && app.requiredAppVersion == null) ({ atGate = true }) else null
+    var project by remember(login, registration, offline) { mutableStateOf(false) }
+    val onProject: (() -> Unit)? =
+        if (registration != null && verifyUser != null && app.requiredAppVersion == null &&
+            registration.deviceKind in setOf("EX_PAD", "EX_PHONE")
+        ) ({ project = true }) else null
     var learning by remember(login, registration, offline) { mutableStateOf(false) }
     var showingLicenses by remember { mutableStateOf(false) }
     var scanTarget by remember { mutableStateOf<ScanTarget?>(null) }
@@ -122,6 +127,11 @@ fun EamAppShell(
                     atGate && registration != null && verifyUser != null && onGate != null -> {
                         key(login, verifyUser, registration) {
                             com.plant.eam.app.feature.gate.GateScreen(app, registration, session, verifyUser) { atGate = false }
+                        }
+                    }
+                    project && registration != null && verifyUser != null && onProject != null -> {
+                        key(login, verifyUser, registration) {
+                            com.plant.eam.app.feature.project.ProjectScreen(app, registration, session, verifyUser) { project = false }
                         }
                     }
                     learning && registration != null && verifyUser != null -> {
@@ -213,6 +223,7 @@ fun EamAppShell(
                             status = app.statusMessage,
                             minimumVersion = app.requiredAppVersion,
                             onGate = onGate,
+                            onProject = onProject,
                             onLearn = { learning = true },
                             onFieldWork = onFieldWork,
                             onRepair = onRepair,
@@ -233,6 +244,7 @@ fun EamAppShell(
                         OfflineShell(
                             status = app.statusMessage,
                             onGate = onGate,
+                            onProject = onProject,
                             onLearn = { learning = true },
                             onFieldWork = onFieldWork,
                             onRepair = onRepair,
@@ -279,6 +291,7 @@ fun EamAppShell(
                 if (registration != null && verifyUser != null && scanTarget == null && !showingLicenses && app.requiredAppVersion == null) {
                     val page = when {
                         atGate -> "app.contractor.gate"
+                        project -> "app.project.progress"
                         learning -> "app.contractor.exam"
                         fieldWork -> "app.field"
                         repairing -> "app.maint.repair"
@@ -329,6 +342,7 @@ private fun DashboardShell(
     status: String?,
     minimumVersion: String?,
     onGate: (() -> Unit)?,
+    onProject: (() -> Unit)?,
     onLearn: () -> Unit,
     onFieldWork: (() -> Unit)?,
     onRepair: (() -> Unit)?,
@@ -359,6 +373,7 @@ private fun DashboardShell(
         minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
         if (onGate != null) AssetScanButton("门卫核验与进出登记", onGate)
+        if (onProject != null) AssetScanButton("工程进度、交底与验收", onProject)
         AssetScanButton("学习、考试与人员建档", onLearn)
         if (onUrgent != null) AssetScanButton("紧急异常上报", onUrgent)
         if (onFieldWork != null) AssetScanButton("启停切换、专项特护与隐患", onFieldWork)
@@ -381,6 +396,7 @@ private fun DashboardShell(
 private fun OfflineShell(
     status: String?,
     onGate: (() -> Unit)?,
+    onProject: (() -> Unit)?,
     onLearn: () -> Unit,
     onFieldWork: (() -> Unit)?,
     onRepair: (() -> Unit)?,
@@ -398,6 +414,7 @@ private fun OfflineShell(
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
         if (onGate != null) AssetScanButton("门卫核验与进出登记", onGate)
+        if (onProject != null) AssetScanButton("工程进度、交底与验收", onProject)
         AssetScanButton("学习、考试与人员建档", onLearn)
         if (onUrgent != null) AssetScanButton("紧急异常 · 仅本机，须电话通知", onUrgent)
         if (onFieldWork != null) AssetScanButton("隐患随手拍 · 仅存采集稿", onFieldWork)

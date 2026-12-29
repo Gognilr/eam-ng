@@ -50,4 +50,8 @@ class Rectifications implements RectificationApi,ComplianceOrderApi {
             where w.source_type='HAZARD' and w.id=? and r.hazard_id=? and w.version=? and w.status=? and a.acted_at=?
             """,UUID.class,e.order(),e.source(),e.version(),e.state(),e.at()).isEmpty();
     }
+    public boolean convertedToProject(UUID order,int version){
+        return !db.queryForList("select wo_id from maint.project_order where wo_id=? and source_version=? and subitem_id is null",
+            UUID.class,order,version-1).isEmpty();
+    }
 }

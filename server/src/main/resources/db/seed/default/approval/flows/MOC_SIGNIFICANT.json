@@ -1,0 +1,153 @@
+[
+  {
+    "code": "MOC_SIGNIFICANT",
+    "name": "较大变更",
+    "content": {
+      "name": "较大变更",
+      "flowCode": "MOC_SIGNIFICANT",
+      "docType": "MOC",
+      "gateCode": "APPROVAL",
+      "entryNodeCode": "workshop",
+      "nodes": [
+        {
+          "nodeCode": "workshop",
+          "nodeName": "属地车间主任",
+          "approvers": [
+            {
+              "type": "TERRITORY_DUTY",
+              "orgField": "ownerOrgId",
+              "orgType": "WORKSHOP",
+              "dutyCode": "WORKSHOP_DIRECTOR"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "TERRITORY_DUTY",
+              "orgField": "ownerOrgId",
+              "orgType": "WORKSHOP",
+              "dutyCode": "WORKSHOP_DIRECTOR"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "engineer",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        },
+        {
+          "nodeCode": "engineer",
+          "nodeName": "专业工程师",
+          "approvers": [
+            {
+              "type": "SPECIALTY_ENGINEER",
+              "specialtyField": "equipment.specialtyCode",
+              "orgTag": "EQUIP_MGMT"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "SPECIALTY_ENGINEER",
+              "specialtyField": "equipment.specialtyCode",
+              "orgTag": "EQUIP_MGMT"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "deptHead",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        },
+        {
+          "nodeCode": "deptHead",
+          "nodeName": "设备管理部负责人",
+          "approvers": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "EQUIP_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "EQUIP_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "safety",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        },
+        {
+          "nodeCode": "safety",
+          "nodeName": "安全管理部门负责人",
+          "approvers": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "SAFETY_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "SAFETY_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "end",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

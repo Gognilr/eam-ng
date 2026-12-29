@@ -274,7 +274,9 @@ function confirmRead(id:string){
       <h3>{{ selected.title }} · {{ states[selected.status??'']??selected.status }}</h3>
       <p>编号 {{ selected.id }}　版本 {{ selected.version }}　所属单位 {{selected.unit}}</p>
       <div class="bar">
-        <button v-for="k in selected.availableActions" :key="k" :disabled="busy" @click="start(k)">{{ labels[k]??k }}</button>
+        <button v-for="k in selected.availableActions?.filter(action => action !== 'to-project')" :key="k" :disabled="busy" @click="start(k)">{{ labels[k]??k }}</button>
+        <RouterLink v-if="selected.kind==='BACKLOG'&&selected.availableActions?.includes('to-project')&&auth.can('project:project:apply')"
+          :to="{path:'/project/projects',query:{backlog:selected.id,rev:selected.version,equipment:selected.equipment}}">从本待办立项</RouterLink>
         <RouterLink v-if="selected.kind==='BACKLOG'&&selected.parent&&detail?.sourceType==='WO'" :to="'/maint/work-orders/'+selected.parent">来源工单</RouterLink>
         <RouterLink v-if="selected.kind==='BACKLOG'&&selected.parent&&detail?.sourceType==='DUE'" :to="'/pm/due/'+selected.parent">来源到期项</RouterLink>
         <RouterLink v-if="selected.kind==='DUE'&&detail?.backlog" :to="'/pm/backlog/'+detail.backlog">停机待办</RouterLink>

@@ -39,7 +39,7 @@ const materials = useInspectionRead(() => op.value === "materials" ? search.valu
   client.GET("/api/v1/maint/desk/{id}/materials", { signal, params: { path: { id: props.id }, query: { keyword } } }).then(unwrap));
 const dispatch = computed(() => ["dispatch", "reassign"].includes(op.value));
 const assessment = computed(() => ["confirm-repair", "evaluate", "to-backlog"].includes(op.value));
-const needReason = computed(() => ["return", "reject", "to-backlog", "cancel", "refuse", "reassign"].includes(op.value));
+const needReason = computed(() => ["return", "reject", "continue-evaluation", "to-project", "to-backlog", "cancel", "refuse", "reassign"].includes(op.value));
 const territory = computed(() => ["territory-confirm", "confirm-shutdown"].includes(op.value));
 const back = computed(() => ({
   name: route.query.mine === "1" ? "maint.work-order.mine" : "maint.work-order.list", query: route.query,
@@ -121,10 +121,12 @@ function submit() {
     <template v-if="data && work && !write.missing.value">
       <h1>{{ dispatchPage ? "派工 · " : "" }}{{ work.docNo }}　{{ formatState(work.status) }}</h1>
       <div class="inspection-line"><strong>{{ work.equipmentCode }} / {{ work.tagNo }}</strong>
-        <span>{{ data.type === "PM" ? "预防维护" : data.type === "PLANNED" ? "计划检修" : data.type === "EMERGENCY" ? "事故抢修" : "故障报修" }} · {{ data.priority }}</span>
+        <span>{{ data.type === "PROJECT" ? "工程施工" : data.type === "SMALL_WORKS" ? "零星工程" : data.type === "PM" ? "预防维护" : data.type === "PLANNED" ? "计划检修" : data.type === "EMERGENCY" ? "事故抢修" : "故障报修" }} · {{ data.priority }}</span>
         <span>发生于 {{ formatDateTime(work.occurredAt) }}</span><span>第 {{ work.version }} 版</span>
       </div>
       <p class="wrap">{{ work.symptom }}</p>
+      <RouterLink v-if="router.hasRoute('project.project.list') && (work.status==='CONVERTED' || data.source==='PROJECT')"
+        :to="{path:'/project/projects',query:{order:work.id}}">查承接项目</RouterLink>
       <RouterLink v-if="source.data.value?.backlog" :to="'/pm/backlog/' + source.data.value.backlog">查看停机待办</RouterLink>
       <article v-for="task in source.data.value?.maintenance?.tasks" :key="task.source">
         <h3>{{ task.title }} · {{ task.hours }} 工时 · 预估 {{ task.cost }} 元</h3>

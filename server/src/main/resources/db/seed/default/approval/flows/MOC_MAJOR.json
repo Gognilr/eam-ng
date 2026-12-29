@@ -1,0 +1,197 @@
+[
+  {
+    "code": "MOC_MAJOR",
+    "name": "重大变更",
+    "content": {
+      "name": "重大变更",
+      "flowCode": "MOC_MAJOR",
+      "docType": "MOC",
+      "gateCode": "APPROVAL",
+      "entryNodeCode": "workshop",
+      "nodes": [
+        {
+          "nodeCode": "workshop",
+          "nodeName": "属地车间主任",
+          "approvers": [
+            {
+              "type": "TERRITORY_DUTY",
+              "orgField": "ownerOrgId",
+              "orgType": "WORKSHOP",
+              "dutyCode": "WORKSHOP_DIRECTOR"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "TERRITORY_DUTY",
+              "orgField": "ownerOrgId",
+              "orgType": "WORKSHOP",
+              "dutyCode": "WORKSHOP_DIRECTOR"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "engineer",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        },
+        {
+          "nodeCode": "engineer",
+          "nodeName": "专业工程师",
+          "approvers": [
+            {
+              "type": "SPECIALTY_ENGINEER",
+              "specialtyField": "equipment.specialtyCode",
+              "orgTag": "EQUIP_MGMT"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "SPECIALTY_ENGINEER",
+              "specialtyField": "equipment.specialtyCode",
+              "orgTag": "EQUIP_MGMT"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "deptHead",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        },
+        {
+          "nodeCode": "deptHead",
+          "nodeName": "设备管理部负责人",
+          "approvers": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "EQUIP_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "EQUIP_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "safety",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        },
+        {
+          "nodeCode": "safety",
+          "nodeName": "安全管理部门负责人",
+          "approvers": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "SAFETY_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "SAFETY_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "vgm",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        },
+        {
+          "nodeCode": "vgm",
+          "nodeName": "分管设备及生产领导会签",
+          "approvers": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "LEADERSHIP",
+              "dutyCode": "VGM_EQUIP"
+            },
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "LEADERSHIP",
+              "dutyCode": "VGM_PROD"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "LEADERSHIP",
+              "dutyCode": "VGM_EQUIP"
+            },
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "LEADERSHIP",
+              "dutyCode": "VGM_PROD"
+            }
+          ],
+          "multiMode": "ALL",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": true,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "end",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

@@ -17,7 +17,7 @@ const labels:Record<string,string> = {
   approval:"方案审批回执","work-return":"整改目标回执", "verify":"核实定级", report:"上报",
   "confirm-major":"确认为重大", downgrade:"调整为一般", "reject-major":"否决并冲销",
   "submit-plan":"提交治理方案", "record-temp-measures":"登记临时措施", reassign:"改派",
-  "convert-work":"转整改工单", "convert-backlog":"转停机待办", complete:"完成整改", "add-photos":"补充整改照片",
+  "convert-project":"转工程立项", "convert-work":"转整改工单", "convert-backlog":"转停机待办", complete:"完成整改", "add-photos":"补充整改照片",
   accept:"签名验收", "accept-fail":"退回整改", "evaluate-pass":"评估合格", "evaluate-fail":"评估退回", "rate-act":"上报评级",
 };
 function basis(item:S["HazardTrail"]):string[]{
@@ -78,6 +78,8 @@ function cancel(){
     <p v-if="history.failure.value || write.failure.value" role="alert">{{ history.failure.value || write.failure.value }}</p>
     <template v-if="history.data.value">
       <p v-if="history.data.value.supervised">挂牌督办 · 治理方案已批准</p>
+      <RouterLink v-if="history.data.value.targetType==='PROJECT' && history.data.value.target"
+        :to="'/project/projects/'+history.data.value.target">查整改项目</RouterLink>
       <p v-if="history.data.value.targetType">本轮整改来源 {{ history.data.value.targetType }} {{ history.data.value.target || "请在原业务核对" }}</p>
       <ol>
         <li v-for="item in history.data.value.history" :key="item.version">

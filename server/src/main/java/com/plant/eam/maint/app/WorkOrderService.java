@@ -482,6 +482,9 @@ public class WorkOrderService {
                                 row.specialty));
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<com.plant.eam.lifecycle.spi.ProjectTransfer> projects;
+
     private List<String> actions(UserPrincipal u, State row) {
         return actions(u,row,false);
     }
@@ -496,6 +499,35 @@ public class WorkOrderService {
                 && may(u,"maint:wo:execute") && registered(row) && employed(u,row.unit);
     }
 
+    private boolean projectSource(State row){
+        return Set.of("FAULT","SMALL_WORKS").contains(row.type)&&Set.of("REPORT","HAZARD").contains(row.source);
+    }
+
+    private String projectBoundary(State row){
+        if(!projectSource(row)||row.amount==null||!Set.of("DRAFT","PENDING_EVALUATION").contains(row.status))return "NONE";
+        var result=preview(row,"MAINT_PROJECT_BOUNDARY").get("action");
+        return result instanceof String code?code:"UNKNOWN";
+    }
+
+    private String projectNotice(State row){
+        return switch(projectBoundary(row)){
+            case "FORCE"->"预估费用已达到强制立项标准，只能转为工程项目。";
+            case "PROMPT"->"预估费用已达到立项标准，建议转为工程项目。";
+            default->null;
+        };
+    }
+
+    private WorkCommand pendingEstimate(State r){
+        if(!"PENDING_EVALUATION".equals(r.status)||r.amount==null)return null;
+        return db.query("""
+                select details from maint.wo_action where wo_id=? and version=? and from_state=to_state
+                  and to_state='PENDING_EVALUATION' and action='evaluate'
+                  and (details->>'version')::integer=version-1 and (details->>'estimatedHours')::numeric>0
+                  and details->>'repairMode'=? and (details->>'estCostTotal')::numeric=?
+                """,(rs,n)->json.readValue(rs.getString(1),WorkCommand.class),r.id,r.version,r.mode,r.amount)
+                .stream().findFirst().orElse(null);
+    }
+
     List<String> actions(UserPrincipal u, State row, boolean online) {
         var a = new ArrayList<String>();
         var doc = ownership.scopeOf(row.id).orElseThrow(WorkOrderService::absent);
@@ -506,11 +538,18 @@ public class WorkOrderService {
         boolean expert =
                 may(u, "maint:wo:evaluate")
                         && org.specialtyCodes(u.personId()).contains(row.specialty);
+        var decision=projectBoundary(row);
+        if(u.deviceId()==null&&expert&&projectSource(row)
+                &&Set.of("DRAFT","PENDING_EVALUATION").contains(row.status)&&row.amount!=null&&projects!=null
+                &&projects.getIfUnique()!=null&&may(u,"project:project:apply")&&may(u,"project:project:view")){
+            if("FORCE".equals(decision)||"PROMPT".equals(decision)||"SMALL_WORKS".equals(row.type)&&"PENDING_EVALUATION".equals(row.status)&&"NONE".equals(decision))
+                a.add("to-project");
+        }
         switch (row.status) {
             case "DRAFT" -> {
                 if (own) {
                     a.add("describe");
-                    a.add("submit");
+                    if(!"FORCE".equals(decision))a.add("submit");
                 }
                 if (local) a.add("confirm-shutdown");
                 if (expert) a.add("confirm-repair");
@@ -523,7 +562,8 @@ public class WorkOrderService {
                 } else if (expert) {
                     a.add("evaluate");
                     a.add("reject");
-                    if (pool!=null && pool.getIfUnique()!=null && "FAULT".equals(row.type)
+                    if(u.deviceId()==null&&"PROMPT".equals(decision)&&pendingEstimate(row)!=null)a.add("continue-evaluation");
+                    if ("NONE".equals(decision)&&pool!=null && pool.getIfUnique()!=null && "FAULT".equals(row.type)
                             && !"INSP_ANOMALY".equals(row.source)) a.add("to-backlog");
                 }
             }
@@ -554,6 +594,8 @@ public class WorkOrderService {
             a.add("reassign");
         boolean worker = worker(u,row);
         execution.offer(row, u, a, worker, local, online);
+        // 项目准备不签发作业许可。现场责任模块接入前不允许从工单绕行。
+        if("PROJECT".equals(row.source))a.removeAll(Set.of("start","resume"));
         if (a.contains("complete")
                 && (u.deviceId() == null || online)
                 && may(u, "maint:wo:create")
@@ -624,6 +666,7 @@ public class WorkOrderService {
                                 steps,
                                 handoff(r) != null
                                         ? "已完成本轮确认，等待原申请人本人提交审批。"
+                                        : projectNotice(r)!=null ? projectNotice(r)
                                         : "OUTSOURCE".equals(r.mode) && "PREPARING".equals(r.status)
                                                 ? "驻厂接单已记录，外委开工及许可条件需由责任岗继续办理。"
                                                 : execution.blocked(r, a)),
@@ -675,7 +718,8 @@ public class WorkOrderService {
     boolean readyToSubmit(UUID id) {
         var r = load(id,true);
         var stage = preview(r,"MAINT_STAGE");
-        if (!"NONE".equals(preview(r,"MAINT_PROJECT_BOUNDARY").get("action"))) return false;
+        var boundary=preview(r,"MAINT_PROJECT_BOUNDARY").get("action");
+        if (!"NONE".equals(boundary)&&!(projectSource(r)&&r.amount!=null&&"PROMPT".equals(boundary))) return false;
         boolean canConfirmShutdown = Boolean.TRUE.equals(stage.get("TERRITORY_CONFIRM")) || r.shutdown != null;
         boolean canEvaluate = Boolean.TRUE.equals(stage.get("EVALUATION"))
                 || r.amount != null && r.amount.signum()==0 && "SELF".equals(r.mode);
@@ -685,15 +729,16 @@ public class WorkOrderService {
     // Q-654 同阶段的最后一条正式办理原件才是交接依据，不能拿以前的评估跨版本送审。
     private String handoff(State r) {
         if (!"SELF".equals(r.mode) || !Set.of("PENDING_TERRITORY", "PENDING_EVALUATION").contains(r.status)) return null;
+        if(!"NONE".equals(projectBoundary(r))&&pendingEstimate(r)!=null)return null;
         return db
                 .queryForList(
                         """
-            select a.action from maint.wo_action a join maint.work_order w on w.id=a.wo_id and w.version=a.version
+            select case when a.action='continue-evaluation' then 'evaluate' else a.action end from maint.wo_action a join maint.work_order w on w.id=a.wo_id and w.version=a.version
             where w.id=? and w.version=? and a.actor<>w.applicant_id and a.to_state=w.status and a.from_state=w.status
             and (a.details->>'version')::integer=w.version-1 and
               ((w.status='PENDING_TERRITORY' and a.action='territory-confirm'
                 and (a.details->>'needShutdown')::boolean=w.need_shutdown)
-              or (w.status='PENDING_EVALUATION' and a.action='evaluate'
+              or (w.status='PENDING_EVALUATION' and a.action in ('evaluate','continue-evaluation')
                 and a.details->>'repairMode'=w.repair_mode and (a.details->>'estCostTotal')::numeric=w.est_cost_total
                 and (a.details->>'estimatedHours')::numeric>0))
             """,
@@ -713,7 +758,8 @@ public class WorkOrderService {
         }
         var boundary = evaluate(r, "MAINT_PROJECT_BOUNDARY");
         if ("FORCE".equals(boundary.get("action"))) throw new BizException(WorkOrderErrors.PROJECT);
-        if (!"NONE".equals(boundary.get("action"))) throw missing("项目分界需确认");
+        if (!"NONE".equals(boundary.get("action"))&&!(projectSource(r)&&r.amount!=null&&"PROMPT".equals(boundary.get("action"))))
+            throw missing("项目分界需确认");
         var stage = evaluate(r, "MAINT_STAGE");
         for (String key : List.of("TERRITORY_CONFIRM", "EVALUATION", "APPROVAL", "ACCEPTANCE"))
             if (!(stage.get(key) instanceof Boolean)) throw missing(key);
@@ -848,14 +894,28 @@ public class WorkOrderService {
             throw new BizException(WorkOrderErrors.STATE);
         var now = OffsetDateTime.now(clock);
         String target = r.status;
+        WorkCommand logged=c;
         Boolean pauseStopsClock = null;
         if (Set.of("return", "cancel", "refuse", "reassign").contains(action) && blank(c.reason))
             throw bad();
         if (c.execContractorId != null && !"dispatch".equals(action)) throw bad();
         switch (action) {
+            case "to-project" -> {
+                if(blank(c.reason)||r.amount==null||!Set.of("NONE","PROMPT","FORCE").contains(evaluate(r,"MAINT_PROJECT_BOUNDARY").get("action")))throw bad();
+                UUID project=projects.getObject().receive("WO",id,r.version);
+                if(project==null)throw stale();
+                db.update("insert into maint.project_order(wo_id,project_id,source_version,created_at,created_by) values(?,?,?,?,?)",
+                    id,project,r.version,now,u.userId());
+                target="CONVERTED";
+            }
             case "to-backlog" -> {
                 if(blank(c.reason)||c.estimatedHours==null||c.estimatedHours.signum()<=0
                         ||c.estCostTotal==null||c.estCostTotal.signum()<0)throw bad();
+                var facts=new HashMap<>(facts(r).values());
+                facts.put("wo.estCostTotal",c.estCostTotal);
+                var boundary=rules.evaluateAndLog("MAINT_PROJECT_BOUNDARY",r.pins.get("MAINT_PROJECT_BOUNDARY"),
+                    new Facts(facts),"WO",id).outputs().get("action");
+                if(!"NONE".equals(boundary))throw missing("请先按本次金额办理正式评估，核对项目分界");
                 UUID backlog=pool.getObject().transfer(id,r.device,c.reason,r.priority,c.repairMode,c.estimatedHours,c.estCostTotal);
                 if(backlog==null||db.update("update maint.work_order set backlog_id=? where id=? and backlog_id is null",
                         backlog,id)!=1)throw stale();
@@ -885,7 +945,20 @@ public class WorkOrderService {
                         c.repairMode,
                         c.estCostTotal,
                         id);
-                if (action.equals("evaluate")) target = route(load(id, true), action);
+                if (action.equals("evaluate")) {
+                    var assessed=load(id,true);
+                    String decision=projectBoundary(assessed);
+                    if("PROMPT".equals(decision)||"FORCE".equals(decision)){
+                        if(!decision.equals(evaluate(assessed,"MAINT_PROJECT_BOUNDARY").get("action")))throw stale();
+                    }else target=route(assessed,action);
+                }
+            }
+            case "continue-evaluation" -> {
+                if(blank(c.reason)||!c.equals(new WorkCommand(c.version,c.reason,null,null,null,null,null,null,null)))throw bad();
+                var prior=pendingEstimate(r);
+                if(prior==null||!"PROMPT".equals(projectBoundary(r)))throw stale();
+                logged=new WorkCommand(c.version,c.reason,null,prior.repairMode,prior.estCostTotal,null,null,prior.estimatedHours,null);
+                target=route(r,"evaluate");
             }
             case "confirm-shutdown", "territory-confirm" -> {
                 if (c.needShutdown == null) throw bad();
@@ -1043,7 +1116,7 @@ public class WorkOrderService {
                         id,
                         r.version)
                 != 1) throw stale();
-        log(id, r.version + 1, action, u, now, r.status, target, c, pauseStopsClock);
+        log(id, r.version + 1, action, u, now, r.status, target, logged, pauseStopsClock);
         if ("complete".equals(action)) choices.complete(u,r,c.record());
         var event = switch (action) {
             case "submit" -> "DRAFT".equals(r.status) ? "maint.work-order.submitted" : null;

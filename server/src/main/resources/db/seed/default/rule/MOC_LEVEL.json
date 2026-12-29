@@ -1,0 +1,54 @@
+[
+  {
+    "code": "MOC_LEVEL",
+    "name": "变更分级",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {
+          "seq": 1,
+          "name": "moc.affectsSis",
+          "condition": {
+            "fact": "moc.affectsSis",
+            "op": "eq",
+            "value": true
+          },
+          "outputs": {
+            "level": "MAJOR",
+            "assessMethod": "HAZOP",
+            "needsPssr": true,
+            "allowEmergency": false
+          }
+        },
+        {
+          "seq": 2,
+          "name": "moc.affectsSpecialEquipment",
+          "condition": {
+            "fact": "moc.affectsSpecialEquipment",
+            "op": "eq",
+            "value": true
+          },
+          "outputs": {
+            "level": "SIGNIFICANT",
+            "assessMethod": "JHA",
+            "needsPssr": false,
+            "allowEmergency": false
+          }
+        },
+        {
+          "seq": 3,
+          "name": "默认",
+          "condition": {
+            "always": true
+          },
+          "outputs": {
+            "level": "GENERAL",
+            "assessMethod": "CHECKLIST",
+            "needsPssr": false,
+            "allowEmergency": false
+          }
+        }
+      ]
+    }
+  }
+]

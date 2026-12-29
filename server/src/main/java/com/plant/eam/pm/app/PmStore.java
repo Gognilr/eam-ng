@@ -97,6 +97,9 @@ public class PmStore {
     }
     public UUID actor(){return user().id();}
     public Owner own(){return new Owner(user().orgUnitId(),null,null,null,null);}
+    boolean projectApplicant(UUID id){
+        return rights.has(id,"project:project:view")&&rights.has(id,"project:project:apply");
+    }
     public boolean has(UUID id,String right){return rights.has(id,"pm:"+right);}
     public UUID require(String right){var who=actor();if(!has(who,right))throw denied();return who;}
     public static String doc(String kind){

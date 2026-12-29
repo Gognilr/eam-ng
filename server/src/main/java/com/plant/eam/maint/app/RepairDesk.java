@@ -57,7 +57,7 @@ public class RepairDesk {
     private static final Map<String,String> RIGHTS = Map.ofEntries(
             Map.entry("create","create"),Map.entry("describe","create"),Map.entry("submit","create"),
             Map.entry("confirm-shutdown","territory"),Map.entry("territory-confirm","territory"),
-            Map.entry("confirm-repair","evaluate"),Map.entry("evaluate","evaluate"),Map.entry("reject","evaluate"),Map.entry("to-backlog","evaluate"),
+            Map.entry("confirm-repair","evaluate"),Map.entry("evaluate","evaluate"),Map.entry("reject","evaluate"),Map.entry("to-backlog","evaluate"),Map.entry("to-project","evaluate"),Map.entry("continue-evaluation","evaluate"),
             Map.entry("dispatch","dispatch"),Map.entry("reassign","dispatch"),Map.entry("take","take"),
             Map.entry("refuse","take"),Map.entry("return","return"),Map.entry("cancel","create"));
 
@@ -221,9 +221,9 @@ public class RepairDesk {
     private List<DeskStep> history(UUID id) {
         return db.query("""
                 select a.*,a.details->>'reason' as reason,case when a.action in ('dispatch','reassign') then a.details->>'execOrgId' end as unit_id,
-                    case when a.action in ('evaluate','confirm-repair') then a.details->>'repairMode' end as mode,
-                    case when a.action in ('evaluate','confirm-repair') then a.details->>'estCostTotal' end as amount,
-                    case when a.action='evaluate' then a.details->>'estimatedHours' end as hours,
+                    case when a.action in ('evaluate','confirm-repair','continue-evaluation') then a.details->>'repairMode' end as mode,
+                    case when a.action in ('evaluate','confirm-repair','continue-evaluation') then a.details->>'estCostTotal' end as amount,
+                    case when a.action in ('evaluate','continue-evaluation') then a.details->>'estimatedHours' end as hours,
                     case when a.action in ('territory-confirm','confirm-shutdown') then a.details->>'needShutdown' end as shutdown,
                     case when a.action in ('create','describe') then a.details->>'symptom' end as description,coalesce(p.instance_id,cast(a.details->>'instanceId' as uuid)) as approval
                 from maint.wo_action a left join maint.wo_approval p on a.wo_id=p.wo_id and a.version=p.version
@@ -387,7 +387,7 @@ public class RepairDesk {
             }
             if (Set.of("territory-confirm","confirm-shutdown").contains(action)
                     && !org.currentPostOrgUnitIds(u.personId()).contains(saved.owner())) throw absent();
-            if (Set.of("confirm-repair","evaluate","reject","to-backlog").contains(action)
+            if (Set.of("confirm-repair","evaluate","reject","to-backlog","to-project","continue-evaluation").contains(action)
                     && !org.specialtyCodes(u.personId()).contains(saved.specialty())) throw absent();
             if (saved.version()<receipt.appliedVersion()) throw stale();
         } else {
@@ -423,7 +423,7 @@ public class RepairDesk {
                             || !"ACTIVE".equals(org.unit(prior.unit()).status()))) throw absent();
                     if (Set.of("territory-confirm","confirm-shutdown").contains(action)
                             && !org.currentPostOrgUnitIds(u.personId()).contains(prior.owner())) throw absent();
-                    if (Set.of("confirm-repair","evaluate","reject","to-backlog").contains(action)
+                    if (Set.of("confirm-repair","evaluate","reject","to-backlog","to-project","continue-evaluation").contains(action)
                             && !org.specialtyCodes(u.personId()).contains(prior.specialty())) throw absent();
                     if (Set.of("refuse","reassign","return").contains(action)) return;
                 }

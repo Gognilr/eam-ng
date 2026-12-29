@@ -14,6 +14,7 @@
             "approval::api",
             "rule::api",
             "audit::api",
+            "audit::spi",
             "config::api",
             "notify::api",
             "lifecycle::api",

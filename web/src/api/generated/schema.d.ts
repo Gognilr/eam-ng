@@ -53,6 +53,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/project/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 项目类型清单 */
+        get: operations["project_types"];
+        /** 保存项目类型版本 */
+        put: operations["project_configure"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/print/admin/versions/{id}": {
         parameters: {
             query?: never;
@@ -259,6 +277,23 @@ export interface paths {
         get: operations["notify_preferences_get"];
         /** 保存当前用户的通知设置 */
         put: operations["notify_preferences_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moc/checklist-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 保存验证检查表 */
+        put: operations["moc_template"];
         post?: never;
         delete?: never;
         options?: never;
@@ -996,6 +1031,57 @@ export interface paths {
         put?: never;
         /** 实物复核、逐项记录及使用前检查 */
         post: operations["inspection_complianceRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/project/projects/{id}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 现场手写签认 */
+        post: operations["inspection_projectSign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/project/projects/{id}/pass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 扫准入证核对签认人与照片 */
+        post: operations["inspection_projectPass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/project/projects/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 填报工程进度和报验 */
+        post: operations["inspection_projectAction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1825,6 +1911,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/project/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 工程台账 */
+        get: operations["project_list"];
+        put?: never;
+        /** 工程申请 */
+        post: operations["project_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/project/projects/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按原版本办理工程业务 */
+        post: operations["project_act"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/print/pdf": {
         parameters: {
             query?: never;
@@ -2572,6 +2693,41 @@ export interface paths {
         put?: never;
         /** 将当前用户的通知全部标记为已读 */
         post: operations["notify_message_read_all"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moc/mocs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 变更台账 */
+        get: operations["moc_list"];
+        put?: never;
+        /** 变更申请 */
+        post: operations["moc_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moc/mocs/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按原版本办理变更业务 */
+        post: operations["moc_act"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5689,6 +5845,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/project/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人范围内的现场项目 */
+        get: operations["inspection_projects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/project/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查看交底、验收和现场原件 */
+        get: operations["inspection_projectView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/print/model": {
         parameters: {
             query?: never;
@@ -6655,6 +6845,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/project/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 工程详情和办理记录 */
+        get: operations["project_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/project/projects/by-order/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 从来源或执行工单回查项目 */
+        get: operations["project_source"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/print/templates": {
         parameters: {
             query?: never;
@@ -7087,6 +7311,23 @@ export interface paths {
         };
         /** 查询可配置的通知事件和变量目录 */
         get: operations["notify_event_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moc/mocs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 变更详情和办理记录 */
+        get: operations["moc_view"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9153,26 +9394,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            long?: boolean;
             number?: boolean;
-            pojo?: boolean;
-            short?: boolean;
-            binary?: boolean;
-            int?: boolean;
-            double?: boolean;
-            string?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            boolean?: boolean;
-            missingNode?: boolean;
-            bigDecimal?: boolean;
             container?: boolean;
             integralNumber?: boolean;
+            bigDecimal?: boolean;
+            missingNode?: boolean;
+            floatingPointNumber?: boolean;
+            valueNode?: boolean;
+            bigInteger?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            floatingPointNumber?: boolean;
-            bigInteger?: boolean;
-            valueNode?: boolean;
+            string?: boolean;
+            int?: boolean;
+            boolean?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            binary?: boolean;
+            pojo?: boolean;
+            short?: boolean;
+            double?: boolean;
+            long?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -9228,6 +9469,23 @@ export interface components {
             /** Format: int64 */
             version?: number;
             rows?: components["schemas"]["RuleRowView"][];
+        };
+        ProjectType: {
+            code?: string;
+            name?: string;
+            /** Format: int32 */
+            version?: number;
+            enabled?: boolean;
+            stages?: string[];
+            needsMoc?: boolean;
+            needsPssr?: boolean;
+            turnaround?: boolean;
+            designApproval?: boolean;
+            progress?: string;
+            numbering?: string;
+            fields?: string[];
+            requiredDocs?: string[];
+            pssrTemplate?: string;
         };
         PrintVersionSaveRequest: {
             /** Format: int32 */
@@ -9558,6 +9816,116 @@ export interface components {
         NotifyPreference: {
             category?: string;
             channels?: string[];
+        };
+        MocTemplate: {
+            code?: string;
+            /** Format: int32 */
+            version?: number;
+            items?: string[];
+        };
+        MocAffected: {
+            kind?: string;
+            /** Format: uuid */
+            id?: string;
+            description?: string;
+        };
+        MocBoard: {
+            rows?: components["schemas"]["MocFile"][];
+            templates?: components["schemas"]["MocTemplate"][];
+            types?: {
+                [key: string]: string;
+            };
+            availableActions?: string[];
+        };
+        MocCheckResult: {
+            item?: string;
+            result?: string;
+            note?: string;
+        };
+        MocFile: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            owner?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            location?: string;
+            /** Format: uuid */
+            applicant?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            /** Format: uuid */
+            approval?: string;
+            number?: string;
+            title?: string;
+            type?: string;
+            specialty?: string;
+            domain?: string;
+            status?: string;
+            sourceType?: string;
+            /** Format: int32 */
+            sourceVersion?: number;
+            /** Format: int32 */
+            version?: number;
+            content?: string;
+            reason?: string;
+            level?: string;
+            method?: string;
+            flow?: string;
+            conclusion?: string;
+            opinion?: string;
+            temporary?: boolean;
+            emergency?: boolean;
+            affectsSis?: boolean;
+            special?: boolean;
+            pssr?: boolean;
+            approved?: boolean;
+            restored?: boolean;
+            /** Format: date */
+            expireOn?: string;
+            /** Format: date */
+            extension?: string;
+            /** Format: date */
+            reminded?: string;
+            /** Format: date */
+            expired?: string;
+            /** Format: date-time */
+            deadline?: string;
+            /** Format: uuid */
+            flowPin?: string;
+            /** Format: uuid */
+            levelPin?: string;
+            /** Format: uuid */
+            lastApproval?: string;
+            affected?: components["schemas"]["MocAffected"][];
+            risks?: components["schemas"]["MocRisk"][];
+            tasks?: components["schemas"]["MocTask"][];
+            checklist?: string[];
+            verification?: components["schemas"]["MocCheckResult"][];
+        };
+        MocRisk: {
+            hazard?: string;
+            consequence?: string;
+            measure?: string;
+            /** Format: uuid */
+            owner?: string;
+        };
+        MocTask: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            content?: string;
+            /** Format: uuid */
+            owner?: string;
+            /** Format: date */
+            due?: string;
+            linkType?: string;
+            /** Format: uuid */
+            linkId?: string;
+            result?: string;
+            /** Format: date-time */
+            doneAt?: string;
         };
         FailureChange: {
             /** Format: uuid */
@@ -10851,6 +11219,370 @@ export interface components {
             cost: number;
             priority: string;
         };
+        ProjectFieldInk: {
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            target?: string;
+            /** Format: uuid */
+            person?: string;
+            /** Format: uuid */
+            pass?: string;
+            /** Format: int32 */
+            passVersion?: number;
+            matched?: boolean;
+            /** Format: uuid */
+            image?: string;
+            /** Format: uuid */
+            ink?: string;
+        };
+        ProjectSignature: {
+            /** Format: uuid */
+            op?: string;
+            intent?: components["schemas"]["ProjectFieldInk"];
+            code?: string;
+        };
+        ProjectAcceptance: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            item?: string;
+            kind?: string;
+            result?: string;
+            note?: string;
+            /** Format: uuid */
+            company?: string;
+            /** Format: uuid */
+            person?: string;
+            /** Format: uuid */
+            signature?: string;
+            /** Format: uuid */
+            reviewer?: string;
+        };
+        ProjectAllocation: {
+            /** Format: uuid */
+            line?: string;
+            /** Format: uuid */
+            contract?: string;
+            included?: boolean;
+            basis?: string;
+            /** Format: uuid */
+            confirmedBy?: string;
+        };
+        ProjectBriefing: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            revision?: number;
+            kind?: string;
+            content?: string;
+            /** Format: uuid */
+            company?: string;
+            attendees?: string[];
+            signed?: string[];
+            /** Format: uuid */
+            presenter?: string;
+        };
+        ProjectContract: {
+            /** Format: uuid */
+            id?: string;
+            number?: string;
+            winner?: string;
+            /** Format: uuid */
+            company?: string;
+            amount?: number;
+        };
+        ProjectCost: {
+            /** Format: uuid */
+            id?: string;
+            category?: string;
+            amount?: number;
+            basis?: string;
+        };
+        ProjectExpense: {
+            budget?: number;
+            actual?: number;
+            trial?: number;
+            complete?: boolean;
+            lines?: components["schemas"]["ProjectLine"][];
+        };
+        ProjectFile: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            owner?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            location?: string;
+            /** Format: uuid */
+            applicant?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            /** Format: uuid */
+            approval?: string;
+            number?: string;
+            title?: string;
+            type?: string;
+            specialty?: string;
+            domain?: string;
+            status?: string;
+            sourceType?: string;
+            /** Format: int32 */
+            sourceVersion?: number;
+            /** Format: int32 */
+            version?: number;
+            settings?: components["schemas"]["ProjectType"];
+            /** Format: uuid */
+            manager?: string;
+            /** Format: uuid */
+            moc?: string;
+            /** Format: uuid */
+            flowPin?: string;
+            /** Format: uuid */
+            changePin?: string;
+            /** Format: int32 */
+            mocVersion?: number;
+            necessity?: string;
+            design?: string;
+            budgetNote?: string;
+            previous?: string;
+            approvalGate?: string;
+            opinion?: string;
+            extra?: {
+                [key: string]: string;
+            };
+            estimate?: number;
+            budget?: number;
+            /** Format: date */
+            start?: string;
+            /** Format: date */
+            end?: string;
+            contracts?: components["schemas"]["ProjectContract"][];
+            reviews?: components["schemas"]["ProjectReview"][];
+            briefings?: components["schemas"]["ProjectBriefing"][];
+            milestones?: components["schemas"]["ProjectMilestone"][];
+            items?: components["schemas"]["ProjectSubitem"][];
+            changes?: components["schemas"]["ProjectVariation"][];
+            allocations?: components["schemas"]["ProjectAllocation"][];
+            acceptance?: components["schemas"]["ProjectAcceptance"][];
+            machines?: components["schemas"]["ProjectMachineRef"][];
+            notes?: string[];
+        };
+        ProjectLine: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            reference?: string;
+            /** Format: uuid */
+            order?: string;
+            amount?: number;
+            allocation?: components["schemas"]["ProjectAllocation"];
+        };
+        ProjectMachineRef: {
+            /** Format: uuid */
+            item?: string;
+            /** Format: uuid */
+            company?: string;
+            /** Format: uuid */
+            pass?: string;
+            /** Format: uuid */
+            line?: string;
+            serial?: string;
+            /** Format: uuid */
+            equipment?: string;
+        };
+        ProjectMilestone: {
+            /** Format: uuid */
+            id?: string;
+            title?: string;
+            /** Format: date */
+            planned?: string;
+            /** Format: date */
+            actual?: string;
+            /** Format: int32 */
+            percent?: number;
+            /** Format: date */
+            notified?: string;
+        };
+        ProjectReview: {
+            /** Format: int32 */
+            revision?: number;
+            proposal?: string;
+            /** Format: uuid */
+            submittedBy?: string;
+            result?: string;
+            /** Format: uuid */
+            reviewer?: string;
+            opinion?: string;
+        };
+        ProjectRevision: {
+            /** Format: int32 */
+            version?: number;
+            action?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: uuid */
+            actor?: string;
+            /** Format: uuid */
+            revision?: string;
+        };
+        ProjectSiteCheck: {
+            /** Format: uuid */
+            item?: string;
+            state?: string;
+            missing?: string[];
+        };
+        ProjectSubitem: {
+            /** Format: uuid */
+            id?: string;
+            title?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            location?: string;
+            /** Format: uuid */
+            backlog?: string;
+            /** Format: int32 */
+            backlogVersion?: number;
+            /** Format: uuid */
+            order?: string;
+            /** Format: int32 */
+            percent?: number;
+            /** Format: uuid */
+            completion?: string;
+            /** Format: date-time */
+            completedAt?: string;
+        };
+        ProjectVariation: {
+            /** Format: uuid */
+            id?: string;
+            no?: string;
+            kind?: string;
+            note?: string;
+            amount?: number;
+            /** Format: uuid */
+            contract?: string;
+            /** Format: uuid */
+            person?: string;
+            /** Format: uuid */
+            signature?: string;
+            /** Format: uuid */
+            moc?: string;
+            /** Format: int32 */
+            sourceVersion?: number;
+            status?: string;
+            /** Format: uuid */
+            instance?: string;
+            opinion?: string;
+        };
+        ProjectView: {
+            file?: components["schemas"]["ProjectFile"];
+            availableActions?: string[];
+            history?: components["schemas"]["ProjectRevision"][];
+            readiness?: components["schemas"]["ProjectSiteCheck"][];
+            delayDays?: {
+                [key: string]: number;
+            };
+            expenses?: components["schemas"]["ProjectExpense"];
+            orders?: components["schemas"]["ProjectWork"][];
+        };
+        ProjectWork: {
+            /** Format: uuid */
+            id?: string;
+            no?: string;
+            state?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            location?: string;
+            /** Format: uuid */
+            project?: string;
+            /** Format: uuid */
+            item?: string;
+            /** Format: int32 */
+            version?: number;
+            costs?: components["schemas"]["ProjectCost"][];
+            costVisible?: boolean;
+            holdReleased?: boolean;
+        };
+        ProjectScan: {
+            /** Format: uuid */
+            target?: string;
+            /** Format: uuid */
+            person?: string;
+            code?: string;
+        };
+        ProjectIdentity: {
+            /** Format: uuid */
+            pass?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            person?: string;
+            name?: string;
+            photo?: string;
+            /** Format: uuid */
+            entry?: string;
+            /** Format: uuid */
+            company?: string;
+            /** Format: uuid */
+            location?: string;
+        };
+        ProjectApplication: {
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            location?: string;
+            type?: string;
+            title?: string;
+            necessity?: string;
+            /** Format: uuid */
+            manager?: string;
+            estimate?: number;
+            /** Format: date */
+            start?: string;
+            /** Format: date */
+            end?: string;
+            extra?: {
+                [key: string]: string;
+            };
+            /** Format: uuid */
+            backlog?: string;
+            /** Format: int32 */
+            backlogVersion?: number;
+        };
+        ProjectCommand: {
+            /** Format: int32 */
+            version?: number;
+            note?: string;
+            kind?: string;
+            /** Format: uuid */
+            target?: string;
+            /** Format: uuid */
+            item?: string;
+            /** Format: uuid */
+            company?: string;
+            /** Format: uuid */
+            person?: string;
+            people?: string[];
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            backlog?: string;
+            /** Format: int32 */
+            sourceVersion?: number;
+            /** Format: date */
+            date?: string;
+            /** Format: date */
+            actual?: string;
+            /** Format: int32 */
+            percent?: number;
+            reference?: string;
+            amount?: number;
+            flag?: boolean;
+            application?: components["schemas"]["ProjectApplication"];
+        };
         LubeInput: {
             /** Format: uuid */
             opId: string;
@@ -12112,6 +12844,53 @@ export interface components {
             /** Format: int32 */
             version?: number;
             resolution?: string;
+        };
+        MocDraft: {
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            location?: string;
+            type?: string;
+            title?: string;
+            content?: string;
+            reason?: string;
+            sameKind?: boolean;
+            temporary?: boolean;
+            /** Format: date */
+            expireOn?: string;
+            emergency?: boolean;
+            affectsSis?: boolean;
+            affected?: components["schemas"]["MocAffected"][];
+        };
+        MocRevision: {
+            /** Format: int32 */
+            version?: number;
+            action?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: uuid */
+            actor?: string;
+            /** Format: uuid */
+            revision?: string;
+        };
+        MocView: {
+            file?: components["schemas"]["MocFile"];
+            availableActions?: string[];
+            history?: components["schemas"]["MocRevision"][];
+        };
+        MocCommand: {
+            /** Format: int32 */
+            version?: number;
+            draft?: components["schemas"]["MocDraft"];
+            risks?: components["schemas"]["MocRisk"][];
+            note?: string;
+            template?: string;
+            task?: components["schemas"]["MocTask"];
+            /** Format: uuid */
+            taskId?: string;
+            checks?: components["schemas"]["MocCheckResult"][];
+            /** Format: date */
+            extension?: string;
         };
         UnitOption: {
             /** Format: uuid */
@@ -14031,6 +14810,11 @@ export interface components {
             /** Format: uuid */
             device?: string;
             tasks?: components["schemas"]["ComplianceTask"][];
+        };
+        ProjectBoard: {
+            rows?: components["schemas"]["ProjectFile"][];
+            types?: components["schemas"]["ProjectType"][];
+            availableActions?: string[];
         };
         PrintModelView: {
             templateCode?: string;
@@ -17356,6 +18140,50 @@ export interface operations {
             };
         };
     };
+    project_types: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectType"][];
+                };
+            };
+        };
+    };
+    project_configure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectType"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectType"][];
+                };
+            };
+        };
+    };
     print_admin_version_save: {
         parameters: {
             query?: never;
@@ -17749,6 +18577,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    moc_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MocTemplate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MocBoard"];
+                };
             };
         };
     };
@@ -19395,6 +20247,87 @@ export interface operations {
             };
         };
     };
+    inspection_projectSign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectSignature"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
+    inspection_projectPass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectScan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectIdentity"];
+                };
+            };
+        };
+    };
+    inspection_projectAction: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
     inspection_lubeRecord: {
         parameters: {
             query?: never;
@@ -20703,6 +21636,81 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ManualEntry"];
+                };
+            };
+        };
+    };
+    project_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectBoard"];
+                };
+            };
+        };
+    };
+    project_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectApplication"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
+    project_act: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectView"];
                 };
             };
         };
@@ -22067,6 +23075,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    moc_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MocBoard"];
+                };
+            };
+        };
+    };
+    moc_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MocDraft"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MocView"];
+                };
+            };
+        };
+    };
+    moc_act: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MocCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MocView"];
+                };
             };
         };
     };
@@ -27698,6 +28781,48 @@ export interface operations {
             };
         };
     };
+    inspection_projects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectBoard"];
+                };
+            };
+        };
+    };
+    inspection_projectView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
     mobile_print_model: {
         parameters: {
             query: {
@@ -28948,6 +30073,50 @@ export interface operations {
             };
         };
     };
+    project_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
+    project_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
     print_template_list: {
         parameters: {
             query?: {
@@ -29512,6 +30681,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ModuleNotifyEventDef"][];
+                };
+            };
+        };
+    };
+    moc_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MocView"];
                 };
             };
         };

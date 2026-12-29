@@ -32,7 +32,18 @@ import com.plant.eam.inspection.api.HazardOriginApi;
 @Service
 @Transactional
 @NoDataScope(reason="按单据属地、人员、版本、原机和当前动作逐一复核，后台只接原审批实例或已证明的整改动作")
-public class GovernanceDesk {
+public class GovernanceDesk implements com.plant.eam.lifecycle.spi.ProjectTransfer.Sender {
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<com.plant.eam.lifecycle.spi.ProjectTransfer> projects;
+
+    public String sourceType(){return "HAZARD";}
+    public com.plant.eam.lifecycle.spi.ProjectTransfer.Source original(UUID id,int version){
+        var p=s.actor(false,VIEW);
+        access.write(id);
+        var row=intake.get(p,id);
+        if(row.version()!=version||!row.availableActions().contains("convert-project")||state(id).target()!=null)throw changed();
+        return new com.plant.eam.lifecycle.spi.ProjectTransfer.Source("HAZARD",id,version,row.equipmentId(),row.locationId(),row.description(),null);
+    }
     private final PreventionStore s;
     private final JdbcTemplate db;
     private final HazardAccess access;
@@ -98,6 +109,8 @@ public class GovernanceDesk {
                 if(st.target()==null&&(!Boolean.TRUE.equals(row.temporary())||st.temp()!=null))a.add("complete");
                 if(web&&row.equipmentId()!=null&&convertible(row.status(),st.temp())){
                     a.add("precheck-convert");
+                    if(st.target()==null&&access.has(p,"project:project:apply")&&access.has(p,"project:project:view")
+                            &&projects.getIfUnique()!=null)a.add("convert-project");
                     if(access.has(p,"maint:wo:create")&&access.has(p,"maint:wo:view"))a.add("convert-work");
                     if(access.has(p,"pm:backlog:edit")&&access.has(p,"pm:backlog:view"))a.add("convert-backlog");
                 }
@@ -146,7 +159,7 @@ public class GovernanceDesk {
         var balances=access.has(p,"contractor:person:view")&&access.has(p,"contractor:company:view")
                 &&access.has(p,"sys:person:view")?violations.read(p,id):List.<ViolationBalance>of();
         if(!access.visible(p,id)||p!=s.actor(mobile,VIEW)||trail.isEmpty()||trail.getLast().version()!=row.version())throw changed();
-        boolean show=st.target()!=null&&access.has(p,"WO".equals(st.type())?"maint:wo:view":"pm:backlog:view")
+        boolean show=st.target()!=null&&access.has(p,"WO".equals(st.type())?"maint:wo:view":"PROJECT".equals(st.type())?"project:project:view":"pm:backlog:view")
                 &&access.read(st.type(),st.target());
         return new HazardHistory(row,trail,balances,show?st.target():null,st.type(),st.approval(),st.supervised(),st.temp(),st.after());
     }
@@ -226,10 +239,12 @@ public class GovernanceDesk {
                 if(!convertible(row.status(),st.temp()))throw changed();
                 return new HazardReceipt(id,row.no(),row.status(),row.version());
             }
-            case "convert-work","convert-backlog" -> {
+            case "convert-work","convert-backlog","convert-project" -> {
                 if(!convertible(row.status(),st.temp())||st.target()!=null)throw changed();
                 UUID target;String type;int version;
-                if("convert-work".equals(action)){
+                if("convert-project".equals(action)){
+                    target=projects.getObject().receive(DOC,id,row.version());type="PROJECT";version=0;
+                }else if("convert-work".equals(action)){
                     check(row.locationId()!=null&&text(cmd.note()).length()<=500);
                     var work=orders.draft(id,row.version(),row.equipmentId(),row.locationId(),row.foundAt(),cmd.note(),text(cmd.level()));
                     target=work.id();version=work.version();type="WO";
@@ -360,6 +375,7 @@ public class GovernanceDesk {
             select version,target_id,target_version,major from hazard.hazard where id=? and target_type='WO'
                 and target_id=? and status='RECTIFYING' for update
             """,q->{
+                if("CONVERTED".equals(e.state())&&orders.convertedToProject(e.order(),e.version()))return;
                 var next=progress(q.getObject(2,UUID.class),e.order(),q.getInt(3),e.version(),e.state(),q.getBoolean(4));
                 if(next==null)return;
                 if(next.equals("PENDING_RECTIFY"))reset(e.source());
@@ -367,5 +383,24 @@ public class GovernanceDesk {
                 advance(e.source(),q.getInt(1),next,"work-return",null,null,s.ids.newId(),s.hash("work",e),
                     e.state(),List.of(),Map.of("state",e.state(),"version",e.version()),null,null);
             },e.source(),e.order());
+    }
+
+    @EventListener
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void fulfilled(com.plant.eam.lifecycle.spi.ProjectTransfer.Fulfilled event){
+        if(!projects.getObject().proven(event))throw changed();
+        boolean direct=DOC.equals(event.type());
+        var type=direct?"PROJECT":event.type();
+        UUID target=direct?event.project():event.source();
+        db.query("""
+            select id,version,major from hazard.hazard where target_type=? and target_id=? and status='RECTIFYING'
+                and equipment_id=? for update
+            """,q->{
+            var id=q.getObject(1,UUID.class);
+            if(direct&&!id.equals(event.source()))throw changed();
+            db.update("update hazard.hazard set finished_at=? where id=?",event.at(),id);
+            advance(id,q.getInt(2),pending(q.getBoolean(3)),"work-return",null,null,s.ids.newId(),s.hash("project",event),
+                "项目分项已执行并验收",List.of(),Map.of("result","EXECUTED","at",event.at()),null,null);
+        },type,target,event.equipment());
     }
 }

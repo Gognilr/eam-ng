@@ -106,6 +106,7 @@ public class Board {
             }
             case "BACKLOG"->{if(write&&row.is("PENDING")){
                 actions.add("generate");
+                if(s.projectApplicant(actor))actions.add("to-project");
                 if(!row.key().startsWith("DUE/"))actions.add("cancel");
             }}
             case "DUE"->{

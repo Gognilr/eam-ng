@@ -25,6 +25,12 @@ import com.plant.eam.app.generated.model.PageResultAnomalySummary
 import com.plant.eam.app.generated.model.PageResultCheckpointView
 import com.plant.eam.app.generated.model.PmDeferral
 import com.plant.eam.app.generated.model.PmDelay
+import com.plant.eam.app.generated.model.ProjectBoard
+import com.plant.eam.app.generated.model.ProjectCommand
+import com.plant.eam.app.generated.model.ProjectIdentity
+import com.plant.eam.app.generated.model.ProjectScan
+import com.plant.eam.app.generated.model.ProjectSignature
+import com.plant.eam.app.generated.model.ProjectView
 import com.plant.eam.app.generated.model.SpecialInput
 import com.plant.eam.app.generated.model.SwitchCommand
 import com.plant.eam.app.generated.model.SwitchTask
@@ -248,6 +254,75 @@ interface InspectionApi {
      */
     @GET("mapi/v1/inspection/checkpoints")
     suspend fun inspectionNfcList(@Query("q") q: kotlin.String? = null, @Query("page") page: kotlin.Int? = 1, @Query("size") size: kotlin.Int? = 20): Response<PageResultCheckpointView>
+
+    /**
+     * POST mapi/v1/project/projects/{id}/actions/{action}
+     * 填报工程进度和报验
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param action
+     * @param idempotencyKey
+     * @param projectCommand
+     * @return [ProjectView]
+     */
+    @POST("mapi/v1/project/projects/{id}/actions/{action}")
+    suspend fun inspectionProjectAction(@Path("id") id: java.util.UUID, @Path("action") action: kotlin.String, @Header("Idempotency-Key") idempotencyKey: java.util.UUID, @Body projectCommand: ProjectCommand): Response<ProjectView>
+
+    /**
+     * POST mapi/v1/project/projects/{id}/pass
+     * 扫准入证核对签认人与照片
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param projectScan
+     * @return [ProjectIdentity]
+     */
+    @POST("mapi/v1/project/projects/{id}/pass")
+    suspend fun inspectionProjectPass(@Path("id") id: java.util.UUID, @Body projectScan: ProjectScan): Response<ProjectIdentity>
+
+    /**
+     * POST mapi/v1/project/projects/{id}/sign
+     * 现场手写签认
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param projectSignature
+     * @return [ProjectView]
+     */
+    @POST("mapi/v1/project/projects/{id}/sign")
+    suspend fun inspectionProjectSign(@Path("id") id: java.util.UUID, @Body projectSignature: ProjectSignature): Response<ProjectView>
+
+    /**
+     * GET mapi/v1/project/projects/{id}
+     * 查看交底、验收和现场原件
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @return [ProjectView]
+     */
+    @GET("mapi/v1/project/projects/{id}")
+    suspend fun inspectionProjectView(@Path("id") id: java.util.UUID): Response<ProjectView>
+
+    /**
+     * GET mapi/v1/project/projects
+     * 本人范围内的现场项目
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [ProjectBoard]
+     */
+    @GET("mapi/v1/project/projects")
+    suspend fun inspectionProjects(): Response<ProjectBoard>
 
     /**
      * POST mapi/v1/inspection/switches/{id}/actions/complete

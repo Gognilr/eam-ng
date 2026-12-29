@@ -1,0 +1,33 @@
+[
+  {
+    "code": "PRJ_CHANGE_FLOW",
+    "name": "变更与签证审批",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {
+          "seq": 1,
+          "name": "change.amountDelta",
+          "condition": {
+            "fact": "change.amountDelta",
+            "op": "gte",
+            "value": 50000
+          },
+          "outputs": {
+            "flowCode": "PRJ_CHANGE_LARGE"
+          }
+        },
+        {
+          "seq": 2,
+          "name": "默认",
+          "condition": {
+            "always": true
+          },
+          "outputs": {
+            "flowCode": "PRJ_CHANGE_STD"
+          }
+        }
+      ]
+    }
+  }
+]

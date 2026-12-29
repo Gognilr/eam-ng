@@ -1,0 +1,115 @@
+[
+  {
+    "code": "PRJ_CHANGE_LARGE",
+    "name": "大额变更与签证",
+    "content": {
+      "name": "大额变更与签证",
+      "flowCode": "PRJ_CHANGE_LARGE",
+      "docType": "PRJ_CHANGE",
+      "gateCode": "APPROVAL",
+      "entryNodeCode": "manager",
+      "nodes": [
+        {
+          "nodeCode": "manager",
+          "nodeName": "项目负责人",
+          "approvers": [
+            {
+              "type": "FIELD",
+              "field": "managerId"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "FIELD",
+              "field": "managerId"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "deptHead",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        },
+        {
+          "nodeCode": "deptHead",
+          "nodeName": "设备管理部负责人",
+          "approvers": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "EQUIP_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "EQUIP_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "vgm",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        },
+        {
+          "nodeCode": "vgm",
+          "nodeName": "分管设备副总",
+          "approvers": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "LEADERSHIP",
+              "dutyCode": "VGM_EQUIP"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "LEADERSHIP",
+              "dutyCode": "VGM_EQUIP"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "end",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]
