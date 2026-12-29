@@ -22,4 +22,9 @@ class ComplianceJobs {
         return Tasks.recurring("specialty.professional-due",Schedules.daily(ComplianceStore.ZONE,LocalTime.of(8,0)))
             .execute((i,c)->jobs.getObject().scan());
     }
+
+    @Bean RecurringTask<Void> energyDue(ObjectProvider<EnergyDesk> jobs){
+        return Tasks.recurring("specialty.energy-due",Schedules.fixedDelay(java.time.Duration.ofMinutes(1)))
+            .execute((i,c)->jobs.getObject().remind());
+    }
 }

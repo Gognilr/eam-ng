@@ -63,6 +63,7 @@ class MaintModuleDescriptor implements EamModule {
         return List.of(
                 new ModuleMenuDef("maint:wo:list", code(), null, "维修工单", "/maint/work-orders", null, "maint:wo:view", 330),
                 new ModuleMenuDef("maint:wo:mine", code(), null, "我的工单", "/maint/work-orders/mine", null, "maint:wo:view", 331),
+                new ModuleMenuDef("maint:permit:list",code(),null,"工单许可与历史","/maint/permits",null,"maint:wo:view",334),
                 new ModuleMenuDef("maint:case:list", code(), null, "故障库", "/maint/failures", null, "maint:case:view", 332),
                 new ModuleMenuDef("maint:config:phenomena", code(), null, "常见现象", "/maint/phenomena", null, "maint:config:edit", 333));
     }

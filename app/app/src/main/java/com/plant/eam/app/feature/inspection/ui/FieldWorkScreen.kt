@@ -163,7 +163,7 @@ private class FieldData {
 }
 
 @Composable
-internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit: () -> Unit) {
+internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, patrolNote: String? = null, exit: () -> Unit) {
     val activity = LocalContext.current as Activity
     val lifecycle = (activity as LifecycleOwner).lifecycle
     val scope = rememberCoroutineScope()
@@ -229,7 +229,7 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
         page = "home"
     }
 
-    fun open(next: String, right: String) {
+    fun open(next: String, right: String, patrol: String? = null) {
         load {
             check(right in rights)
             val result = FieldData()
@@ -279,7 +279,7 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                 repo.user(right)
             }
             check(current())
-            draft = FieldDraft()
+            draft = FieldDraft().also { if (next == "mine" && patrol != null) it.text = patrol }
             data = result
             page = next
         }
@@ -342,6 +342,7 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
     }
     BackHandler { back() }
     LaunchedEffect(ticket) {
+        if (patrolNote != null && !offline && HAZARD_REPORT in rights) open("mine", HAZARD_REPORT, patrolNote)
         while (active.get() && ticket.valid() && app.inspectionTicket === ticket) delay(1000)
         if (active.get()) leave()
     }

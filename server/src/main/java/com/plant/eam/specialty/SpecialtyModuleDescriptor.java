@@ -32,15 +32,20 @@ class SpecialtyModuleDescriptor implements EamModule {
                 new ModulePermissionDef("specialty:ldar:record",code(),"泄漏检测修复","ACTION",null,18),
                 new ModulePermissionDef("specialty:ndt:request",code(),"无损检测委托","ACTION",null,19),
                 new ModulePermissionDef("specialty:ndt:record",code(),"探伤结果","ACTION",null,20),
-                new ModulePermissionDef("specialty:weld:edit",code(),"焊口管理","ACTION",null,21));
+                new ModulePermissionDef("specialty:weld:edit",code(),"焊口管理","ACTION",null,21),
+                new ModulePermissionDef("specialty:energy:view",code(),"查看专业联系单","ACTION",null,22),
+                new ModulePermissionDef("specialty:energy:apply",code(),"申请专业联系单","ACTION",null,23),
+                new ModulePermissionDef("specialty:energy:act",code(),"核准与现场办理","ACTION",null,24));
     }
     public List<ModuleMenuDef> menus(){
         return List.of(new ModuleMenuDef("specialty:compliance:list",code(),null,name(),"/specialty",null,null,410),
+            new ModuleMenuDef("specialty:energy:list",code(),null,"专业联系单","/specialty/energy",null,"specialty:energy:view",412),
             new ModuleMenuDef("specialty:record:list",code(),null,"专业记录","/specialty/records",null,"specialty:compliance:view",411));
     }
     public List<ModuleDocTypeDef> docTypes(){
         return List.of(new ModuleDocTypeDef("COMPLIANCE",name(),code(),"specialty.compliance_task",
             List.of("owner_org_id"),"specialty_code","domain_code",null,List.of("COMPLIANCE_REPORT"),"/specialty/{id}"),
+            new ModuleDocTypeDef("ENERGY","专业联系单",code(),"specialty.energy",List.of("owner_org_id"),"specialty_code","domain_code",null,List.of(),"/specialty/energy/{id}"),
             new ModuleDocTypeDef("PROFESSIONAL","专业记录",code(),"specialty.professional",List.of("owner_org_id"),"specialty_code","domain_code",null,List.of("COMPLIANCE_REPORT"),"/specialty/records/{id}"),
             new ModuleDocTypeDef("INTERLOCK","联锁回路",code(),"specialty.professional",List.of("owner_org_id"),"specialty_code","domain_code",null,List.of(),"/specialty/records/{id}"),
             new ModuleDocTypeDef("RELAY_SETTING","继保定值单",code(),"specialty.professional",List.of("owner_org_id"),"specialty_code","domain_code","RELAY_SETTING",List.of(),"/specialty/records/{id}"),
@@ -75,14 +80,16 @@ class SpecialtyModuleDescriptor implements EamModule {
             new ModuleRuleOutputDef("thresholdPpm","thresholdPpm",RuleOutputType.NUMBER,true,null,false,null),
             new ModuleRuleOutputDef("firstRepairDays","firstRepairDays",RuleOutputType.INTEGER,true,null,false,null),
             new ModuleRuleOutputDef("finalRepairDays","finalRepairDays",RuleOutputType.INTEGER,true,null,false,null)),Set.of(RuleHitPolicy.FIRST),RuleHitPolicy.FIRST,"B10 §5"));}
-    public List<ModuleNotifyEventDef> notifyEvents(){return List.of(new ModuleNotifyEventDef("specialty.compliance.due",NotifyCategory.DUE,List.of(),"COMPLIANCE",true),
+    public List<ModuleNotifyEventDef> notifyEvents(){return List.of(new ModuleNotifyEventDef("specialty.energy.overdue",NotifyCategory.URGENT,List.of(),"ENERGY",false),
+                new ModuleNotifyEventDef("specialty.compliance.due",NotifyCategory.DUE,List.of(),"COMPLIANCE",true),
                 new ModuleNotifyEventDef("specialty.compliance.overdue",NotifyCategory.WARNING,List.of(),"COMPLIANCE",false),
             new ModuleNotifyEventDef("specialty.tml.alert",NotifyCategory.WARNING,List.of(),"PROFESSIONAL",false),
             new ModuleNotifyEventDef("specialty.ldar.leak-found",NotifyCategory.WARNING,List.of(),"PROFESSIONAL",false),
             new ModuleNotifyEventDef("specialty.ldar.repair-overdue",NotifyCategory.WARNING,List.of(),"PROFESSIONAL",false),
             new ModuleNotifyEventDef("specialty.rad.license-expiring",NotifyCategory.WARNING,List.of(),"PROFESSIONAL",false),
             new ModuleNotifyEventDef("specialty.record.due",NotifyCategory.WARNING,List.of(),"PROFESSIONAL",false));}
-    public List<ModuleJobDef> jobs(){return List.of(new ModuleJobDef("specialty.compliance-remind","每天 07:00","合规到期与停机待办",true),
+    public List<ModuleJobDef> jobs(){return List.of(new ModuleJobDef("specialty.energy-due","每分钟","联锁摘除逾期",true),
+            new ModuleJobDef("specialty.compliance-remind","每天 07:00","合规到期与停机待办",true),
             new ModuleJobDef("specialty.professional-due","每天 08:00","专业检测、许可期限与修复提醒",true));}
     public List<ModuleExtensionDef> extensions(){return List.of();}
     public List<ModuleSyncDatasetDef> syncDatasets(){return List.of();}

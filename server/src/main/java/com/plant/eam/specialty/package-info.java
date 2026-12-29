@@ -10,7 +10,7 @@
         "pm::api",
         "inspection::api",
         "maint::api",
-        "audit::api",
+        "audit::api","audit::spi",
         "file::api",
         "config::api",
         "schedule::api",

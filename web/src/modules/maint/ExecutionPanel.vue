@@ -51,7 +51,7 @@ const repairStates: Record<string, string> = {
 };
 const needsPhoto = computed(() => ["record-completion", "outsource"].includes(action.value));
 const detailText: Record<string, string> = {
-  arrive: "扫描原设备或位置码", start: "外部许可证编号或依据（按原许可规定）", log: "实际工作内容",
+  arrive: "扫描原设备或位置码", start: "开工说明（当班许可由系统另核）", log: "实际工作内容",
   feedback: "属地核对意见", accept: "验收意见", "sign-accept": "合格意见", "accept-fail": "不合格原因",
   handover: "交接双方与依据", use: "实际装用部位", "reverse-use": "冲正原因", "return-stock": "实际退回依据",
   "replace-part": "更换部位与拆装说明", "record-side-return": "退料原因", qc: "实测记录或见证人未到说明",

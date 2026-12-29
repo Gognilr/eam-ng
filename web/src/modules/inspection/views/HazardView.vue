@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { get as permitRead, type Model as PermitModel } from "@/modules/permit/permit";
 import { inspection, type InspectionSchema as S } from "@/api/inspection";
 import { formatDateTime } from "@/utils/date-time";
 import GovernancePanel from "../components/GovernancePanel.vue";
@@ -61,7 +62,22 @@ function saved(receipt: S["HazardReceipt"]) {
   reset();
   tools.refresh();
   desk.refresh();
-  if (source.value) void router.replace("/hazard/my-reports");
+  if (source.value || route.query.patrol) void router.replace("/hazard/my-reports");
+}
+async function fromPatrol() {
+  const { permit, patrol } = route.query;
+  if (!mine.value || source.value || typeof permit !== "string" || typeof patrol !== "string") return;
+  const previous = text.value;
+  try {
+    const view = await permitRead<PermitModel["PermitView"]>("permits/"+encodeURIComponent(permit));
+    const log = view.file?.history?.find(e => e.operation === patrol && e.action === "patrol" && e.result !== "PASS");
+    if (!log || view.file?.id !== permit || !log.input?.note) throw new Error();
+    if (route.query.permit !== permit || route.query.patrol !== patrol || text.value !== previous || target.value) return;
+    text.value = "作业许可 " + view.file.number + " · 巡查 " + log.operation + "　" + log.input.note;
+    notify.value = "已从巡查原件带入描述，请核对现场对象并补充照片。";
+  } catch {
+    notify.value = "无法核实巡查原件，请返回许可清单核实。";
+  }
 }
 function report(draft: boolean) {
   if (source.value && (origin.data.value?.anomaly?.id !== source.value || !actionsInclude(origin.data.value,"to-hazard"))) return;
@@ -109,6 +125,7 @@ function decide() {
           <RouterLink to="/hazard/my-reports">取消转入</RouterLink>
         </template>
         <template v-else>
+          <button v-if="route.query.permit && route.query.patrol" type="button" :disabled="!!text" @click="fromPatrol">从许可巡查原件带入</button>
           <div class="inspection-line"><label><input v-model="location" type="checkbox" />按位置上报</label>
             <label>{{ location ? "现场位号" : "设备编码" }} <input v-model.trim="code" required /></label></div>
           <label>现场情况 <textarea v-model.trim="text" maxlength="2000" required /></label>

@@ -1,0 +1,19 @@
+.permit-desk{color:#203549;display:grid;gap:16px;font-size:14px;max-width:100%}
+.permit-desk header,.permit-desk nav,.permit-desk .line{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.permit-desk h1{margin:0 auto 0 0;font-size:22px}.permit-desk h2{font-size:17px;margin:0 0 10px}
+.permit-desk h3{font-size:15px;margin:10px 0}.permit-desk a{color:#125887}
+.permit-desk button,.permit-desk input,.permit-desk select,.permit-desk textarea{font:inherit;color:inherit;min-height:34px;border:1px solid #adbecb;background:white;padding:6px 9px;border-radius:3px;max-width:100%;box-sizing:border-box}
+.permit-desk button{cursor:pointer;color:#114f7c}.permit-desk button:disabled{cursor:default;opacity:.58}
+.permit-desk .primary{background:#155781;color:white;border-color:#155781}.permit-desk .stop{background:#9a2719;color:white}
+.permit-desk .warn{color:#962419;background:#fff0ea;border-left:3px solid;padding:10px;white-space:pre-line}
+.permit-desk fieldset,.permit-desk .sheet{padding:16px;background:white;border:1px solid #ccd7df;min-width:0;margin:0}
+.permit-desk form{display:grid;gap:14px}.permit-desk legend{font-weight:bold}
+.permit-desk label{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.permit-desk .fields{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
+.permit-desk .fields label{display:grid;grid-template-columns:1fr;align-content:end}
+.permit-desk .fields input{width:100%}.permit-desk .scroll{overflow:auto}
+.permit-desk .data{width:100%;border-collapse:collapse;text-align:left;font-size:14px;background:white}
+.permit-desk .data td,.permit-desk .data th{border-bottom:1px solid #ccd7df;padding:9px;vertical-align:top;overflow-wrap:anywhere}
+.permit-desk .data th{background:#edf3f7;white-space:nowrap}
+.permit-desk .row{display:flex;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #e2e9ee}
+.permit-desk .muted{color:#506477;font-size:13px}

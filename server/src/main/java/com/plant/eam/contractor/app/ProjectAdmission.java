@@ -102,4 +102,12 @@ public class ProjectAdmission implements ProjectAdmissionApi,FieldSignatureIdent
         if(!proof.pass().equals(record.pass())||record.version()!=proof.version()||!record.person().equals(proof.person()))throw absent();
         return new Person(record.person(),record.name());
     }
+
+    public UUID signPermit(String code,UUID pass,int version,UUID person,UUID company,UUID location,
+            UUID permit,UUID image,UUID ink){
+        var badge=inspect(code,company,location);
+        if(!badge.pass().equals(pass)||!badge.person().equals(person)||badge.version()!=version)throw absent();
+        TransactionSynchronizationManager.registerSynchronization(new Witness(pass,version,person,company,location));
+        return signatures.getObject().sign(new SignRequest("PERMIT",permit,"PERMIT_FIELD","PASS_QR",null,code,image,ink,false));
+    }
 }

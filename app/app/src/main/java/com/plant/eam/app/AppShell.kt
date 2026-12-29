@@ -85,6 +85,7 @@ fun EamAppShell(
     val ticket = app.inspectionTicket?.takeIf { it.valid() && it.registration == registration && it.user == verifyUser }
     var inspecting by remember(ticket) { mutableStateOf<Boolean?>(null) }
     var fieldWork by remember(ticket) { mutableStateOf(false) }
+    var patrolNote by remember(ticket) { mutableStateOf<String?>(null) }
     val onFieldWork: (() -> Unit)? = if (ticket != null && ticket.fieldRights.isNotEmpty()) ({ fieldWork = true }) else null
     var repairing by remember(ticket) { mutableStateOf(false) }
     var workId by remember(ticket) { mutableStateOf<UUID?>(null) }
@@ -107,6 +108,22 @@ fun EamAppShell(
     var atGate by remember(login, registration, offline) { mutableStateOf(false) }
     val onGate: (() -> Unit)? = if (registration != null && registration.deviceKind in setOf("EX_PAD", "EX_PHONE") &&
         verifyUser != null && app.requiredAppVersion == null) ({ atGate = true }) else null
+    var permits by remember(login, registration, offline) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(session, registration) {
+        if (session != null && registration != null && app.canScanAsset(session, registration)) {
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.plant.eam.app.feature.permit.PermitStore(app, registration, session, session.userId).flushStops()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 原号继续留存，许可入口显示未受理数量。
+            }
+        }
+    }
+    val onPermit: (() -> Unit)? =
+        if (registration != null && verifyUser != null && app.requiredAppVersion == null) ({ permits = true }) else null
     var professional by remember(login, registration, offline) { mutableStateOf(false) }
     var project by remember(login, registration, offline) { mutableStateOf(false) }
     val onProject: (() -> Unit)? =
@@ -125,6 +142,16 @@ fun EamAppShell(
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize()) {
                 when {
+                    permits && registration != null && verifyUser != null && onPermit != null -> {
+                        key(login, verifyUser, registration) {
+                            com.plant.eam.app.feature.permit.PermitScreen(
+                                app, registration, session, verifyUser,
+                                if (ticket != null && com.plant.eam.app.feature.inspection.data.HAZARD_REPORT in ticket.fieldRights) {
+                                    { note -> patrolNote = note; permits = false; fieldWork = true }
+                                } else null,
+                            ) { permits = false }
+                        }
+                    }
                     atGate && registration != null && verifyUser != null && onGate != null -> {
                         key(login, verifyUser, registration) {
                             com.plant.eam.app.feature.gate.GateScreen(app, registration, session, verifyUser) { atGate = false }
@@ -175,7 +202,7 @@ fun EamAppShell(
                     }
 
                     fieldWork && ticket != null -> {
-                        key(ticket) { FieldWorkScreen(app, ticket) { fieldWork = false } }
+                        key(ticket) { FieldWorkScreen(app, ticket, patrolNote) { fieldWork = false; patrolNote = null } }
                     }
 
                     repairing && ticket != null -> {
@@ -228,6 +255,7 @@ fun EamAppShell(
                             lastSyncAt = app.lastSuccessfulSync?.let(::formatInstant) ?: "尚无成功同步记录",
                             status = app.statusMessage,
                             minimumVersion = app.requiredAppVersion,
+                            onPermit = onPermit,
                             onGate = onGate,
                             onProject = onProject,
                             onProfessional = if (onProject != null) ({ professional = true }) else null,
@@ -250,6 +278,7 @@ fun EamAppShell(
                     offline != null -> {
                         OfflineShell(
                             status = app.statusMessage,
+                            onPermit = onPermit,
                             onGate = onGate,
                             onProject = onProject,
                             onProfessional = if (onProject != null) ({ professional = true }) else null,
@@ -298,6 +327,7 @@ fun EamAppShell(
                 }
                 if (registration != null && verifyUser != null && scanTarget == null && !showingLicenses && app.requiredAppVersion == null) {
                     val page = when {
+                        permits -> "app.permit.operation"
                         atGate -> "app.contractor.gate"
                         professional -> "app.specialty.records"
                         project -> "app.project.progress"
@@ -350,6 +380,7 @@ private fun DashboardShell(
     lastSyncAt: String,
     status: String?,
     minimumVersion: String?,
+    onPermit: (() -> Unit)?,
     onGate: (() -> Unit)?,
     onProject: (() -> Unit)?,
     onProfessional: (() -> Unit)?,
@@ -382,12 +413,13 @@ private fun DashboardShell(
         status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
+        if (onPermit != null) AssetScanButton("作业许可、现场公示与专业联系单", onPermit)
         if (onGate != null) AssetScanButton("门卫核验与进出登记", onGate)
         if (onProfessional != null) AssetScanButton("合规任务、专业检测与焊接", onProfessional)
         if (onProject != null) AssetScanButton("工程进度、交底、盲板与审查", onProject)
         AssetScanButton("学习、考试与人员建档", onLearn)
         if (onUrgent != null) AssetScanButton("紧急异常上报", onUrgent)
-        if (onFieldWork != null) AssetScanButton("启停切换、专项特护与隐患", onFieldWork)
+        if (onFieldWork != null) AssetScanButton("启停切换、专项特护与隐患整改", onFieldWork)
         if (onRepair != null) AssetScanButton("报修与我的工单", onRepair)
         if (onAnomalies != null) AssetScanButton("巡检异常与复查", onAnomalies)
         if (onInspect != null) AssetScanButton("本班巡检与点检", onInspect)
@@ -406,6 +438,7 @@ private fun DashboardShell(
 @Composable
 private fun OfflineShell(
     status: String?,
+    onPermit: (() -> Unit)?,
     onGate: (() -> Unit)?,
     onProject: (() -> Unit)?,
     onProfessional: (() -> Unit)?,
@@ -425,6 +458,7 @@ private fun OfflineShell(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
+        if (onPermit != null) AssetScanButton("作业许可、现场公示与专业联系单", onPermit)
         if (onGate != null) AssetScanButton("门卫核验与进出登记", onGate)
         if (onProfessional != null) AssetScanButton("合规任务、专业检测与焊接", onProfessional)
         if (onProject != null) AssetScanButton("工程进度、交底、盲板与审查", onProject)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SiteSummary from "@/modules/permit/SiteSummary.vue";
 import ManagementBoard from "@/modules/report/ManagementBoard.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
@@ -119,6 +120,7 @@ function openTodo(route: string | null): void {
     </header>
 
     <ManagementBoard home />
+    <SiteSummary v-if="connected" />
     <div class="workbench-grid">
       <PageList
         title="我的待办"

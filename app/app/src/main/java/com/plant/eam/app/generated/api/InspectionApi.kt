@@ -13,6 +13,8 @@ import com.plant.eam.app.generated.model.AnomalyThumbnail
 import com.plant.eam.app.generated.model.BindTagRequest
 import com.plant.eam.app.generated.model.CareInput
 import com.plant.eam.app.generated.model.ComplianceTask
+import com.plant.eam.app.generated.model.EnergyCommand
+import com.plant.eam.app.generated.model.EnergyView
 import com.plant.eam.app.generated.model.FieldReading
 import com.plant.eam.app.generated.model.FieldResult
 import com.plant.eam.app.generated.model.FieldTask
@@ -23,6 +25,10 @@ import com.plant.eam.app.generated.model.LubeReceipt
 import com.plant.eam.app.generated.model.LubeWindow
 import com.plant.eam.app.generated.model.PageResultAnomalySummary
 import com.plant.eam.app.generated.model.PageResultCheckpointView
+import com.plant.eam.app.generated.model.PermitCommand
+import com.plant.eam.app.generated.model.PermitDeskView
+import com.plant.eam.app.generated.model.PermitScan
+import com.plant.eam.app.generated.model.PermitView
 import com.plant.eam.app.generated.model.PmDeferral
 import com.plant.eam.app.generated.model.PmDelay
 import com.plant.eam.app.generated.model.ProjectBoard
@@ -67,6 +73,46 @@ interface InspectionApi {
      */
     @GET("mapi/v1/specialty/tasks")
     suspend fun inspectionComplianceTasks(): Response<FieldWindow>
+
+    /**
+     * POST mapi/v1/specialty/energy/{id}/actions/{action}
+     * 专业联系单按版本办理
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param action
+     * @param energyCommand
+     * @return [EnergyView]
+     */
+    @POST("mapi/v1/specialty/energy/{id}/actions/{action}")
+    suspend fun inspectionEnergyAct(@Path("id") id: java.util.UUID, @Path("action") action: kotlin.String, @Body energyCommand: EnergyCommand): Response<EnergyView>
+
+    /**
+     * GET mapi/v1/specialty/energy/{id}
+     * 专业联系单详情
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @return [EnergyView]
+     */
+    @GET("mapi/v1/specialty/energy/{id}")
+    suspend fun inspectionEnergyDetail(@Path("id") id: java.util.UUID): Response<EnergyView>
+
+    /**
+     * GET mapi/v1/specialty/energy
+     * 专业联系单清单
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [kotlin.collections.List<EnergyView>]
+     */
+    @GET("mapi/v1/specialty/energy")
+    suspend fun inspectionEnergyList(): Response<kotlin.collections.List<EnergyView>>
 
     /**
      * GET mapi/v1/inspection/anomalies
@@ -259,6 +305,60 @@ interface InspectionApi {
      */
     @GET("mapi/v1/inspection/checkpoints")
     suspend fun inspectionNfcList(@Query("q") q: kotlin.String? = null, @Query("page") page: kotlin.Int? = 1, @Query("size") size: kotlin.Int? = 20): Response<PageResultCheckpointView>
+
+    /**
+     * POST mapi/v1/permits/{id}/actions/{action}
+     * 综合许可按版本办理
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param action
+     * @param permitCommand
+     * @return [PermitView]
+     */
+    @POST("mapi/v1/permits/{id}/actions/{action}")
+    suspend fun inspectionPermitAct(@Path("id") id: java.util.UUID, @Path("action") action: kotlin.String, @Body permitCommand: PermitCommand): Response<PermitView>
+
+    /**
+     * GET mapi/v1/permits/{id}
+     * 综合许可详情
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @return [PermitView]
+     */
+    @GET("mapi/v1/permits/{id}")
+    suspend fun inspectionPermitDetail(@Path("id") id: java.util.UUID): Response<PermitView>
+
+    /**
+     * POST mapi/v1/permits/{id}/pass
+     * 综合许可扫证现场核人
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param permitScan
+     * @return [ProjectIdentity]
+     */
+    @POST("mapi/v1/permits/{id}/pass")
+    suspend fun inspectionPermitIdentity(@Path("id") id: java.util.UUID, @Body permitScan: PermitScan): Response<ProjectIdentity>
+
+    /**
+     * GET mapi/v1/permits
+     * 综合许可清单
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [PermitDeskView]
+     */
+    @GET("mapi/v1/permits")
+    suspend fun inspectionPermitList(): Response<PermitDeskView>
 
     /**
      * POST mapi/v1/specialty/records/{id}/actions/{action}

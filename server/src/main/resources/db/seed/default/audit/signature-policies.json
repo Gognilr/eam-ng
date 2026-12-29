@@ -13,5 +13,8 @@
   {"code":"WO_ACCEPT","name":"工单验收","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人已验收，维修质量符合要求"}},
   {"code":"PSSR_SIGN","name":"开车前安全审查签字","content":{"level":"REAUTH_INK","allowSample":true}},
   {"code":"PRJ_HANDOVER","name":"设备移交确认","content":{"level":"REAUTH_INK","allowSample":true}},
-  {"code":"PRJ_FIELD","name":"工程现场签认","content":{"level":"REAUTH_INK","allowSample":false,"statement":"核对本次现场内容并签认"}}
+  {"code":"PRJ_FIELD","name":"工程现场签认","content":{"level":"REAUTH_INK","allowSample":false,"statement":"核对本次现场内容并签认"}},
+  {"code":"PERMIT_RETURN","name":"交回和关票","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人确认本次交回或关闭事实，解除另行办理"}},
+  {"code":"PERMIT_FIELD","name":"作业现场签认","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人核实并确认本次记录及对应条款"}},
+  {"code":"ENERGY_FIELD","name":"专业联系单签认","content":{"level":"REAUTH_INK","allowSample":true,"statement":"本人已核实单据范围及本步骤实际结果"}}
 ]

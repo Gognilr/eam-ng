@@ -127,6 +127,8 @@ function submit() {
       <p class="wrap">{{ work.symptom }}</p>
       <RouterLink v-if="router.hasRoute('project.project.list') && (work.status==='CONVERTED' || data.source==='PROJECT')"
         :to="{path:'/project/projects',query:{order:work.id}}">查承接项目</RouterLink>
+      <RouterLink v-if="router.hasRoute('maint.permit.list')" :to="{path:'/maint/permits',query:{order:work.id}}">作业许可与原票核实</RouterLink>
+      <RouterLink v-if="router.hasRoute('specialty.energy.list')" :to="{path:'/specialty/energy',query:{order:work.id}}">停送电与专业联系单</RouterLink>
       <RouterLink v-if="source.data.value?.backlog" :to="'/pm/backlog/' + source.data.value.backlog">查看停机待办</RouterLink>
       <article v-for="task in source.data.value?.maintenance?.tasks" :key="task.source">
         <h3>{{ task.title }} · {{ task.hours }} 工时 · 预估 {{ task.cost }} 元</h3>

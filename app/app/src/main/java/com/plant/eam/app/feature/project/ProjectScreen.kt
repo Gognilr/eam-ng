@@ -41,7 +41,7 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 
 @Composable
-private fun Ink(enabled: Boolean, submit: (ByteArray, ByteArray) -> Unit) {
+internal fun Ink(enabled: Boolean, submit: (ByteArray, ByteArray) -> Unit) {
     val segments = remember { mutableStateListOf<Pair<Offset, Offset>>() }
     val strokes = remember { org.json.JSONArray() }
     var previous by remember { mutableStateOf(Offset.Zero) }

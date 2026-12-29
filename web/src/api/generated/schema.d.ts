@@ -1054,6 +1054,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/specialty/energy/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 专业联系单按版本办理 */
+        post: operations["inspectionEnergyAct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/project/projects/{id}/site/actions/{action}": {
         parameters: {
             query?: never;
@@ -1150,6 +1167,40 @@ export interface paths {
         put?: never;
         /** 换油延期送审 */
         post: operations["inspection_lubeDelay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/permits/{id}/pass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 综合许可扫证现场核人 */
+        post: operations["inspectionPermitIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/permits/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 综合许可按版本办理 */
+        post: operations["inspectionPermitAct"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1930,6 +1981,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/specialty/energy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 专业联系单清单 */
+        get: operations["webEnergyList"];
+        put?: never;
+        /** 专业联系单编制申请 */
+        post: operations["webEnergyCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/specialty/compliance-tasks/{id}/actions/{action}": {
         parameters: {
             query?: never;
@@ -2608,6 +2677,41 @@ export interface paths {
         put?: never;
         /** 人工停机提报 */
         post: operations["pm_backlog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 综合许可清单 */
+        get: operations["webPermitList"];
+        put?: never;
+        /** 综合许可编制申请 */
+        post: operations["webPermitCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permits/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 综合许可按版本办理 */
+        post: operations["webPermitAct"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6274,6 +6378,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/specialty/energy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 专业联系单清单 */
+        get: operations["inspectionEnergyList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/specialty/energy/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 专业联系单详情 */
+        get: operations["inspectionEnergyDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/project/projects": {
         parameters: {
             query?: never;
@@ -6368,6 +6506,40 @@ export interface paths {
         };
         /** 本机润滑待办 */
         get: operations["inspection_lubeTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/permits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 综合许可清单 */
+        get: operations["inspectionPermitList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/permits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 综合许可详情 */
+        get: operations["inspectionPermitDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7223,6 +7395,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/specialty/energy/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 专业联系单详情 */
+        get: operations["webEnergyDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/specialty/compliance-tasks": {
         parameters: {
             query?: never;
@@ -7725,6 +7914,40 @@ export interface paths {
         };
         /** 导出指定规程原版 */
         get: operations["pm_word"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 综合许可详情 */
+        get: operations["webPermitDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permits/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 综合许可分项模板与规则 */
+        get: operations["webPermitPolicy"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10112,26 +10335,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
+            long?: boolean;
+            pojo?: boolean;
+            int?: boolean;
+            string?: boolean;
+            short?: boolean;
+            double?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            boolean?: boolean;
+            binary?: boolean;
             number?: boolean;
+            missingNode?: boolean;
+            container?: boolean;
+            floatingPointNumber?: boolean;
+            integralNumber?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             valueNode?: boolean;
-            container?: boolean;
-            integralNumber?: boolean;
-            missingNode?: boolean;
-            floatingPointNumber?: boolean;
-            bigDecimal?: boolean;
-            bigInteger?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            string?: boolean;
-            pojo?: boolean;
-            boolean?: boolean;
-            int?: boolean;
-            short?: boolean;
-            binary?: boolean;
-            double?: boolean;
-            long?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -12008,6 +12231,77 @@ export interface components {
             /** Format: date-time */
             recorded?: string;
         };
+        EnergyAction: {
+            /** Format: uuid */
+            operation?: string;
+            /** Format: int32 */
+            version?: number;
+            note?: string;
+            outcome?: string;
+            lockNo?: string;
+            tagNo?: string;
+        };
+        EnergyCommand: {
+            input?: components["schemas"]["EnergyAction"];
+            pin?: string;
+        };
+        EnergyFile: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            location?: string;
+            /** Format: uuid */
+            creator?: string;
+            /** Format: int32 */
+            version?: number;
+            number?: string;
+            status?: string;
+            plan?: components["schemas"]["EnergyPlan"];
+            sequence?: string[];
+            log?: components["schemas"]["EnergyStep"][];
+            /** Format: date-time */
+            removed?: string;
+            /** Format: date-time */
+            restored?: string;
+        };
+        EnergyPlan: {
+            /** Format: uuid */
+            order?: string;
+            kind?: string;
+            point?: string;
+            circuit?: string;
+            selector?: string;
+            impact?: string;
+            /** Format: uuid */
+            origin?: string;
+            instruction?: string;
+            steps?: string[];
+            /** Format: date-time */
+            due?: string;
+            grade?: string;
+        };
+        EnergyStep: {
+            action?: string;
+            /** Format: uuid */
+            user?: string;
+            /** Format: uuid */
+            person?: string;
+            /** Format: uuid */
+            authority?: string;
+            /** Format: date-time */
+            time?: string;
+            /** Format: uuid */
+            signature?: string;
+            result?: components["schemas"]["EnergyAction"];
+        };
+        EnergyView: {
+            file?: components["schemas"]["EnergyFile"];
+            availableActions?: string[];
+            /** Format: date-time */
+            asOf?: string;
+        };
         SiteNote: {
             /** Format: uuid */
             actor?: string;
@@ -12527,6 +12821,315 @@ export interface components {
             id?: string;
             /** Format: int32 */
             version?: number;
+        };
+        PermitScan: {
+            /** Format: uuid */
+            person?: string;
+            code?: string;
+        };
+        PermitCommand: {
+            input?: components["schemas"]["PermitInput"];
+            pin?: string;
+            code?: string;
+        };
+        PermitInput: {
+            /** Format: uuid */
+            operation?: string;
+            /** Format: int32 */
+            version?: number;
+            target?: string;
+            note?: string;
+            outcome?: string;
+            lockNo?: string;
+            tagNo?: string;
+            /** Format: date-time */
+            shiftEnd?: string;
+            /** Format: date-time */
+            observed?: string;
+            sample?: components["schemas"]["PermitSample"];
+            clauses?: string[];
+            /** Format: uuid */
+            image?: string;
+            /** Format: uuid */
+            ink?: string;
+            /** Format: uuid */
+            pass?: string;
+            /** Format: int32 */
+            passVersion?: number;
+            matched?: boolean;
+            member?: components["schemas"]["PermitPerson"];
+        };
+        PermitPerson: {
+            /** Format: uuid */
+            person?: string;
+            /** Format: uuid */
+            company?: string;
+            role?: string;
+        };
+        PermitSample: {
+            /** Format: int32 */
+            index?: number;
+            /** Format: uuid */
+            meter?: string;
+            unit?: string;
+            reading?: number;
+            /** Format: date-time */
+            taken?: string;
+        };
+        GasPlan: {
+            type?: string;
+            point?: string;
+            medium?: string;
+            item?: string;
+            unit?: string;
+            low?: number;
+            high?: number;
+            /** Format: int32 */
+            minutes?: number;
+            /** Format: int32 */
+            interval?: number;
+        };
+        PermitChoice: {
+            action?: string;
+            target?: string;
+            title?: string;
+            clauses?: string[];
+            witness?: boolean;
+        };
+        PermitFile: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            creator?: string;
+            /** Format: uuid */
+            applicant?: string;
+            /** Format: uuid */
+            owner?: string;
+            /** Format: uuid */
+            location?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            installation?: string;
+            /** Format: uuid */
+            basis?: string;
+            /** Format: uuid */
+            coordinator?: string;
+            number?: string;
+            status?: string;
+            tier?: string;
+            equipmentName?: string;
+            locationName?: string;
+            policyVersion?: string;
+            pausedFrom?: string;
+            plan?: components["schemas"]["PermitPlan"];
+            policy?: components["schemas"]["PermitPolicy"];
+            /** Format: int32 */
+            version?: number;
+            /** Format: int32 */
+            shift?: number;
+            frozen?: boolean;
+            /** Format: date-time */
+            created?: string;
+            /** Format: date-time */
+            deadline?: string;
+            /** Format: date-time */
+            shiftEnd?: string;
+            /** Format: date-time */
+            started?: string;
+            /** Format: date-time */
+            paused?: string;
+            /** Format: date-time */
+            guarded?: string;
+            /** Format: date-time */
+            closed?: string;
+            parts?: components["schemas"]["PermitPart"][];
+            roster?: components["schemas"]["PermitPerson"][];
+            approvals?: string[];
+            history?: components["schemas"]["PermitLog"][];
+            readings?: components["schemas"]["PermitReading"][];
+            radiation?: string[];
+            recipients?: string[];
+        };
+        PermitLink: {
+            /** Format: uuid */
+            id?: string;
+            number?: string;
+            kind?: string;
+            state?: string;
+            /** Format: date-time */
+            due?: string;
+        };
+        PermitLog: {
+            /** Format: uuid */
+            operation?: string;
+            action?: string;
+            /** Format: uuid */
+            actor?: string;
+            /** Format: uuid */
+            person?: string;
+            /** Format: uuid */
+            field?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: uuid */
+            signature?: string;
+            /** Format: uuid */
+            authority?: string;
+            input?: components["schemas"]["PermitInput"];
+            /** Format: int32 */
+            shift?: number;
+            result?: string;
+        };
+        PermitMachine: {
+            /** Format: uuid */
+            asset?: string;
+            /** Format: uuid */
+            company?: string;
+            /** Format: uuid */
+            pass?: string;
+            /** Format: uuid */
+            line?: string;
+            serial?: string;
+            /** Format: uuid */
+            operator?: string;
+        };
+        PermitPart: {
+            type?: string;
+            grade?: string;
+            tier?: string;
+            /** Format: date-time */
+            until?: string;
+            measures?: string[];
+        };
+        PermitPlan: {
+            /** Format: uuid */
+            order?: string;
+            /** Format: uuid */
+            project?: string;
+            task?: string;
+            scheme?: string;
+            emergency?: string;
+            notice?: string;
+            scope?: string;
+            mode?: string;
+            external?: string;
+            urgency?: string;
+            /** Format: date-time */
+            start?: string;
+            /** Format: date-time */
+            end?: string;
+            /** Format: date-time */
+            shiftEnd?: string;
+            /** Format: uuid */
+            previous?: string;
+            /** Format: uuid */
+            blind?: string;
+            drawing?: string;
+            works?: components["schemas"]["PermitWork"][];
+            jha?: components["schemas"]["PermitRisk"][];
+            people?: components["schemas"]["PermitPerson"][];
+            machines?: components["schemas"]["PermitMachine"][];
+            points?: components["schemas"]["PermitPoint"][];
+            documents?: string[];
+            gases?: components["schemas"]["GasPlan"][];
+            choices?: {
+                [key: string]: string;
+            };
+            reasons?: {
+                [key: string]: string;
+            };
+            box?: string;
+        };
+        PermitPoint: {
+            point?: string;
+            method?: string;
+            verify?: string;
+            circuit?: string;
+            kind?: string;
+            /** Format: uuid */
+            document?: string;
+        };
+        PermitPolicy: {
+            revision?: string;
+            prefix?: string;
+            heading?: string;
+            copies?: string[];
+            /** Format: int32 */
+            hours?: number;
+            /** Format: int32 */
+            minutes?: number;
+            guard?: {
+                [key: string]: number;
+            };
+            retest?: {
+                [key: string]: number;
+            };
+            oxygen?: number[];
+            fuel?: number[];
+            /** Format: int32 */
+            recordMinutes?: number;
+            lift?: number[];
+            tiers?: {
+                [key: string]: string;
+            };
+            limits?: {
+                [key: string]: number;
+            };
+            shift?: string[];
+            fields?: {
+                [key: string]: string[];
+            };
+            measures?: {
+                [key: string]: string[];
+            };
+            approvals?: {
+                [key: string]: string[];
+            };
+            roles?: {
+                [key: string]: string[];
+            };
+            quals?: {
+                [key: string]: string;
+            };
+            clauses?: {
+                [key: string]: string[];
+            };
+            risks?: components["schemas"]["PermitRisk"][];
+            templates?: components["schemas"]["PermitPoint"][];
+        };
+        PermitReading: {
+            sample?: components["schemas"]["PermitSample"];
+            /** Format: uuid */
+            certificate?: string;
+            /** Format: uuid */
+            tester?: string;
+            /** Format: date-time */
+            received?: string;
+            valid?: boolean;
+        };
+        PermitRisk: {
+            step?: string;
+            hazard?: string;
+            consequence?: string;
+            control?: string;
+        };
+        PermitView: {
+            file?: components["schemas"]["PermitFile"];
+            links?: components["schemas"]["PermitLink"][];
+            availableActions?: components["schemas"]["PermitChoice"][];
+            warnings?: string[];
+            /** Format: date-time */
+            asOf?: string;
+            scan?: string;
+            qr?: string;
+        };
+        PermitWork: {
+            type?: string;
+            grade?: string;
+            fields?: {
+                [key: string]: string;
+            };
         };
         FeedbackCommand: {
             channel?: string;
@@ -13499,6 +14102,11 @@ export interface components {
             location?: string;
             sourceNo?: string;
             description?: string;
+        };
+        EnergyCreate: {
+            /** Format: uuid */
+            operation?: string;
+            plan?: components["schemas"]["EnergyPlan"];
         };
         Enrollment: {
             /** Format: uuid */
@@ -14494,6 +15102,11 @@ export interface components {
             equipment: string;
             work: components["schemas"]["PmWork"];
             priority: string;
+        };
+        PermitCreate: {
+            /** Format: uuid */
+            operation?: string;
+            plan?: components["schemas"]["PermitPlan"];
         };
         CreateUnitRequest: {
             name: string;
@@ -16743,6 +17356,28 @@ export interface components {
         LubeWindow: {
             items?: components["schemas"]["LubeTask"][];
             abnormalCodes?: string[];
+        };
+        PermitDeskView: {
+            enabled?: boolean;
+            rows?: components["schemas"]["PermitRow"][];
+            availableActions?: string[];
+            /** Format: date-time */
+            asOf?: string;
+        };
+        PermitRow: {
+            /** Format: uuid */
+            id?: string;
+            number?: string;
+            task?: string;
+            status?: string;
+            tier?: string;
+            mode?: string;
+            /** Format: uuid */
+            order?: string;
+            /** Format: date-time */
+            deadline?: string;
+            frozen?: boolean;
+            types?: string[];
         };
         CurrentMaintenanceNoticeResponse: {
             current: {
@@ -22229,6 +22864,33 @@ export interface operations {
             };
         };
     };
+    inspectionEnergyAct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnergyCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EnergyView"];
+                };
+            };
+        };
+    };
     inspection_projectRecord: {
         parameters: {
             query?: never;
@@ -22385,6 +23047,59 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PmDelay"];
+                };
+            };
+        };
+    };
+    inspectionPermitIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermitScan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectIdentity"];
+                };
+            };
+        };
+    };
+    inspectionPermitAct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermitCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PermitView"];
                 };
             };
         };
@@ -23674,6 +24389,50 @@ export interface operations {
             };
         };
     };
+    webEnergyList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EnergyView"][];
+                };
+            };
+        };
+    };
+    webEnergyCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnergyCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EnergyView"];
+                };
+            };
+        };
+    };
     specialty_act: {
         parameters: {
             query?: never;
@@ -24745,6 +25504,77 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    webPermitList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PermitDeskView"];
+                };
+            };
+        };
+    };
+    webPermitCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermitCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PermitView"];
+                };
+            };
+        };
+    };
+    webPermitAct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermitCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PermitView"];
                 };
             };
         };
@@ -31443,6 +32273,48 @@ export interface operations {
             };
         };
     };
+    inspectionEnergyList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EnergyView"][];
+                };
+            };
+        };
+    };
+    inspectionEnergyDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EnergyView"];
+                };
+            };
+        };
+    };
     inspection_projects: {
         parameters: {
             query?: never;
@@ -31569,6 +32441,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LubeWindow"];
+                };
+            };
+        };
+    };
+    inspectionPermitList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PermitDeskView"];
+                };
+            };
+        };
+    };
+    inspectionPermitDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PermitView"];
                 };
             };
         };
@@ -32661,6 +33575,28 @@ export interface operations {
             };
         };
     };
+    webEnergyDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EnergyView"];
+                };
+            };
+        };
+    };
     specialty_tasks: {
         parameters: {
             query?: {
@@ -33327,6 +34263,48 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": string;
+                };
+            };
+        };
+    };
+    webPermitDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PermitView"];
+                };
+            };
+        };
+    };
+    webPermitPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PermitPolicy"];
                 };
             };
         };
