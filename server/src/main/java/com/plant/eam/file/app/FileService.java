@@ -142,7 +142,7 @@ public class FileService
         String extension = extensionFor(mimeType);
         scanUpload(rule, content, extension);
         byte[] storedContent =
-                mimeType.startsWith("image/")
+                (mimeType.startsWith("image/") && !mimeType.equals("image/vnd.dwg"))
                         ? compressImage(
                                 content,
                                 mimeType,
@@ -650,7 +650,7 @@ public class FileService
                 }
             }
             writes.create(path, fileContent);
-            if (rule.thumbnail() && mimeType.startsWith("image/")) {
+            if (rule.thumbnail() && (mimeType.startsWith("image/") && !mimeType.equals("image/vnd.dwg"))) {
                 Path relativePath = Path.of(relative);
                 String baseName = relativePath.getFileName().toString();
                 int extensionIndex = baseName.lastIndexOf('.');
@@ -890,6 +890,7 @@ public class FileService
 
     private static String extensionFor(String mimeType) {
         return switch (mimeType) {
+            case "image/vnd.dwg", "application/acad", "application/x-dwg" -> "dwg";
             case "image/jpeg" -> "jpg";
             case "image/png" -> "png";
             case "image/webp" -> "webp";

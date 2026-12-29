@@ -51,6 +51,7 @@ import androidx.lifecycle.LifecycleOwner
 import com.plant.eam.app.EamApplication
 import com.plant.eam.app.device.FieldPhotoCapture
 import com.plant.eam.app.device.WatermarkLocation
+import com.plant.eam.app.generated.model.ArchiveDrawingEdition
 import com.plant.eam.app.generated.model.Assignment
 import com.plant.eam.app.generated.model.Company
 import com.plant.eam.app.generated.model.ConsentForm
@@ -203,6 +204,8 @@ internal fun LearningScreen(
     var results by remember { mutableStateOf<List<Hit>>(emptyList()) }
     var media by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    var drawings by remember { mutableStateOf<List<ArchiveDrawingEdition>>(emptyList()) }
+    var drawing by remember { mutableStateOf<ArchiveDrawingEdition?>(null) }
 
     DisposableEffect(context) {
         val window = (context as Activity).window
@@ -237,6 +240,8 @@ internal fun LearningScreen(
 
     suspend fun load() {
         media = null
+        drawing = null
+        drawings = emptyList()
         assignment = null
         original = null
         mode = "首页"
@@ -285,6 +290,7 @@ internal fun LearningScreen(
         if (status.isNotEmpty()) Text(status)
         if (busy) Text("正在处理…")
         val current = original
+        val sheet = drawing
         val exam = draft
         when {
             exam != null -> key(exam.sitting.id) {
@@ -332,6 +338,35 @@ internal fun LearningScreen(
                     }) { Text("确认已阅读并理解") }
                 }
             }
+            sheet != null && api != null -> {
+                Text("${sheet.number} · ${sheet.title} · ${sheet.revision} · ${sheet.status}")
+                Text("位号 ${sheet.tag ?: "未关联位置"}")
+                Text(sheet.note.orEmpty())
+                Text(sheet.preview.orEmpty())
+                if (sheet.pdf != null) {
+                    Button(enabled = !busy, onClick = {
+                        media = null
+                        drawing = null
+                        launch {
+                            val id = requireNotNull(sheet.id)
+                            val fresh = api.library.mobileKnowledgeDrawing(id).accepted()
+                            check(fresh.id == id && fresh.pdf == sheet.pdf)
+                            val file = api.library.mobileKnowledgeDrawingMedia(id).accepted()
+                            check(store.active())
+                            drawing = fresh
+                            media = file.value
+                        }
+                    }) { Text("在线查看本版 PDF") }
+                    media?.let { ControlledMedia("application/pdf", it) }
+                }
+                for (other in drawings) {
+                    Button(enabled = !busy && other.id != sheet.id, onClick = {
+                        media = null
+                        drawing = null
+                        launch { drawing = api.library.mobileKnowledgeDrawing(requireNotNull(other.id)).accepted() }
+                    }) { Text("${other.number} · ${other.revision} · ${other.status}") }
+                }
+            }
             mode == "首页" -> {
                 for (row in drafts) {
                     Button(enabled = !busy, onClick = { draft = row; mode = "考试" }) {
@@ -362,7 +397,7 @@ internal fun LearningScreen(
                             }
                         }) { Text("${row.title} · ${if (row.confirmedAt == null) "截止 ${row.due}" else "已确认"}") }
                     }
-                    OutlinedTextField(query, { query = it }, label = { Text("查规程、资料和故障案例") })
+                    OutlinedTextField(query, { query = it }, label = { Text("查图号、位号、规程和故障案例") })
                     Button(enabled = !busy && query.isNotBlank(), onClick = {
                         launch { results = api.library.mobileKnowledgeSearch(query.trim(), 0).accepted().items.orEmpty() }
                     }) { Text("全文检索") }
@@ -377,6 +412,17 @@ internal fun LearningScreen(
                                 mode = "原件"
                             }
                         }) { Text("查看本版规程") }
+                        if (hit.docType == "DRAWING") Button(enabled = !busy, onClick = {
+                            launch {
+                                val edition = api.library.mobileKnowledgeDrawing(requireNotNull(hit.docId)).accepted()
+                                val versions = api.library.mobileKnowledgeDrawings(equipmentId = requireNotNull(edition.equipment)).accepted()
+                                check(store.active())
+                                drawings = versions
+                                drawing = edition
+                                media = null
+                                mode = "图纸与历史版本"
+                            }
+                        }) { Text("查看关联图纸") }
                         if (hit.docType == "KB_DOC") Button(enabled = !busy, onClick = {
                             launch {
                                 original = api.library.mobileKnowledgeOriginal(requireNotNull(hit.docId)).accepted()

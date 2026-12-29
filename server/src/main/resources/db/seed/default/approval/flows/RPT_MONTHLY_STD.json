@@ -1,0 +1,49 @@
+[
+  {
+    "code": "RPT_MONTHLY_STD",
+    "name": "月报审核",
+    "content": {
+      "name": "月报审核",
+      "flowCode": "RPT_MONTHLY_STD",
+      "docType": "MONTHLY_REPORT",
+      "gateCode": "APPROVAL",
+      "entryNodeCode": "deptHead",
+      "nodes": [
+        {
+          "nodeCode": "deptHead",
+          "nodeName": "设备管理部负责人",
+          "approvers": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "EQUIP_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "EQUIP_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "end",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

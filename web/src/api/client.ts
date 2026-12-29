@@ -71,6 +71,7 @@ export async function rawRequest<T>(path: string, init: RequestInit): Promise<T>
 
 type DownloadOptions = {
   signal: AbortSignal;
+  requestBody?: string;
   stillCurrent: () => boolean;
   validate: (file: Blob) => Promise<void>;
 };
@@ -79,7 +80,9 @@ export async function downloadFile(path: string, name: string, options?: Downloa
   const maySave = () => !options || (!options.signal.aborted && options.stillCurrent());
   if (!maySave()) return;
   const request = new Request(new URL(path, window.location.origin),
-    options ? { signal: options.signal, cache: "no-store" } : undefined);
+    options ? { signal: options.signal, cache: "no-store",
+      ...(options.requestBody !== undefined ? { method: "POST", body: options.requestBody,
+        headers: { "Content-Type": "application/json" } } : {}) } : undefined);
   const response = await sessionFetch(request);
   if (!maySave()) return;
   if (!response.ok) {
@@ -107,4 +110,15 @@ export function uploadFile(
   body.set("file", file);
   body.set("category", category);
   return rawRequest("/api/v1/file/files", { method: "POST", body });
+}
+
+/** 模拟批次去重或挂起动作可无正文。 */
+export async function submissionCommand(path: string, payload?: unknown): Promise<void> {
+  if (!path.startsWith("/api/v1/submission/")) throw new Error("上报操作地址无效");
+  const response = await sessionFetch(new Request(new URL(path, window.location.origin), {
+    method: "POST", cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  }));
+  if (!response.ok) throw new ApiError(response.status, problemFrom(await response.json().catch(() => undefined)));
 }

@@ -1,0 +1,21 @@
+[
+  {
+    "code": "RPT_MONTHLY_FLOW",
+    "name": "月报审核",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {
+          "seq": 1,
+          "name": "月报审核",
+          "condition": {
+            "always": true
+          },
+          "outputs": {
+            "flowCode": "RPT_MONTHLY_STD"
+          }
+        }
+      ]
+    }
+  }
+]

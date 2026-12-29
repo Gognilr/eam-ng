@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ManagementBoard from "@/modules/report/ManagementBoard.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useRoute, useRouter } from "vue-router";
@@ -117,6 +118,7 @@ function openTodo(route: string | null): void {
       </p>
     </header>
 
+    <ManagementBoard home />
     <div class="workbench-grid">
       <PageList
         title="我的待办"

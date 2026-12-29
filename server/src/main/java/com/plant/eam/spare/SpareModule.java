@@ -18,17 +18,19 @@ class SpareModule implements EamModule {
     }
 
     public Set<String> dependsOn() {
-        return Set.of("authz", "org");
+        return Set.of("authz", "org","file","audit","iam");
     }
 
     public List<ModulePermissionDef> permissions() {
         return List.of(
+                new ModulePermissionDef("spare:catalog:view",code(),"备件目录","ACTION",null,2),
+                new ModulePermissionDef("spare:catalog:edit",code(),"替代与图片","ACTION",null,3),
                 new ModulePermissionDef("spare:side:view", "spare", "查看机旁物料", "ACTION", null, 0),
                 new ModulePermissionDef("spare:side:manage", "spare", "管理机旁物料", "ACTION", null, 1));
     }
 
     public List<ModuleMenuDef> menus() {
-        return List.of();
+        return List.of(new ModuleMenuDef("spare:catalog:list",code(),null,"备件目录","/spare/items",null,"spare:catalog:view",419));
     }
 
     public List<ModuleRuleSetTypeDef> ruleSetTypes() {

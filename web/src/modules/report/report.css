@@ -1,0 +1,22 @@
+.report-desk{display:grid;gap:16px;padding:20px;color:var(--c-text);font-size:14px;min-width:0}
+.report-desk header,.report-desk nav,.report-desk .tools,.report-desk form{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px}
+.report-desk h1,.report-desk h2,.report-desk h3,.report-desk p{margin:0}
+.report-desk h1{font-size:22px}.report-desk h2{font-size:17px}.report-desk h3{font-size:15px}
+.report-desk section{background:var(--c-surface);border:1px solid var(--c-line);padding:16px;display:grid;gap:12px;min-width:0;align-content:start}
+.report-desk label{display:grid;gap:4px;min-width:0}
+.report-desk input,.report-desk textarea,.report-desk select,.report-desk button{font:inherit;color:inherit;background:var(--c-surface);padding:7px 9px;border:1px solid var(--c-line);border-radius:3px;max-width:100%;min-width:0}
+.report-desk button{cursor:pointer}.report-desk button:disabled{opacity:.5;cursor:default}
+.report-desk button[aria-pressed=true],.report-desk button:hover:enabled{color:var(--c-primary,#185796);border-color:currentColor}
+.report-desk .warn,.report-desk [role=alert]{color:var(--c-danger,#9f2424)}
+.report-desk .scroll{overflow:auto;max-height:58vh}
+.report-desk table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;text-align:left}
+.report-desk th,.report-desk td{padding:8px 10px;border-bottom:1px solid var(--c-line);vertical-align:top;overflow-wrap:anywhere;min-width:78px}
+.report-desk th{background:var(--c-surface);position:sticky;top:0}
+.report-desk .cols{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))}
+.report-desk .facts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(156px,1fr))}
+.report-desk .facts button{text-align:left;display:grid;gap:6px;padding:12px}
+.report-desk .facts strong{font-size:24px}.report-desk small{line-height:1.6}
+.report-desk details{overflow-wrap:anywhere}.report-desk summary{cursor:pointer;font-weight:600}
+.report-desk .media{width:100%;height:70vh;border:1px solid var(--c-line)}
+.report-desk .bar{display:block;height:8px;background:#336698}
+.report-desk .quiet{color:var(--c-text-secondary,#516073)}

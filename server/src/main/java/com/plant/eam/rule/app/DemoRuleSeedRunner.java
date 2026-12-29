@@ -52,7 +52,9 @@ class DemoRuleSeedRunner implements ApplicationRunner {
                         "db/seed/default/rule/MOC_FLOW.json",
                         "db/seed/default/rule/PRJ_FLOW.json",
                         "db/seed/default/rule/PRJ_CHANGE_FLOW.json",
-                        "db/seed/default/rule/PRJ_SCOPE_CHANGE_FLOW.json");
+                        "db/seed/default/rule/PRJ_SCOPE_CHANGE_FLOW.json",
+                        "db/seed/default/rule/KB_DRAWING_FLOW.json",
+                        "db/seed/default/rule/RPT_MONTHLY_FLOW.json");
         for (String path : resources) {
             ClassPathResource resource = new ClassPathResource(path);
             try (InputStream input = resource.getInputStream()) {

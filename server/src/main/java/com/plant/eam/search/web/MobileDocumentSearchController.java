@@ -19,6 +19,6 @@ class MobileDocumentSearchController {
     @GetMapping("/search")
     @Operation(operationId="mobileKnowledge_search",summary="按当前权限查询资料与故障案例")
     public SearchPage query(@RequestParam String q,@RequestParam int page){
-        return search.query(q,List.of("KB_DOC","WO"),page,20);
+        return search.query(q,List.of("KB_DOC","WO","DRAWING"),page,20);
     }
 }

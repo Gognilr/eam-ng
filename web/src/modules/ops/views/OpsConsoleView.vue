@@ -459,6 +459,7 @@ function downloadScreenshot(id: string): void {
     data-page-code="ops"
   >
     <header class="tool-heading">
+      <router-link v-if="auth.can('submission:log:view')" to="/submission">本地上报批次和回执</router-link>
       <h1 class="page-heading">
         运维与反馈
       </h1>

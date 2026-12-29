@@ -7,6 +7,7 @@ import okhttp3.RequestBody
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+import com.plant.eam.app.generated.model.ArchiveDrawingEdition
 import com.plant.eam.app.generated.model.Edition
 import com.plant.eam.app.generated.model.HelpList
 import com.plant.eam.app.generated.model.PmOriginal
@@ -40,6 +41,46 @@ interface MobileKnowledgeApi {
      */
     @POST("mapi/v1/knowledge/release-notes/{id}/actions/mark-read")
     suspend fun mobileKnowledgeDismiss(@Path("id") id: java.util.UUID): Response<ReadReceipt>
+
+    /**
+     * GET mapi/v1/knowledge/drawings/{id}
+     * 现场在线查阅原图版本
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @return [ArchiveDrawingEdition]
+     */
+    @GET("mapi/v1/knowledge/drawings/{id}")
+    suspend fun mobileKnowledgeDrawing(@Path("id") id: java.util.UUID): Response<ArchiveDrawingEdition>
+
+    /**
+     * GET mapi/v1/knowledge/drawings/{id}/media
+     * 在线读取本版图纸 PDF
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @return [SourceMedia]
+     */
+    @GET("mapi/v1/knowledge/drawings/{id}/media")
+    suspend fun mobileKnowledgeDrawingMedia(@Path("id") id: java.util.UUID): Response<SourceMedia>
+
+    /**
+     * GET mapi/v1/knowledge/drawings
+     * 现场按实物或位置反查
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param equipmentId  (optional)
+     * @param locationId  (optional)
+     * @return [kotlin.collections.List<ArchiveDrawingEdition>]
+     */
+    @GET("mapi/v1/knowledge/drawings")
+    suspend fun mobileKnowledgeDrawings(@Query("equipmentId") equipmentId: java.util.UUID? = null, @Query("locationId") locationId: java.util.UUID? = null): Response<kotlin.collections.List<ArchiveDrawingEdition>>
 
     /**
      * GET mapi/v1/knowledge/help

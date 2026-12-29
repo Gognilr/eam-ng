@@ -67,5 +67,10 @@
   {"code":"pm.defer-alert-count","name":"连续延期提醒次数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"2","description":"B05 维护与计划"}},
   {"code":"pm.plan.wo-ahead-days","name":"计划提前生成天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"7","description":"B05 维护与计划"}},
   {"code":"pm.lube.window-days","name":"润滑下发天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"3","description":"B05 维护与计划"}},
-  {"code":"specialty.window-days","name":"合规任务下发天数","content":{"moduleCode":"specialty","valueType":"INTEGER","value":"7","description":"B10 自做任务"}}
+  {"code":"specialty.window-days","name":"合规任务下发天数","content":{"moduleCode":"specialty","valueType":"INTEGER","value":"7","description":"B10 自做任务"}},
+  {"code":"report.main-equipment.scope","name":"主要设备关键性","content":{"moduleCode":"report","valueType":"JSON","value":"[\"A\",\"B\"]","description":"B13 统计与看板"}},
+  {"code":"report.manual-fill.deadline-day","name":"补录截止日","content":{"moduleCode":"report","valueType":"INTEGER","value":"3","description":"B13 统计与看板"}},
+  {"code":"report.targets","name":"年度参考目标","content":{"moduleCode":"report","valueType":"JSON","value":"{\"MAIN_GOOD_RATE\":98,\"LEAK_RATE_STATIC\":0.5,\"LEAK_RATE_DYNAMIC\":2,\"PM_ON_TIME_RATE\":95,\"WO_RESPONSE_ON_TIME_RATE\":95,\"WO_FINISH_ON_TIME_RATE\":90,\"REWORK_RATE\":3,\"INSP_COMPLETION_RATE\":98,\"SE_ON_TIME_RATE\":100,\"SV_ON_TIME_RATE\":100,\"METER_ON_TIME_RATE\":100,\"INTERLOCK_IN_SERVICE_RATE\":100,\"INST_GOOD_RATE\":98,\"INST_USAGE_RATE\":95,\"INST_CONTROL_RATE\":90,\"HAZARD_ON_TIME_RATE\":95,\"LDAR_REPAIR_ON_TIME_RATE\":100}","description":"B13 统计与看板"}},
+  {"code":"report.dashboard.interval-seconds","name":"看板刷新间隔","content":{"moduleCode":"report","valueType":"INTEGER","value":"60","description":"B13 统计与看板"}},
+  {"code":"report.dashboard.blocks","name":"看板区块","content":{"moduleCode":"report","valueType":"JSON","value":"[\"EQ_GOOD_RATE_NEW\",\"WO_COUNT\",\"FAILURE_COUNT\",\"MTBF\",\"MTTR\",\"PM_ON_TIME_RATE\",\"CONTRACTOR_ONSITE\",\"PERMIT_COUNT\"]","description":"B13 统计与看板"}}
 ]

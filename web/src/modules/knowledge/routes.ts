@@ -23,6 +23,8 @@ export const learningRoutes = {
   "/contractor/access": gateRoutes("access", "contractor.access"),
   "/contractor/cameras": gateRoutes("cameras", "contractor.cameras"),
   "/knowledge": [
+    { path: "knowledge/drawings/:id?", name: "knowledge.drawing.list", meta: { pageCode: "knowledge.drawing.list", menuPath: "/knowledge" },
+      component: () => import("./DrawingsDesk.vue") },
     route("/knowledge", "knowledge.document.list", "/knowledge"),
     route("/knowledge/documents/:id", "knowledge.document.detail", "/knowledge"),
   ],

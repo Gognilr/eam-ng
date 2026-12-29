@@ -6,6 +6,6 @@
             "common::security",
             "common::module",
             "authz::api",
-            "org::api"
+            "org::api","file::api","file::spi","audit::api","iam::api"
         })
 package com.plant.eam.spare;

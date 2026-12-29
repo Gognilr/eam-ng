@@ -73,4 +73,19 @@ public class MobileLibraryController {
     public record ReadingList(List<Assignment> items) {}
     public record SourceMedia(String value) {}
     public record ReadReceipt(UUID value) {}
+
+    @org.springframework.beans.factory.annotation.Autowired private Drawings drawings;
+    @GetMapping("/drawings/{id}")
+    @Operation(operationId="mobileKnowledge_drawing",summary="现场在线查阅原图版本")
+    public Drawings.DrawingEdition drawing(@PathVariable UUID id){return drawings.get(id);}
+    @GetMapping("/drawings")
+    @Operation(operationId="mobileKnowledge_drawings",summary="现场按实物或位置反查")
+    public List<Drawings.DrawingEdition> drawings(@RequestParam(required=false) UUID equipmentId,@RequestParam(required=false) UUID locationId){
+        if(equipmentId==null&&locationId==null)throw new com.plant.eam.common.api.BizException(com.plant.eam.common.CommonErrors.BAD_REQUEST);
+        return drawings.list(equipmentId,locationId);
+    }
+
+    @GetMapping("/drawings/{id}/media")
+    @Operation(operationId="mobileKnowledge_drawingMedia",summary="在线读取本版图纸 PDF")
+    public SourceMedia drawingMedia(@PathVariable UUID id){return new SourceMedia(drawings.preview(id));}
 }

@@ -9,5 +9,7 @@
   {"code":"IMPORT","name":"导入工作簿及结果","content":{"volumeCode":"LOCAL","pathPattern":"{yyyy}/{MM}/{blobId}.{ext}","maxSizeMb":20,"allowedTypes":["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],"thumbnail":false,"encrypt":false}},
   {"code":"KB_SOURCE","name":"受控资料原件","content":{"volumeCode":"LOCAL","pathPattern":"{yyyy}/{MM}/{blobId}.{ext}","maxSizeMb":30,"allowedTypes":["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","video/mp4","image/jpeg"],"thumbnail":false,"encrypt":true}},
   {"code":"COMPLIANCE_REPORT","name":"检验报告与证书","content":{"volumeCode":"LOCAL","pathPattern":"{yyyy}/{MM}/{blobId}.{ext}","maxSizeMb":30,"allowedTypes":["application/pdf","image/jpeg","image/png"],"thumbnail":false,"encrypt":true}},
-  {"code":"PROJECT_DOC","name":"项目资料及移交原件","content":{"volumeCode":"LOCAL","pathPattern":"{yyyy}/{MM}/{blobId}.{ext}","maxSizeMb":30,"allowedTypes":["application/pdf","image/jpeg","image/png"],"thumbnail":false,"encrypt":true}}
+  {"code":"PROJECT_DOC","name":"项目资料及移交原件","content":{"volumeCode":"LOCAL","pathPattern":"{yyyy}/{MM}/{blobId}.{ext}","maxSizeMb":30,"allowedTypes":["application/pdf","image/jpeg","image/png"],"thumbnail":false,"encrypt":true}},
+  {"code":"DRAWING_SOURCE","name":"图纸原件","content":{"volumeCode":"LOCAL","pathPattern":"{yyyy}/{MM}/{blobId}.{ext}","maxSizeMb":30,"allowedTypes":["image/vnd.dwg","application/acad","application/x-dwg","application/pdf"],"thumbnail":false,"encrypt":true}},
+  {"code":"SPARE_IMAGE","name":"备件图片","content":{"volumeCode":"LOCAL","pathPattern":"{yyyy}/{MM}/{blobId}.{ext}","maxSizeMb":30,"allowedTypes":["image/jpeg","image/png"],"thumbnail":false,"encrypt":true,"imageMaxEdge":2048}}
 ]

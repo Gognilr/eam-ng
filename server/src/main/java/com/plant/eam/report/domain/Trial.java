@@ -123,6 +123,21 @@ public final class Trial {
                     return bool(checks.stream().anyMatch(c->miss=="MISSED".equals(c.state())));
                 },"迟传与原漏检分别留存");
         }
+        count("EXEC_COMPLETED","执行单位完成量","CLOSED","张");
+        for(String kind:List.of("TIMELY_RESPONSE","TIMELY_FINISH","CLOSED_REWORK")){
+            var name=switch(kind){case "TIMELY_RESPONSE"->"响应及时率";case "TIMELY_FINISH"->"完成及时率";default->"结案返修率";};
+            rate("EXEC_"+kind.substring(kind.indexOf('_')+1),name,"已核定结果 / 对应结案单",rows(kind),f->f.amount()!=null,Fact::amount,"按结案月试算");
+        }
+        add("EXEC_RATING","验收评分","末轮每单平均分的均值","分",rows("SCORE").stream()
+            .map(f->line(f,f.amount(),ONE,"末次完工对应验收")).toList(),false,"");
+        add("EXEC_HOURS","实际人工工时","原始人工数量之和","h",rows("LABOR").stream()
+            .map(f->line(f,f.amount(),ZERO,"不以经过时间代替")).toList(),true,"");
+        count("HAZARD_COUNT","隐患登记","HAZARD","条");
+        rate("ELEC_TEST_ON_TIME_RATE","电气预防试验按期率","当期按期通过 / 应试期次",rows("ELEC"),f->true,Fact::amount,"缺通过原件待核");
+        rate("LDAR_REPAIR_ON_TIME_RATE","LDAR 修复及时率","首修和终修均按期 / 泄漏轮",rows("LDAR_REPAIR"),f->true,Fact::amount,"按原泄漏轮，延期及未完成待核");
+        rate("LDAR_LEAK_RATE","LDAR 泄漏率","最近检测泄漏 / 有检测结论点",rows("LDAR"),f->true,Fact::amount,"按可见检测原件，重复检测待核");
+        add("TML_ALERT_COUNT","腐蚀预警","测厚预警点数","点",rows("TML").stream()
+            .map(f->line(f,f.detail()==null?null:f.amount(),ZERO,"测厚结论")).toList(),true,"");
         return List.copyOf(metrics);
     }
 }

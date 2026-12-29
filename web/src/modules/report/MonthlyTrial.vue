@@ -109,7 +109,9 @@ function exportRows() {
 </script>
 <template>
   <main class="trial">
-    <header><h1>设备月度试算</h1><span>仅用于复算 · 未发布</span></header>
+    <header><h1>设备月度试算</h1>
+      <router-link to="/report/manage">报表、月报与自助查询</router-link>
+      <router-link v-if="auth.can('report:dashboard:view')" to="/report/dashboard">管理看板</router-link><span>仅用于复算 · 未发布</span></header>
     <form @submit.prevent="calculate">
       <label>统计月<input v-model="filters.month" type="month" required></label>
       <label>属地组织<input v-model.trim="filters.owner" placeholder="组织 ID"></label>

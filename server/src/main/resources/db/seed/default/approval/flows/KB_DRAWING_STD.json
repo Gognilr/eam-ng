@@ -1,0 +1,49 @@
+[
+  {
+    "code": "KB_DRAWING_STD",
+    "name": "图纸审核",
+    "content": {
+      "name": "图纸审核",
+      "flowCode": "KB_DRAWING_STD",
+      "docType": "DRAWING",
+      "gateCode": "APPROVAL",
+      "entryNodeCode": "engineer",
+      "nodes": [
+        {
+          "nodeCode": "engineer",
+          "nodeName": "专业工程师",
+          "approvers": [
+            {
+              "type": "SPECIALTY_ENGINEER",
+              "specialtyField": "equipment.specialtyCode",
+              "orgTag": "EQUIP_MGMT"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "SPECIALTY_ENGINEER",
+              "specialtyField": "equipment.specialtyCode",
+              "orgTag": "EQUIP_MGMT"
+            }
+          ],
+          "multiMode": "ALL",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "end",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

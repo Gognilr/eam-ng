@@ -1757,6 +1757,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/submission/records/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 重试、挂起与恢复 */
+        post: operations["submission_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/submission/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记声明式字段映射 */
+        post: operations["submission_mapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/submission/mappings/{id}/actions/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 只向进程内模拟目标提交 */
+        post: operations["submission_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/submission/mappings/{id}/actions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 原件白名单报文预览 */
+        post: operations["submission_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/submission/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本机模拟通道与映射 */
+        get: operations["submission_config"];
+        put?: never;
+        /** 设置本机通道及故障模拟 */
+        post: operations["submission_channel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/specialty/se/self-checks": {
         parameters: {
             query?: never;
@@ -1878,6 +1964,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/spare/items/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记图片或维护替代件 */
+        post: operations["parts_change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search/admin/rebuild": {
         parameters: {
             query?: never;
@@ -1991,6 +2094,178 @@ export interface paths {
         put?: never;
         /** 月度仪表数据与两率说明 */
         post: operations["report_fill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/reports/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 指标及同版原件下钻 */
+        post: operations["reports_detail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/reports/{code}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 导出有权指标及明细 */
+        post: operations["reports_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 个人和授权分享查询 */
+        get: operations["reports_saved"];
+        put?: never;
+        /** 保存个人查询 */
+        post: operations["reports_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/queries/{id}/actions/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 停止个人查询及分享 */
+        post: operations["reports_disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/queries/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按字段白名单分组 */
+        post: operations["reports_query"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/queries/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 重新核权后导出自助结果 */
+        post: operations["reports_queryExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/monthly-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 月报目录 */
+        get: operations["reports_months"];
+        put?: never;
+        /** 生成范围内月报草稿 */
+        post: operations["reports_generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/monthly-reports/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 补充、重算、提交审核或发布 */
+        post: operations["reports_step"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/kpi-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记年度目标版本 */
+        post: operations["reports_target"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/kpi-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 版本化调整指标展示信息 */
+        post: operations["reports_definition"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3250,6 +3525,40 @@ export interface paths {
         put?: never;
         /** 绑定已发布帮助 */
         post: operations["knowledge_bind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/drawings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记图纸版本 */
+        post: operations["drawing_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/drawings/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 补传人工 PDF 或提交本版审批 */
+        post: operations["drawing_step"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6237,6 +6546,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/knowledge/drawings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 现场按实物或位置反查 */
+        get: operations["mobileKnowledge_drawings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/knowledge/drawings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 现场在线查阅原图版本 */
+        get: operations["mobileKnowledge_drawing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/knowledge/drawings/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 在线读取本版图纸 PDF */
+        get: operations["mobileKnowledge_drawingMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/knowledge/documents/{id}": {
         parameters: {
             query?: never;
@@ -6761,6 +7121,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/submission/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按当前原件范围读取批次和回执 */
+        get: operations["submission_records"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/specialty/se/ledger/export": {
         parameters: {
             query?: never;
@@ -6872,6 +7249,23 @@ export interface paths {
         };
         /** 检验任务和历次报告 */
         get: operations["specialty_task"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/spare/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 机旁目录、替代件与图片 */
+        get: operations["parts_current"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7008,6 +7402,91 @@ export interface paths {
         };
         /** 设备、工单、检验与两率同源试算 */
         get: operations["report_trial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/monthly-reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 回读月报及审批所见依据 */
+        get: operations["reports_month"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/monthly-reports/{id}/archive/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本版 PDF 或 Word 归档 */
+        get: operations["reports_archive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/home-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前可见首页卡片 */
+        get: operations["reports_home"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/dashboards/current/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 普通或大修管理看板 */
+        get: operations["reports_panel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人报表与可用操作 */
+        get: operations["reports_catalog"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7873,6 +8352,40 @@ export interface paths {
         };
         /** 当前页面帮助 */
         get: operations["knowledge_help"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/drawings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 回读图纸原版 */
+        get: operations["drawing_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/drawings/by-object": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按实物及位置反查图纸与版本 */
+        get: operations["drawing_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9599,26 +10112,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            string?: boolean;
-            pojo?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            short?: boolean;
-            double?: boolean;
-            boolean?: boolean;
-            int?: boolean;
-            binary?: boolean;
-            valueNode?: boolean;
-            integralNumber?: boolean;
-            missingNode?: boolean;
-            container?: boolean;
+            number?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            valueNode?: boolean;
+            container?: boolean;
+            integralNumber?: boolean;
+            missingNode?: boolean;
             floatingPointNumber?: boolean;
             bigDecimal?: boolean;
             bigInteger?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            string?: boolean;
+            pojo?: boolean;
+            boolean?: boolean;
+            int?: boolean;
+            short?: boolean;
+            binary?: boolean;
+            double?: boolean;
             long?: boolean;
-            number?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -12627,6 +13140,79 @@ export interface components {
             decision?: "APPLIED" | "REJECTED" | "RETRY";
             evidence?: string;
         };
+        LocalMappingInput: {
+            /** Format: uuid */
+            channel: string;
+            kind?: string;
+            trigger?: string;
+            /** Format: int32 */
+            minutes?: number;
+            enabled?: boolean;
+            fields?: components["schemas"]["SubmissionField"][];
+            /** Format: int32 */
+            version?: number;
+        };
+        SubmissionField: {
+            target?: string;
+            source?: string[];
+            constant?: string;
+            codes?: {
+                [key: string]: string;
+            };
+            format?: string;
+            join?: string;
+        };
+        LocalLocalMapping: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            channel?: string;
+            kind?: string;
+            trigger?: string;
+            /** Format: int32 */
+            minutes?: number;
+            /** Format: int32 */
+            version?: number;
+            enabled?: boolean;
+            fields?: components["schemas"]["SubmissionField"][];
+            /** Format: date-time */
+            watermark?: string;
+            /** Format: uuid */
+            owner?: string;
+            availableActions?: string[];
+        };
+        LocalExecute: {
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            source?: string;
+        };
+        LocalPreviewRow: {
+            /** Format: uuid */
+            source?: string;
+            values?: {
+                [key: string]: string;
+            };
+        };
+        LocalChannelInput: {
+            code: string;
+            name: string;
+            enabled?: boolean;
+            fault?: boolean;
+            /** Format: int32 */
+            version?: number;
+        };
+        LocalLocalChannel: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            protocol?: string;
+            /** Format: int32 */
+            version?: number;
+            enabled?: boolean;
+            fault?: boolean;
+        };
         CheckBatch: {
             /** Format: uuid */
             operation: string;
@@ -12924,6 +13510,42 @@ export interface components {
             firstDue?: string;
             forClass?: boolean;
         };
+        ArchivePartLink: {
+            /** Format: uuid */
+            operation: string;
+            /** Format: uuid */
+            target?: string;
+            mutual?: boolean;
+            /** Format: uuid */
+            photo?: string;
+        };
+        ArchiveCatalogPart: {
+            item?: components["schemas"]["StockPosition"];
+            substitutes?: components["schemas"]["ArchiveSubstituteLink"][];
+            photos?: string[];
+            availableActions?: string[];
+        };
+        ArchiveSubstituteLink: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            item?: string;
+            mutual?: boolean;
+            outgoing?: boolean;
+        };
+        StockPosition: {
+            /** Format: uuid */
+            storeId?: string;
+            storeName?: string;
+            /** Format: uuid */
+            itemId?: string;
+            code?: string;
+            name?: string;
+            unit?: string;
+            quantity?: number;
+            /** Format: date-time */
+            changedAt?: string;
+        };
         SearchRebuildView: {
             /** Format: uuid */
             id?: string;
@@ -13015,6 +13637,171 @@ export interface components {
             recorded?: string;
             locked?: boolean;
             input?: components["schemas"]["ManualInput"];
+        };
+        ReportRange: {
+            /** Format: date */
+            month: string;
+            /** Format: uuid */
+            owner?: string;
+            /** Format: uuid */
+            unit?: string;
+            specialty?: string;
+            domain?: string;
+            /** Format: uuid */
+            equipment?: string;
+        };
+        Contribution: {
+            source?: string;
+            numerator?: number;
+            denominator?: number;
+            reason?: string;
+        };
+        ReportEdition: {
+            edition?: string;
+            range?: components["schemas"]["ReportRange"];
+            /** Format: date-time */
+            cutoff?: string;
+            indicators?: components["schemas"]["ReportIndicator"][];
+            sources?: {
+                [key: string]: components["schemas"]["TrialFact"];
+            };
+            manual?: components["schemas"]["ManualEntry"][];
+            exclusions?: string[];
+        };
+        ReportIndicator: {
+            metric?: components["schemas"]["TrialMetric"];
+            target?: components["schemas"]["ReportTarget"];
+            missed?: boolean;
+            verified?: boolean;
+        };
+        ReportTarget: {
+            /** Format: int32 */
+            year?: number;
+            direction?: string;
+            value?: number;
+            /** Format: int32 */
+            version?: number;
+        };
+        TrialFact: {
+            kind?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            owner?: string;
+            /** Format: uuid */
+            unit?: string;
+            specialty?: string;
+            domain?: string;
+            state?: string;
+            detail?: string;
+            amount?: number;
+            /** Format: date-time */
+            occurred?: string;
+            /** Format: date-time */
+            received?: string;
+            reference?: string;
+            /** Format: uuid */
+            parent?: string;
+        };
+        TrialMetric: {
+            code?: string;
+            name?: string;
+            formula?: string;
+            unit?: string;
+            numerator?: number;
+            denominator?: number;
+            value?: number;
+            note?: string;
+            contributions?: components["schemas"]["Contribution"][];
+        };
+        ReportPivot: {
+            dataset?: string;
+            group?: string;
+            field?: string;
+            aggregate?: string;
+            filter?: string;
+            operator?: string;
+            expected?: string;
+            chart?: string;
+        };
+        ReportQueryRequest: {
+            range: components["schemas"]["ReportRange"];
+            query: components["schemas"]["ReportPivot"];
+        };
+        ReportStoreQuery: {
+            name: string;
+            request: components["schemas"]["ReportQueryRequest"];
+            /** Format: uuid */
+            role?: string;
+        };
+        ReportBucket: {
+            label?: string;
+            value?: number;
+            /** Format: int32 */
+            rows?: number;
+            /** Format: int32 */
+            missing?: number;
+            sources?: string[];
+        };
+        ReportQueryResult: {
+            groups?: components["schemas"]["ReportBucket"][];
+            attributes?: string[];
+            sources?: {
+                [key: string]: components["schemas"]["TrialFact"];
+            };
+        };
+        ReportGenerateReport: {
+            range: components["schemas"]["ReportRange"];
+            kind: string;
+        };
+        ReportMonthlyVersion: {
+            /** Format: uuid */
+            id?: string;
+            number?: string;
+            kind?: string;
+            status?: string;
+            /** Format: int32 */
+            version?: number;
+            fingerprint?: string;
+            basis?: components["schemas"]["ReportReportBasis"];
+            changed?: boolean;
+            availableActions?: string[];
+        };
+        ReportReportBasis: {
+            edition?: components["schemas"]["ReportEdition"];
+            analysis?: string;
+            suggestions?: string;
+            unresolved?: string[];
+        };
+        ReportReportEdit: {
+            /** Format: int32 */
+            version?: number;
+            analysis?: string;
+            suggestions?: string;
+        };
+        ReportTargetEdit: {
+            code: string;
+            /** Format: int32 */
+            year?: number;
+            direction?: string;
+            value?: number;
+            /** Format: int32 */
+            version?: number;
+            scope?: components["schemas"]["ReportRange"];
+            /** Format: uuid */
+            executor?: string;
+        };
+        ReportDefinition: {
+            code: string;
+            label: string;
+            note?: string;
+            /** Format: int32 */
+            position?: number;
+            enabled?: boolean;
+            /** Format: int32 */
+            version?: number;
         };
         EquipmentCreateRequest: {
             name: string;
@@ -13697,19 +14484,6 @@ export interface components {
             side?: components["schemas"]["StockPosition"][];
             shortage?: string;
         };
-        StockPosition: {
-            /** Format: uuid */
-            storeId?: string;
-            storeName?: string;
-            /** Format: uuid */
-            itemId?: string;
-            code?: string;
-            name?: string;
-            unit?: string;
-            quantity?: number;
-            /** Format: date-time */
-            changedAt?: string;
-        };
         PmCapacity: {
             /** Format: uuid */
             executor: string;
@@ -14135,6 +14909,51 @@ export interface components {
             /** Format: uuid */
             roleId?: string;
             disabled?: boolean;
+        };
+        ArchiveNewDrawing: {
+            /** Format: uuid */
+            operation: string;
+            number: string;
+            title: string;
+            category: string;
+            revision: string;
+            /** Format: uuid */
+            equipment: string;
+            /** Format: uuid */
+            location?: string;
+            /** Format: uuid */
+            dwg: string;
+            /** Format: uuid */
+            pdf?: string;
+            note: string;
+        };
+        ArchiveDrawingEdition: {
+            /** Format: uuid */
+            id?: string;
+            number?: string;
+            title?: string;
+            revision?: string;
+            status?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            location?: string;
+            tag?: string;
+            /** Format: uuid */
+            dwg?: string;
+            /** Format: uuid */
+            pdf?: string;
+            note?: string;
+            preview?: string;
+            availableActions?: string[];
+        };
+        ArchiveDrawingStep: {
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            pdf?: string;
         };
         Draft: {
             number: string;
@@ -17016,6 +17835,54 @@ export interface components {
             message?: string;
             timeSuspect?: boolean;
         };
+        LocalLocalJob: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            mapping?: string;
+            trigger?: string;
+            /** Format: int32 */
+            revision?: number;
+            /** Format: date-time */
+            created?: string;
+            status?: string;
+            /** Format: int32 */
+            success?: number;
+            /** Format: int32 */
+            failed?: number;
+            /** Format: date-time */
+            watermark?: string;
+        };
+        LocalLocalReceipt: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            mapping?: string;
+            /** Format: uuid */
+            source?: string;
+            status?: string;
+            /** Format: int32 */
+            attempts?: number;
+            /** Format: int32 */
+            version?: number;
+            error?: string;
+            receipt?: string;
+            /** Format: date-time */
+            retryAt?: string;
+            /** Format: uuid */
+            job?: string;
+            availableActions?: string[];
+        };
+        LocalSubmissionLog: {
+            receipts?: components["schemas"]["LocalLocalReceipt"][];
+            jobs?: components["schemas"]["LocalLocalJob"][];
+        };
+        LocalSubmissionDesk: {
+            enabled?: boolean;
+            channels?: components["schemas"]["LocalLocalChannel"][];
+            mappings?: components["schemas"]["LocalLocalMapping"][];
+            availableActions?: string[];
+        };
         SpecBoard: {
             rows?: components["schemas"]["SpecFile"][];
             availableActions?: string[];
@@ -17146,45 +18013,50 @@ export interface components {
             exclusions?: string[];
             publishable?: boolean;
         };
-        Contribution: {
-            source?: string;
-            numerator?: number;
-            denominator?: number;
-            reason?: string;
-        };
-        TrialFact: {
-            kind?: string;
+        ReportPersonalQuery: {
             /** Format: uuid */
             id?: string;
+            name?: string;
+            request?: components["schemas"]["ReportQueryRequest"];
             /** Format: uuid */
-            equipment?: string;
-            /** Format: uuid */
-            owner?: string;
-            /** Format: uuid */
-            unit?: string;
-            specialty?: string;
-            domain?: string;
-            state?: string;
-            detail?: string;
-            amount?: number;
-            /** Format: date-time */
-            occurred?: string;
-            /** Format: date-time */
-            received?: string;
-            reference?: string;
-            /** Format: uuid */
-            parent?: string;
+            role?: string;
+            own?: boolean;
         };
-        TrialMetric: {
+        ReportReportRef: {
+            /** Format: uuid */
+            id?: string;
+            number?: string;
+            kind?: string;
+            /** Format: date */
+            month?: string;
+            status?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        ReportPanel: {
+            mode?: string;
+            /** Format: uuid */
+            project?: string;
+            /** Format: int32 */
+            refreshSeconds?: number;
+            report?: components["schemas"]["ReportEdition"];
+            notices?: string[];
+        };
+        ReportLanding: {
+            sheets?: components["schemas"]["ReportSheet"][];
+            availableActions?: string[];
+            suggestions?: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            deadline?: number;
+            definitions?: components["schemas"]["ReportDefinition"][];
+        };
+        ReportSheet: {
             code?: string;
             name?: string;
-            formula?: string;
-            unit?: string;
-            numerator?: number;
-            denominator?: number;
-            value?: number;
-            note?: string;
-            contributions?: components["schemas"]["Contribution"][];
+            sources?: string[];
+            indicators?: string[];
         };
         PrintHtmlResult: {
             html?: string;
@@ -22492,6 +23364,149 @@ export interface operations {
             };
         };
     };
+    submission_retry: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    submission_mapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalMappingInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocalLocalMapping"];
+                };
+            };
+        };
+    };
+    submission_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalExecute"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    submission_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalExecute"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocalPreviewRow"][];
+                };
+            };
+        };
+    };
+    submission_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocalSubmissionDesk"];
+                };
+            };
+        };
+    };
+    submission_channel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalChannelInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocalLocalChannel"];
+                };
+            };
+        };
+    };
     specialty_annual: {
         parameters: {
             query?: never;
@@ -22710,6 +23725,33 @@ export interface operations {
             };
         };
     };
+    parts_change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchivePartLink"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveCatalogPart"];
+                };
+            };
+        };
+    };
     search_rebuild_create: {
         parameters: {
             query?: never;
@@ -22872,6 +23914,289 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ManualEntry"];
+                };
+            };
+        };
+    };
+    reports_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportEdition"];
+                };
+            };
+        };
+    };
+    reports_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+        };
+    };
+    reports_saved: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportPersonalQuery"][];
+                };
+            };
+        };
+    };
+    reports_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportStoreQuery"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    reports_disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reports_query: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportQueryResult"];
+                };
+            };
+        };
+    };
+    reports_queryExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+        };
+    };
+    reports_months: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportReportRef"][];
+                };
+            };
+        };
+    };
+    reports_generate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportGenerateReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportMonthlyVersion"];
+                };
+            };
+        };
+    };
+    reports_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportReportEdit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportMonthlyVersion"];
+                };
+            };
+        };
+    };
+    reports_target: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTargetEdit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportTarget"];
+                };
+            };
+        };
+    };
+    reports_definition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportDefinition"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportDefinition"];
                 };
             };
         };
@@ -25260,6 +26585,57 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    drawing_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveNewDrawing"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveDrawingEdition"];
+                };
+            };
+        };
+    };
+    drawing_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveDrawingStep"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveDrawingEdition"];
                 };
             };
         };
@@ -30416,6 +31792,73 @@ export interface operations {
             };
         };
     };
+    mobileKnowledge_drawings: {
+        parameters: {
+            query?: {
+                equipmentId?: string;
+                locationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveDrawingEdition"][];
+                };
+            };
+        };
+    };
+    mobileKnowledge_drawing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveDrawingEdition"];
+                };
+            };
+        };
+    };
+    mobileKnowledge_drawingMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SourceMedia"];
+                };
+            };
+        };
+    };
     mobileKnowledge_original: {
         parameters: {
             query?: never;
@@ -31085,6 +32528,26 @@ export interface operations {
             };
         };
     };
+    submission_records: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocalSubmissionLog"];
+                };
+            };
+        };
+    };
     specialty_ledger: {
         parameters: {
             query?: never;
@@ -31238,6 +32701,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TaskHistory"];
+                };
+            };
+        };
+    };
+    parts_current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveCatalogPart"][];
                 };
             };
         };
@@ -31424,6 +32907,113 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Calculation"];
+                };
+            };
+        };
+    };
+    reports_month: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportMonthlyVersion"];
+                };
+            };
+        };
+    };
+    reports_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    reports_home: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportPanel"];
+                };
+            };
+        };
+    };
+    reports_panel: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportPanel"];
+                };
+            };
+        };
+    };
+    reports_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportLanding"];
                 };
             };
         };
@@ -32552,6 +34142,51 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Edition"][];
+                };
+            };
+        };
+    };
+    drawing_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveDrawingEdition"];
+                };
+            };
+        };
+    };
+    drawing_list: {
+        parameters: {
+            query?: {
+                equipmentId?: string;
+                locationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveDrawingEdition"][];
                 };
             };
         };

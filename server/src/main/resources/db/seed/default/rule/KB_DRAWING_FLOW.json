@@ -1,0 +1,21 @@
+[
+  {
+    "code": "KB_DRAWING_FLOW",
+    "name": "图纸审核",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {
+          "seq": 1,
+          "name": "图纸审核",
+          "condition": {
+            "always": true
+          },
+          "outputs": {
+            "flowCode": "KB_DRAWING_STD"
+          }
+        }
+      ]
+    }
+  }
+]
