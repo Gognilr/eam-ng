@@ -75,6 +75,11 @@ class ArchitectureRulesTest {
                     continue;
                 }
 
+                if (!sourceModule.equals(targetModule)
+                        && Set.of("permit", "submission", "demo").contains(targetModule)) {
+                    violations.add(source.getName() + " 直接依赖可关闭模块或示例 " + target.getName());
+                    continue;
+                }
                 if ("common".equals(sourceModule) && !"common".equals(targetModule)) {
                     violations.add(
                             source.getName() + " depends on non-common module " + target.getName());

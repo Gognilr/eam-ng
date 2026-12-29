@@ -1,2 +1,4 @@
 org.springframework.boot.env.EnvironmentPostProcessor=\
 com.plant.eam.common.config.crypto.ConfigEncryptionEnvironmentPostProcessor
+
+org.springframework.context.ApplicationContextInitializer=com.plant.eam.common.config.ProductionProfileGuard

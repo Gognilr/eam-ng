@@ -14,6 +14,21 @@ import org.springframework.context.annotation.FilterType;
 class AC_DEMO_001_ProfileIsolationTest {
 
     @Test
+    @DisplayName("AC-DEMO-001 生产不得混用演示环境，保留单独的开发及测试启动")
+    void mixedProfilesAreRejectedBeforeRefresh() {
+        var guard = new com.plant.eam.common.config.ProductionProfileGuard();
+        for (String profile : java.util.List.of("dev", "test")) {
+            try (var context = new org.springframework.context.support.GenericApplicationContext()) {
+                context.getEnvironment().setActiveProfiles(profile);
+                guard.initialize(context);
+                context.getEnvironment().setActiveProfiles(profile, "prod");
+                org.assertj.core.api.Assertions.assertThatThrownBy(() -> guard.initialize(context))
+                        .isInstanceOf(IllegalStateException.class);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("AC-DEMO-001 示例接口仅在 dev、test 环境注册")
     void demoRoutesAreNotRegisteredInProduction() {
         new ApplicationContextRunner()
