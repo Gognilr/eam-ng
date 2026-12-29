@@ -85,7 +85,7 @@ public class ShutdownBacklog implements com.plant.eam.pm.api.ProjectBacklogApi,c
         var user=s.require("backlog:edit");
         check(Set.of("MANUAL","HAZARD","INSPECTION","SPECIALTY","LDAR").contains(source)&&origin!=null);
         if(!"MANUAL".equals(source))scope.requireRead(switch(source){
-            case "HAZARD"->"HAZARD";case "INSPECTION"->"INSP_ANOMALY";default->"COMPLIANCE";},origin);
+            case "HAZARD"->"HAZARD";case "INSPECTION"->"INSP_ANOMALY";case "LDAR"->"LDAR_READING";default->"COMPLIANCE";},origin);
         var row=insert(source,origin,command,of(assets.lockEquipment(command.equipment())),user);
         s.guard(row,true);
         return row.id();

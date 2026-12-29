@@ -1,0 +1,61 @@
+[
+  {
+    "code": "SPEC_TML_ALERT",
+    "name": "测厚预警",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {
+          "condition": {
+            "fact": "tml.thicknessMargin",
+            "op": "lte",
+            "value": 1.1
+          },
+          "outputs": {
+            "level": "ALARM",
+            "suggestion": "接近最小允许厚度，安排检验"
+          },
+          "seq": 1,
+          "name": "测厚预警1"
+        },
+        {
+          "condition": {
+            "fact": "tml.remainingLifeYears",
+            "op": "lt",
+            "value": 2
+          },
+          "outputs": {
+            "level": "ALARM",
+            "suggestion": "尽快安排专项检验"
+          },
+          "seq": 2,
+          "name": "测厚预警2"
+        },
+        {
+          "condition": {
+            "fact": "tml.remainingLifeYears",
+            "op": "lt",
+            "value": 4
+          },
+          "outputs": {
+            "level": "WARN",
+            "suggestion": "纳入检验计划"
+          },
+          "seq": 3,
+          "name": "测厚预警3"
+        },
+        {
+          "condition": {
+            "always": true
+          },
+          "outputs": {
+            "level": "NORMAL",
+            "suggestion": "按原计划监测"
+          },
+          "seq": 4,
+          "name": "测厚预警4"
+        }
+      ]
+    }
+  }
+]

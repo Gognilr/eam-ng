@@ -107,6 +107,7 @@ fun EamAppShell(
     var atGate by remember(login, registration, offline) { mutableStateOf(false) }
     val onGate: (() -> Unit)? = if (registration != null && registration.deviceKind in setOf("EX_PAD", "EX_PHONE") &&
         verifyUser != null && app.requiredAppVersion == null) ({ atGate = true }) else null
+    var professional by remember(login, registration, offline) { mutableStateOf(false) }
     var project by remember(login, registration, offline) { mutableStateOf(false) }
     val onProject: (() -> Unit)? =
         if (registration != null && verifyUser != null && app.requiredAppVersion == null &&
@@ -127,6 +128,11 @@ fun EamAppShell(
                     atGate && registration != null && verifyUser != null && onGate != null -> {
                         key(login, verifyUser, registration) {
                             com.plant.eam.app.feature.gate.GateScreen(app, registration, session, verifyUser) { atGate = false }
+                        }
+                    }
+                    professional && registration != null && verifyUser != null && onProject != null -> {
+                        key(login, verifyUser, registration) {
+                            com.plant.eam.app.feature.specialty.ProfessionalScreen(app, registration, session, verifyUser) { professional = false }
                         }
                     }
                     project && registration != null && verifyUser != null && onProject != null -> {
@@ -224,6 +230,7 @@ fun EamAppShell(
                             minimumVersion = app.requiredAppVersion,
                             onGate = onGate,
                             onProject = onProject,
+                            onProfessional = if (onProject != null) ({ professional = true }) else null,
                             onLearn = { learning = true },
                             onFieldWork = onFieldWork,
                             onRepair = onRepair,
@@ -245,6 +252,7 @@ fun EamAppShell(
                             status = app.statusMessage,
                             onGate = onGate,
                             onProject = onProject,
+                            onProfessional = if (onProject != null) ({ professional = true }) else null,
                             onLearn = { learning = true },
                             onFieldWork = onFieldWork,
                             onRepair = onRepair,
@@ -291,6 +299,7 @@ fun EamAppShell(
                 if (registration != null && verifyUser != null && scanTarget == null && !showingLicenses && app.requiredAppVersion == null) {
                     val page = when {
                         atGate -> "app.contractor.gate"
+                        professional -> "app.specialty.records"
                         project -> "app.project.progress"
                         learning -> "app.contractor.exam"
                         fieldWork -> "app.field"
@@ -343,6 +352,7 @@ private fun DashboardShell(
     minimumVersion: String?,
     onGate: (() -> Unit)?,
     onProject: (() -> Unit)?,
+    onProfessional: (() -> Unit)?,
     onLearn: () -> Unit,
     onFieldWork: (() -> Unit)?,
     onRepair: (() -> Unit)?,
@@ -373,6 +383,7 @@ private fun DashboardShell(
         minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
         if (onGate != null) AssetScanButton("门卫核验与进出登记", onGate)
+        if (onProfessional != null) AssetScanButton("专业检测与焊接记录", onProfessional)
         if (onProject != null) AssetScanButton("工程进度、交底与验收", onProject)
         AssetScanButton("学习、考试与人员建档", onLearn)
         if (onUrgent != null) AssetScanButton("紧急异常上报", onUrgent)
@@ -397,6 +408,7 @@ private fun OfflineShell(
     status: String?,
     onGate: (() -> Unit)?,
     onProject: (() -> Unit)?,
+    onProfessional: (() -> Unit)?,
     onLearn: () -> Unit,
     onFieldWork: (() -> Unit)?,
     onRepair: (() -> Unit)?,
@@ -414,6 +426,7 @@ private fun OfflineShell(
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
         if (onGate != null) AssetScanButton("门卫核验与进出登记", onGate)
+        if (onProfessional != null) AssetScanButton("专业检测与焊接记录", onProfessional)
         if (onProject != null) AssetScanButton("工程进度、交底与验收", onProject)
         AssetScanButton("学习、考试与人员建档", onLearn)
         if (onUrgent != null) AssetScanButton("紧急异常 · 仅本机，须电话通知", onUrgent)

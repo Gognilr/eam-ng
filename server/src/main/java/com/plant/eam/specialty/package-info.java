@@ -19,5 +19,5 @@
         "asset::spi",
         "schedule::spi",
         "file::spi",
-        "print::spi"})
+        "print::spi","moc::api","moc::spi","rule::api","approval::api","lifecycle::api","lifecycle::spi"})
 package com.plant.eam.specialty;

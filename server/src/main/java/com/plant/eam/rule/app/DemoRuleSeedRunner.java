@@ -46,6 +46,9 @@ class DemoRuleSeedRunner implements ApplicationRunner {
                         "db/seed/default/rule/DEMO_APPROVAL_FLOW.json",
                         "db/seed/default/rule/ASSET_CHANGE_FLOW.json",
                         "db/seed/default/rule/MOC_LEVEL.json",
+                        "db/seed/default/rule/SPEC_RELAY_FLOW.json",
+                        "db/seed/default/rule/SPEC_TML_ALERT.json",
+                        "db/seed/default/rule/SPEC_LDAR_THRESHOLD.json",
                         "db/seed/default/rule/MOC_FLOW.json",
                         "db/seed/default/rule/PRJ_FLOW.json",
                         "db/seed/default/rule/PRJ_CHANGE_FLOW.json");

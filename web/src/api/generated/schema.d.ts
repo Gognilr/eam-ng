@@ -1037,6 +1037,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/specialty/records/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 原机专业记录及原号回执 */
+        post: operations["inspection_professionalRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/project/projects/{id}/sign": {
         parameters: {
             query?: never;
@@ -1734,6 +1751,58 @@ export interface paths {
         put?: never;
         /** 同类设备批量年度自检 */
         post: operations["specialty_annual"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/specialty/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 专业计划及统计试算 */
+        get: operations["specialty_records"];
+        put?: never;
+        /** 按实物与安装建立专业档案 */
+        post: operations["specialty_register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/specialty/records/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 专业检测、变更、整改和复检 */
+        post: operations["specialty_handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/specialty/records/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 外委测厚和密封点检测清单 */
+        post: operations["specialty_import"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5845,6 +5914,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/specialty/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人专业检测和焊接任务 */
+        get: operations["inspection_professionalTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/project/projects": {
         parameters: {
             query?: never;
@@ -6633,6 +6719,40 @@ export interface paths {
         };
         /** 按已发布监管模板取得台账 */
         get: operations["specialty_ledger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/specialty/records/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 原件、定值版次及检测历史 */
+        get: operations["specialty_record"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/specialty/records/{id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按日期、资格及焊接项目过滤候选人员 */
+        get: operations["specialty_candidates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9394,26 +9514,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            number?: boolean;
-            container?: boolean;
-            integralNumber?: boolean;
             bigDecimal?: boolean;
-            missingNode?: boolean;
-            floatingPointNumber?: boolean;
+            integralNumber?: boolean;
             valueNode?: boolean;
             bigInteger?: boolean;
+            container?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            missingNode?: boolean;
+            floatingPointNumber?: boolean;
+            long?: boolean;
+            number?: boolean;
             string?: boolean;
+            short?: boolean;
             int?: boolean;
-            boolean?: boolean;
+            double?: boolean;
             /** @deprecated */
             textual?: boolean;
+            boolean?: boolean;
             binary?: boolean;
             pojo?: boolean;
-            short?: boolean;
-            double?: boolean;
-            long?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -11219,6 +11339,77 @@ export interface components {
             cost: number;
             priority: string;
         };
+        SpecInput: {
+            /** Format: uuid */
+            operation?: string;
+            /** Format: uuid */
+            actor?: string;
+            /** Format: uuid */
+            device?: string;
+            /** Format: uuid */
+            instrument?: string;
+            /** Format: uuid */
+            person?: string;
+            /** Format: uuid */
+            attachment?: string;
+            /** Format: uuid */
+            source?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: int32 */
+            sourceVersion?: number;
+            /** Format: int32 */
+            mocVersion?: number;
+            /** Format: int32 */
+            months?: number;
+            /** Format: date-time */
+            observed?: string;
+            code?: string;
+            note?: string;
+            report?: string;
+            conclusion?: string;
+            method?: string;
+            unit?: string;
+            segment?: string;
+            setting?: string;
+            orderType?: string;
+            priority?: string;
+            stop?: string;
+            grade?: string;
+            sourceType?: string;
+            license?: string;
+            coverage?: string;
+            agency?: string;
+            standard?: string;
+            point?: string;
+            value?: number;
+            original?: number;
+            minimum?: number;
+            swell?: number;
+            hours?: number;
+            cost?: number;
+            ratio?: number;
+            /** Format: date */
+            baseline?: string;
+            /** Format: date */
+            expires?: string;
+            /** Format: date */
+            due?: string;
+            readings?: number[];
+            checks?: boolean[];
+        };
+        SpecReceipt: {
+            /** Format: uuid */
+            operation?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            result?: string;
+            status?: string;
+            /** Format: date-time */
+            recorded?: string;
+        };
         ProjectFieldInk: {
             /** Format: int32 */
             version?: number;
@@ -12298,6 +12489,210 @@ export interface components {
             sealTest?: string;
             sealNo?: string;
             points?: components["schemas"]["CalibrationPoint"][];
+        };
+        SpecCreate: {
+            /** Format: uuid */
+            operation?: string;
+            plan?: components["schemas"]["SpecPlan"];
+        };
+        SpecPlan: {
+            kind?: string;
+            code?: string;
+            part?: string;
+            basis?: string;
+            agency?: string;
+            method?: string;
+            unit?: string;
+            segment?: string;
+            area?: string;
+            voltage?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            responsible?: string;
+            /** Format: uuid */
+            classification?: string;
+            /** Format: date */
+            due?: string;
+            /** Format: date */
+            baseline?: string;
+            /** Format: int32 */
+            months?: number;
+            original?: number;
+            minimum?: number;
+            standards?: components["schemas"]["Standard"][];
+            checklist?: string[];
+            system?: string;
+            grade?: string;
+            logic?: string;
+            effect?: string;
+            sil?: string;
+            initial?: string;
+            required?: boolean;
+            sis?: boolean;
+            component?: string;
+            medium?: string;
+            region?: string;
+            accessible?: boolean;
+            isotope?: string;
+            maker?: string;
+            category?: string;
+            activity?: number;
+            material?: string;
+            size?: string;
+            line?: string;
+            sequence?: string;
+            projectQualification?: string;
+            heatRequired?: boolean;
+        };
+        Standard: {
+            item?: string;
+            unit?: string;
+            low?: number;
+            high?: number;
+        };
+        SpecDetail: {
+            file?: components["schemas"]["SpecFile"];
+            history?: components["schemas"]["SpecEntry"][];
+            availableActions?: string[];
+        };
+        SpecEntry: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            action?: string;
+            /** Format: uuid */
+            operator?: string;
+            /** Format: date-time */
+            at?: string;
+            input?: components["schemas"]["SpecInput"];
+            snapshot?: components["schemas"]["SpecFile"];
+        };
+        SpecFile: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            owner?: string;
+            /** Format: uuid */
+            location?: string;
+            /** Format: uuid */
+            installation?: string;
+            /** Format: uuid */
+            unit?: string;
+            /** Format: uuid */
+            creator?: string;
+            /** Format: uuid */
+            registration?: string;
+            equipmentCode?: string;
+            equipmentName?: string;
+            specialty?: string;
+            domain?: string;
+            status?: string;
+            number?: string;
+            criticality?: string;
+            /** Format: int32 */
+            version?: number;
+            plan?: components["schemas"]["SpecPlan"];
+            /** Format: date-time */
+            created?: string;
+            /** Format: date-time */
+            observed?: string;
+            /** Format: date-time */
+            found?: string;
+            /** Format: date-time */
+            changed?: string;
+            /** Format: date */
+            due?: string;
+            result?: string;
+            finding?: string;
+            report?: string;
+            alert?: string;
+            suggestion?: string;
+            /** Format: uuid */
+            attachment?: string;
+            /** Format: uuid */
+            certificate?: string;
+            /** Format: uuid */
+            order?: string;
+            /** Format: uuid */
+            rule?: string;
+            tests?: components["schemas"]["SpecTest"][];
+            setting?: string;
+            proposed?: string;
+            reason?: string;
+            mocNumber?: string;
+            approvalOpinion?: string;
+            /** Format: uuid */
+            moc?: string;
+            /** Format: uuid */
+            approval?: string;
+            /** Format: uuid */
+            executor?: string;
+            /** Format: uuid */
+            applicant?: string;
+            /** Format: int32 */
+            originVersion?: number;
+            /** Format: int32 */
+            mocVersion?: number;
+            pending?: boolean;
+            trend?: components["schemas"]["SpecTrend"];
+            last?: number;
+            threshold?: number;
+            /** Format: date */
+            lastDate?: string;
+            /** Format: date */
+            firstDue?: string;
+            /** Format: date */
+            finalDue?: string;
+            /** Format: date */
+            firstRepair?: string;
+            /** Format: date */
+            repaired?: string;
+            /** Format: date */
+            licenseUntil?: string;
+            /** Format: uuid */
+            leak?: string;
+            /** Format: uuid */
+            backlog?: string;
+            /** Format: uuid */
+            welder?: string;
+            /** Format: uuid */
+            weldOrg?: string;
+            /** Format: uuid */
+            source?: string;
+            radiationStatus?: string;
+            license?: string;
+            sourceType?: string;
+            method?: string;
+            standard?: string;
+            grade?: string;
+            agency?: string;
+            heat?: string;
+            /** Format: int32 */
+            sourceVersion?: number;
+            ratio?: number;
+            firstPass?: boolean;
+            /** Format: int32 */
+            repairs?: number;
+            /** Format: int32 */
+            round?: number;
+        };
+        SpecTest: {
+            item?: string;
+            reading?: number;
+            unit?: string;
+            passed?: boolean;
+        };
+        SpecTrend: {
+            shortRate?: number;
+            longRate?: number;
+            life?: number;
+        };
+        SpecUpload: {
+            /** Format: uuid */
+            id?: string;
+            input?: components["schemas"]["SpecInput"];
         };
         SourceLocation: {
             /** Format: uuid */
@@ -14811,6 +15206,31 @@ export interface components {
             device?: string;
             tasks?: components["schemas"]["ComplianceTask"][];
         };
+        SpecJob: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            kind?: string;
+            code?: string;
+            equipment?: string;
+            part?: string;
+            /** Format: date */
+            due?: string;
+            unit?: string;
+            method?: string;
+            segment?: string;
+            standards?: components["schemas"]["Standard"][];
+            checklist?: string[];
+            availableActions?: string[];
+        };
+        SpecWindow: {
+            /** Format: uuid */
+            actor?: string;
+            /** Format: uuid */
+            device?: string;
+            tasks?: components["schemas"]["SpecJob"][];
+        };
         ProjectBoard: {
             rows?: components["schemas"]["ProjectFile"][];
             types?: components["schemas"]["ProjectType"][];
@@ -15955,6 +16375,29 @@ export interface components {
             code?: string;
             message?: string;
             timeSuspect?: boolean;
+        };
+        SpecBoard: {
+            rows?: components["schemas"]["SpecFile"][];
+            availableActions?: string[];
+            rates?: components["schemas"]["SpecRate"][];
+            /** Format: date-time */
+            asOf?: string;
+        };
+        SpecRate: {
+            kind?: string;
+            group?: string;
+            /** Format: int32 */
+            numerator?: number;
+            /** Format: int32 */
+            denominator?: number;
+            percent?: number;
+            /** Format: int32 */
+            missing?: number;
+        };
+        SpecPerson: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         MeterValidity: {
             /** Format: uuid */
@@ -20247,6 +20690,33 @@ export interface operations {
             };
         };
     };
+    inspection_professionalRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecReceipt"];
+                };
+            };
+        };
+    };
     inspection_projectSign: {
         parameters: {
             query?: never;
@@ -21373,6 +21843,103 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TaskHistory"][];
+                };
+            };
+        };
+    };
+    specialty_records: {
+        parameters: {
+            query?: {
+                at?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecBoard"];
+                };
+            };
+        };
+    };
+    specialty_register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecDetail"];
+                };
+            };
+        };
+    };
+    specialty_handle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecDetail"];
+                };
+            };
+        };
+    };
+    specialty_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecUpload"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecReceipt"][];
                 };
             };
         };
@@ -28781,6 +29348,26 @@ export interface operations {
             };
         };
     };
+    inspection_professionalTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecWindow"];
+                };
+            };
+        };
+    };
     inspection_projects: {
         parameters: {
             query?: never;
@@ -29793,6 +30380,53 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PrintModelView"][];
+                };
+            };
+        };
+    };
+    specialty_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecDetail"];
+                };
+            };
+        };
+    };
+    specialty_candidates: {
+        parameters: {
+            query: {
+                day: string;
+                welding: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecPerson"][];
                 };
             };
         };

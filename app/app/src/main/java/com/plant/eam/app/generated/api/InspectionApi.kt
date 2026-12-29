@@ -31,6 +31,9 @@ import com.plant.eam.app.generated.model.ProjectIdentity
 import com.plant.eam.app.generated.model.ProjectScan
 import com.plant.eam.app.generated.model.ProjectSignature
 import com.plant.eam.app.generated.model.ProjectView
+import com.plant.eam.app.generated.model.SpecInput
+import com.plant.eam.app.generated.model.SpecReceipt
+import com.plant.eam.app.generated.model.SpecWindow
 import com.plant.eam.app.generated.model.SpecialInput
 import com.plant.eam.app.generated.model.SwitchCommand
 import com.plant.eam.app.generated.model.SwitchTask
@@ -254,6 +257,33 @@ interface InspectionApi {
      */
     @GET("mapi/v1/inspection/checkpoints")
     suspend fun inspectionNfcList(@Query("q") q: kotlin.String? = null, @Query("page") page: kotlin.Int? = 1, @Query("size") size: kotlin.Int? = 20): Response<PageResultCheckpointView>
+
+    /**
+     * POST mapi/v1/specialty/records/{id}/actions/{action}
+     * 原机专业记录及原号回执
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param action
+     * @param specInput
+     * @return [SpecReceipt]
+     */
+    @POST("mapi/v1/specialty/records/{id}/actions/{action}")
+    suspend fun inspectionProfessionalRecord(@Path("id") id: java.util.UUID, @Path("action") action: kotlin.String, @Body specInput: SpecInput): Response<SpecReceipt>
+
+    /**
+     * GET mapi/v1/specialty/records
+     * 本人专业检测和焊接任务
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [SpecWindow]
+     */
+    @GET("mapi/v1/specialty/records")
+    suspend fun inspectionProfessionalTasks(): Response<SpecWindow>
 
     /**
      * POST mapi/v1/project/projects/{id}/actions/{action}

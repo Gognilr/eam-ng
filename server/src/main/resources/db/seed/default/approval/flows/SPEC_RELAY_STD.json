@@ -1,0 +1,83 @@
+[
+  {
+    "code": "SPEC_RELAY_STD",
+    "name": "继电保护定值审批",
+    "content": {
+      "name": "继电保护定值审批",
+      "flowCode": "SPEC_RELAY_STD",
+      "docType": "RELAY_SETTING",
+      "gateCode": "APPROVAL",
+      "entryNodeCode": "engineer",
+      "nodes": [
+        {
+          "nodeCode": "engineer",
+          "nodeName": "专业工程师",
+          "approvers": [
+            {
+              "type": "SPECIALTY_ENGINEER",
+              "specialtyField": "equipment.specialtyCode",
+              "orgTag": "EQUIP_MGMT"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "SPECIALTY_ENGINEER",
+              "specialtyField": "equipment.specialtyCode",
+              "orgTag": "EQUIP_MGMT"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "deptHead",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        },
+        {
+          "nodeCode": "deptHead",
+          "nodeName": "设备管理部负责人",
+          "approvers": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "EQUIP_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "fallback": [
+            {
+              "type": "ORG_DUTY",
+              "orgTag": "EQUIP_MGMT",
+              "dutyCode": "DEPT_HEAD"
+            }
+          ],
+          "multiMode": "ANY",
+          "excludeApplicant": true,
+          "allowAddSign": false,
+          "allowTransfer": true,
+          "returnTargets": "ANY_PREVIOUS",
+          "timeoutMinutes": 1440,
+          "signatureRequired": false,
+          "cc": [],
+          "transitions": [
+            {
+              "nextNodeCode": "end",
+              "condition": {
+                "always": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

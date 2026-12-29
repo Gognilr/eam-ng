@@ -78,6 +78,7 @@ public class ChangeManagement implements MocApi {
     private boolean visible(MocFile f){
         if(f.equipment!=null&&!s.hasExternal("asset:equipment:view")||f.location!=null&&!s.hasExternal("asset:location:view"))return false;
         if(("PROJECT".equals(f.sourceType)||"PRJ_CHANGE".equals(f.sourceType))&&!s.hasExternal("project:project:view"))return false;
+        if("INTERLOCK".equals(f.sourceType)&&!s.hasExternal("specialty:interlock:view"))return false;
         return f.affected.stream().allMatch(a->scope.canRead(objectType(a.kind()),a.id())
                 &&(!"EQUIPMENT".equals(a.kind())||s.hasExternal("asset:equipment:view"))
                 &&(!"LOCATION".equals(a.kind())||s.hasExternal("asset:location:view")))
@@ -175,7 +176,7 @@ public class ChangeManagement implements MocApi {
             ||object==null||"INTERLOCK".equals(f.sourceType)&&f.affected.stream().noneMatch(a->"INTERLOCK".equals(a.kind())&&object.equals(a.id()))
             ||!(object.equals(f.equipment)||object.equals(f.location)||f.affected.stream().anyMatch(a->object.equals(a.id()))))throw hidden();
         return new MocStatus(f.id,f.version,f.status,f.level,MocRules.permits(f.status,f.approved&&!f.restored,f.expireOn,s.today(),
-            origin.id(),f.sourceId),"CLOSED".equals(f.status));
+            origin.id(),f.sourceId),"CLOSED".equals(f.status),f.number);
     }
     private ImplementationSource link(String type){
         return links.stream().filter(l->l.type().equals(type)).findFirst().orElseThrow(MocStore::hidden);
@@ -274,6 +275,8 @@ public class ChangeManagement implements MocApi {
             case "cancel"->f.status="CANCELLED";
             case "edit"->{
                 var d=c.draft();check(d!=null&&Objects.equals(f.equipment,d.equipment())&&Objects.equals(f.location,d.location()));
+                if("INTERLOCK".equals(f.sourceType))expect(f.content.equals(d.content())&&f.reason.equals(d.reason())
+                    &&f.title.equals(d.title())&&!d.temporary()&&!d.emergency()&&f.affectsSis==d.affectsSis());
                 if(f.sourceId!=null)expect(f.type.equals(d.type())&&(!f.affectsSis||d.affectsSis())&&d.affected()!=null&&d.affected().containsAll(f.affected));
                 fill(f,d);objects(f);
             }

@@ -215,7 +215,7 @@ public class Examinations {
         events.recordEvent(source.event(t.id(),t.equipment(),proof,c));
         if(passed)plans.advance(t,c.date(),next,actor,publish);
     }
-    private CurrentUser terminal(){
+    public CurrentUser terminal(){
         var u=store.actor();
         if(u.deviceId()==null||!store.has(u.id(),"compliance:execute")
                 ||!Set.of("EX_PAD","EX_PHONE").contains(u.deviceKind()))throw denied();

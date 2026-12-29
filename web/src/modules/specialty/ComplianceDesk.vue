@@ -167,7 +167,7 @@ async function printLabel(){
 </script>
 <template>
   <main :class="{labelOnly}">
-    <header><h1>检验与计量</h1>
+    <header><h1>检验与计量</h1><RouterLink to="/specialty/records">电气、仪表与专业检测</RouterLink>
       <button v-if="auth.can('specialty:compliance:edit')" @click="showNew=!showNew">登记合规项目</button>
       <button @click="showSource=!showSource">放射源位置</button>
       <button v-if="auth.can('specialty:se:view')" :disabled="busy" @click="ledger">按监管模板导出</button>

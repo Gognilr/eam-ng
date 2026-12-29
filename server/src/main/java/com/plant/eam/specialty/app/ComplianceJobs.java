@@ -17,4 +17,9 @@ class ComplianceJobs {
                 if(failure!=null)throw failure;
             });
     }
+
+    @Bean RecurringTask<Void> professionalDue(ObjectProvider<ProfessionalReminders> jobs){
+        return Tasks.recurring("specialty.professional-due",Schedules.daily(ComplianceStore.ZONE,LocalTime.of(8,0)))
+            .execute((i,c)->jobs.getObject().scan());
+    }
 }

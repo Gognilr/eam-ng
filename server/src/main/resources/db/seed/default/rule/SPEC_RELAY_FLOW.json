@@ -1,0 +1,21 @@
+[
+  {
+    "code": "SPEC_RELAY_FLOW",
+    "name": "定值审批",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {
+          "condition": {
+            "always": true
+          },
+          "outputs": {
+            "flowCode": "SPEC_RELAY_STD"
+          },
+          "seq": 1,
+          "name": "定值审批1"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,62 @@
+[
+  {
+    "code": "SPEC_LDAR_THRESHOLD",
+    "name": "密封点检测阈值",
+    "content": {
+      "hitPolicy": "FIRST",
+      "rows": [
+        {
+          "condition": {
+            "all": [
+              {
+                "fact": "ldar.medium",
+                "op": "eq",
+                "value": "VOC"
+              },
+              {
+                "fact": "ldar.region",
+                "op": "eq",
+                "value": "KEY"
+              }
+            ]
+          },
+          "outputs": {
+            "thresholdPpm": 1000,
+            "firstRepairDays": 5,
+            "finalRepairDays": 15
+          },
+          "seq": 1,
+          "name": "密封点检测阈值1"
+        },
+        {
+          "condition": {
+            "fact": "ldar.medium",
+            "op": "eq",
+            "value": "VOC"
+          },
+          "outputs": {
+            "thresholdPpm": 2000,
+            "firstRepairDays": 5,
+            "finalRepairDays": 15
+          },
+          "seq": 2,
+          "name": "密封点检测阈值2"
+        },
+        {
+          "condition": {
+            "fact": "ldar.medium",
+            "op": "eq",
+            "value": "OTHER"
+          },
+          "outputs": {
+            "thresholdPpm": 500,
+            "firstRepairDays": 5,
+            "finalRepairDays": 15
+          },
+          "seq": 3,
+          "name": "密封点检测阈值3"
+        }
+      ]
+    }
+  }
+]

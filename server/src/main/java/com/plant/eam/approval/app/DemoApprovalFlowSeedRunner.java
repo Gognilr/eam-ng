@@ -32,6 +32,7 @@ class DemoApprovalFlowSeedRunner implements ApplicationRunner {
                         "db/seed/default/approval/flows/ASSET_CHANGE_STD.json",
                         "db/seed/default/approval/flows/ASSET_SCRAP.json",
                         "db/seed/default/approval/flows/MOC_GENERAL.json",
+                        "db/seed/default/approval/flows/SPEC_RELAY_STD.json",
                         "db/seed/default/approval/flows/MOC_SIGNIFICANT.json",
                         "db/seed/default/approval/flows/MOC_MAJOR.json",
                         "db/seed/default/approval/flows/PRJ_APPROVAL_STD.json",
