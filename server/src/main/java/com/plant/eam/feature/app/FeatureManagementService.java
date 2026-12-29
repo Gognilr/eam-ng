@@ -121,7 +121,7 @@ public class FeatureManagementService
         if (operatorId == null) {
             throw new BizException(CommonErrors.AUTHENTICATION_REQUIRED);
         }
-        if (command == null || command.reason() == null) {
+        if (command == null || command.version() == null || command.reason() == null) {
             throw new BizException(CommonErrors.VALIDATION_FAILED);
         }
         String reason = command.reason().strip();
@@ -170,7 +170,8 @@ public class FeatureManagementService
         eventPublisher.publishEvent(new ModuleToggled(moduleCode, enabled, operatorId, now));
         if(MANAGED.contains(moduleCode)){
             switches.recheck(operatorId,TOGGLE);
-            if(enabled&&blocker(current,operatorId)!=null)throw new BizException(CommonErrors.VERSION_CONFLICT);
+            // 复核本次动作原版依据，含提交前过期、撤回和停用联动失败。
+            if (blocker(current, operatorId) != null) throw new BizException(CommonErrors.VERSION_CONFLICT);
         }
         return requireModule(moduleCode);
     }
@@ -267,7 +268,8 @@ public class FeatureManagementService
             String moduleCode, String reason, List<ModuleImpactItem> impact) {}
 
     private static final String TOGGLE="ops:module:toggle";
-    private static final java.util.Set<String> MANAGED=java.util.Set.of("permit","submission");
+    private static final java.util.Set<String> MANAGED =
+            java.util.Set.of("permit", "submission", "hazard.risk", "hazard.act");
     @org.springframework.beans.factory.annotation.Autowired
     private com.plant.eam.common.security.SwitchAccess switches;
 
@@ -275,6 +277,7 @@ public class FeatureManagementService
             String impact,String blocked,List<String> availableActions) {}
     private String blocker(ModuleStateView row,UUID actor){
         if(!row.toggleable())return "模块不允许切换";
+        if (row.parentCode() != null && !isEnabled(row.parentCode())) return "所属模块未启用";
         var providers=impactProviders.stream().filter(p->row.code().equals(p.moduleCode())).toList();
         if(providers.size()!=1)return "缺少唯一的模块启停核实服务";
         return providers.getFirst().blocker(!row.enabled(),row.version(),actor);
@@ -287,8 +290,11 @@ public class FeatureManagementService
             String detail=impact(row.code()).items().stream().map(i->i.description()+(i.count()>0?"（"+i.count()+"）":""))
                     .collect(java.util.stream.Collectors.joining("，"));
             return new ModuleOption(row.code(),row.name(),row.enabled(),row.version(),
-                    "permit".equals(row.code())?"须有启用批准，复核和演练有效。在办、隔离及恢复逐票核实":
-                            "启用的模拟通道、有效映射和维护授权，真实报送未开放",
+                    switch (row.code()) {
+                        case "permit" -> "须有启用批准，复核和演练有效。在办、隔离及恢复逐票核实";
+                        case "submission" -> "启用的模拟通道、有效映射和维护授权，真实报送未开放";
+                        default -> row.degradationNote();
+                    },
                     detail,reason,reason==null?List.of(row.enabled()?"disable":"enable"):List.of());
         }).toList();
         switches.recheck(actor,TOGGLE);

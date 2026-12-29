@@ -18,7 +18,7 @@ const groups: Record<Group, string> = {
 const names: Record<Group, string> = { config: "功能", module: "模块", integration: "集成" };
 const expected: Record<Group, string[]> = {
   config: ["pm.condition-forecast", "inspection.missed-penalty", "specialty.se-overdue-ban"],
-  module: ["permit", "submission"],
+  module: ["permit", "submission", "hazard.risk", "hazard.act"],
   integration: ["U8", "ACCESS_CONTROL", "VIDEO", "DINGTALK"],
 };
 const modes: Record<string, string> = { NONE: "不对接", FILE: "文件交换", ICC_API: "ICC 接口" };
