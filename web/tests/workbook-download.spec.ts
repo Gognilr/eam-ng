@@ -39,3 +39,18 @@ it.each([
 ])("AC-IMP-002：缺失、重复或等长伪名拒绝 $names", async ({ names }) => {
   await expect(requireImportWorkbook(directory(names))).rejects.toThrow("有效的 XLSX 工作簿");
 });
+
+it("AC-INSP-013 特护模板拒收错误页和非工作簿，月报按请求核对封装", async () => {
+  const { requireWordArchive, requireOriginal, requirePdfArchive } = await import("@/modules/imports/workbook-download");
+  const word = directory([manifest, "word/document.xml"]);
+  await expect(requireImportWorkbook(word)).rejects.toThrow("XLSX");
+  await expect(requireWordArchive(word)).resolves.toBeUndefined();
+  await expect(requireWordArchive(directory([manifest, workbook]))).rejects.toThrow("Word");
+  await expect(requirePdfArchive(word)).rejects.toThrow("PDF");
+  await expect(requirePdfArchive(new Blob(["%PDF-1.7\n%%EOF\n"], { type: "application/pdf" }))).resolves.toBeUndefined();
+  for (const file of [new Blob(), new Blob(["<html>"], { type: "text/html" }),
+    new Blob(["{}"], { type: "application/problem+json" })]) {
+    await expect(requireOriginal(file)).rejects.toThrow("原件");
+    await expect(requireImportWorkbook(file)).rejects.toThrow("XLSX");
+  }
+});

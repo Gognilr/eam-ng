@@ -248,3 +248,23 @@ it("AC-ASSET-010 切单清空照片预览，换人丢弃迟到详情和文件回
   expect(ui.view.find("canvas").exists()).toBe(false);
   expect(bitmap).toHaveBeenCalledTimes(1);
 });
+
+it("AC-ASSET-010 撤回回执与同单回读不一致时不能显示成功", async () => {
+  const row: Row = { ...first, status: "REFERRED", reviewId: uid(48),
+    availableActions: [{ code: "withdraw", label: "撤回原申请" }] };
+  let submitted = false;
+  const ui = await start((request, url) => {
+    if (url.pathname === base) return page([row]);
+    if (request.method === "POST") {
+      submitted = true;
+      return Response.json({ ...row, version: 4, approvalResult: "WITHDRAWN" });
+    }
+    return Response.json(submitted ? { ...row, version: 4, availableActions: [] } : row);
+  });
+  await ui.press("SYNTH-01");
+  await ui.press("撤回原申请");
+  await ui.press("提交办理");
+  await vi.waitFor(() => expect(ui.view.text()).toContain("未收到可确认的办理回执"));
+  expect(submitted).toBe(true);
+  expect(ui.view.text()).not.toContain("已读取本次办理结果");
+});

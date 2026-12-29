@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { requireImportWorkbook, requirePdfArchive, requireWordArchive } from "@/modules/imports/workbook-download";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { downloadFile } from "@/api/client";
@@ -77,7 +78,8 @@ async function step(action:string){
   const m=month.value;if(!m)return;
   if(action==="pdf"||action==="word"){
     await downloadFile(paths+"/"+m.id+"/archive/"+action,m.number+"."+(action==="pdf"?"pdf":"docx"),{
-      signal:new AbortController().signal,stillCurrent:()=>current()&&month.value?.id===m.id,validate:async()=>{}});
+      signal:new AbortController().signal,stillCurrent:()=>current()&&month.value?.id===m.id&&month.value?.version===m.version,
+      validate:action==="pdf"?requirePdfArchive:requireWordArchive});
     return;
   }
   month.value=undefined;
@@ -87,7 +89,7 @@ async function step(action:string){
 function exportSheet(){
   const old=epoch;
   return downloadFile(api+"reports/"+code.value+"/export",code.value+"-"+form.month+".xlsx",{
-    signal:new AbortController().signal,stillCurrent:()=>current()&&old===epoch,requestBody:JSON.stringify(range.value),validate:async()=>{}});
+    signal:new AbortController().signal,stillCurrent:()=>current()&&old===epoch,requestBody:JSON.stringify(range.value),validate:requireImportWorkbook});
 }
 async function init(){
   catalog.value=await read(api+"catalog");

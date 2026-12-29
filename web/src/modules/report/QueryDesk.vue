@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { requireImportWorkbook } from "@/modules/imports/workbook-download";
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { downloadFile } from "@/api/client";
 import { read, write, useWork, type Models } from "../knowledge/work";
@@ -41,7 +42,7 @@ async function open(q:Models["ReportPersonalQuery"]){
 }
 async function excel(){
   const old=epoch;
-  await downloadFile(api+"/export","自助查询.xlsx",{signal:new AbortController().signal,stillCurrent:()=>current()&&old===epoch,requestBody:JSON.stringify(req.value),validate:async()=>{}});
+  await downloadFile(api+"/export","自助查询.xlsx",{signal:new AbortController().signal,stillCurrent:()=>current()&&old===epoch,requestBody:JSON.stringify(req.value),validate:requireImportWorkbook});
 }
 onMounted(()=>run(list));
 </script>

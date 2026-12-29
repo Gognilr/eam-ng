@@ -331,7 +331,7 @@ async function submit(): Promise<void> {
     // 只使用原单 GET 的当前结果渲染，写入回执用于核对同一单和同一版本。
     const readback = await detail.refetch();
     if (!stillCurrent()) return;
-    const latest = readback.isSuccess && readback.data?.record;
+    const latest = readback.isSuccess ? readback.data?.record : undefined;
     if (latest && latest.id === id && latest.version > version) uncertainVersions.delete(id);
     if (isHidden(readback.error)) {
       leaveDetail();

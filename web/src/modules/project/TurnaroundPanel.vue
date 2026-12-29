@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { requireImportWorkbook, requireOriginal } from "@/modules/imports/workbook-download";
 import { computed, ref, watch, onBeforeUnmount } from "vue";
 import type { components } from "@/api/generated/schema";
 import { downloadFile, rawRequest, uploadFile } from "@/api/client";
@@ -84,8 +85,9 @@ async function save(input:S["TurnaroundInput"],credential:string,file?:File){
   finally{if(n===epoch)busy.value=false;}
 }
 async function demand(){
-  try{await downloadFile(url.value+"/spare-demand","大修备件需求.xlsx",{signal:controller.signal,stillCurrent:()=>!controller.signal.aborted});}
-  catch(e){message.value=errorMessage(e);}
+  const current=epoch;
+  try{await downloadFile(url.value+"/spare-demand","大修备件需求.xlsx",{signal:controller.signal,stillCurrent:()=>current===epoch&&!controller.signal.aborted,validate:requireImportWorkbook});}
+  catch(e){if(current===epoch)message.value=errorMessage(e);}
 }
 function exportBlinds(){
   const rows=(d.value?.blinds??[]).map(({spec:v,state,confirmedBy})=>[
@@ -109,7 +111,7 @@ async function documentFile(id?:string,title?:string){
   const current=epoch;
   try{
     await downloadFile("/api/v1/file/files/"+encodeURIComponent(id)+"/content",title||"移交原件",{
-      signal:controller.signal,stillCurrent:()=>current===epoch&&!controller.signal.aborted,
+      signal:controller.signal,stillCurrent:()=>current===epoch&&!controller.signal.aborted,validate:requireOriginal,
     });
   }catch(e){if(current===epoch)message.value=errorMessage(e);}
 }

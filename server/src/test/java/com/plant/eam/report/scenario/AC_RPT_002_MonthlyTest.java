@@ -61,6 +61,34 @@ class AC_RPT_002_MonthlyTest {
         assertEquals("TURNAROUND",ReviewPolicy.mode(UUID.randomUUID()));
         assertFalse(ReviewPolicy.approved("PERMIT_COUNT"));
     }
+    @Test
+    @DisplayName("AC-RPT-007 已有大修项目和工单仍不能推算有效主证与专项票")
+    void projectWithoutPermitOriginals() {
+        var owner = UUID.randomUUID();
+        var cutoff = OffsetDateTime.parse("2024-06-25T12:00:00+08:00");
+        var project = new Fact("PROJECT", UUID.randomUUID(), null, owner, null, "M", "PROD",
+                "RUNNING", null, BigDecimal.ONE, cutoff, cutoff, "虚构大修", null);
+        var order = new Fact("WO", UUID.randomUUID(), UUID.randomUUID(), owner, null, "M", "PROD",
+                "CLOSED", "FAULT", BigDecimal.ONE, cutoff, cutoff, "虚构工单", project.id());
+        var rows = List.of(project, order);
+        var base = new com.plant.eam.report.api.TrialApi.Calculation(
+                "fixture", LocalDate.of(2024, 6, 1), cutoff, Trial.compute(rows),
+                Map.of(project.key(), project, order.key(), order), List.of(), List.of(), false);
+        var metrics = ReportBook.complete(base, rows, Map.of(), Set.of());
+        var projects = metrics.stream().filter(m -> m.code().equals("PROJECT_COUNT")).findFirst().orElseThrow();
+        assertEquals(0, BigDecimal.ONE.compareTo(projects.value()));
+        for (String code : List.of("PERMIT_COUNT", "PERMIT_MAIN", "PERMIT_SPECIAL")) {
+            var items = metrics.stream().filter(m -> m.code().equals(code)).toList();
+            assertEquals(1, items.size());
+            var item = items.getFirst();
+            assertNull(item.value());
+            assertNull(item.numerator());
+            assertNull(item.denominator());
+            assertTrue(item.contributions().isEmpty());
+            assertFalse(ReviewPolicy.approved(code));
+        }
+    }
+
     @Test @DisplayName("AC-RPT-003 跨组织比例按汇总分子分母，技术重放不重复计入")
     void rates(){
         var sample=new ArrayList<Fact>();

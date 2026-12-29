@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { requireImportWorkbook } from "@/modules/imports/workbook-download";
 import { computed, onScopeDispose, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { rawRequest, downloadFile } from "@/api/client";
@@ -71,7 +72,8 @@ async function downloadTemplate() {
   importing.value = true;
   try {
     await downloadFile("/api/v1/inspection/care-records/template", "INSP_CARE_XLS.xlsx", {
-      signal: controller.signal, stillCurrent: () => !controller.signal.aborted,
+      signal: controller.signal, stillCurrent: () => fileRead === controller && !controller.signal.aborted,
+      validate: requireImportWorkbook,
     });
   } catch (reason) { if (!controller.signal.aborted) errors.value = [errorMessage(reason)]; }
   finally { importing.value = false; }

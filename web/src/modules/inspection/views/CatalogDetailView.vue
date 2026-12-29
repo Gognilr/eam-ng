@@ -17,7 +17,7 @@ type Detail =
 
 const route = useRoute();
 const router = useRouter();
-const kind = computed(() =>
+const kind = computed<Detail["kind"]>(() =>
   route.path.startsWith("/inspection/checkpoints/")
     ? "checkpoint"
     : route.path.startsWith("/inspection/obj-groups/")
@@ -45,6 +45,9 @@ const team = ref<Choice>();
 const checkpoint = ref<Choice>();
 const minimum = ref<number>();
 const stops = ref<Stop[]>([]);
+function addStop() {
+  stops.value.push({ key: crypto.randomUUID(), members: [] });
+}
 const members = ref<Choice[]>([]);
 const editing = ref(!id.value);
 const validation = ref("");
@@ -433,7 +436,7 @@ function submit() {
               </fieldset>
               <button
                 type="button"
-                @click="stops.push({ key: crypto.randomUUID(), members: [] })"
+                @click="addStop"
               >
                 添加路线点
               </button>
