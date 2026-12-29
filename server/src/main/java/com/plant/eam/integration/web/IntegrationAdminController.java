@@ -61,7 +61,7 @@ public class IntegrationAdminController {
             @PathVariable String code,
             @Valid @RequestBody IntegrationConfigCommand command,
             Authentication authentication) {
-        return configurationService.update(code, command, operatorId(authentication));
+        return configurationService.save(code, command, operatorId(authentication));
     }
 
     @PostMapping("/configs/{code}/actions/test")
@@ -123,5 +123,19 @@ public class IntegrationAdminController {
             return user.userId();
         }
         return null;
+    }
+
+    public record ToggleIntegration(@jakarta.validation.constraints.NotNull Boolean enabled,
+            @jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Min(0) Integer version){}
+    @GetMapping("/switches")
+    @PreAuthorize("hasAuthority('ops:integration:edit')")
+    @io.swagger.v3.oas.annotations.Operation(operationId="integration_switches",summary="读取集成开关与启停条件")
+    public List<IntegrationConfigurationService.IntegrationOption> options(){return configurationService.options();}
+
+    @PutMapping("/switches/{code}")
+    @PreAuthorize("hasAuthority('ops:integration:edit')")
+    @io.swagger.v3.oas.annotations.Operation(operationId="integration_switch",summary="按现有参数与档位启停集成")
+    public IntegrationConfigurationService.IntegrationOption toggle(@PathVariable String code,@Valid @RequestBody ToggleIntegration command){
+        return configurationService.switchState(code,command.enabled(),command.version());
     }
 }

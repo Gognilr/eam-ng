@@ -110,6 +110,10 @@ public class FeatureManagementService
     @Transactional
     public ModuleStateView toggle(
             String moduleCode, boolean enabled, ModuleToggleCommand command, UUID operatorId) {
+        if(MANAGED.contains(moduleCode)){
+            switches.recheck(operatorId,TOGGLE);
+            jdbcTemplate.queryForList("select code from sys.mod_module where code=? for update",moduleCode);
+        }
         ModuleStateView current = requireModule(moduleCode);
         if (!current.toggleable()) {
             throw new BizException(FeatureErrors.MODULE_NOT_TOGGLEABLE);
@@ -131,6 +135,10 @@ public class FeatureManagementService
             return current;
         }
 
+        if(MANAGED.contains(moduleCode)){
+            var reasonBlocked=blocker(current,operatorId);
+            if(reasonBlocked!=null)throw new BizException(CommonErrors.VERSION_CONFLICT,reasonBlocked);
+        }
         ModuleImpactView impact = impact(moduleCode);
         OffsetDateTime now = OffsetDateTime.now(clock);
         int updated =
@@ -147,7 +155,7 @@ public class FeatureManagementService
             throw new BizException(FeatureErrors.MODULE_STATE_CONFLICT);
         }
         insertLog(moduleCode, enabled ? "ENABLE" : "DISABLE", reason, impact, operatorId, now);
-        auditApi.log(
+        var auditId=auditApi.log(
                 new AuditCommand(
                         "CONFIG",
                         enabled ? "MODULE_ENABLE" : "MODULE_DISABLE",
@@ -158,7 +166,12 @@ public class FeatureManagementService
                         null,
                         enabled ? "模块已启用" : "模块已停用",
                         new ModuleToggleAuditDetail(moduleCode, reason, impact.items())));
+        if(auditId==null)throw new BizException(CommonErrors.VERSION_CONFLICT);
         eventPublisher.publishEvent(new ModuleToggled(moduleCode, enabled, operatorId, now));
+        if(MANAGED.contains(moduleCode)){
+            switches.recheck(operatorId,TOGGLE);
+            if(enabled&&blocker(current,operatorId)!=null)throw new BizException(CommonErrors.VERSION_CONFLICT);
+        }
         return requireModule(moduleCode);
     }
 
@@ -252,4 +265,33 @@ public class FeatureManagementService
 
     private record ModuleToggleAuditDetail(
             String moduleCode, String reason, List<ModuleImpactItem> impact) {}
+
+    private static final String TOGGLE="ops:module:toggle";
+    private static final java.util.Set<String> MANAGED=java.util.Set.of("permit","submission");
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.plant.eam.common.security.SwitchAccess switches;
+
+    public record ModuleOption(String code,String name,boolean enabled,int version,String condition,
+            String impact,String blocked,List<String> availableActions) {}
+    private String blocker(ModuleStateView row,UUID actor){
+        if(!row.toggleable())return "模块不允许切换";
+        var providers=impactProviders.stream().filter(p->row.code().equals(p.moduleCode())).toList();
+        if(providers.size()!=1)return "缺少唯一的模块启停核实服务";
+        return providers.getFirst().blocker(!row.enabled(),row.version(),actor);
+    }
+    @Transactional
+    public List<ModuleOption> options(){
+        UUID actor=switches.require(TOGGLE);
+        var options=list().stream().filter(r->MANAGED.contains(r.code())).map(row->{
+            var reason=blocker(row,actor);
+            String detail=impact(row.code()).items().stream().map(i->i.description()+(i.count()>0?"（"+i.count()+"）":""))
+                    .collect(java.util.stream.Collectors.joining("，"));
+            return new ModuleOption(row.code(),row.name(),row.enabled(),row.version(),
+                    "permit".equals(row.code())?"须有启用批准，复核和演练有效。在办、隔离及恢复逐票核实":
+                            "启用的模拟通道、有效映射和维护授权，真实报送未开放",
+                    detail,reason,reason==null?List.of(row.enabled()?"disable":"enable"):List.of());
+        }).toList();
+        switches.recheck(actor,TOGGLE);
+        return options;
+    }
 }

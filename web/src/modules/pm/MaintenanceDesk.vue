@@ -241,7 +241,8 @@ function confirmRead(id:string){
 <template>
   <main class="pm" :aria-busy="busy">
     <h1>预防维护与检修</h1>
-    <nav class="bar"><RouterLink v-for="t in visible" :key="t[0]" :to="{path:'/pm',query:{tab:t[0]}}"
+    <nav class="bar"><RouterLink v-if="auth.can('pm:forecast:view') && auth.can('inspection:record:view') && auth.can('asset:equipment:view')"
+      to="/pm/forecasts">状态预测</RouterLink><RouterLink v-for="t in visible" :key="t[0]" :to="{path:'/pm',query:{tab:t[0]}}"
       :aria-current="kind===t[0]?'page':undefined">{{ t[1] }}</RouterLink></nav>
     <p role="alert" v-if="error">{{error}}</p><p role="status">{{ busy?'处理中…':notice }}</p>
     <div class="bar">
@@ -278,6 +279,7 @@ function confirmRead(id:string){
         <RouterLink v-if="selected.kind==='BACKLOG'&&selected.availableActions?.includes('to-project')&&auth.can('project:project:apply')"
           :to="{path:'/project/projects',query:{backlog:selected.id,rev:selected.version,equipment:selected.equipment}}">从本待办立项</RouterLink>
         <RouterLink v-if="selected.kind==='BACKLOG'&&selected.parent&&detail?.sourceType==='WO'" :to="'/maint/work-orders/'+selected.parent">来源工单</RouterLink>
+        <RouterLink v-if="selected.kind==='BACKLOG'&&selected.parent&&detail?.sourceType==='PREDICTIVE'" :to="'/pm/forecasts/'+selected.parent">来源预测预警</RouterLink>
         <RouterLink v-if="selected.kind==='BACKLOG'&&selected.parent&&detail?.sourceType==='DUE'" :to="'/pm/due/'+selected.parent">来源到期项</RouterLink>
         <RouterLink v-if="selected.kind==='DUE'&&detail?.backlog" :to="'/pm/backlog/'+detail.backlog">停机待办</RouterLink>
         <RouterLink v-if="selected.kind==='ITEM'&&detail?.procedure" :to="'/pm/proc/'+detail.procedure">所用规程</RouterLink>

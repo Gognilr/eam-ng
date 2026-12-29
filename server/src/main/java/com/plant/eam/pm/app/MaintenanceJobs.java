@@ -44,4 +44,9 @@ class MaintenanceJobs {
                 due.getObject().alert(v,true);});
         });
     }
+
+    @Bean RecurringTask<Void> pmConditionForecast(ObjectProvider<ForecastJob> job){
+        return Tasks.recurring("pm.condition-forecast",Schedules.daily(ZONE,LocalTime.of(3,30)))
+                .execute((instance,context)->job.getObject().run());
+    }
 }

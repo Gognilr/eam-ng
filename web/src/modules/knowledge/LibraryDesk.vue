@@ -110,6 +110,7 @@ function addRegulation() {
   <header class="inspection-line">
     <router-link v-if="auth.can('knowledge:drawing:view')" to="/knowledge/drawings">图纸与版本</router-link>
     <h1>资料与学习</h1>
+    <span>知识问答已关闭，暂缓实施。可继续检索有权查看的资料。</span>
     <router-link v-if="original" to="/knowledge">全部资料</router-link>
     <router-link v-if="localRegisteredRoute('/search')" to="/search">全文检索与故障案例</router-link>
   </header>

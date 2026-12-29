@@ -352,6 +352,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integration/switches/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 按现有参数与档位启停集成 */
+        put: operations["integration_switch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integration/configs/{code}": {
         parameters: {
             query?: never;
@@ -2592,6 +2609,40 @@ export interface paths {
         put?: never;
         /** 润滑五定 */
         post: operations["pm_point"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/forecasts/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 转预防工单、停机待办或说明忽略原因 */
+        post: operations["pm_forecast_handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/forecasts/validation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 复核本次回测依据，开关仍关闭 */
+        post: operations["pm_forecast_validation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7922,6 +7973,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pm/forecasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 状态预测预警与历史 */
+        get: operations["pm_forecast_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/forecasts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 趋势、外推与办理结果 */
+        get: operations["pm_forecast_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pm/forecasts/backtest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 对比历史留出期误报、漏报 */
+        get: operations["pm_forecast_backtest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/permits/{id}": {
         parameters: {
             query?: never;
@@ -8626,6 +8728,23 @@ export interface paths {
         };
         /** 原版及可办动作 */
         get: operations["knowledge_original"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/switches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取集成开关与启停条件 */
+        get: operations["integration_switches"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9418,6 +9537,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/feature/modules/switches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 可选模块状态与启停影响 */
+        get: operations["feature_switches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demo/requests/{id}": {
         parameters: {
             query?: never;
@@ -9595,6 +9731,23 @@ export interface paths {
         };
         /** 审批回读单位 */
         get: operations["contractor_admission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/config/switches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 功能开关与当前启用条件 */
+        get: operations["config_switches"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10335,26 +10488,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            long?: boolean;
-            pojo?: boolean;
-            int?: boolean;
-            string?: boolean;
-            short?: boolean;
-            double?: boolean;
-            /** @deprecated */
-            textual?: boolean;
-            boolean?: boolean;
-            binary?: boolean;
-            number?: boolean;
             missingNode?: boolean;
-            container?: boolean;
-            floatingPointNumber?: boolean;
-            integralNumber?: boolean;
-            bigDecimal?: boolean;
-            bigInteger?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            floatingPointNumber?: boolean;
+            bigDecimal?: boolean;
+            integralNumber?: boolean;
+            bigInteger?: boolean;
+            container?: boolean;
             valueNode?: boolean;
+            long?: boolean;
+            number?: boolean;
+            binary?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            short?: boolean;
+            double?: boolean;
+            pojo?: boolean;
+            boolean?: boolean;
+            string?: boolean;
+            int?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -10938,6 +11091,24 @@ export interface components {
             answer: string[];
             explanation: string;
         };
+        ToggleIntegration: {
+            enabled: boolean;
+            /** Format: int32 */
+            version: number;
+        };
+        IntegrationOption: {
+            code?: string;
+            name?: string;
+            enabled?: boolean;
+            /** Format: int32 */
+            version?: number;
+            mode?: string;
+            status?: string;
+            condition?: string;
+            impact?: string;
+            blocked?: string;
+            availableActions?: string[];
+        };
         IntegrationConfigCommand: {
             enabled: boolean;
             mode?: string;
@@ -11442,7 +11613,7 @@ export interface components {
             fields?: components["schemas"]["FormFieldConfig"][];
         };
         FeatureFlagRequest: {
-            enabled?: boolean;
+            enabled: boolean;
             /** Format: int64 */
             version?: number;
         };
@@ -15077,6 +15248,134 @@ export interface components {
             org?: string;
             /** Format: uuid */
             post?: string;
+        };
+        ForecastCommand: {
+            /** Format: uuid */
+            operation: string;
+            /** Format: int32 */
+            version: number;
+            reason?: string;
+            work?: components["schemas"]["PmWork"];
+            priority?: string;
+        };
+        ForecastDetail: {
+            current?: components["schemas"]["ForecastWarning"];
+            history?: components["schemas"]["ForecastWarning"][];
+            enabled?: boolean;
+            availableActions?: string[];
+        };
+        ForecastEstimate: {
+            side?: string;
+            /** Format: double */
+            slope?: number;
+            /** Format: double */
+            consistency?: number;
+            /** Format: double */
+            fitted?: number;
+            limit?: number;
+            /** Format: double */
+            days?: number;
+            /** Format: date-time */
+            crossing?: string;
+        };
+        ForecastEvidence: {
+            trace?: components["schemas"]["ForecastTrace"];
+            estimate?: components["schemas"]["ForecastEstimate"];
+            settings?: components["schemas"]["ForecastSettings"];
+            /** Format: date-time */
+            evaluated?: string;
+        };
+        ForecastKey: {
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            installation?: string;
+            /** Format: uuid */
+            item?: string;
+            /** Format: int32 */
+            revision?: number;
+            code?: string;
+            point?: string;
+            unit?: string;
+        };
+        ForecastSample: {
+            /** Format: uuid */
+            recordId?: string;
+            /** Format: uuid */
+            taskId?: string;
+            /** Format: uuid */
+            careUnit?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: date-time */
+            received?: string;
+            value?: number;
+        };
+        ForecastSettings: {
+            /** Format: int32 */
+            window?: number;
+            /** Format: int32 */
+            minimum?: number;
+            /** Format: int32 */
+            lead?: number;
+        };
+        ForecastTrace: {
+            key?: components["schemas"]["ForecastKey"];
+            /** Format: uuid */
+            owner?: string;
+            /** Format: uuid */
+            unitId?: string;
+            specialty?: string;
+            domain?: string;
+            /** Format: uuid */
+            location?: string;
+            title?: string;
+            low?: number;
+            high?: number;
+            samples?: components["schemas"]["ForecastSample"][];
+        };
+        ForecastWarning: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            status?: string;
+            evidence?: components["schemas"]["ForecastEvidence"];
+            resultType?: string;
+            /** Format: uuid */
+            resultId?: string;
+            reason?: string;
+            /** Format: date-time */
+            updated?: string;
+        };
+        ForecastConfirm: {
+            /** Format: int64 */
+            version?: number;
+            fingerprint?: string;
+            reason?: string;
+        };
+        ForecastBacktest: {
+            /** Format: int64 */
+            version?: number;
+            settings?: components["schemas"]["ForecastSettings"];
+            /** Format: int32 */
+            groups?: number;
+            /** Format: int32 */
+            hits?: number;
+            robust?: components["schemas"]["ForecastScore"];
+            simple?: components["schemas"]["ForecastScore"];
+            /** Format: date-time */
+            firstSplit?: string;
+            /** Format: date-time */
+            lastEnd?: string;
+            fingerprint?: string;
+            availableActions?: string[];
+        };
+        ForecastScore: {
+            /** Format: int32 */
+            falseAlarms?: number;
+            /** Format: int32 */
+            missed?: number;
         };
         PmSelection: {
             /** Format: uuid */
@@ -18761,6 +19060,10 @@ export interface components {
             at?: string;
             detail?: components["schemas"]["JsonNode"];
         };
+        ForecastPage: {
+            enabled?: boolean;
+            rows?: components["schemas"]["ForecastWarning"][];
+        };
         OrgChangeLogView: {
             /** Format: uuid */
             id?: string;
@@ -19806,6 +20109,17 @@ export interface components {
             moduleCode?: string;
             items?: components["schemas"]["ModuleImpactItem"][];
         };
+        ModuleOption: {
+            code?: string;
+            name?: string;
+            enabled?: boolean;
+            /** Format: int32 */
+            version?: number;
+            condition?: string;
+            impact?: string;
+            blocked?: string;
+            availableActions?: string[];
+        };
         DemoRequestPage: {
             items?: components["schemas"]["DemoRequestRow"][];
             /** Format: int64 */
@@ -19940,6 +20254,17 @@ export interface components {
             until?: string;
             /** Format: date-time */
             receiptAt?: string;
+        };
+        SwitchOption: {
+            code?: string;
+            name?: string;
+            enabled?: boolean;
+            /** Format: int64 */
+            version?: number;
+            condition?: string;
+            impact?: string;
+            blocked?: string;
+            availableActions?: string[];
         };
         FormDef: {
             code?: string;
@@ -21268,6 +21593,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    integration_switch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToggleIntegration"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IntegrationOption"];
                 };
             };
         };
@@ -25382,6 +25733,57 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PmView"];
+                };
+            };
+        };
+    };
+    pm_forecast_handle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ForecastDetail"];
+                };
+            };
+        };
+    };
+    pm_forecast_validation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastConfirm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ForecastBacktest"];
                 };
             };
         };
@@ -34267,6 +34669,70 @@ export interface operations {
             };
         };
     };
+    pm_forecast_list: {
+        parameters: {
+            query?: {
+                equipment?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ForecastPage"];
+                };
+            };
+        };
+    };
+    pm_forecast_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ForecastDetail"];
+                };
+            };
+        };
+    };
+    pm_forecast_backtest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ForecastBacktest"];
+                };
+            };
+        };
+    };
     webPermitDetail: {
         parameters: {
             query?: never;
@@ -35187,6 +35653,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Edition"];
+                };
+            };
+        };
+    };
+    integration_switches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IntegrationOption"][];
                 };
             };
         };
@@ -36250,6 +36736,26 @@ export interface operations {
             };
         };
     };
+    feature_switches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModuleOption"][];
+                };
+            };
+        };
+    };
     get_4: {
         parameters: {
             query?: never;
@@ -36487,6 +36993,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    config_switches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SwitchOption"][];
                 };
             };
         };

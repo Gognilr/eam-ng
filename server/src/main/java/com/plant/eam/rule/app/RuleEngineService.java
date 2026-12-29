@@ -312,4 +312,11 @@ public class RuleEngineService implements RuleEngine, com.plant.eam.rule.api.Rul
             int sequence,
             tools.jackson.databind.JsonNode condition,
             Map<String, Object> outputs) {}
+
+    @Override public boolean published(String typeCode){
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                select exists(select 1 from sys.rule_set s join sys.rule_set_version v on v.rule_set_id=s.id
+                    where s.type_code=? and v.status='PUBLISHED' and v.effective_from<=?)
+                """,Boolean.class,typeCode,OffsetDateTime.now(clock)));
+    }
 }

@@ -13,6 +13,8 @@
         "audit::api",
         "config::api",
         "maint::api",
+        "lifecycle::api",
+        "lifecycle::spi",
         "schedule::api",
         "knowledge::api",
         "inspection::api",

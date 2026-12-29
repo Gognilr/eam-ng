@@ -34,4 +34,8 @@ public interface InspectionAssetApi {
     boolean switchReady(UUID equipment,boolean outgoing);
 
     Optional<Use> lockUse(Machine reference);
+
+    /** 供巡检按已有实物核对唯一当前安装，历史时刻须在该区间内。 */
+    record Placement(Machine machine,UUID installation,java.time.Instant since) {}
+    default Optional<Placement> placement(UUID equipment){return Optional.empty();}
 }

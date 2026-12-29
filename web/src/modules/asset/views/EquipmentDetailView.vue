@@ -17,6 +17,7 @@ import EquipmentCriticalityHistory from "../components/EquipmentCriticalityHisto
 import EquipmentParameters from "../components/EquipmentParameters.vue";
 import EquipmentArchiveReference from "../components/EquipmentArchiveReference.vue";
 import { getEquipmentInstallations } from "@/api/equipment-history";
+import ForecastPanel from "@/modules/pm/ForecastPanel.vue";
 import { useAuthStore } from "@/app/stores/auth";
 import { formatDateTime } from "@/utils/date-time";
 import AssetBack from "../components/AssetBack.vue";
@@ -371,6 +372,12 @@ function retry() {
           :revision="revision"
           :version="record.version"
           :historical="!!selected"
+        />
+        <ForecastPanel
+          v-if="id && auth.can('pm:forecast:view') && auth.can('inspection:record:view') && auth.can('asset:equipment:view')"
+          :key="[revision, id, installationId, record.version].join('/forecast/')"
+          :equipment="id"
+          :installation="installationId || undefined"
         />
         <EquipmentDocuments v-if="id" :key="revision + id" :equipment-id="id" />
         <EquipmentParameters

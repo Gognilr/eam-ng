@@ -141,4 +141,21 @@ class InspectionAssetService implements InspectionAssetApi {
                 .stream()
                 .findFirst();
     }
+
+    @Override public Optional<Placement> placement(UUID equipment) {
+        var rows=db.query("""
+                select e.id,e.owner_org_id,e.location_id,e.unit_id,e.class_id,e.domain_code,e.specialty_code,
+                       e.equip_code,e.name,e.tag_no,h.id,h.installed_at
+                from asset.equipment e join asset.install_hist h on h.equipment_id=e.id and h.location_id=e.location_id
+                where e.id=? and h.removed_at is null and not exists(
+                    select 1 from asset.install_hist other where other.id<>h.id
+                    and (other.equipment_id=e.id or other.location_id=e.location_id)
+                    and (other.removed_at is null or other.removed_at>h.installed_at))
+                for share of h,e
+                """,(r,n)->new Placement(new Machine(r.getObject(1,UUID.class),r.getObject(2,UUID.class),
+                r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getObject(5,UUID.class),
+                r.getString(6),r.getString(7),r.getString(8),r.getString(9),r.getString(10)),
+                r.getObject(11,UUID.class),r.getTimestamp(12).toInstant()),equipment);
+        return rows.size()==1?Optional.of(rows.getFirst()):Optional.empty();
+    }
 }

@@ -334,4 +334,17 @@ public class LocalSubmission {
                 UUID.class,id,now()))process(m,"RETRY",source,null);
         }
     }
+
+    public String readiness(){
+        var rows=db.query("select * from submission.mapping where enabled order by id for share",this::mappingRow);
+        boolean ready=false;
+        for(var mapping:rows){
+            var channel=route(mapping.channel());
+            if(!channel.enabled())continue;
+            if(channel.fault()||!valid(mapping.owner(),CONFIG))return "请核实模拟通道状态及映射维护人的有效授权";
+            Envelope.validate(mapping.fields());
+            ready=true;
+        }
+        return ready?null:"请先配置可用的厂内模拟通道和启用的映射";
+    }
 }

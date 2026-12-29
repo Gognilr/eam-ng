@@ -16,4 +16,6 @@ public interface RuleEngine {
 
     Decision evaluateAndLog(
             String typeCode, UUID pinnedVersionId, Facts facts, String docType, UUID docId);
+
+    default boolean published(String typeCode){return false;}
 }

@@ -162,7 +162,7 @@ function submit() {
         </div>
         <button :disabled="blocked || !!errors.length">核对并保存 {{ rows.length }} 项</button>
       </form>
-      <details v-for="batch in unit.history" :key="batch.id">
+      <details v-for="batch in unit.history" :key="batch.id" :open="!!batch.id && route.query.batch === batch.id">
         <summary>{{ formatDateTime(batch.occurredAt) }} · {{ batch.layer === 'CARE' ? "操作记录" : "联合检查" }} · {{ batch.readings?.length }} 项</summary>
         <p>接收 {{ formatDateTime(batch.receivedAt) }} · 记录人 {{ batch.personId }}</p>
         <div v-for="(row,index) in batch.readings" :key="index">

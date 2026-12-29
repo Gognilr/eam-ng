@@ -169,7 +169,7 @@ public class IntegrationConfigurationService
         if (updated != 1) {
             throw new BizException(CommonErrors.VERSION_CONFLICT);
         }
-        auditApi.log(
+        var auditId=auditApi.log(
                 new AuditCommand(
                         "CONFIG",
                         "INTEGRATION_CONFIG_UPDATE",
@@ -185,10 +185,16 @@ public class IntegrationConfigurationService
                                 command.mode(),
                                 command.params() == null ? null : redactor.redact(command.params()),
                                 command.secrets() != null)));
+        if(auditId==null)throw new BizException(CommonErrors.VERSION_CONFLICT);
+        if(command.params()!=null||command.secrets()!=null||!command.enabled()){
+            jdbcTemplate.update("update sys.itg_config set last_test_at=null,last_test_result=null where code=?",code);
+        }
         return findView(code);
     }
 
+    @Transactional
     public IntegrationTestView test(String code) {
+        var tested=findView(code);
         requireDefinition(code);
         ConnectionTester tester = testers.get(code);
         if (tester == null) {
@@ -208,12 +214,13 @@ public class IntegrationConfigurationService
             summary = objectMapper.createObjectNode().put("message", "连接测试失败");
         }
         OffsetDateTime finishedAt = OffsetDateTime.now(clock);
-        jdbcTemplate.update(
-                "update sys.itg_config set last_test_at = ?, last_test_result = ?, updated_at = ?, version = version + 1 where code = ?",
+        int saved=jdbcTemplate.update(
+                "update sys.itg_config set last_test_at = ?, last_test_result = ?, updated_at = ?, version = version + 1 where code = ? and version = ?",
                 finishedAt,
                 success ? "连接测试成功" : "连接测试失败",
                 finishedAt,
-                code);
+                code,tested.version());
+        if(saved!=1)throw new BizException(CommonErrors.VERSION_CONFLICT);
         if (success) {
             statusService.recordSuccess(code);
         } else {
@@ -288,4 +295,62 @@ public class IntegrationConfigurationService
 
     private record IntegrationConfigAuditDetail(
             String code, boolean enabled, String mode, JsonNode params, boolean secretsReset) {}
+
+    private static final String EDIT="ops:integration:edit";
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.plant.eam.common.security.SwitchAccess switches;
+    public record IntegrationOption(String code,String name,boolean enabled,int version,String mode,String status,
+            String condition,String impact,String blocked,List<String> availableActions) {}
+
+    private IntegrationOption option(IntegrationConfigView v) {
+        String condition=switch(v.code()){
+            case "U8"->"须配置并验证只读视图连接";
+            case "ACCESS_CONTROL"->"须已配置文件交换或 ICC 接口并验证";
+            case "VIDEO"->"须已配置视频平台、区域摄像头并验证";
+            case "DINGTALK"->"须已配置通知通道并验证";
+            default->throw new BizException(IntegrationErrors.CONFIGURATION_INVALID);
+        };
+        String impact=switch(v.code()){
+            case "U8"->"仅从 U8 读取，关闭后暂停同步";
+            case "ACCESS_CONTROL"->"使用当前门禁档位，关闭后不再联动";
+            case "VIDEO"->"只对有权人员提供区域视频联动";
+            default->"只发无业务内容的提醒，关闭后保留站内消息";
+        };
+        String blocked=null;
+        if(!v.enabled()){
+            if("ACCESS_CONTROL".equals(v.code())&&!"FILE".equals(v.mode())&&!"ICC_API".equals(v.mode()))
+                blocked="尚未选用接入档位";
+            else if(!testers.containsKey(v.code()))blocked="本机缺少该通道的连接验证服务";
+            else if(v.lastTestAt()==null||!"连接测试成功".equals(v.lastTestResult())||!"OK".equals(v.status()))
+                blocked="当前配置尚无有效的成功连接验证";
+        }
+        return new IntegrationOption(v.code(),v.name(),v.enabled(),v.version(),v.mode(),v.status(),condition,impact,
+                blocked,blocked==null?List.of(v.enabled()?"disable":"enable"):List.of());
+    }
+    public List<IntegrationOption> options(){
+        var actor=switches.require(EDIT);
+        var options=list().stream().filter(v->catalog.find(v.code())!=null).map(this::option).toList();
+        switches.recheck(actor,EDIT);
+        return options;
+    }
+
+    @Transactional
+    public IntegrationOption switchState(String code,boolean enabled,int version){
+        var actor=switches.require(EDIT);
+        var before=findView(code);
+        if(before.version()!=version||before.enabled()==enabled)throw new BizException(CommonErrors.VERSION_CONFLICT);
+        return option(save(code,new IntegrationConfigCommand(enabled,before.mode(),null,null,version),actor));
+    }
+    @Transactional
+    public IntegrationConfigView save(String code,IntegrationConfigCommand command,UUID actor){
+        switches.recheck(actor,EDIT);
+        var current=findView(code);
+        if(command.version()==null||current.version()!=command.version())throw new BizException(CommonErrors.VERSION_CONFLICT);
+        boolean changed=command.params()!=null||command.secrets()!=null||!java.util.Objects.equals(command.mode(),current.mode());
+        if(command.enabled()&&(changed||!current.enabled()&&option(current).blocked()!=null))
+            throw new BizException(IntegrationErrors.CONFIGURATION_INVALID);
+        var result=update(code,command,actor);
+        switches.recheck(actor,EDIT);
+        return result;
+    }
 }

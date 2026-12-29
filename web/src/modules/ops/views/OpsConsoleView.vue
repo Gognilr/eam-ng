@@ -22,6 +22,7 @@ import ScheduledJobsPanel from "../components/ScheduledJobsPanel.vue";
 import SyncReviewPanel from "../components/SyncReviewPanel.vue";
 import BackupEvidencePanel from "../components/BackupEvidencePanel.vue";
 import AuditEventsPanel from "../components/AuditEventsPanel.vue";
+import SwitchPanel from "../components/SwitchPanel.vue";
 import ModuleStatesPanel from "../components/ModuleStatesPanel.vue";
 import ReleaseEvidencePanel from "../components/ReleaseEvidencePanel.vue";
 const auth = useAuthStore();
@@ -477,6 +478,13 @@ function downloadScreenshot(id: string): void {
       :title="error || errorMessage(queryError)"
     />
     <el-tabs v-model="tab">
+      <el-tab-pane
+        v-if="allowed('ops:module:toggle') || allowed('sys:config:edit') || allowed('ops:integration:edit')"
+        label="功能与集成开关"
+        name="switches"
+      >
+        <SwitchPanel v-if="tab === 'switches' && auth.user?.id" :key="auth.user.id + permissions.join(',')" />
+      </el-tab-pane>
       <el-tab-pane
         v-if="allowed('sync:review:propose') || allowed('sync:review:confirm')"
         label="同步待核"

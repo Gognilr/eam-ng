@@ -31,6 +31,8 @@ import static com.plant.eam.pm.app.PmStore.*;
 @Transactional
 @NoDataScope(reason = "按当前任职、动作权限、所属范围与实物逐条核验，后台仅处理已绑定来源")
 public class PmStore {
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<ForecastDesk> forecasts;
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final CurrentUserApi current;
@@ -215,6 +217,8 @@ public class PmStore {
                 if(!rights.has(actor(),"maint:wo:view")||!access.canRead("WO",parent))parent=null;
             }else if("DUE".equals(source)){
                 if(!has(actor(),"due:view")||!visible(raw("DUE",parent,false),false))parent=null;
+            }else if("PREDICTIVE".equals(source)){
+                if(parent==null||forecasts.getObject().reference(parent)==null)parent=null;
             }else parent=null;
         }
         return new PmView(e.kind,e.id,e.version,title,e.status,e.equipment(),e.owner.unit,parent,
@@ -222,4 +226,8 @@ public class PmStore {
                 e.target,data,actions);
     }
 
+
+    public boolean orderRights(UUID actor){
+        return rights.has(actor,"maint:wo:create")&&rights.has(actor,"maint:wo:view")&&rights.has(actor,"asset:location:view");
+    }
 }

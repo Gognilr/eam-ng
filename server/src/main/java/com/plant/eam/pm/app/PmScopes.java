@@ -28,4 +28,15 @@ class PmScopes {
     @Bean DocScopeApi pmOilScope(JdbcTemplate db){return new Provider("OIL",db);}
     @Bean DocScopeApi pmRecordScope(JdbcTemplate db){return new Provider("RECORD",db);}
     @Bean DocScopeApi pmCapacityScope(JdbcTemplate db){return new Provider("CAPACITY",db);}
+
+    @Bean DocScopeApi forecastScope(JdbcTemplate db){
+        return new DocScopeApi(){
+            public String docType(){return "PM_FORECAST";}
+            public Optional<DocumentScope> scopeOf(UUID id){
+                return db.query("select owner_org_id,specialty_code,domain_code from pm.condition_forecast where id=?",
+                    (q,n)->new DocumentScope(Set.of(q.getObject(1,UUID.class)),q.getString(2),q.getString(3),
+                        true,true,q.getString(3)!=null),id).stream().findFirst();
+            }
+        };
+    }
 }
