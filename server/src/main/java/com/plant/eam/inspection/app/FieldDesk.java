@@ -217,7 +217,15 @@ public class FieldDesk {
             if (!closed && mine && access.scope(SPECIAL,true).includes(unit) && results.size()<items.size()
                     && (point==null || user.deviceId()!=null)) actions.add("record");
             if (!closed && issuer && results.size()==items.size() && allDone(r.getObject(3,UUID.class))) actions.add("close");
-            return new SpecialTask(id,r.getObject(3,UUID.class),r.getInt(1),r.getInt(4),r.getString(9),r.getString(5),scopeId,
+            var annual=db.queryForList("select equipment_id from inspection.annual_equipment where check_id=?",
+                    UUID.class,r.getObject(3,UUID.class));
+            String taskName=r.getString(9);
+            if(!annual.isEmpty()){
+                var equipment=access.equipment.get(annual.getFirst());
+                if(!equipment.classId().equals(scopeId))throw missing();
+                taskName=taskName+" · "+equipment.equipCode()+" · "+equipment.name();
+            }
+            return new SpecialTask(id,r.getObject(3,UUID.class),r.getInt(1),r.getInt(4),taskName,r.getString(5),scopeId,
                     unit,org.unit(unit).name(),r.getObject(7,OffsetDateTime.class),r.getString(12),items,results,closed,actions);
         },id).stream().findFirst().orElseThrow(InspectionAccess::missing);
     }
@@ -287,6 +295,13 @@ public class FieldDesk {
         } else if (input.uid()!=null) throw bad();
         var photoIds=evidence.verify(mobile,input.photos());
         UUID anomaly=null, machine=null;
+        var annual=db.queryForList("select equipment_id from inspection.annual_equipment where check_id=?",UUID.class,task.checkId());
+        if (!annual.isEmpty()) {
+            machine=annual.getFirst();
+            var annualEquipment=access.locks.lockEquipment(machine);
+            if (!annualEquipment.classId().equals(task.scopeId()) || !annualEquipment.equipCode().equals(input.equipmentCode()))
+                throw missing();
+        }
         if ("ISSUE".equals(input.result())) {
             if (input.equipmentCode()==null || input.severity()==null) throw bad();
             var e=access.equipment.byCode(input.equipmentCode()).orElseThrow(InspectionAccess::missing);

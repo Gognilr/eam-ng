@@ -5,6 +5,7 @@ import com.plant.eam.app.feature.verify.data.PlateMeta
 import com.plant.eam.app.feature.verify.data.PlateShot
 import com.plant.eam.app.feature.verify.data.VerificationAttempt
 import com.plant.eam.app.generated.infrastructure.Serializer
+import com.plant.eam.app.generated.model.FieldWindow
 import com.plant.eam.app.generated.model.LubeWindow
 import com.plant.eam.app.feature.verify.data.VerificationRows
 import com.plant.eam.app.feature.verify.data.VerificationStep
@@ -170,6 +171,18 @@ internal class InspectionStore(
     fun fieldEntries() =
         read<FieldEntry>(fieldRows) { e, id -> e.owner == owner && e.key == id }.sortedByDescending { it.collected }
 
+    fun saveCompliance(epoch: String, window: FieldWindow) {
+        val data = Serializer.kotlinxSerializationJson.encodeToString(window)
+        transaction { persist(root + "compliance", "current", Json.encodeToString(epoch + "\n" + data)) }
+    }
+
+    fun compliance(epoch: String): FieldWindow {
+        val data = read<String>(root + "compliance") { value, id ->
+            id == "current" && value.substringBefore('\n') == epoch
+        }.single()
+        return Serializer.kotlinxSerializationJson.decodeFromString(data.substringAfter('\n'))
+    }
+
     fun saveLubrication(epoch: String, window: LubeWindow) {
         val data = Serializer.kotlinxSerializationJson.encodeToString(window)
         transaction { persist(root + "lube", "current", Json.encodeToString(epoch + "\n" + data)) }
@@ -185,7 +198,8 @@ internal class InspectionStore(
     fun startField(input: FieldInput, online: Boolean): FieldEntry {
         val now = clock.instant()
         verify(input.photos, now)
-        val record = input.action == "lube" && input.right == LUBE_EXECUTE
+        val record = input.action == "lube" && input.right == LUBE_EXECUTE ||
+            input.action == "compliance" && input.right == COMPLIANCE_EXECUTE
         require(online || input.action == "hazard" || record)
         return transaction {
             val prior = fieldEntries()

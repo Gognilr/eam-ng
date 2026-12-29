@@ -66,5 +66,6 @@
   {"code":"pm.merge-window-days","name":"合单窗口天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"7","description":"B05 维护与计划"}},
   {"code":"pm.defer-alert-count","name":"连续延期提醒次数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"2","description":"B05 维护与计划"}},
   {"code":"pm.plan.wo-ahead-days","name":"计划提前生成天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"7","description":"B05 维护与计划"}},
-  {"code":"pm.lube.window-days","name":"润滑下发天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"3","description":"B05 维护与计划"}}
+  {"code":"pm.lube.window-days","name":"润滑下发天数","content":{"moduleCode":"pm","valueType":"INTEGER","value":"3","description":"B05 维护与计划"}},
+  {"code":"specialty.window-days","name":"合规任务下发天数","content":{"moduleCode":"specialty","valueType":"INTEGER","value":"7","description":"B10 自做任务"}}
 ]

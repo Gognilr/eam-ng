@@ -9,6 +9,7 @@ import com.plant.eam.app.generated.model.CareInput
 import com.plant.eam.app.generated.model.HazardDecision
 import com.plant.eam.app.generated.model.HazardFieldInput
 import com.plant.eam.app.generated.model.HazardReport
+import com.plant.eam.app.generated.model.FieldReading
 import com.plant.eam.app.generated.model.LubeInput
 import com.plant.eam.app.generated.model.PmDeferral
 import com.plant.eam.app.generated.model.RunEventCreate
@@ -29,7 +30,8 @@ internal const val HAZARD_VIEW = "hazard:hazard:view"
 internal const val RUN_RECORD = "asset:run-event:record"
 internal const val CARE_RECORD = "inspection:care:record"
 internal const val LUBE_EXECUTE = "pm:lube:execute"
-internal val FIELD_RIGHTS = setOf(LUBE_EXECUTE, HAZARD_REPORT, HAZARD_VIEW, RUN_RECORD, CARE_RECORD, InspectionAccess.EXECUTE)
+internal const val COMPLIANCE_EXECUTE = "specialty:compliance:execute"
+internal val FIELD_RIGHTS = setOf(COMPLIANCE_EXECUTE, LUBE_EXECUTE, HAZARD_REPORT, HAZARD_VIEW, RUN_RECORD, CARE_RECORD, InspectionAccess.EXECUTE)
 
 @Serializable
 internal data class FieldInput(
@@ -94,6 +96,10 @@ internal class FieldRepository(
     fun switches() = call { api.inspection.inspectionSwitchWindow() }
 
     fun special() = call { api.inspection.inspectionMspecialDesk() }
+
+    fun compliance() = call { api.inspection.inspectionComplianceTasks() }.also {
+        check(it.actor == ticket.user && it.device != null && current())
+    }
 
     fun lubrication() = call { api.inspection.inspectionLubeTasks() }
 
@@ -172,6 +178,16 @@ internal class FieldRepository(
         user(input.right)
         val result = try {
             when (input.action) {
+                "compliance" -> {
+                    check(input.right == COMPLIANCE_EXECUTE && input.photos.isEmpty())
+                    val actual = codec.decodeFromString<FieldReading>(input.body).copy(operation = key)
+                    check(actual.actor == ticket.user)
+                    val id = UUID.fromString(input.subject)
+                    val receipt = call { api.inspection.inspectionComplianceRecord(id, actual) }
+                    check(receipt.id == id && receipt.code == actual.code && checkNotNull(receipt.version) > checkNotNull(actual.version))
+                    user(COMPLIANCE_EXECUTE)
+                    "检验原件已收 · " + id + " · 版本 " + receipt.version
+                }
                 "lube" -> {
                     check(input.right == LUBE_EXECUTE)
                     val actual = codec.decodeFromString<LubeInput>(input.body).copy(opId = key)

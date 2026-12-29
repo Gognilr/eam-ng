@@ -12,8 +12,11 @@ import com.plant.eam.app.generated.model.AnomalyTarget
 import com.plant.eam.app.generated.model.AnomalyThumbnail
 import com.plant.eam.app.generated.model.BindTagRequest
 import com.plant.eam.app.generated.model.CareInput
+import com.plant.eam.app.generated.model.ComplianceTask
+import com.plant.eam.app.generated.model.FieldReading
 import com.plant.eam.app.generated.model.FieldResult
 import com.plant.eam.app.generated.model.FieldTask
+import com.plant.eam.app.generated.model.FieldWindow
 import com.plant.eam.app.generated.model.InspectionDesk
 import com.plant.eam.app.generated.model.LubeInput
 import com.plant.eam.app.generated.model.LubeReceipt
@@ -28,6 +31,32 @@ import com.plant.eam.app.generated.model.SwitchTask
 import com.plant.eam.app.generated.model.TagBound
 
 interface InspectionApi {
+    /**
+     * POST mapi/v1/specialty/tasks/{id}/actions/record
+     * 实物复核、逐项记录及使用前检查
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param id
+     * @param fieldReading
+     * @return [ComplianceTask]
+     */
+    @POST("mapi/v1/specialty/tasks/{id}/actions/record")
+    suspend fun inspectionComplianceRecord(@Path("id") id: java.util.UUID, @Body fieldReading: FieldReading): Response<ComplianceTask>
+
+    /**
+     * GET mapi/v1/specialty/tasks
+     * 本机责任范围内的自做任务
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [FieldWindow]
+     */
+    @GET("mapi/v1/specialty/tasks")
+    suspend fun inspectionComplianceTasks(): Response<FieldWindow>
+
     /**
      * GET mapi/v1/inspection/anomalies
      * 受控终端查询可见异常和复查期限

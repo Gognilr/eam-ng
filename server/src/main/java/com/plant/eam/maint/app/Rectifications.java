@@ -12,7 +12,7 @@ import java.util.*;
 @Service
 @NoDataScope(reason="工单原入口核对安装、创建权和对象范围，回写核对所绑定的整改来源和持久化动作")
 @Transactional(propagation=Propagation.MANDATORY)
-class Rectifications implements RectificationApi {
+class Rectifications implements RectificationApi,ComplianceOrderApi {
     private final WorkOrderService work;
     private final EquipmentOccurrenceApi locations;
     private final JdbcTemplate db;
@@ -27,6 +27,21 @@ class Rectifications implements RectificationApi {
         db.update("insert into maint.wo_rectification(wo_id,hazard_id,hazard_version,created_by) values(?,?,?,?)",
                 row.id(),source,version,work.actor().userId());
         return new WorkOrderApi.Result(row.id(),row.docNo(),row.version(),row.status());
+    }
+    public UUID correction(UUID task,int version,UUID equipment,UUID location,OffsetDateTime found,String issue,String type){
+        if(!Set.of("FAULT","SMALL_WORKS").contains(type))throw WorkOrderService.bad();
+        var match=locations.require(equipment,location,found);
+        var row=work.create(new WorkOrderService.FaultReport(equipment,location,match.installationId(),found,issue),
+                type,"COMPLIANCE",null);
+        db.update("insert into maint.wo_compliance(wo_id,task_id,source_version) values(?,?,?)",row.id(),task,version);
+        return row.id();
+    }
+    public boolean closed(UUID task,UUID order,UUID equipment){
+        return !db.queryForList("""
+                select w.id from maint.work_order w join maint.wo_compliance c on w.id=c.wo_id
+                where c.task_id=? and w.id=? and w.equipment_id=? and w.status='CLOSED' and w.source_type='COMPLIANCE'
+                for share of w
+                """,UUID.class,task,order,equipment).isEmpty();
     }
     public boolean proven(Transition e){
         return !db.queryForList("""

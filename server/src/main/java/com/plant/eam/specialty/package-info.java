@@ -1,4 +1,23 @@
-@org.springframework.modulith.ApplicationModule(
-        displayName = "专业管理",
-        allowedDependencies = {"common::module"})
+@org.springframework.modulith.ApplicationModule(displayName="专业管理", allowedDependencies={
+        "common",
+        "common::module",
+        "common::api",
+        "common::security",
+        "iam::api",
+        "authz::api",
+        "org::api",
+        "asset::api",
+        "pm::api",
+        "inspection::api",
+        "maint::api",
+        "audit::api",
+        "file::api",
+        "config::api",
+        "schedule::api",
+        "notify::api",
+        "print::api",
+        "asset::spi",
+        "schedule::spi",
+        "file::spi",
+        "print::spi"})
 package com.plant.eam.specialty;

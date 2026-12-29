@@ -45,7 +45,10 @@ import com.plant.eam.app.feature.inspection.data.FieldEntry
 import com.plant.eam.app.feature.inspection.data.FieldInput
 import com.plant.eam.app.feature.inspection.data.FieldRepository
 import com.plant.eam.app.feature.inspection.data.HAZARD_REPORT
+import com.plant.eam.app.feature.inspection.data.COMPLIANCE_EXECUTE
 import com.plant.eam.app.feature.inspection.data.LUBE_EXECUTE
+import com.plant.eam.app.generated.model.FieldReading
+import com.plant.eam.app.generated.model.FieldWindow
 import com.plant.eam.app.feature.inspection.data.HAZARD_VIEW
 import com.plant.eam.app.feature.inspection.data.InspectionAccess
 import com.plant.eam.app.feature.inspection.data.InspectionChanged
@@ -144,6 +147,7 @@ private class FieldDraft {
 }
 
 private class FieldData {
+    var compliance by mutableStateOf<FieldWindow?>(null)
     var lube by mutableStateOf<LubeWindow?>(null)
     var runs by mutableStateOf<FieldRun?>(null)
     var switches by mutableStateOf<List<SwitchTask>>(emptyList())
@@ -230,9 +234,13 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
             check(right in rights)
             val result = FieldData()
             if (offline) {
-                check(next == "mine" && right == HAZARD_REPORT || next == "lube" && right == LUBE_EXECUTE)
+                check(next == "mine" && right == HAZARD_REPORT || next == "lube" && right == LUBE_EXECUTE ||
+                    next == "compliance" && right == COMPLIANCE_EXECUTE)
                 val snapshot = checkNotNull(app.activeOfflineSnapshot())
                 check(snapshot.verificationSnapshot(ticket.user, app.clock.instant()) == ticket.epoch)
+                if (next == "compliance") {
+                    result.compliance = store.compliance(checkNotNull(ticket.epoch)).also { check(it.actor == ticket.user) }
+                }
                 if (next == "lube") result.lube = store.lubrication(checkNotNull(ticket.epoch))
                 val identity = snapshot.credentials.single { it.userId == ticket.user }
                 person = checkNotNull(identity.name).also { check(it.isNotBlank()) }
@@ -243,6 +251,14 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                     "switch" -> result.switches = repo.switches()
                     "special" -> result.special = repo.special()
                     "care" -> result.care = repo.care()
+                    "compliance" -> {
+                        val window = repo.compliance()
+                        repo.user(COMPLIANCE_EXECUTE)
+                        app.activeOfflineSnapshot()?.verificationSnapshot(ticket.user, app.clock.instant())?.let {
+                            store.saveCompliance(it, window)
+                        }
+                        result.compliance = window
+                    }
                     "lube" -> {
                         val window = repo.lubrication()
                         repo.user(LUBE_EXECUTE)
@@ -272,6 +288,12 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
     fun post(input: FieldInput, credential: String?) {
         load {
             if (!offline) repository.value.user(input.right)
+            if (offline && input.action == "compliance") {
+                val snapshot = checkNotNull(app.activeOfflineSnapshot())
+                check(snapshot.verificationSnapshot(ticket.user, app.clock.instant()) == ticket.epoch && input.right in rights)
+                val window = store.compliance(checkNotNull(ticket.epoch))
+                check(window.actor == ticket.user && window.tasks.orEmpty().any { it.id.toString() == input.subject })
+            }
             if (offline && input.action == "lube") {
                 val snapshot = checkNotNull(app.activeOfflineSnapshot())
                 check(snapshot.verificationSnapshot(ticket.user, app.clock.instant()) == ticket.epoch && input.right in rights)
@@ -396,6 +418,9 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                             FieldButton("本单位专项检查") { open("special", InspectionAccess.EXECUTE) }
                         }
                         if (RUN_RECORD in rights) FieldButton("实物启停与运行履历") { open("run", RUN_RECORD) }
+                        if (COMPLIANCE_EXECUTE in rights) FieldButton(if (offline) "检验 · 本机已下载任务" else "自检与器具使用前检查") {
+                            open("compliance", COMPLIANCE_EXECUTE)
+                        }
                         if (LUBE_EXECUTE in rights) FieldButton(if (offline) "润滑 · 本机已下载任务" else "润滑 · 换油与补油") {
                             open("lube", LUBE_EXECUTE)
                         }
@@ -404,7 +429,7 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                         if (HAZARD_VIEW in rights) FieldButton("隐患核实、整改与验收") { open("verify", HAZARD_VIEW) }
                         FieldButton("本机回执与原号续传") {
                             load {
-                                val rows = store.fieldEntries().filter { it.input.right in rights && (!offline || it.attempt == null || it.input.action == "lube" && it.pending) }
+                                val rows = store.fieldEntries().filter { it.input.right in rights && (!offline || it.attempt == null || it.input.action in setOf("lube", "compliance") && it.pending) }
                                 val visible = if (offline) rows else repository.value.visibleEntries(rows)
                                 data.ledger = visible.filterNot { entry ->
                                     entry.attempt == null && rows.any { it.input.draftKey == entry.key && (it.pending || it.result != null) }
@@ -414,6 +439,7 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                         }
                     }
                     "ledger" -> data.ledger.forEach { entry ->
+                        if (entry.input.action == "compliance") FieldText("检验任务 · " + entry.input.subject)
                         if (entry.input.action == "lube") FieldText("润滑任务 · " + entry.input.subject)
                         FieldText(entry.collected + " · " + (entry.result ?: if (entry.attempt == null) "未上报" else if (entry.pending) "未确认" else "已拒绝"))
                         entry.attempt?.let { op ->
@@ -466,6 +492,7 @@ internal fun FieldWorkScreen(app: EamApplication, ticket: InspectionTicket, exit
                     }, ::send)
                     "switch" -> SwitchForm(data.switches, draft, now, ::send)
                     "special" -> SpecialForm(data.special, draft, now, ::send)
+                    "compliance" -> ComplianceForm(data.compliance, draft, now, offline, ::send)
                     "lube" -> LubeForm(data.lube, draft, now, offline, ::send) { request ->
                         load {
                             val result = repository.value.delay(request)
@@ -663,9 +690,9 @@ private fun SpecialForm(desk: InspectionDesk?, d: FieldDraft, now: FieldClock, s
                             FieldButton(label, main = d.selection == key) { d.selection = key }
                         }
                         val issue = d.selection == "ISSUE"
+                        FieldButton("扫描实物") { d.scan = true }
+                        Input("设备编码（年度自检必填）", d.code) { d.code = it; d.location = false }
                         if (issue) {
-                            FieldButton("扫描实物") { d.scan = true }
-                            Input("设备编码", d.code) { d.code = it; d.location = false }
                             listOf("WARN" to "预警", "ALARM" to "报警", "URGENT" to "紧急").forEach { (key, label) ->
                                 FieldButton(label, main = d.level == key) { d.level = key }
                             }
@@ -679,7 +706,7 @@ private fun SpecialForm(desk: InspectionDesk?, d: FieldDraft, now: FieldClock, s
                         ) {
                             val input = SpecialInput(
                                 checkNotNull(task.version), seq, d.selection, now(), d.attachments("special"), d.text,
-                                if (issue) d.code else null, d.uid, if (issue) SpecialInput.Severity.valueOf(checkNotNull(d.level)) else null,
+                                d.code.takeIf { it.isNotBlank() && !d.location }, d.uid, if (issue) SpecialInput.Severity.valueOf(checkNotNull(d.level)) else null,
                             )
                             send(fieldInput("special", d.id, input, InspectionAccess.EXECUTE, d.photos["special"].orEmpty()))
                         }
@@ -1049,6 +1076,43 @@ private fun LubeForm(
                 photos = photos.map { UUID.fromString(it.fileId) },
             )
             send(fieldInput("lube", d.id, input, LUBE_EXECUTE, photos))
+        }
+    }
+}
+
+@Composable
+private fun ComplianceForm(window: FieldWindow?, d: FieldDraft, now: FieldClock, offline: Boolean, send: SendField) {
+    val rows = window?.tasks.orEmpty()
+    if (rows.isEmpty()) FieldText("当前没有可办理的自做检验")
+    if (offline) FieldText("仅存本机。请由本人联网续传，未确认前不作为合格依据。")
+    for (row in rows) {
+        val id = row.id ?: continue
+        val item = row.definition ?: continue
+        val code = row.code ?: continue
+        val version = row.version ?: continue
+        if (row.availableActions.orEmpty().isEmpty()) continue
+        FieldButton("$code · ${row.name} · ${item.subType} · ${row.due}") { d.switchTo(id.toString()) }
+        if (d.id != id.toString()) continue
+        FieldText(item.basis)
+        if (row.blocked == true) FieldText("该项目已触发使用限制", strong = true)
+        FieldButton("扫描实物标签") { d.scan = true }
+        if (d.code.isNotEmpty()) FieldText(if (!d.location && d.code == code) "已核对实物 $code" else "标签与本任务不符")
+        Input("检查项与实测结果", d.text) { d.text = it }
+        FieldButton("符合", main = d.category == "PASS") { d.category = "PASS" }
+        FieldButton("发现问题", main = d.category == "FAIL") { d.category = "FAIL" }
+        val ready = !d.location && d.code == code && d.category != null && d.text.isNotBlank() && d.text.length <= 500
+        FieldButton(if (offline) "保留原件" else "提交本项记录", enabled = ready, main = true) {
+            val input = FieldReading(
+                operation = UUID.randomUUID(),
+                actor = checkNotNull(window?.actor),
+                device = checkNotNull(window?.device),
+                code = code,
+                observed = now(),
+                result = checkNotNull(d.category),
+                observation = d.text.trim(),
+                version = version,
+            )
+            send(fieldInput("compliance", id.toString(), input, COMPLIANCE_EXECUTE))
         }
     }
 }

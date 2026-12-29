@@ -31,7 +31,7 @@ import static com.plant.eam.pm.app.PmStore.*;
 @Service
 @Transactional
 @NoDataScope(reason = "按当前任职、动作权限、所属范围与实物逐条核验，后台仅处理已绑定来源")
-public class ShutdownBacklog implements HazardBacklogApi,com.plant.eam.pm.api.BacklogApi,com.plant.eam.maint.spi.ShutdownPool {
+public class ShutdownBacklog implements com.plant.eam.pm.api.ComplianceBacklogApi,HazardBacklogApi,com.plant.eam.pm.api.BacklogApi,com.plant.eam.maint.spi.ShutdownPool {
     private final PmStore s;
     private final AssetReferenceLockApi assets;
     private final NumberingApi numbers;
@@ -75,6 +75,12 @@ public class ShutdownBacklog implements HazardBacklogApi,com.plant.eam.pm.api.Ba
                 &&e.key().startsWith("HAZARD/"+event.hazard()+"/");
     }
 
+    @Override public UUID due(UUID task,UUID org,String specialty,String domain,UUID unit,UUID creator,Backlog work){
+        var owner=new Owner(org,specialty,domain,work.equipment(),unit);
+        if (!s.active(creator)||!s.has(creator,"backlog:edit")||!s.allows(creator,"BACKLOG",null,owner,true))
+            throw denied();
+        return insert("SPECIALTY",task,work,owner,creator).id();
+    }
     @Override public UUID add(String source,UUID origin,Backlog command){
         var user=s.require("backlog:edit");
         check(Set.of("MANUAL","HAZARD","INSPECTION","SPECIALTY","LDAR").contains(source)&&origin!=null);

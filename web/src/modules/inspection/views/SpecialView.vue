@@ -77,7 +77,7 @@ function record() {
   captureTime ??= new Date().toISOString();
   void write.send("inspection/special-subtasks/" + task.id + "/actions/record", {
     version: task.version, seq: seq.value, result: result.value, note: notes.value, photos: photos.value,
-    occurredAt: factoryTime(at.value) ?? captureTime, ...(result.value === "ISSUE" ? { equipmentCode: code.value, severity: level.value } : {}),
+    occurredAt: factoryTime(at.value) ?? captureTime, equipmentCode: code.value || undefined, ...(result.value === "ISSUE" ? { severity: level.value } : {}),
   }, saved);
 }
 function resolved(task: S["SpecialTask"]) {
@@ -137,8 +137,8 @@ function resolved(task: S["SpecialTask"]) {
           <h3>{{ choice }}</h3>
           <label>检查时间（留空取提交时刻） <input v-model="at" type="datetime-local" step="1" /></label>
           <label>结果 <select v-model="result"><option value="OK">正常</option><option value="ISSUE">发现问题</option><option value="NA">不适用</option></select></label>
+          <label>设备编码（年度自检必填）<input v-model.trim="code" :required="result === 'ISSUE'" /></label>
           <template v-if="result === 'ISSUE'">
-            <label>设备编码 <input v-model.trim="code" required /></label>
             <label>异常级别 <select v-model="level"><option value="WARN">预警</option><option value="ALARM">报警</option><option value="URGENT">紧急</option></select></label>
           </template>
           <label>说明 <textarea v-model.trim="notes" :required="result === 'ISSUE'" /></label>

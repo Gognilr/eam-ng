@@ -985,6 +985,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/specialty/tasks/{id}/actions/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 实物复核、逐项记录及使用前检查 */
+        post: operations["inspection_complianceRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/pm/lube-tasks/{id}/actions/record": {
         parameters: {
             query?: never;
@@ -1620,6 +1637,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/specialty/se/self-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 同类设备批量年度自检 */
+        post: operations["specialty_annual"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/specialty/rad-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询同位置放射源，不推定安全距离 */
+        get: operations["specialty_locations"];
+        put?: never;
+        /** 登记放射源实物与所在位置 */
+        post: operations["specialty_source"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/specialty/compliance-tasks/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 委托、送出、返回、整改和复查 */
+        post: operations["specialty_act"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/specialty/compliance-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按核定依据登记项目与器具 */
+        post: operations["specialty_enroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search/admin/rebuild": {
         parameters: {
             query?: never;
@@ -1716,6 +1802,23 @@ export interface paths {
         put?: never;
         /** 基于当前版本创建规则草稿 */
         post: operations["rule_version_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/manual-fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 月度仪表数据与两率说明 */
+        post: operations["report_fill"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5569,6 +5672,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/specialty/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本机责任范围内的自做任务 */
+        get: operations["inspection_complianceTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/print/model": {
         parameters: {
             query?: never;
@@ -6314,6 +6434,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/specialty/se/ledger/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按已发布监管模板取得台账 */
+        get: operations["specialty_ledger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/specialty/meters/{id}/validity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按检定原件查询仪器有效期 */
+        get: operations["specialty_validity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/specialty/equipment/{id}/blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 合并当前禁用原因 */
+        get: operations["specialty_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/specialty/compliance-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 期限矩阵、送检清单与年度计划 */
+        get: operations["specialty_tasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/specialty/compliance-tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 检验任务和历次报告 */
+        get: operations["specialty_task"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search": {
         parameters: {
             query?: never;
@@ -6425,6 +6630,23 @@ export interface paths {
         };
         /** 按单据查看规则决策依据 */
         get: operations["rule_decision_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 设备、工单、检验与两率同源试算 */
+        get: operations["report_trial"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8931,26 +9153,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            integralNumber?: boolean;
-            missingNode?: boolean;
-            valueNode?: boolean;
-            container?: boolean;
-            bigDecimal?: boolean;
-            bigInteger?: boolean;
-            floatingPointNumber?: boolean;
             long?: boolean;
             number?: boolean;
-            boolean?: boolean;
             pojo?: boolean;
+            short?: boolean;
+            binary?: boolean;
+            int?: boolean;
+            double?: boolean;
             string?: boolean;
             /** @deprecated */
             textual?: boolean;
-            short?: boolean;
-            double?: boolean;
-            binary?: boolean;
-            int?: boolean;
+            boolean?: boolean;
+            missingNode?: boolean;
+            bigDecimal?: boolean;
+            container?: boolean;
+            integralNumber?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            floatingPointNumber?: boolean;
+            bigInteger?: boolean;
+            valueNode?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -10546,6 +10768,89 @@ export interface components {
             sharedSessionIdleSeconds?: number;
             datasets?: components["schemas"]["DatasetResult"][];
         };
+        FieldReading: {
+            /** Format: uuid */
+            operation: string;
+            /** Format: uuid */
+            actor: string;
+            /** Format: uuid */
+            device: string;
+            code: string;
+            /** Format: date-time */
+            observed: string;
+            /** Format: int32 */
+            version?: number;
+            result: string;
+            observation: string;
+        };
+        ComplianceTask: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            item?: string;
+            /** Format: uuid */
+            equipment?: string;
+            code?: string;
+            name?: string;
+            /** Format: uuid */
+            classification?: string;
+            /** Format: uuid */
+            owner?: string;
+            specialty?: string;
+            domain?: string;
+            /** Format: uuid */
+            registration?: string;
+            registerCode?: string;
+            definition?: components["schemas"]["Definition"];
+            /** Format: date */
+            due?: string;
+            status?: string;
+            sendStatus?: string;
+            agency?: string;
+            /** Format: uuid */
+            backlog?: string;
+            /** Format: uuid */
+            annual?: string;
+            /** Format: uuid */
+            order?: string;
+            /** Format: date */
+            completed?: string;
+            onTime?: boolean;
+            overdue?: boolean;
+            blocked?: boolean;
+            availableActions?: string[];
+        };
+        Definition: {
+            kind: string;
+            subType: string;
+            basis: string;
+            /** Format: uuid */
+            responsible: string;
+            /** Format: int32 */
+            months?: number;
+            remindDays: number[];
+            outsourced?: boolean;
+            banApplicable?: boolean;
+            shutdown?: components["schemas"]["StopPlan"];
+            meter?: components["schemas"]["MeterProfile"];
+        };
+        MeterProfile: {
+            number: string;
+            model: string;
+            range: string;
+            accuracy: string;
+            serial: string;
+            grade: string;
+            method: string;
+        };
+        StopPlan: {
+            stop: string;
+            hours: number;
+            cost: number;
+            priority: string;
+        };
         LubeInput: {
             /** Format: uuid */
             opId: string;
@@ -11197,6 +11502,99 @@ export interface components {
             decision?: "APPLIED" | "REJECTED" | "RETRY";
             evidence?: string;
         };
+        CheckBatch: {
+            /** Format: uuid */
+            operation: string;
+            /** Format: uuid */
+            template: string;
+            /** Format: date */
+            due: string;
+            tasks: {
+                [key: string]: number;
+            };
+        };
+        CalibrationPoint: {
+            standard: number;
+            before: number;
+            after: number;
+            tolerance: number;
+        };
+        Certificate: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            revision?: number;
+            action?: string;
+            /** Format: uuid */
+            actor?: string;
+            /** Format: date-time */
+            recordedAt?: string;
+            data?: components["schemas"]["ComplianceCommand"];
+        };
+        ComplianceCommand: {
+            /** Format: uuid */
+            operation: string;
+            /** Format: int32 */
+            version?: number;
+            agency?: string;
+            /** Format: uuid */
+            template?: string;
+            /** Format: date */
+            date?: string;
+            conclusion?: string;
+            reportNo?: string;
+            /** Format: uuid */
+            fileId?: string;
+            /** Format: date */
+            nextDue?: string;
+            grade?: string;
+            findings?: string;
+            label?: string;
+            measurements?: components["schemas"]["TestValues"];
+            orderType?: string;
+            /** Format: date-time */
+            foundAt?: string;
+        };
+        TaskHistory: {
+            task?: components["schemas"]["ComplianceTask"];
+            versions?: components["schemas"]["Certificate"][];
+        };
+        TestValues: {
+            setPressure?: number;
+            openingPressure?: number;
+            reseatPressure?: number;
+            sealTest?: string;
+            sealNo?: string;
+            points?: components["schemas"]["CalibrationPoint"][];
+        };
+        SourceLocation: {
+            /** Format: uuid */
+            operation: string;
+            /** Format: uuid */
+            equipment: string;
+            sourceNo: string;
+            description: string;
+        };
+        RadSourceRef: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            location?: string;
+            sourceNo?: string;
+            description?: string;
+        };
+        Enrollment: {
+            /** Format: uuid */
+            operation: string;
+            /** Format: uuid */
+            equipment: string;
+            definition: components["schemas"]["Definition"];
+            /** Format: date */
+            firstDue?: string;
+            forClass?: boolean;
+        };
         SearchRebuildView: {
             /** Format: uuid */
             id?: string;
@@ -11260,6 +11658,34 @@ export interface components {
         };
         CreateVersionRequest: {
             changeNote?: string;
+        };
+        ManualInput: {
+            /** Format: uuid */
+            operation: string;
+            /** Format: date */
+            month: string;
+            /** Format: uuid */
+            owner: string;
+            specialty: string;
+            domain: string;
+            kind: string;
+            numerator?: number;
+            denominator?: number;
+            reason: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        ManualEntry: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: uuid */
+            operator?: string;
+            /** Format: date-time */
+            recorded?: string;
+            locked?: boolean;
+            input?: components["schemas"]["ManualInput"];
         };
         PrintPdfRequest: {
             template: string;
@@ -13599,6 +14025,13 @@ export interface components {
             toUserId: string;
             reason: string;
         };
+        FieldWindow: {
+            /** Format: uuid */
+            actor?: string;
+            /** Format: uuid */
+            device?: string;
+            tasks?: components["schemas"]["ComplianceTask"][];
+        };
         PrintModelView: {
             templateCode?: string;
             /** Format: uuid */
@@ -14739,6 +15172,20 @@ export interface components {
             message?: string;
             timeSuspect?: boolean;
         };
+        MeterValidity: {
+            /** Format: uuid */
+            meterId?: string;
+            valid?: boolean;
+            reason?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validUntil?: string;
+            label?: string;
+            /** Format: uuid */
+            certificateVersion?: string;
+            certificateNo?: string;
+        };
         ModuleRuleFactDef: {
             key?: string;
             label?: string;
@@ -14817,6 +15264,60 @@ export interface components {
             };
             /** Format: date-time */
             evaluatedAt?: string;
+        };
+        Calculation: {
+            edition?: string;
+            /** Format: date */
+            month?: string;
+            /** Format: date-time */
+            cutoff?: string;
+            metrics?: components["schemas"]["TrialMetric"][];
+            sources?: {
+                [key: string]: components["schemas"]["TrialFact"];
+            };
+            manual?: components["schemas"]["ManualEntry"][];
+            exclusions?: string[];
+            publishable?: boolean;
+        };
+        Contribution: {
+            source?: string;
+            numerator?: number;
+            denominator?: number;
+            reason?: string;
+        };
+        TrialFact: {
+            kind?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            equipment?: string;
+            /** Format: uuid */
+            owner?: string;
+            /** Format: uuid */
+            unit?: string;
+            specialty?: string;
+            domain?: string;
+            state?: string;
+            detail?: string;
+            amount?: number;
+            /** Format: date-time */
+            occurred?: string;
+            /** Format: date-time */
+            received?: string;
+            reference?: string;
+            /** Format: uuid */
+            parent?: string;
+        };
+        TrialMetric: {
+            code?: string;
+            name?: string;
+            formula?: string;
+            unit?: string;
+            numerator?: number;
+            denominator?: number;
+            value?: number;
+            note?: string;
+            contributions?: components["schemas"]["Contribution"][];
         };
         PrintHtmlResult: {
             html?: string;
@@ -18868,6 +19369,32 @@ export interface operations {
             };
         };
     };
+    inspection_complianceRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldReading"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComplianceTask"];
+                };
+            };
+        };
+    };
     inspection_lubeRecord: {
         parameters: {
             query?: never;
@@ -19893,6 +20420,127 @@ export interface operations {
             };
         };
     };
+    specialty_annual: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckBatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TaskHistory"][];
+                };
+            };
+        };
+    };
+    specialty_locations: {
+        parameters: {
+            query: {
+                location: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RadSourceRef"][];
+                };
+            };
+        };
+    };
+    specialty_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceLocation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RadSourceRef"];
+                };
+            };
+        };
+    };
+    specialty_act: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplianceCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TaskHistory"];
+                };
+            };
+        };
+    };
+    specialty_enroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Enrollment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComplianceTask"];
+                };
+            };
+        };
+    };
     search_rebuild_create: {
         parameters: {
             query?: never;
@@ -20031,6 +20679,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RuleVersionView"];
+                };
+            };
+        };
+    };
+    report_fill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManualEntry"];
                 };
             };
         };
@@ -27006,6 +27678,26 @@ export interface operations {
             };
         };
     };
+    inspection_complianceTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldWindow"];
+                };
+            };
+        };
+    };
     mobile_print_model: {
         parameters: {
             query: {
@@ -27960,6 +28652,116 @@ export interface operations {
             };
         };
     };
+    specialty_ledger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintModelView"][];
+                };
+            };
+        };
+    };
+    specialty_validity: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MeterValidity"];
+                };
+            };
+        };
+    };
+    specialty_usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": boolean;
+                };
+            };
+        };
+    };
+    specialty_tasks: {
+        parameters: {
+            query?: {
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComplianceTask"][];
+                };
+            };
+        };
+    };
+    specialty_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TaskHistory"];
+                };
+            };
+        };
+    };
     search_query: {
         parameters: {
             query: {
@@ -28115,6 +28917,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RuleDecisionView"][];
+                };
+            };
+        };
+    };
+    report_trial: {
+        parameters: {
+            query: {
+                month: string;
+                owner?: string;
+                unit?: string;
+                specialty?: string;
+                domain?: string;
+                equipment?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Calculation"];
                 };
             };
         };
