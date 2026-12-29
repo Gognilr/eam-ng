@@ -29,7 +29,12 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class IntegrationConfigurationService
-        implements com.plant.eam.integration.api.IntegrationOperationsApi {
+        implements com.plant.eam.integration.api.IntegrationOperationsApi, com.plant.eam.integration.api.IntegrationModeApi {
+    public Mode mode(String code){
+        return jdbcTemplate.query("select enabled,mode,status from sys.itg_config where code=?",
+            (r,n)->new Mode(r.getBoolean(1),r.getString(2),r.getString(3)),code)
+            .stream().findFirst().orElse(new Mode(false,"NONE","DISABLED"));
+    }
 
     private final JdbcTemplate jdbcTemplate;
     private final IntegrationLogService logService;

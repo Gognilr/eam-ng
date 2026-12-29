@@ -34,6 +34,7 @@ import com.plant.eam.app.generated.model.FollowUpLink
 import com.plant.eam.app.generated.model.Movement
 import com.plant.eam.app.generated.model.QualityItem
 import com.plant.eam.app.generated.model.RateVersion
+import com.plant.eam.app.generated.model.RepairProgress
 import com.plant.eam.app.generated.model.ReturnChoice
 import com.plant.eam.app.generated.model.SentRepair
 import com.plant.eam.app.generated.model.SideUsageView
@@ -74,6 +75,7 @@ import kotlinx.serialization.Contextual
  * @param acceptance
  * @param companies
  * @param outbound
+ * @param releases
  * @param rates
  * @param costs
  * @param history
@@ -162,6 +164,9 @@ data class ExecutionView (
 
     @SerialName(value = "outbound")
     val outbound: kotlin.collections.List<SentRepair>? = null,
+
+    @SerialName(value = "releases")
+    val releases: kotlin.collections.List<RepairProgress>? = null,
 
     @SerialName(value = "rates")
     val rates: kotlin.collections.List<RateVersion>? = null,

@@ -29,6 +29,7 @@ import com.plant.eam.common.api.FileContentApi;
 @Transactional
 @NoDataScope(reason = "考试仅当前在用终端、监考人、人员及原卷同一组合可取，补考和提交在人员锁内办理")
 public class ExamDesk {
+    @org.springframework.beans.factory.annotation.Autowired private ObjectProvider<EntryDesk> entries;
     private final JdbcTemplate db;
     private final ContractorAccess gate;
     private final CoursewareApi courses;
@@ -195,6 +196,7 @@ public class ExamDesk {
                 """,gate.now(),answers,score,pass,pass?gate.day().plusMonths(scheme.validMonths()).minusDays(1):null,gate.now(),actor,id);
             // Q-702：仅记录本轮本类成绩。解除人员暂停的依据未定，交卷不得变更准入状态。
             gate.log("exam.submitted",id);
+            if(pass&&entries!=null)entries.getObject().trainingUpdated(company,person);
         }
         return db.query("select * from contractor.training_record where id=?",(r,n)->result(r),id).getFirst();
     }

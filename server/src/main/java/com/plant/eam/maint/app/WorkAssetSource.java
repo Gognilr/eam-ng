@@ -36,8 +36,12 @@ class WorkAssetSource implements EquipmentBusinessSourceProvider {
         return "WO";
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<OutsideRepair> repairs;
+
     public Authorization verify(Request request) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null && "WO".equals(request.docType())) return repairs.getObject().verify(request);
         if (auth == null
                 || !auth.isAuthenticated()
                 || !(auth.getPrincipal() instanceof UserPrincipal u)

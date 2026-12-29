@@ -657,6 +657,16 @@ class EamApplication :
                 activeRegistration.deviceNo == registration.deviceNo &&
                 !isRemoteWipePending()
             ) {
+                if (activeRegistration.deviceKind in setOf("EX_PAD", "EX_PHONE") && requiredAppVersion == null) {
+                    val gate = com.plant.eam.app.feature.gate.GateStore(this, activeRegistration, session, session.userId)
+                    if (gate.active()) {
+                        if (pull.modules["contractor"] == true && "contractor:gate:operate" in pull.permissions) {
+                            runBlocking(Dispatchers.IO) { gate.synchronize() }
+                        } else {
+                            gate.revoke()
+                        }
+                    }
+                }
                 val rights = pull.permissions.filter { it.startsWith("asset:") }.toSet()
                 val enabled = pull.modules["asset"] == true
                 val permitted = VerificationAccess.allowed(activeRegistration.deviceKind, activeRegistration.mode, enabled, rights)

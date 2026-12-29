@@ -107,11 +107,21 @@ public class QualificationLedger implements ContractorQualificationApi {
         return new Evidence(!blocked&&data.get("face")!=null&&data.get("consent_id")!=null&&usable(company,true),blocked,insured,Set.copyOf(certs),Set.copyOf(levels),generation,until);
     }
     public void attendance(UUID company,UUID person,boolean cleared){
+        if(!cleared){
+            entered(company,person,gate.day());
+            return;
+        }
+        gate.lock(company,person);
+        db.update("update contractor.ext_person set cleared_on=?,updated_at=?,version=version+1 where id=?",
+            gate.day(),gate.now(),person);
+    }
+    void entered(UUID company,UUID person,LocalDate date){
         gate.lock(company,person);
         db.update("""
-            update contractor.ext_person set last_entry=case when ? then last_entry else ? end,
-            cleared_on=case when ? then ? else null end,updated_at=?,version=version+1 where id=?
-            """,cleared,gate.day(),cleared,gate.day(),gate.now(),person);
+            update contractor.ext_person set last_entry=greatest(last_entry,?),
+            cleared_on=case when cleared_on>=? then cleared_on else null end,
+            updated_at=?,version=version+1 where id=?
+            """,date,date,gate.now(),person);
     }
     private static List<?> values(Object value) {
         if(value==null)throw conflict();
@@ -205,6 +215,10 @@ public class QualificationLedger implements ContractorQualificationApi {
         db.query("select id,cleared_on,last_entry from contractor.ext_person where cleared_on is not null and face is not null for update",r->{
             if(ContractorQualificationApi.purgeDue(r.getObject(2,LocalDate.class),r.getObject(3,LocalDate.class),gate.day(),months)){
                 UUID id=r.getObject(1,UUID.class);
+                if(db.queryForObject("""
+                    select exists(select 1 from contractor.pass where person_id=? and status='VALID')
+                        or exists(select 1 from contractor.presence where person_id=? and inside)
+                    """,Boolean.class,id,id))return;
                 db.update("update contractor.training_record set photo=null,version=version+1 where person_id=?",id);
                 db.update("update contractor.ext_person set face=null,updated_at=?,version=version+1 where id=?",gate.now(),id);
                 audit.log(new AuditCommand("BUSINESS","contractor.face.purge","contractor",null,id,null,null,"清退影像到期清理",Map.of()));

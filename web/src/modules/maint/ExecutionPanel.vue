@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAuthStore } from "@/app/stores/auth";
 import { computed, ref } from "vue";
 import { client, unwrap } from "@/api/client";
 import { formatDateTime } from "@/utils/date-time";
@@ -43,6 +44,11 @@ const issue = computed(() => ["issue", "prepare-parts"].includes(action.value));
 const linked = computed(() => ["use", "handover", "reverse-use", "replace-part", "return-stock"].includes(action.value));
 const originType = computed(() => ["replace-part", "reverse-use"].includes(action.value) ? "use" : "issue");
 const origins = computed(() => data.value?.movements?.filter(x => x.action === originType.value && (x.remaining ?? 0) > 0));
+const auth = useAuthStore();
+const repairStates: Record<string, string> = {
+  REGISTERED: "已登记", OUT_PENDING: "已核对出厂，待设备回写", OUT: "已出厂",
+  BACK_PENDING: "已核对返厂，待设备回写", RETURNED: "已返厂", REJECTED: "审批未通过", CANCELLED: "已取消",
+};
 const needsPhoto = computed(() => ["record-completion", "outsource"].includes(action.value));
 const detailText: Record<string, string> = {
   arrive: "扫描原设备或位置码", start: "外部许可证编号或依据（按原许可规定）", log: "实际工作内容",
@@ -276,6 +282,11 @@ function submit() {
         <p v-for="row in data.directUsage" :key="row.lineId">完工直领 · {{ row.name }} · {{ row.part }} · 已领 {{ row.issued }} · 登记退回 {{ row.returned }} · 净耗 {{ row.net }} {{ row.unit }}</p>
       </details>
       <p v-for="r in data.costs" :key="String(r.rate?.id) + r.workDate + r.amount">{{ r.workDate }} {{ r.rate?.name }} · 原价 {{ r.rate?.price }} · {{ r.price }} × {{ r.quantity }} × {{ r.coefficient }} ＝ {{ r.amount }} 元（试算）{{ r.basis }}</p>
+      <p v-for="item in data.releases" :key="item.passId">
+        外修回执 · {{ repairStates[item.status ?? ""] ?? "等待核对" }} · {{ item.returnCheck }}
+        <strong v-if="item.overdue">已超过预计返厂日期</strong>
+        <RouterLink v-if="item.passId && auth.can('contractor:material:view')" :to="'/contractor/materials/' + item.passId">查看原放行单</RouterLink>
+      </p>
       <p v-for="row in data.outbound" :key="row.photoId">{{ row.company }} · {{ row.content }} · {{ row.accessories }} · 预计 {{ row.expectedBack }} 返厂，登记不代表放行。</p>
       <p v-if="data.completion?.current">本轮实停 {{ data.completion.current.minutes }} 分钟 · {{ formatDateTime(data.completion.current.recordedAt) }} 登记</p>
       <div v-for="(step,index) in data.history?.filter(h => h.record)" :key="index">

@@ -45,6 +45,15 @@ export async function requireOk(result: { response: Response; error?: unknown })
   }
 }
 
+/** 受控业务附件与无正文回执，沿用会话和防伪请求头。 */
+export async function contractorResponse(path: string, init: RequestInit): Promise<Response> {
+  if (!path.startsWith("/api/v1/contractor/")) throw new Error("无效的办理地址");
+  const request = new Request(new URL(path, window.location.origin), { ...init, cache: "no-store" });
+  const response = await sessionFetch(request);
+  if (!response.ok) throw new ApiError(response.status, problemFrom(await response.json().catch(() => undefined)));
+  return response;
+}
+
 export async function rawRequest<T>(path: string, init: RequestInit): Promise<T> {
   const request = new Request(new URL(path, window.location.origin), init);
   const response = await sessionFetch(request);

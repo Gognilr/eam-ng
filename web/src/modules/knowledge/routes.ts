@@ -6,7 +6,22 @@ function route(path: string, name: string, menuPath: string): RouteRecordRaw {
     component: () => import("./LearningWorkspace.vue"),
   };
 }
+function gateRoutes(key: string, page: string): RouteRecordRaw[] {
+  return ["", "/:id"].map(suffix => ({
+    path: "contractor/" + key + suffix,
+    name: page + (suffix ? ".detail" : ".list"),
+    meta: { pageCode: page, menuPath: "/contractor/" + key },
+    component: () => import("../contractor/GateWorkspace.vue"),
+  }));
+}
 export const learningRoutes = {
+  "/contractor/entries": gateRoutes("entries", "contractor.entry"),
+  "/contractor/passes": gateRoutes("passes", "contractor.pass"),
+  "/contractor/gate": gateRoutes("gate", "contractor.gate"),
+  "/contractor/materials": gateRoutes("materials", "contractor.material"),
+  "/contractor/presence": gateRoutes("presence", "contractor.presence"),
+  "/contractor/access": gateRoutes("access", "contractor.access"),
+  "/contractor/cameras": gateRoutes("cameras", "contractor.cameras"),
   "/knowledge": [
     route("/knowledge", "knowledge.document.list", "/knowledge"),
     route("/knowledge/documents/:id", "knowledge.document.detail", "/knowledge"),

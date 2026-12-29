@@ -21,6 +21,23 @@ public class MobileAdmissionController {
     private final AdmissionDesk desk;
     private final RegistrationDesk people;
     private final ExamDesk exams;
+    @org.springframework.beans.factory.annotation.Autowired private GateStation station;
+
+    @GetMapping("/gate/window")
+    @Operation(operationId="mobileContractor_gateWindow",summary="按原人原机替换门卫核验缓存")
+    @PreAuthorize("hasAuthority('contractor:gate:operate')")
+    public GateForms.GateWindow gateWindow(){return station.window(true,null);}
+
+    @PostMapping("/gate/record")
+    @Operation(operationId="mobileContractor_gateRecord",summary="按原号同步人员和逐行物资核验")
+    @PreAuthorize("hasAuthority('contractor:gate:operate')")
+    public GateForms.GateReceipt gateRecord(@Valid @RequestBody GateForms.GateWrite input){return station.write(true,input);}
+
+    @GetMapping("/passes/verify")
+    @Operation(operationId="mobileContractor_passVerify",summary="门卫在线核验准入证")
+    @PreAuthorize("hasAuthority('contractor:gate:operate')")
+    public GateForms.GateWindow verifyPass(@RequestParam UUID token){return station.window(true,"EAM1:PASS:"+token);}
+
 
     public MobileAdmissionController(AdmissionDesk desk, RegistrationDesk people, ExamDesk exams) {
         this.desk=desk;

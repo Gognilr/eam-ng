@@ -12,6 +12,9 @@ import com.plant.eam.app.generated.model.ConsentForm
 import com.plant.eam.app.generated.model.Course
 import com.plant.eam.app.generated.model.Dossier
 import com.plant.eam.app.generated.model.ExamResult
+import com.plant.eam.app.generated.model.GateReceipt
+import com.plant.eam.app.generated.model.GateWindow
+import com.plant.eam.app.generated.model.GateWrite
 import com.plant.eam.app.generated.model.IdentityCheck
 import com.plant.eam.app.generated.model.NoticeList
 import com.plant.eam.app.generated.model.Portrait
@@ -90,6 +93,31 @@ interface MobileContractorApi {
     suspend fun mobileContractorEnroll(@Body registration: Registration): Response<RegistrationReceipt>
 
     /**
+     * POST mapi/v1/contractor/gate/record
+     * 按原号同步人员和逐行物资核验
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param gateWrite
+     * @return [GateReceipt]
+     */
+    @POST("mapi/v1/contractor/gate/record")
+    suspend fun mobileContractorGateRecord(@Body gateWrite: GateWrite): Response<GateReceipt>
+
+    /**
+     * GET mapi/v1/contractor/gate/window
+     * 按原人原机替换门卫核验缓存
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [GateWindow]
+     */
+    @GET("mapi/v1/contractor/gate/window")
+    suspend fun mobileContractorGateWindow(): Response<GateWindow>
+
+    /**
      * GET mapi/v1/contractor/notices
      * 受控告知原件
      *
@@ -100,6 +128,19 @@ interface MobileContractorApi {
      */
     @GET("mapi/v1/contractor/notices")
     suspend fun mobileContractorNotices(): Response<NoticeList>
+
+    /**
+     * GET mapi/v1/contractor/passes/verify
+     * 门卫在线核验准入证
+     *
+     * Responses:
+     *  - 200: OK
+     *
+     * @param token
+     * @return [GateWindow]
+     */
+    @GET("mapi/v1/contractor/passes/verify")
+    suspend fun mobileContractorPassVerify(@Query("token") token: java.util.UUID): Response<GateWindow>
 
     /**
      * GET mapi/v1/contractor/exams/pending

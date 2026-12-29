@@ -17,6 +17,9 @@
             "config::api",
             "notify::api",
             "lifecycle::api",
-            "knowledge::api"
+            "knowledge::api",
+            "asset::api",
+            "integration::api",
+            "integration::spi"
         })
 package com.plant.eam.contractor;

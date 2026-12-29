@@ -81,6 +81,9 @@ class WorkExecution {
     }
 
     private Optional<Proof> proof(State r, UserPrincipal u, String action, WorkCommand command) {
+        if ("complete".equals(action) && Boolean.TRUE.equals(db.queryForObject("""
+            select exists(select 1 from maint.wo_outsource where wo_id=? and status not in ('RETURNED','REJECTED','CANCELLED'))
+            """,Boolean.class,r.id()))) return Optional.empty();
         if (evidence.size() != 1) return Optional.empty();
         return evidence.getFirst()
                 .verified(

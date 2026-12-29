@@ -1468,6 +1468,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/contractor/gate/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按原号同步人员和逐行物资核验 */
+        post: operations["mobileContractor_gateRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/contractor/exams/{id}/actions/submit": {
         parameters: {
             query?: never;
@@ -3800,6 +3817,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contractor/presence/muster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按区域导出当前应急清点名单 */
+        post: operations["contractorGate_muster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contractor/persons/{id}/actions/reveal": {
         parameters: {
             query?: never;
@@ -3811,6 +3845,92 @@ export interface paths {
         put?: never;
         /** 审计后显示完整号码 */
         post: operations["contractor_reveal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/passes/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 暂停或撤销 */
+        post: operations["contractorGate_invalidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 逐行物资台账 */
+        get: operations["contractorGate_materials"];
+        put?: never;
+        /** 登记物资 */
+        post: operations["contractorGate_register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/materials/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 放行单送审或取消 */
+        post: operations["contractorGate_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/gate/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 门卫核验原证或物资码 */
+        post: operations["contractorGate_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/gate/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 门卫登记进出 */
+        post: operations["contractorGate_record"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3829,6 +3949,41 @@ export interface paths {
         put?: never;
         /** 登记考试方案原件 */
         post: operations["contractor_scheme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 属地申请及原审批 */
+        get: operations["contractorGate_entries"];
+        put?: never;
+        /** 登记实名入厂 */
+        post: operations["contractorGate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/entries/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 申请、综治送审、制证与清退 */
+        post: operations["contractorGate_apply"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3921,6 +4076,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contractor/cameras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 摄像头覆盖区域 */
+        get: operations["contractorGate_cameras"];
+        put?: never;
+        /** 配置区域摄像头 */
+        post: operations["contractorGate_camera"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contractor/blacklist/{id}/actions/lift": {
         parameters: {
             query?: never;
@@ -3932,6 +4105,58 @@ export interface paths {
         put?: never;
         /** 解除原条目 */
         post: operations["contractor_lift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/access/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 门禁名单与照片交换包 */
+        post: operations["contractorGate_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/access-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 授权回执与差异 */
+        get: operations["contractorGate_access"];
+        put?: never;
+        /** 配置区域与权限组 */
+        post: operations["contractorGate_mapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/access-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 导入已确认的通行记录 */
+        post: operations["contractorGate_events"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5614,6 +5839,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapi/v1/contractor/passes/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 门卫在线核验准入证 */
+        get: operations["mobileContractor_passVerify"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mapi/v1/contractor/notices": {
         parameters: {
             query?: never;
@@ -5623,6 +5865,23 @@ export interface paths {
         };
         /** 受控告知原件 */
         get: operations["mobileContractor_notices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapi/v1/contractor/gate/window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按原人原机替换门卫核验缓存 */
+        get: operations["mobileContractor_gateWindow"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7463,6 +7722,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contractor/video/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 受控实时或回放地址 */
+        get: operations["contractorGate_video"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contractor/training-records": {
         parameters: {
             query?: never;
@@ -7472,6 +7748,91 @@ export interface paths {
         };
         /** 人员历次成绩 */
         get: operations["contractor_records"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 在场、通行和人次 */
+        get: operations["contractorGate_presence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/passes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 回读准入证 */
+        get: operations["contractorGate_badges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/passes/{id}/qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 准入证码 */
+        get: operations["contractorGate_badgeQr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/materials/{id}/qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 物资码 */
+        get: operations["contractorGate_materialQr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contractor/materials/{id}/moves/{move}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 异常原图 */
+        get: operations["contractorGate_photo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8246,26 +8607,26 @@ export interface components {
             null?: boolean;
             object?: boolean;
             float?: boolean;
-            bigDecimal?: boolean;
             floatingPointNumber?: boolean;
+            bigDecimal?: boolean;
+            valueNode?: boolean;
             bigInteger?: boolean;
             container?: boolean;
             missingNode?: boolean;
-            valueNode?: boolean;
             integralNumber?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             long?: boolean;
-            boolean?: boolean;
-            binary?: boolean;
+            number?: boolean;
+            pojo?: boolean;
             int?: boolean;
+            binary?: boolean;
+            double?: boolean;
             /** @deprecated */
             textual?: boolean;
-            short?: boolean;
-            double?: boolean;
-            pojo?: boolean;
+            boolean?: boolean;
             string?: boolean;
-            number?: boolean;
+            short?: boolean;
             embeddedValue?: boolean;
         };
         RuleRowRequest: {
@@ -10333,6 +10694,35 @@ export interface components {
         Portrait: {
             photo?: string;
         };
+        GateWrite: {
+            /** Format: uuid */
+            operationId: string;
+            /** Format: int32 */
+            version: number;
+            code: string;
+            direction: string;
+            /** Format: uuid */
+            locationId?: string;
+            gatePoint: string;
+            lines: components["schemas"]["Pick"][];
+            anomaly?: string;
+            photo?: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: uuid */
+            deviceId?: string;
+        };
+        Pick: {
+            /** Format: uuid */
+            lineId: string;
+            quantity: number;
+            serial?: string;
+        };
+        GateReceipt: {
+            /** Format: uuid */
+            id?: string;
+            outcome?: string;
+        };
         Selection: {
             /** Format: uuid */
             questionId: string;
@@ -11589,6 +11979,140 @@ export interface components {
         Identity: {
             number?: string;
         };
+        GateCommand: {
+            /** Format: uuid */
+            operationId: string;
+            /** Format: int32 */
+            version: number;
+            /** Format: date */
+            until?: string;
+            reason?: string;
+        };
+        GateItem: {
+            name: string;
+            unit: string;
+            quantity: number;
+            serial?: string;
+        };
+        MaterialInput: {
+            /** Format: uuid */
+            operationId: string;
+            /** Format: uuid */
+            companyId: string;
+            /** Format: uuid */
+            entryId?: string;
+            kind: string;
+            reason: string;
+            /** Format: date */
+            expectedBack?: string;
+            totalValue?: number;
+            lines: components["schemas"]["GateItem"][];
+        };
+        GateLookup: {
+            code?: string;
+        };
+        Badge: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            personId?: string;
+            /** Format: uuid */
+            entryId?: string;
+            number?: string;
+            code?: string;
+            name?: string;
+            company?: string;
+            entryType?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
+            escort?: string;
+            status?: string;
+            photo?: string;
+            zones?: components["schemas"]["Zone"][];
+            items?: components["schemas"]["Carried"][];
+            /** Format: int32 */
+            version?: number;
+            availableActions?: string[];
+        };
+        Carried: {
+            name: string;
+            quantity: number;
+            unit: string;
+            category: string;
+            explosionProof?: boolean;
+        };
+        GateReview: {
+            stage?: string;
+            /** Format: uuid */
+            instanceId?: string;
+            result?: string;
+            /** Format: uuid */
+            completionId?: string;
+        };
+        GateWindow: {
+            /** Format: date-time */
+            cachedAt?: string;
+            mode?: string;
+            manual?: boolean;
+            /** Format: uuid */
+            deviceId?: string;
+            badges?: components["schemas"]["Badge"][];
+            materials?: components["schemas"]["MaterialCard"][];
+        };
+        MaterialCard: {
+            /** Format: uuid */
+            id?: string;
+            number?: string;
+            code?: string;
+            company?: string;
+            kind?: string;
+            reason?: string;
+            status?: string;
+            /** Format: int32 */
+            version?: number;
+            workOrder?: string;
+            accessories?: string;
+            /** Format: date */
+            expectedBack?: string;
+            overdue?: boolean;
+            lines?: components["schemas"]["MaterialLine"][];
+            moves?: components["schemas"]["Move"][];
+            reviews?: components["schemas"]["GateReview"][];
+            availableActions?: string[];
+        };
+        MaterialLine: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            unit?: string;
+            serial?: string;
+            planned?: number;
+            received?: number;
+            outbound?: number;
+            returned?: number;
+            remaining?: number;
+        };
+        Move: {
+            /** Format: uuid */
+            id?: string;
+            direction?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: uuid */
+            guard?: string;
+            lines?: components["schemas"]["Pick"][];
+            anomaly?: string;
+            photo?: boolean;
+        };
+        Zone: {
+            /** Format: uuid */
+            locationId?: string;
+            name?: string;
+            groupCode?: string;
+            keyArea?: boolean;
+        };
         DrawRule: {
             category?: string;
             /** Format: int32 */
@@ -11608,6 +12132,30 @@ export interface components {
             maxRetries?: number;
             /** Format: int32 */
             validMonths?: number;
+        };
+        Entrant: {
+            /** Format: uuid */
+            personId: string;
+            certificates: string[];
+        };
+        EntryInput: {
+            /** Format: uuid */
+            operationId: string;
+            /** Format: uuid */
+            companyId: string;
+            /** Format: uuid */
+            parentId?: string;
+            entryType: string;
+            purpose: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: string;
+            /** Format: uuid */
+            escortId?: string;
+            locations: string[];
+            persons: components["schemas"]["Entrant"][];
+            items: components["schemas"]["Carried"][];
         };
         Assessment: {
             /** Format: int32 */
@@ -11643,6 +12191,29 @@ export interface components {
         AdmissionRequest: {
             /** Format: int32 */
             version: number;
+        };
+        Mapping: {
+            /** Format: uuid */
+            locationId: string;
+            code: string;
+            keyArea?: boolean;
+            enabled?: boolean;
+            /** Format: int32 */
+            version?: number;
+        };
+        EventFile: {
+            events: components["schemas"]["GateEvent"][];
+        };
+        GateEvent: {
+            eventKey: string;
+            /** Format: uuid */
+            passId: string;
+            /** Format: uuid */
+            locationId: string;
+            point: string;
+            direction: string;
+            /** Format: date-time */
+            at: string;
         };
         PackageApplyRequest: {
             selectedItems?: {
@@ -12711,6 +13282,7 @@ export interface components {
             acceptance?: components["schemas"]["AcceptanceStep"][];
             companies?: components["schemas"]["CompanyChoice"][];
             outbound?: components["schemas"]["SentRepair"][];
+            releases?: components["schemas"]["RepairProgress"][];
             rates?: components["schemas"]["RateVersion"][];
             costs?: components["schemas"]["ActualCost"][];
             history?: components["schemas"]["WorkStep"][];
@@ -12773,6 +13345,15 @@ export interface components {
             fromDate?: string;
             /** Format: date */
             toDate?: string;
+        };
+        RepairProgress: {
+            /** Format: uuid */
+            passId?: string;
+            status?: string;
+            /** Format: date */
+            expectedBack?: string;
+            overdue?: boolean;
+            returnCheck?: string;
         };
         ReturnChoice: {
             /** Format: uuid */
@@ -14826,12 +15407,113 @@ export interface components {
             username?: string;
             displayName?: string;
         };
+        VideoLink: {
+            enabled?: boolean;
+            url?: string;
+        };
+        Muster: {
+            people?: components["schemas"]["Occupant"][];
+            history?: components["schemas"]["Visit"][];
+            /** Format: int32 */
+            visits?: number;
+            /** Format: int32 */
+            distinctPeople?: number;
+        };
+        Occupant: {
+            /** Format: uuid */
+            personId?: string;
+            name?: string;
+            company?: string;
+            /** Format: uuid */
+            locationId?: string;
+            area?: string;
+            number?: string;
+            /** Format: date-time */
+            enteredAt?: string;
+            expired?: boolean;
+        };
+        Visit: {
+            name?: string;
+            number?: string;
+            area?: string;
+            direction?: string;
+            source?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+        };
+        EntryCard: {
+            /** Format: uuid */
+            id?: string;
+            number?: string;
+            status?: string;
+            /** Format: int32 */
+            version?: number;
+            company?: string;
+            input?: components["schemas"]["EntryInput"];
+            escort?: string;
+            /** Format: date */
+            validTo?: string;
+            zones?: components["schemas"]["Zone"][];
+            people?: components["schemas"]["GatePerson"][];
+            leaderRequired?: boolean;
+            reviews?: components["schemas"]["GateReview"][];
+            availableActions?: string[];
+        };
+        GatePerson: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            qualified?: boolean;
+            trained?: boolean;
+        };
         Type: {
             code?: string;
             name?: string;
             /** Format: int32 */
             remindDays?: number;
             attachmentRequired?: boolean;
+        };
+        GateMap: {
+            /** Format: uuid */
+            locationId?: string;
+            name?: string;
+            code?: string;
+            keyArea?: boolean;
+            enabled?: boolean;
+            /** Format: int32 */
+            version?: number;
+        };
+        AccessReport: {
+            mode?: string;
+            status?: string;
+            manual?: boolean;
+            mappings?: components["schemas"]["GateMap"][];
+            grants?: components["schemas"]["GrantRow"][];
+            differences?: components["schemas"]["Difference"][];
+        };
+        Difference: {
+            /** Format: uuid */
+            personId?: string;
+            groupCode?: string;
+            /** Format: date */
+            expected?: string;
+            /** Format: date */
+            actual?: string;
+        };
+        GrantRow: {
+            /** Format: uuid */
+            personId?: string;
+            /** Format: uuid */
+            passId?: string;
+            groupCode?: string;
+            desired?: boolean;
+            state?: string;
+            /** Format: date */
+            until?: string;
+            /** Format: date-time */
+            receiptAt?: string;
         };
         FormDef: {
             code?: string;
@@ -18407,6 +19089,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Portrait"];
+                };
+            };
+        };
+    };
+    mobileContractor_gateRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GateReceipt"];
                 };
             };
         };
@@ -22714,6 +23420,31 @@ export interface operations {
             };
         };
     };
+    contractorGate_muster: {
+        parameters: {
+            query: {
+                location?: string;
+                company?: string;
+                entry?: string;
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+        };
+    };
     contractor_reveal: {
         parameters: {
             query?: never;
@@ -22732,6 +23463,154 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Identity"];
+                };
+            };
+        };
+    };
+    contractorGate_invalidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GateReceipt"];
+                };
+            };
+        };
+    };
+    contractorGate_materials: {
+        parameters: {
+            query?: {
+                id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MaterialCard"][];
+                };
+            };
+        };
+    };
+    contractorGate_register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaterialInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GateReceipt"];
+                };
+            };
+        };
+    };
+    contractorGate_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GateReceipt"];
+                };
+            };
+        };
+    };
+    contractorGate_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateLookup"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GateWindow"];
+                };
+            };
+        };
+    };
+    contractorGate_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GateReceipt"];
                 };
             };
         };
@@ -22776,6 +23655,79 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    contractorGate_entries: {
+        parameters: {
+            query?: {
+                id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EntryCard"][];
+                };
+            };
+        };
+    };
+    contractorGate_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GateReceipt"];
+                };
+            };
+        };
+    };
+    contractorGate_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GateReceipt"];
                 };
             };
         };
@@ -22928,6 +23880,48 @@ export interface operations {
             };
         };
     };
+    contractorGate_cameras: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GateMap"][];
+                };
+            };
+        };
+    };
+    contractorGate_camera: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Mapping"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     contractor_lift: {
         parameters: {
             query?: never;
@@ -22951,6 +23945,90 @@ export interface operations {
                 content: {
                     "*/*": string;
                 };
+            };
+        };
+    };
+    contractorGate_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+        };
+    };
+    contractorGate_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccessReport"];
+                };
+            };
+        };
+    };
+    contractorGate_mapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Mapping"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    contractorGate_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventFile"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -25652,6 +26730,28 @@ export interface operations {
             };
         };
     };
+    mobileContractor_passVerify: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GateWindow"];
+                };
+            };
+        };
+    };
     mobileContractor_notices: {
         parameters: {
             query?: never;
@@ -25668,6 +26768,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["NoticeList"];
+                };
+            };
+        };
+    };
+    mobileContractor_gateWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GateWindow"];
                 };
             };
         };
@@ -28103,6 +29223,29 @@ export interface operations {
             };
         };
     };
+    contractorGate_video: {
+        parameters: {
+            query: {
+                locationId: string;
+                at?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VideoLink"];
+                };
+            };
+        };
+    };
     contractor_records: {
         parameters: {
             query: {
@@ -28121,6 +29264,118 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ExamResult"][];
+                };
+            };
+        };
+    };
+    contractorGate_presence: {
+        parameters: {
+            query: {
+                location?: string;
+                company?: string;
+                entry?: string;
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Muster"];
+                };
+            };
+        };
+    };
+    contractorGate_badges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Badge"][];
+                };
+            };
+        };
+    };
+    contractorGate_badgeQr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    contractorGate_materialQr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    contractorGate_photo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                move: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
                 };
             };
         };

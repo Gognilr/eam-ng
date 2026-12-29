@@ -44,17 +44,19 @@ public class ExecutionDesk {
             UUID signatureId,List<Integer> ratings,String opinion,OffsetDateTime at) {}
     public record SentRepair(UUID companyId,String company,String content,String accessories,
             LocalDate expectedBack,UUID photoId) {}
+    public record RepairProgress(UUID passId,String status,LocalDate expectedBack,boolean overdue,String returnCheck){}
     public record ExecutionView(UUID id,String number,int version,String status,UUID equipmentId,UUID installationId,
             String equipmentCode,String tag,OffsetDateTime finishDueAt,String notice,List<String> availableActions,
             List<DeskOption> reasons,List<DeskOption> trades,List<DeskOption> coefficients,
             List<StockPosition> positions,List<FitPart> parts,List<String> unavailable,
             List<Movement> movements,List<DirectUsage> directUsage,SideUsageView priorUsage,List<ReturnChoice> returnable,
             CompletionLogView completion,List<FollowUpLink> links,List<QualityItem> quality,List<AcceptanceStep> acceptance,
-            List<CompanyChoice> companies,List<SentRepair> outbound,List<RateVersion> rates,List<ActualCost> costs,
+            List<CompanyChoice> companies,List<SentRepair> outbound,List<RepairProgress> releases,List<RateVersion> rates,List<ActualCost> costs,
             List<WorkStep> history) {}
 
     private static final Set<String> CORE=Set.of("start","log","suspend","resume","feedback","complete",
             "complete-temporary","accept","accept-fail","record-completion","record-side-materials","record-side-return");
+    @org.springframework.beans.factory.annotation.Autowired private OutsideRepair repairs;
     private final WorkOrderService orders;
     private final RepairDesk desk;
     private final WorkSupply supply;
@@ -122,7 +124,8 @@ public class ExecutionDesk {
             if ("IN_PROGRESS".equals(s.status())) {
                 if (facts.stream().anyMatch(row->"use".equals(row.action()) && row.remaining().signum()>0))
                     result.addAll(List.of("reverse-use","replace-part"));
-                if (!companies(s).isEmpty()) result.add("outsource");
+                if (rights.has(u.userId(),"contractor:material:apply") && rights.has(u.userId(),"contractor:material:view")
+                        && !companies(s).isEmpty() && repairs.available(s.id())) result.add("outsource");
                 if (quality.items(s).stream().anyMatch(QualityItem::recordable)) result.add("qc");
             }
         }
@@ -164,7 +167,7 @@ public class ExecutionDesk {
                 a.contains("record-side-materials")?orders.materials(id):null,
                 a.contains("record-side-return")?orders.returns(id):List.of(),
                 a.contains("record-completion")?orders.logs(id):records.history(state),orders.followUps(id),quality.items(state),
-                acceptance(id),a.contains("outsource")?companies(state):List.of(),outbound,
+                acceptance(id),a.contains("outsource")?companies(state):List.of(),outbound,repairs.progress(id),
                 cost||rate?costs.rates():List.of(),cost?costs.entries(id):List.of(),w.history());
         if (desk.actor(mobile)!=u) throw absent();
         access.requireRead("WO",id);
@@ -243,8 +246,9 @@ public class ExecutionDesk {
                 var company=companies(s).stream().filter(c->c.id().equals(in.companyId())).findFirst()
                         .orElseThrow(WorkOrderService::absent);
                 attach(s,u,in.photoId(),in.photoHash());
-                orders.recordFact(s,u,action,new SentRepair(company.id(),company.name(),in.text(),in.accessories(),
-                        in.expectedBack(),in.photoId()),now);
+                var fact=new SentRepair(company.id(),company.name(),in.text(),in.accessories(),in.expectedBack(),in.photoId());
+                var source=orders.recordFact(s,u,action,fact,now);
+                repairs.create(s,source,u.userId(),fact,now);
             }
             case "record-completion" -> {
                 if (in.completion()==null || in.completion().version()!=s.version()) throw bad();
