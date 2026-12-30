@@ -1,4 +1,4 @@
-package com.plant.eam.contractor.domain;
+package com.plant.eam.contractor.app;
 
 import com.plant.eam.contractor.app.GateForms.GateEvent;
 import com.plant.eam.integration.api.IntegrationExecutionContext;

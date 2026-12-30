@@ -13,7 +13,6 @@ import com.plant.eam.config.api.*;
 import com.plant.eam.contractor.api.*;
 import com.plant.eam.contractor.app.GateForms.*;
 import com.plant.eam.contractor.domain.GateRules;
-import com.plant.eam.contractor.domain.IccPort;
 import com.plant.eam.iam.api.*;
 import com.plant.eam.integration.api.*;
 import com.plant.eam.integration.spi.*;
