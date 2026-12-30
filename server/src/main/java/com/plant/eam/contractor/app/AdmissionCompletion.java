@@ -45,7 +45,10 @@ public class AdmissionCompletion {
         this.notify = notify;
     }
 
-    @org.springframework.modulith.events.ApplicationModuleListener
+    @org.springframework.modulith.events.ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "#p0.docType() == 'CONTRACTOR_ADMISSION' and #p0.gateCode() == 'APPROVAL'")
     public void complete(ApprovalCompleted event) {
         if (!"CONTRACTOR_ADMISSION".equals(event.docType())
                 || !"APPROVAL".equals(event.gateCode())

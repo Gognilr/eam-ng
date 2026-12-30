@@ -46,7 +46,10 @@ public class EquipmentChangeApprovalListener {
         this.proofs = proofs;
     }
 
-    @ApplicationModuleListener
+    @ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "#p0.docType() == 'EQUIP_CHANGE' and #p0.gateCode() == 'APPROVAL'")
     public void onApprovalCompleted(ApprovalCompleted event) {
         if (event == null
                 || !DOC_TYPE.equals(event.docType())

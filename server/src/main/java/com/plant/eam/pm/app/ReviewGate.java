@@ -97,7 +97,10 @@ public class ReviewGate {
         return sent;
     }
 
-    @org.springframework.modulith.events.ApplicationModuleListener
+    @org.springframework.modulith.events.ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "{'PROC','MAINT_PLAN','PLAN_CHANGE','PM_DEFERRAL'}.contains(#p0.docType()) and #p0.gateCode() == 'APPROVAL'")
     public void complete(ApprovalCompleted e) {
         if (!Set.of("PROC", "MAINT_PLAN", "PLAN_CHANGE", "PM_DEFERRAL").contains(e.docType())
                 || !"APPROVAL".equals(e.gateCode())

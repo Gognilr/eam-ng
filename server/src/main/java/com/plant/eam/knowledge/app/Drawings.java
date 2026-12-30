@@ -360,7 +360,10 @@ public class Drawings {
         return get(id);
     }
 
-    @org.springframework.modulith.events.ApplicationModuleListener
+    @org.springframework.modulith.events.ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "#p0.docType() == 'DRAWING' and #p0.gateCode() == 'APPROVAL'")
     public void completed(ApprovalCompleted event) {
         if (event.result() == null
                 || !"DRAWING".equals(event.docType())

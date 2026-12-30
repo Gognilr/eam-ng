@@ -691,7 +691,10 @@ public class GovernanceDesk implements com.plant.eam.lifecycle.spi.ProjectTransf
         return new HazardReceipt(id, no, next, version + 1);
     }
 
-    @org.springframework.modulith.events.ApplicationModuleListener
+    @org.springframework.modulith.events.ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "#p0.docType() == 'HAZARD' and #p0.gateCode() == 'APPROVAL'")
     public void approved(ApprovalCompleted e) {
         if (!DOC.equals(e.docType()) || !"APPROVAL".equals(e.gateCode()) || e.result() == null)
             return;

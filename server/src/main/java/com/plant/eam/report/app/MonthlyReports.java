@@ -571,7 +571,10 @@ public class MonthlyReports {
         return data;
     }
 
-    @org.springframework.modulith.events.ApplicationModuleListener
+    @org.springframework.modulith.events.ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "#p0.docType() == 'MONTHLY_REPORT' and #p0.gateCode() == 'APPROVAL'")
     public void completed(ApprovalCompleted event) {
         if (!DOC.equals(event.docType())
                 || !"APPROVAL".equals(event.gateCode())

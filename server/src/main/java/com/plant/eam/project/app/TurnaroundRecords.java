@@ -225,7 +225,10 @@ public class TurnaroundRecords implements com.plant.eam.project.spi.HandoverProo
         f.approvalGate = gate;
     }
 
-    @org.springframework.modulith.events.ApplicationModuleListener
+    @org.springframework.modulith.events.ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "#p0.docType() == 'PROJECT' and {'PSSR','SCOPE'}.contains(#p0.gateCode())")
     public void decided(ApprovalCompleted e) {
         if (!DOC.equals(e.docType())
                 || !("PSSR".equals(e.gateCode()) || "SCOPE".equals(e.gateCode()))) return;

@@ -46,7 +46,10 @@ public class Publication {
         this.audit = audit;
     }
 
-    @org.springframework.modulith.events.ApplicationModuleListener
+    @org.springframework.modulith.events.ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "#p0.docType() == 'KB_DOC' and #p0.gateCode() == 'APPROVAL'")
     public void completed(ApprovalCompleted event) {
         if (!"KB_DOC".equals(event.docType())
                 || !"APPROVAL".equals(event.gateCode())

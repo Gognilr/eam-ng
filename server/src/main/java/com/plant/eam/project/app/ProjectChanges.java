@@ -238,7 +238,10 @@ public class ProjectChanges {
                 s.actor().id());
     }
 
-    @org.springframework.modulith.events.ApplicationModuleListener
+    @org.springframework.modulith.events.ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "#p0.docType() == 'PRJ_CHANGE' and #p0.gateCode() == 'APPROVAL'")
     public void result(ApprovalCompleted e) {
         if (!"PRJ_CHANGE".equals(e.docType()) || !"APPROVAL".equals(e.gateCode())) return;
         var f =

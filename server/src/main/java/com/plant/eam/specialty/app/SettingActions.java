@@ -191,7 +191,10 @@ public class SettingActions {
         return moc.status(f.moc, new CreateMocCmd("INTERLOCK", f.id, f.originVersion), f.id);
     }
 
-    @org.springframework.modulith.events.ApplicationModuleListener
+    @org.springframework.modulith.events.ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "#p0.docType() == 'RELAY_SETTING' and #p0.gateCode() == 'APPROVAL'")
     public void decision(ApprovalCompleted event) {
         if (!"RELAY_SETTING".equals(event.docType()) || !"APPROVAL".equals(event.gateCode()))
             return;

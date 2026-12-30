@@ -38,7 +38,10 @@ public class WorkOrderApproval {
         this.json = json;
     }
 
-    @ApplicationModuleListener
+    @ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "#p0.docType() == 'WO' and #p0.gateCode() == 'APPROVAL'")
     public void completed(ApprovalCompleted event) {
         if (!"WO".equals(event.docType())
                 || !"APPROVAL".equals(event.gateCode())

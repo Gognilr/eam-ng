@@ -29,6 +29,8 @@ import org.springframework.security.core.context.*;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -68,6 +70,12 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends EquipmentReviewSupport {
 
     static class RetryingCreatedListener {
         private volatile UUID targetClass;
+        private final List<Integer> outcomes = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        public List<Integer> outcomes() {
+            return List.copyOf(outcomes);
+        }
+
         private final java.util.concurrent.atomic.AtomicInteger attempts =
                 new java.util.concurrent.atomic.AtomicInteger();
         private final List<com.plant.eam.asset.api.EquipmentCreated> delivered =
@@ -76,6 +84,7 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends EquipmentReviewSupport {
         public void configure(UUID targetClass) {
             this.targetClass = targetClass;
             attempts.set(0);
+            outcomes.clear();
             delivered.clear();
         }
 
@@ -91,6 +100,13 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends EquipmentReviewSupport {
                 id = "q545-test-retrying-created")
         public void created(com.plant.eam.asset.api.EquipmentCreated event) {
             if (!event.classId().equals(targetClass)) return;
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCompletion(int status) {
+                            outcomes.add(status);
+                        }
+                    });
             if (attempts.incrementAndGet() == 1) throw new IllegalStateException("Q-545测试专用首次接收失败");
             delivered.add(event);
         }
@@ -113,6 +129,8 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends EquipmentReviewSupport {
                 .untilAsserted(
                         () -> {
                             assertThat(retryingCreatedListener.attempts()).isEqualTo(1);
+                            assertThat(retryingCreatedListener.outcomes())
+                                    .containsExactly(TransactionSynchronization.STATUS_ROLLED_BACK);
                             assertThat(publication(id).get("status")).isEqualTo("FAILED");
                         });
         var failed = publication(id);
@@ -133,6 +151,10 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends EquipmentReviewSupport {
                 .untilAsserted(
                         () -> {
                             assertThat(retryingCreatedListener.attempts()).isEqualTo(2);
+                            assertThat(retryingCreatedListener.outcomes())
+                                    .containsExactly(
+                                            TransactionSynchronization.STATUS_ROLLED_BACK,
+                                            TransactionSynchronization.STATUS_COMMITTED);
                             assertThat(retryingCreatedListener.delivered()).containsExactly(event);
                             assertThat(publication(id).get("status")).isEqualTo("COMPLETED");
                         });
@@ -270,6 +292,13 @@ class AC_ASSET_001_EquipmentCreateHttpTest extends EquipmentReviewSupport {
         else command.run();
         assertThat(id.get()).isNotNull();
         assertThat(committedEvents.values()).isEmpty();
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from sys.event_publication where event_type=? and serialized_event::jsonb->>'equipmentId'=?",
+                                Long.class,
+                                com.plant.eam.asset.api.EquipmentCreated.class.getName(),
+                                id.get().toString()))
+                .isZero();
         for (String sql :
                 List.of(
                         "select count(*) from asset.equipment where id=?",

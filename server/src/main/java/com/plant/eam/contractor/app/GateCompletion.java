@@ -52,7 +52,10 @@ public class GateCompletion {
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.context.ApplicationEventPublisher events;
 
-    @org.springframework.modulith.events.ApplicationModuleListener
+    @org.springframework.modulith.events.ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "{'ENTRY_PERMIT','MATERIAL_PASS'}.contains(#p0.docType())")
     public void complete(ApprovalCompleted event) {
         if (!Set.of(GateAccess.ENTRY, GateAccess.MATERIAL).contains(event.docType())
                 || event.result() == null) return;

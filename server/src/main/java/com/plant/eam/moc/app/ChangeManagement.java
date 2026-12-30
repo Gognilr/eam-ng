@@ -652,7 +652,10 @@ public class ChangeManagement implements MocApi {
         return view(id);
     }
 
-    @org.springframework.modulith.events.ApplicationModuleListener
+    @org.springframework.modulith.events.ApplicationModuleListener(
+            condition =
+                    ApprovalDelivery.REPLAY_OR
+                            + "#p0.docType() == 'MOC' and #p0.gateCode() == 'APPROVAL'")
     public void decision(ApprovalCompleted e) {
         if (!DOC.equals(e.docType()) || !"APPROVAL".equals(e.gateCode())) return;
         var f = s.raw(e.docId(), true);

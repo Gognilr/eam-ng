@@ -88,6 +88,13 @@ class AC_ASSET_001_EquipmentApplicationTest extends EquipmentUpdateFixture {
         send(session, apply(id), "").andExpect(status().isConflict());
         send(session, "/actions/submit", value).andExpect(status().isConflict());
         confirmReview(id);
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select count(*) from sys.event_publication where event_type=? and serialized_event::jsonb->>'docId'=?",
+                                Long.class,
+                                com.plant.eam.approval.api.ApprovalCompleted.class.getName(),
+                                id.toString()))
+                .isZero();
         assertThat(mine().toString()).contains("\"apply\"");
         send(reviewerSession, apply(id), "").andExpect(status().isForbidden());
         send(session, apply(id), "{\"serialNo\":\"篡改\"}").andExpect(status().isBadRequest());

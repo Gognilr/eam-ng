@@ -296,7 +296,8 @@ public class Engineering implements ProjectOriginalApi {
         f.status = next(f.settings.stages(), f.status);
     }
 
-    @org.springframework.modulith.events.ApplicationModuleListener
+    @org.springframework.modulith.events.ApplicationModuleListener(
+            condition = ApprovalDelivery.REPLAY_OR + "#p0.docType() == 'PROJECT'")
     public void decided(ApprovalCompleted e) {
         if (!DOC.equals(e.docType())) return;
         var f = s.raw(e.docId(), true);

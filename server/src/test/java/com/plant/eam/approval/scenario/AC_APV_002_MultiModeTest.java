@@ -2,6 +2,8 @@ package com.plant.eam.approval.scenario;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.plant.eam.approval.api.ApprovalCompleted;
+import com.plant.eam.approval.api.ApprovalResult;
 import com.plant.eam.support.DemoIntegrationTest;
 import com.plant.eam.support.DemoScenarioSupport;
 import com.plant.eam.support.DemoScenarioSupport.DemoUsers;
@@ -9,7 +11,13 @@ import com.plant.eam.support.DemoScenarioSupport.TestUser;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.modulith.events.FailedEventPublications;
+import org.springframework.modulith.events.ResubmissionOptions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -53,6 +61,143 @@ class AC_APV_002_MultiModeTest extends DemoScenarioSupport {
                                 Integer.class,
                                 anyDocId))
                 .isEqualTo(2);
+        assertDeliveredOnce(allDocId);
+        assertDeliveredOnce(anyDocId);
+    }
+
+    private void assertDeliveredOnce(UUID doc) {
+        org.awaitility.Awaitility.await()
+                .untilAsserted(
+                        () -> {
+                            var receipt =
+                                    jdbcTemplate.queryForMap(
+                                            "select listener_id,status,completion_date from sys.event_publication where event_type=? and serialized_event::jsonb->>'docId'=?",
+                                            ApprovalCompleted.class.getName(),
+                                            doc.toString());
+                            assertThat(receipt.get("listener_id").toString())
+                                    .contains("DemoApprovalEventListener.onApprovalCompleted");
+                            assertThat(receipt).containsEntry("status", "COMPLETED");
+                            assertThat(receipt.get("completion_date")).isNotNull();
+                            assertThat(
+                                            jdbcTemplate.queryForObject(
+                                                    "select count(*) from sys.aud_log where doc_id=? and action=?",
+                                                    Long.class,
+                                                    doc,
+                                                    "demo.request.approval-completed"))
+                                    .isOne();
+                        });
+    }
+
+    @Autowired ApplicationEventPublisher events;
+    @Autowired PlatformTransactionManager transactions;
+    @Autowired FailedEventPublications failures;
+
+    @Test
+    @DisplayName("AC-APV-002 按原单据与闸门登记全部订阅，发布事务回滚不留投递")
+    void routesBeforeRegistrationAndRollsBack() {
+        route("EQUIP_CHANGE", "APPROVAL", "EquipmentChangeApprovalListener");
+        route("EQUIP_CHANGE", "OTHER");
+        route("CONTRACTOR_ADMISSION", "APPROVAL", "AdmissionCompletion");
+        route("ENTRY_PERMIT", "REVIEW", "GateCompletion");
+        route("MATERIAL_PASS", "REVIEW", "GateCompletion");
+        route("DEMO_REQ", "APPROVAL", "DemoApprovalEventListener");
+        route("HAZARD", "APPROVAL", "GovernanceDesk");
+        route("DRAWING", "APPROVAL", "Drawings");
+        route("KB_DOC", "APPROVAL", "Publication");
+        route("WO", "APPROVAL", "WorkOrderApproval");
+        route("MOC", "APPROVAL", "ChangeManagement");
+        for (var type : java.util.List.of("PROC", "MAINT_PLAN", "PLAN_CHANGE", "PM_DEFERRAL"))
+            route(type, "APPROVAL", "ReviewGate");
+        route("PROJECT", "APPROVAL", "Engineering");
+        route("PROJECT", "PSSR", "Engineering", "TurnaroundRecords");
+        route("PROJECT", "SCOPE", "Engineering", "TurnaroundRecords");
+        route("PRJ_CHANGE", "APPROVAL", "ProjectChanges");
+        route("MONTHLY_REPORT", "APPROVAL", "MonthlyReports");
+        route("RELAY_SETTING", "APPROVAL", "SettingActions");
+    }
+
+    private void route(String type, String gate, String... expected) {
+        var event =
+                new ApprovalCompleted(
+                        UUID.randomUUID(),
+                        type,
+                        UUID.randomUUID(),
+                        gate,
+                        ApprovalResult.APPROVED,
+                        null);
+        String sql =
+                "select listener_id from sys.event_publication where event_type=? and serialized_event::jsonb->>'docId'=?";
+        new TransactionTemplate(transactions)
+                .executeWithoutResult(
+                        tx -> {
+                            events.publishEvent(event);
+                            var receivers =
+                                    jdbcTemplate.queryForList(
+                                            sql,
+                                            String.class,
+                                            ApprovalCompleted.class.getName(),
+                                            event.docId().toString());
+                            assertThat(receivers)
+                                    .as("%s / %s", type, gate)
+                                    .hasSize(expected.length);
+                            for (String receiver : expected)
+                                assertThat(receivers)
+                                        .anyMatch(name -> name.contains("." + receiver + "."));
+                            tx.setRollbackOnly();
+                        });
+        assertThat(
+                        jdbcTemplate.queryForList(
+                                sql,
+                                String.class,
+                                ApprovalCompleted.class.getName(),
+                                event.docId().toString()))
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("AC-APV-002 旧登记按原监听标识重投，非本类单据不办理也不遗留处理中记录")
+    void replayLegacyRegistration() {
+        var id = UUID.randomUUID();
+        var event =
+                new ApprovalCompleted(
+                        UUID.randomUUID(),
+                        "EQUIP_MASTER",
+                        UUID.randomUUID(),
+                        "APPROVAL",
+                        ApprovalResult.APPROVED,
+                        null);
+        var listener =
+                "com.plant.eam.demo.app.DemoApprovalEventListener.onApprovalCompleted(com.plant.eam.approval.api.ApprovalCompleted)";
+        String payload = objectMapper.writeValueAsString(event);
+        jdbcTemplate.update(
+                "insert into sys.event_publication(id,listener_id,event_type,serialized_event,publication_date,status,completion_attempts) values (?,?,?,?,?,'FAILED',1)",
+                id,
+                listener,
+                ApprovalCompleted.class.getName(),
+                payload,
+                java.time.OffsetDateTime.now(clock));
+        failures.resubmit(
+                ResubmissionOptions.defaults()
+                        .withMinAge(java.time.Duration.ZERO)
+                        .withFilter(p -> p.getIdentifier().equals(id)));
+        org.awaitility.Awaitility.await()
+                .untilAsserted(
+                        () ->
+                                assertThat(
+                                                jdbcTemplate.queryForMap(
+                                                        "select status,completion_date,serialized_event from sys.event_publication where id=?",
+                                                        id))
+                                        .containsEntry("status", "COMPLETED")
+                                        .containsEntry("serialized_event", payload)
+                                        .hasEntrySatisfying(
+                                                "completion_date",
+                                                value -> assertThat(value).isNotNull()));
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "select count(*) from sys.aud_log where doc_id=?",
+                                Long.class,
+                                event.docId()))
+                .isZero();
     }
 
     private UUID startWithMode(

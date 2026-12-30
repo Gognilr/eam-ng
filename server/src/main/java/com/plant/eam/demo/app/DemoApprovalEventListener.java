@@ -1,6 +1,7 @@
 package com.plant.eam.demo.app;
 
 import com.plant.eam.approval.api.ApprovalCompleted;
+import com.plant.eam.approval.api.ApprovalDelivery;
 import com.plant.eam.audit.api.AuditApi;
 import com.plant.eam.audit.api.AuditCommand;
 import com.plant.eam.lifecycle.api.StateLogApi;
@@ -29,7 +30,8 @@ public class DemoApprovalEventListener {
         this.clock = clock;
     }
 
-    @ApplicationModuleListener
+    @ApplicationModuleListener(
+            condition = ApprovalDelivery.REPLAY_OR + "#p0.docType() == 'DEMO_REQ'")
     public void onApprovalCompleted(ApprovalCompleted event) {
         if (!"DEMO_REQ".equals(event.docType())) {
             return;
