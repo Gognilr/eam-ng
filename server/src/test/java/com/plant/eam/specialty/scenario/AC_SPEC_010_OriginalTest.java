@@ -11,6 +11,7 @@ import com.plant.eam.specialty.api.ProfessionalModel.*;
 import com.plant.eam.specialty.app.ComplianceStore;
 import com.plant.eam.specialty.app.ProfessionalStore;
 import com.plant.eam.support.DemoIntegrationTest;
+import com.plant.eam.support.PostgresTestSupport;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -22,7 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 @DemoIntegrationTest
-class AC_SPEC_010_OriginalTest {
+class AC_SPEC_010_OriginalTest extends PostgresTestSupport {
     @Autowired JdbcTemplate db;
     @Autowired PlatformTransactionManager transactions;
     @Autowired ObjectMapper json;

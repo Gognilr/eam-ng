@@ -12,6 +12,7 @@ import com.plant.eam.project.api.ProjectModel.ProjectFile;
 import com.plant.eam.project.api.Turnaround.*;
 import com.plant.eam.project.app.*;
 import com.plant.eam.support.DemoIntegrationTest;
+import com.plant.eam.support.PostgresTestSupport;
 import java.time.Clock;
 import java.util.*;
 import java.util.concurrent.*;
@@ -23,7 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 @DemoIntegrationTest
-class AC_PRJ_006_DailyTransactionTest {
+class AC_PRJ_006_DailyTransactionTest extends PostgresTestSupport {
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
     @Autowired PlatformTransactionManager transactions;

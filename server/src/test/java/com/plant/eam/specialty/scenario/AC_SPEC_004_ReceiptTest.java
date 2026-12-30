@@ -8,6 +8,7 @@ import com.plant.eam.common.api.BizException;
 import com.plant.eam.iam.api.CurrentUser;
 import com.plant.eam.specialty.app.ComplianceStore;
 import com.plant.eam.support.DemoIntegrationTest;
+import com.plant.eam.support.PostgresTestSupport;
 import java.time.Clock;
 import java.util.*;
 import java.util.concurrent.*;
@@ -19,7 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 @DemoIntegrationTest
-class AC_SPEC_004_ReceiptTest {
+class AC_SPEC_004_ReceiptTest extends PostgresTestSupport {
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
     @Autowired PlatformTransactionManager transactions;

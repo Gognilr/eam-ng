@@ -11,6 +11,7 @@ import com.plant.eam.iam.api.CurrentUser;
 import com.plant.eam.moc.api.MocModel.MocFile;
 import com.plant.eam.moc.app.MocStore;
 import com.plant.eam.support.DemoIntegrationTest;
+import com.plant.eam.support.PostgresTestSupport;
 import java.time.Clock;
 import java.util.*;
 import java.util.concurrent.*;
@@ -22,7 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 @DemoIntegrationTest
-class AC_MOC_004_TransactionTest {
+class AC_MOC_004_TransactionTest extends PostgresTestSupport {
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
     @Autowired PlatformTransactionManager transactions;

@@ -6,9 +6,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.Arrays;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+// 分叉进程结束时数据库钩子与 Spring 钩子并发。先让上下文中的调度器和监听完成，再交由嵌入库停机。
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public abstract class PostgresTestSupport {
 
     private static final EmbeddedPostgres POSTGRES = startPostgres();
