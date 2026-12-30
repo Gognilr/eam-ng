@@ -30,7 +30,9 @@ class AC_AUD_003_OwnSignatureSampleTest extends DemoScenarioSupport {
     @Autowired SignatureApi signatures;
     @Autowired SignatureFilePort files;
     @Autowired DataScopeChecker scopes;
-    @MockitoBean SignableContentProvider content;
+
+    @MockitoBean(name = "demoRequestSignatureContent")
+    SignableContentProvider content;
 
     @Test
     @DisplayName("AC-AUD-003 普通用户无人员范围仍可在授权单据使用本人签名样，不放宽人员范围")

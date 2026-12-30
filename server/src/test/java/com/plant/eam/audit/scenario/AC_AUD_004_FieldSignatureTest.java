@@ -25,8 +25,13 @@ class AC_AUD_004_FieldSignatureTest extends PostgresTestSupport {
     @MockitoBean SignatureIdentityPort identity;
     @MockitoBean SignatureScopePort scope;
     @MockitoBean SignatureFilePort files;
-    @MockitoBean FieldSignatureIdentityPort field;
-    @MockitoBean SignableContentProvider content;
+
+    // 同一准入实现还提供项目准入查询，替换测试身份端口时保留该接口。
+    @MockitoBean(extraInterfaces = com.plant.eam.contractor.api.ProjectAdmissionApi.class)
+    FieldSignatureIdentityPort field;
+
+    @MockitoBean(name = "auditTestSignatureContent")
+    SignableContentProvider content;
 
     @Test
     @DisplayName("AC-AUD-004 受控准入证提供方验证本人后现场手写并记录当前登录见证人")

@@ -24,7 +24,9 @@ class AC_AUD_003_SignatureValidityTest extends PostgresTestSupport {
     @MockitoBean SignatureScopePort scope;
     @MockitoBean SignatureFilePort files;
     @MockitoBean SignatureSamplePort samples;
-    @MockitoBean SignableContentProvider content;
+
+    @MockitoBean(name = "auditTestSignatureContent")
+    SignableContentProvider content;
 
     @Test
     @DisplayName("AC-AUD-003 受控单据签名后内容变化显示已失效；未通过再认证不写签名")
