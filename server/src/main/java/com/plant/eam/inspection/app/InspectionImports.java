@@ -9,18 +9,15 @@ import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.imports.*;
 import com.plant.eam.common.security.*;
 import com.plant.eam.inspection.domain.CheckRules;
-
 import jakarta.validation.Validator;
-
+import java.time.*;
+import java.util.*;
+import java.util.function.Supplier;
 import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.*;
 import org.springframework.transaction.*;
 import org.springframework.transaction.support.*;
-
-import java.time.*;
-import java.util.*;
-import java.util.function.Supplier;
 
 @Configuration(proxyBeanMethods = false)
 class InspectionImports {
@@ -242,8 +239,8 @@ class InspectionImports {
                 if (id == null
                         && Boolean.TRUE.equals(
                                 db.queryForObject(
-                                        "select exists(select 1 from inspection.checkpoint where"
-                                            + " code=?)",
+                                        """
+                                        select exists(select 1 from inspection.checkpoint where code=?)""",
                                         Boolean.class,
                                         point.code()))) throw changed();
                 if (id != null
@@ -260,8 +257,8 @@ class InspectionImports {
                 if (id == null
                         && Boolean.TRUE.equals(
                                 db.queryForObject(
-                                        "select exists(select 1 from inspection.route where"
-                                            + " code=?)",
+                                        """
+                                        select exists(select 1 from inspection.route where code=?)""",
                                         Boolean.class,
                                         route.code()))) throw changed();
                 access.owner(ROUTE, route.ownerOrgId(), true);
@@ -326,8 +323,8 @@ class InspectionImports {
                 return new ImportDef.Review(false, Map.of());
             var rows =
                     db.query(
-                            "select doc_type,target_id,source_hash from inspection.import_reference"
-                                + " where job_id=? and actor_id=?",
+                            """
+                            select doc_type,target_id,source_hash from inspection.import_reference where job_id=? and actor_id=?""",
                             (r, n) ->
                                     Map.entry(
                                             r.getString(1),

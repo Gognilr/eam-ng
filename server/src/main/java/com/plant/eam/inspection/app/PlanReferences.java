@@ -8,14 +8,14 @@ import static com.plant.eam.inspection.domain.CheckRules.invalid;
 import com.plant.eam.asset.api.*;
 import com.plant.eam.common.security.*;
 import com.plant.eam.org.api.*;
-
-import org.springframework.stereotype.Component;
-
 import java.util.*;
+import org.springframework.stereotype.Component;
 
 /** 交互入口复核原对象和新引用；不以计划权限代替资产、组织和属地范围。 */
 @Component
 class PlanReferences {
+    private static final int MIN_SWITCH_GROUP_MEMBERS = 2;
+
     static final String EDIT = "inspection:plan:edit",
             VIEW = "inspection:task:view",
             PLAN = "INSP_PLAN",
@@ -32,8 +32,9 @@ class PlanReferences {
             InspectionDirectory directory,
             InspectionTargets targets,
             OrgPostReferenceApi posts,
-            InspectionAssetApi assets, Checkpoints points) {
-        this.points=points;
+            InspectionAssetApi assets,
+            Checkpoints points) {
+        this.points = points;
         this.access = access;
         this.directory = directory;
         this.targets = targets;
@@ -61,7 +62,8 @@ class PlanReferences {
             directory.org(d.execPostOrgId(), true, false);
             if (!posts.lockActive(d.execPostId(), d.execPostOrgId())) throw missing();
         }
-        if (d.targetKind()!=PlanTarget.SWITCH && (d.switchCheckpointId()!=null || d.switchCheckpointVersion()!=null))
+        if (d.targetKind() != PlanTarget.SWITCH
+                && (d.switchCheckpointId() != null || d.switchCheckpointVersion() != null))
             throw invalid();
         return switch (d.targetKind()) {
             case ROUTE -> {
@@ -92,14 +94,21 @@ class PlanReferences {
             case SWITCH -> {
                 var g = assets.lockVisibleGroup(d.targetId());
                 if (g.group().version() != d.targetVersion()) throw changed();
-                version(d.switchCheckpointId(),d.switchCheckpointVersion());
-                var point=d.switchCheckpointId()==null ? null : points.read(d.switchCheckpointId(),false,true);
-                if (point!=null && (!point.enabled() || point.version()!=d.switchCheckpointVersion()
-                        || !point.ownerOrgId().equals(d.ownerOrgId())
-                        || g.members().stream().noneMatch(e -> point.locationId().equals(e.locationId())))) throw invalid();
-                if (d.nfcRequired() && (point==null || !point.bound())
+                version(d.switchCheckpointId(), d.switchCheckpointVersion());
+                var point =
+                        d.switchCheckpointId() == null
+                                ? null
+                                : points.read(d.switchCheckpointId(), false, true);
+                if (point != null
+                        && (!point.enabled()
+                                || point.version() != d.switchCheckpointVersion()
+                                || !point.ownerOrgId().equals(d.ownerOrgId())
+                                || g.members().stream()
+                                        .noneMatch(e -> point.locationId().equals(e.locationId()))))
+                    throw invalid();
+                if (d.nfcRequired() && (point == null || !point.bound())
                         || !Objects.equals(d.unitId(), g.group().unitId())
-                        || g.members().size() < 2) throw invalid();
+                        || g.members().size() < MIN_SWITCH_GROUP_MEMBERS) throw invalid();
                 var members = g.members().stream().map(e -> machine(e, d)).toList();
                 yield new TaskTarget(
                         g.group().code(),
@@ -122,8 +131,14 @@ class PlanReferences {
         if (e.locationId() != null) access.checker.requireRead("ASSET_LOCATION", e.locationId());
         if (e.unitId() != null) access.checker.requireRead("ASSET_LOCATION", e.unitId());
         return new TaskEquipment(
-                choice(e), e.locationId(), e.unitId(), e.specialtyCode(), e.domainCode(),
-                d.targetKind()==PlanTarget.SWITCH ? assets.lockInstallation(e.id(),e.locationId()) : null);
+                choice(e),
+                e.locationId(),
+                e.unitId(),
+                e.specialtyCode(),
+                e.domainCode(),
+                d.targetKind() == PlanTarget.SWITCH
+                        ? assets.lockInstallation(e.id(), e.locationId())
+                        : null);
     }
 
     private TaskStop stop(

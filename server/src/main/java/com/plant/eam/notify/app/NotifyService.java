@@ -49,6 +49,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -98,7 +99,7 @@ public class NotifyService implements NotifyApi, NotifyStreamApi {
             NotifyTemplateValidator templateValidator,
             NotifyTimingPolicy timing,
             ConditionEvaluator conditions,
-            ScheduleApi schedule,
+            @Lazy ScheduleApi schedule,
             AuditApi audit,
             UserQueryApi users,
             UserScopeApi userScopes,

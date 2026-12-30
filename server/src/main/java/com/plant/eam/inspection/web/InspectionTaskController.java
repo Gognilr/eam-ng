@@ -4,15 +4,12 @@ import static com.plant.eam.inspection.api.PlanModel.*;
 
 import com.plant.eam.common.PageResult;
 import com.plant.eam.inspection.app.InspectionTasks;
-
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
-
 import java.time.LocalDate;
 import java.util.UUID;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @Tag(name = "inspection")
@@ -26,6 +23,7 @@ public class InspectionTaskController {
     }
 
     @GetMapping
+    // hardcode-ok: 已发布 inspection_task_list 的 OpenAPI 过滤维度说明。
     @Operation(operationId = "inspection_task_list", summary = "按原班组、岗位、路线、状态和窗口起始日分页监控")
     public PageResult<TaskSummary> list(
             @RequestParam(required = false) UUID planId,

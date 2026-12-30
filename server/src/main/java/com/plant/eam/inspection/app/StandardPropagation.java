@@ -8,13 +8,11 @@ import com.plant.eam.asset.api.*;
 import com.plant.eam.common.*;
 import com.plant.eam.common.security.*;
 import com.plant.eam.inspection.domain.CheckRules;
-
+import java.time.*;
+import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.*;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.*;
-import java.util.*;
 
 @Service
 @NoDataScope(reason = "本人预览且限定标准编号与版本，资产 API 复查 ASSET_CLASS、EQUIPMENT 可读写集合后逐项核验")
@@ -177,8 +175,8 @@ public class StandardPropagation {
             throw changed();
         written(
                 db.update(
-                        "update inspection.propagation_preview set applied_at=?,result_binding=?"
-                            + " where id=? and applied_at is null",
+                        """
+                        update inspection.propagation_preview set applied_at=?,result_binding=? where id=? and applied_at is null""",
                         now,
                         after.binding(),
                         id));

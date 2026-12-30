@@ -8,22 +8,21 @@ import static com.plant.eam.inspection.domain.InspectionWindows.ZONE;
 
 import com.plant.eam.common.*;
 import com.plant.eam.common.security.NoDataScope;
-
+import java.sql.*;
+import java.time.*;
+import java.util.*;
 import org.springframework.jdbc.core.*;
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import tools.jackson.databind.ObjectMapper;
-
-import java.sql.*;
-import java.time.*;
-import java.util.*;
 
 @Service
 @Transactional(readOnly = true)
-@NoDataScope(reason = "监控按 INSP_TASK 属地及原计划版本核查班组、岗位、点位、实物原范围与当前范围后分页；详情按任务编号复核")
+@NoDataScope(reason = "监控按 INSP_TASK 属地及原计划版本核查作业组、岗位、点位、实物原范围与当前范围后分页；详情按任务编号复核")
 public class InspectionTasks {
+    private static final int MAX_PAGE_SIZE = 500;
+
     private final JdbcTemplate db;
     private final NamedParameterJdbcTemplate query;
     private final InspectionAccess access;
@@ -39,14 +38,20 @@ public class InspectionTasks {
         this.json = json;
     }
 
-    static ShiftWindow shift(OffsetDateTime at,List<String> clocks) {
-        if (clocks==null || clocks.isEmpty()) return null;
-        var date=at.atZoneSameInstant(ZONE).toLocalDate();
-        var bounds=new TreeSet<OffsetDateTime>();
-        for (int day=-1;day<=1;day++) for (var value:clocks)
-            bounds.add(date.plusDays(day).atTime(LocalTime.parse(value)).atZone(ZONE).toOffsetDateTime());
-        var start=bounds.floor(at.atZoneSameInstant(ZONE).toOffsetDateTime());
-        return new ShiftWindow(start.toLocalDate()+" "+start.toLocalTime(),start,bounds.higher(start));
+    static ShiftWindow shift(OffsetDateTime at, List<String> clocks) {
+        if (clocks == null || clocks.isEmpty()) return null;
+        var date = at.atZoneSameInstant(ZONE).toLocalDate();
+        var bounds = new TreeSet<OffsetDateTime>();
+        for (int day = -1; day <= 1; day++)
+            for (var value : clocks)
+                bounds.add(
+                        date.plusDays(day)
+                                .atTime(LocalTime.parse(value))
+                                .atZone(ZONE)
+                                .toOffsetDateTime());
+        var start = bounds.floor(at.atZoneSameInstant(ZONE).toOffsetDateTime());
+        return new ShiftWindow(
+                start.toLocalDate() + " " + start.toLocalTime(), start, bounds.higher(start));
     }
 
     private TaskSummary summary(ResultSet r, int n) throws SQLException {
@@ -79,8 +84,10 @@ public class InspectionTasks {
                 r.getBoolean("suspicious"),
                 r.getObject("withdrawn_at", OffsetDateTime.class),
                 r.getString("withdraw_reason"),
-                r.getObject("event_id", UUID.class),shift(r.getObject("window_start",OffsetDateTime.class),
-                        json.readValue(r.getString("snapshot"),TaskSnapshot.class).shiftStarts()));
+                r.getObject("event_id", UUID.class),
+                shift(
+                        r.getObject("window_start", OffsetDateTime.class),
+                        json.readValue(r.getString("snapshot"), TaskSnapshot.class).shiftStarts()));
     }
 
     private TaskSnapshot snapshot(UUID id) {
@@ -103,7 +110,9 @@ public class InspectionTasks {
     Optional<TaskSnapshot> visibleSnapshot(UUID id) {
         if (!access.checker.canRead(TASK, id)) return Optional.empty();
         var snap = snapshot(id);
-        return refs.visible(snap.definition(), snap.target()) ? Optional.of(snap) : Optional.empty();
+        return refs.visible(snap.definition(), snap.target())
+                ? Optional.of(snap)
+                : Optional.empty();
     }
 
     private record Revision(UUID plan, int version) {}
@@ -121,8 +130,10 @@ public class InspectionTasks {
             LocalDate to,
             int page,
             int size) {
-        if (page < 1 || size < 1 || size > 500 || from != null && to != null && from.isAfter(to))
-            throw bad();
+        if (page < 1
+                || size < 1
+                || size > MAX_PAGE_SIZE
+                || from != null && to != null && from.isAfter(to)) throw bad();
         var actor = access.require(VIEW);
         var scope = access.scope(TASK, false);
         var parameters =

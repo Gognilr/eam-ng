@@ -15,7 +15,7 @@ public final class BizException extends RuntimeException {
     }
 
     public String code() {
-        return errorCode.code();
+        return errorCode.responseCode();
     }
 
     public HttpStatus status() {

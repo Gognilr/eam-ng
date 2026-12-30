@@ -19,6 +19,9 @@ import org.springframework.transaction.support.*;
 @Service
 @Transactional(readOnly = true)
 public class VerificationQueries {
+    private static final int SEARCH_TEXT_LENGTH = 100;
+    private static final int CHOICE_LIMIT = 20;
+
     public enum VerificationStatus {
         PENDING,
         CONFIRMED,
@@ -42,25 +45,33 @@ public class VerificationQueries {
             @Schema(requiredMode = REQUIRED) Instant asOf,
             @Schema(requiredMode = REQUIRED) List<ActionInfo> availableActions) {}
 
-    public record VerificationModelChoice(@Schema(requiredMode=REQUIRED) UUID id,
-            @Schema(requiredMode=REQUIRED) String modelNo,@Schema(requiredMode=REQUIRED) String manufacturer) {}
+    public record VerificationModelChoice(
+            @Schema(requiredMode = REQUIRED) UUID id,
+            @Schema(requiredMode = REQUIRED) String modelNo,
+            @Schema(requiredMode = REQUIRED) String manufacturer) {}
 
-    public record VerificationChoices(@Schema(requiredMode=REQUIRED) Target target,
-            @Schema(requiredMode=REQUIRED) List<VerificationModelChoice> items,
-            @Schema(requiredMode=REQUIRED) boolean more) {}
+    public record VerificationChoices(
+            @Schema(requiredMode = REQUIRED) Target target,
+            @Schema(requiredMode = REQUIRED) List<VerificationModelChoice> items,
+            @Schema(requiredMode = REQUIRED) boolean more) {}
 
-    public VerificationChoices models(String content,String q) {
-        if (content==null || q==null || q.length()>100 || q.indexOf(0)>=0) throw new BizException(CommonErrors.BAD_REQUEST);
-        var actor=identity.mobile(null);
-        var view=target(content);
-        if(view.target().equipmentId()==null) throw missing();
-        var input=new Submission(null,view.target(),Result.MATCH,null,view.asOf());
-        var evidence=access.capture(input,false);
-        var items=access.models(actor.id(),evidence,q.strip());
-        if(!actor.equals(identity.mobile(null)) || !access.readable(actor.id(),input,evidence)
-                || !evidence.equals(access.capture(input,false))
-                || !items.equals(access.models(actor.id(),evidence,q.strip()))) throw conflict();
-        return new VerificationChoices(view.target(),items.stream().limit(20).toList(),items.size()>20);
+    public VerificationChoices models(String content, String q) {
+        if (content == null || q == null || q.length() > SEARCH_TEXT_LENGTH || q.indexOf(0) >= 0)
+            throw new BizException(CommonErrors.BAD_REQUEST);
+        var actor = identity.mobile(null);
+        var view = target(content);
+        if (view.target().equipmentId() == null) throw missing();
+        var input = new Submission(null, view.target(), Result.MATCH, null, view.asOf());
+        var evidence = access.capture(input, false);
+        var items = access.models(actor.id(), evidence, q.strip());
+        if (!actor.equals(identity.mobile(null))
+                || !access.readable(actor.id(), input, evidence)
+                || !evidence.equals(access.capture(input, false))
+                || !items.equals(access.models(actor.id(), evidence, q.strip()))) throw conflict();
+        return new VerificationChoices(
+                view.target(),
+                items.stream().limit(CHOICE_LIMIT).toList(),
+                items.size() > CHOICE_LIMIT);
     }
 
     public record VerificationRecordView(

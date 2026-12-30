@@ -10,6 +10,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +30,7 @@ public class EquipmentBusinessWriteCoordinator {
 
     public EquipmentBusinessWriteCoordinator(
             JdbcTemplate jdbc,
-            EquipmentBusinessSourceGuard source,
+            @Lazy EquipmentBusinessSourceGuard source,
             Ids ids,
             Clock clock,
             ObjectMapper mapper) {

@@ -8,13 +8,11 @@ import com.plant.eam.common.*;
 import com.plant.eam.common.security.*;
 import com.plant.eam.inspection.api.PlanModel;
 import com.plant.eam.inspection.domain.CheckRules;
-
+import java.time.*;
+import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.*;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.*;
-import java.util.*;
 
 @Service
 @Transactional(readOnly = true)
@@ -166,8 +164,8 @@ public class InspectionTargets {
         for (var s : stops) {
             var machines =
                     db.queryForList(
-                            "select equipment_id from inspection.route_point_equipment where"
-                                    + " route_point_id=? order by seq",
+                            """
+                            select equipment_id from inspection.route_point_equipment where route_point_id=? order by seq""",
                             UUID.class,
                             s.id());
             views.add(
@@ -199,8 +197,8 @@ public class InspectionTargets {
         directory.org(h.owner(), lock, false);
         var machines =
                 db.queryForList(
-                        "select equipment_id from inspection.obj_group_equipment where group_id=?"
-                                + " and group_version=? order by seq",
+                        """
+                        select equipment_id from inspection.obj_group_equipment where group_id=? and group_version=? order by seq""",
                         UUID.class,
                         id,
                         h.version());

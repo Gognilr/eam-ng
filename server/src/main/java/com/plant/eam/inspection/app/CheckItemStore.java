@@ -5,17 +5,14 @@ import static com.plant.eam.inspection.app.InspectionAccess.*;
 
 import com.plant.eam.common.*;
 import com.plant.eam.common.security.*;
-
+import java.sql.*;
+import java.time.*;
+import java.util.*;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.stereotype.*;
-
 import tools.jackson.databind.ObjectMapper;
-
-import java.sql.*;
-import java.time.*;
-import java.util.*;
 
 @Component
 @NoDataScope(reason = "子项只随已核 ASSET_CLASS 或 EQUIPMENT 父键读取。订阅限建档证明内的设备，写入按父键、版本和来源限定")
@@ -41,8 +38,8 @@ class CheckItemStore {
 
     List<CheckItem> local(UUID id) {
         return db.query(
-                "select * from inspection.equip_check_item where equipment_id=? order by"
-                    + " sort,code,id",
+                """
+                select * from inspection.equip_check_item where equipment_id=? order by sort,code,id""",
                 (rs, n) -> item(rs, false),
                 id);
     }

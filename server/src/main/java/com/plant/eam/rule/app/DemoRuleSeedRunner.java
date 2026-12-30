@@ -1,6 +1,7 @@
 package com.plant.eam.rule.app;
 
 import com.plant.eam.common.Ids;
+import com.plant.eam.common.module.ModuleRuleOutputDef;
 import com.plant.eam.rule.domain.RuleRowDefinition;
 import com.plant.eam.rule.domain.RuleSetValidator;
 import java.io.InputStream;
@@ -29,9 +30,16 @@ class DemoRuleSeedRunner implements ApplicationRunner {
     private final ObjectMapper objectMapper;
     private final Ids ids;
     private final Clock clock;
+    private final RuleSetTypeCatalog typeCatalog;
     private final RuleSetValidator validator = new RuleSetValidator();
 
-    DemoRuleSeedRunner(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper, Ids ids, Clock clock) {
+    DemoRuleSeedRunner(
+            JdbcTemplate jdbcTemplate,
+            ObjectMapper objectMapper,
+            Ids ids,
+            Clock clock,
+            RuleSetTypeCatalog typeCatalog) {
+        this.typeCatalog = typeCatalog;
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
         this.ids = ids;
@@ -84,7 +92,12 @@ class DemoRuleSeedRunner implements ApplicationRunner {
                             readMap(row.path("condition")),
                             readMap(row.path("outputs"))));
         }
-        validator.requireFallback(rows, List.of("flowCode"));
+        var requiredOutputs =
+                typeCatalog.require(typeCode).outputs().stream()
+                        .filter(ModuleRuleOutputDef::required)
+                        .map(ModuleRuleOutputDef::key)
+                        .toList();
+        validator.requireFallback(rows, requiredOutputs);
         OffsetDateTime now = OffsetDateTime.now(clock);
         UUID ruleSetId = ids.newId();
         UUID versionId = ids.newId();

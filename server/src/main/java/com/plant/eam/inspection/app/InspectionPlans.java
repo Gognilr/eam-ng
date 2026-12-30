@@ -7,17 +7,17 @@ import static com.plant.eam.inspection.app.PlanReferences.*;
 import com.plant.eam.common.*;
 import com.plant.eam.common.security.*;
 import com.plant.eam.inspection.app.PlanStore.Plan;
-
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.time.*;
 import java.util.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
 @NoDataScope(reason = "日常计划按 INSP_PLAN 属地筛选、对象范围、原目标和新目标逐项复核，含幂等回读与提交前复查")
 public class InspectionPlans {
+    private static final int MAX_PAGE_SIZE = 500;
+
     private final PlanStore plans;
     private final TaskStore tasks;
     private final InspectionGeneration generation;
@@ -114,7 +114,7 @@ public class InspectionPlans {
             Boolean paused,
             int page,
             int size) {
-        if (page < 1 || size < 1 || size > 500) throw bad();
+        if (page < 1 || size < 1 || size > MAX_PAGE_SIZE) throw bad();
         var user = access.require(EDIT);
         var scope = access.scope(PLAN, false);
         var rows =
@@ -187,7 +187,8 @@ public class InspectionPlans {
         plans.serializeChanges();
         if (request.replay() != null) return replay(request);
         var old = id == null ? null : checked(id, true);
-        if (old != null && (plans.risk(old.id()) || old.version() != body.version())) throw changed();
+        if (old != null && (plans.risk(old.id()) || old.version() != body.version()))
+            throw changed();
         var d = body.definition();
         if (old != null
                 && old.unitReason() != null

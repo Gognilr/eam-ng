@@ -8,18 +8,18 @@ import com.plant.eam.common.*;
 import com.plant.eam.common.security.*;
 import com.plant.eam.inspection.domain.CheckRules;
 import com.plant.eam.org.api.*;
-
+import java.time.*;
+import java.util.*;
+import java.util.function.*;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.*;
 
-import java.time.*;
-import java.util.*;
-import java.util.function.*;
-
 @Component
 @NoDataScope(reason = "列表只枚举当前属地授权中的键，再验所有关联对象；明细和变更走 DocScopeApi 及实时资产、组织范围")
 class InspectionDirectory {
+    private static final int MAX_PAGE_SIZE = 500;
+
     final InspectionAccess access;
     final JdbcTemplate db;
     private final OrgUnitVisibleReferenceApi orgLocks;
@@ -110,8 +110,8 @@ class InspectionDirectory {
         var orgs =
                 route
                         ? db.queryForList(
-                                "select unnest(array[owner_org_id,team_org_id]) from"
-                                        + " inspection.route where id=?",
+                                """
+                                select unnest(array[owner_org_id,team_org_id]) from inspection.route where id=?""",
                                 UUID.class,
                                 id)
                         : db.queryForList(
@@ -130,8 +130,8 @@ class InspectionDirectory {
                                 UUID.class,
                                 id)
                         : db.queryForList(
-                                "select checkpoint_id from inspection.obj_group where id=? and"
-                                        + " checkpoint_id is not null",
+                                """
+                                select checkpoint_id from inspection.obj_group where id=? and checkpoint_id is not null""",
                                 UUID.class,
                                 id);
         if (!points.stream().allMatch(this::visiblePoint)) return false;
@@ -175,7 +175,7 @@ class InspectionDirectory {
             int size,
             Function<UUID, T> get,
             String permission) {
-        if (page < 1 || size < 1 || size > 500) throw bad();
+        if (page < 1 || size < 1 || size > MAX_PAGE_SIZE) throw bad();
         var p = mobile ? access.mobile() : access.require(permission);
         var scope = access.scope(type, mobile);
         var ids =

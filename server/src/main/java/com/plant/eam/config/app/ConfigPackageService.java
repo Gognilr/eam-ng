@@ -148,7 +148,9 @@ public class ConfigPackageService {
     private static final String SEED = "ASSET_SEED";
 
     private byte[] seed(String name) {
-        try (var input = new org.springframework.core.io.ClassPathResource("db/seed/default/" + name).getInputStream()) {
+        try (var input =
+                new org.springframework.core.io.ClassPathResource("db/seed/default/" + name)
+                        .getInputStream()) {
             return input.readAllBytes();
         } catch (IOException error) {
             throw invalid("默认包缺少必要配置文件 " + name);
@@ -164,31 +166,43 @@ public class ConfigPackageService {
         var dictionaries = new ArrayList<>(entries("config/dict/ASSET_CATEGORY.json"));
         dictionaries.addAll(entries("config/dict/UNIT.json"));
         dictionaries.addAll(entries("config/dict/SPECIALTY.json"));
-        items.put("asset-domains",entries("asset/asset-domains.json"));
+        items.put("asset-domains", entries("asset/asset-domains.json"));
         items.put("dictionary", dictionaries);
-        items.put("number-rule", entries("config/number-rules.json").stream()
-                .filter(i -> Set.of("ASSET_EQUIP_CODE", "EQUIP_CHANGE").contains(i.code())).toList());
-        if (items.get("number-rule").size() != 2) throw invalid("缺少设备或变动编号规则");
+        var requiredRules = Set.of("ASSET_EQUIP_CODE", "EQUIP_CHANGE");
+        items.put(
+                "number-rule",
+                entries("config/number-rules.json").stream()
+                        .filter(i -> requiredRules.contains(i.code()))
+                        .toList());
+        if (!items.get("number-rule").stream()
+                        .map(item -> item.code())
+                        .toList()
+                        .containsAll(requiredRules)
+                || items.get("number-rule").size() != requiredRules.size())
+            throw invalid("缺少设备或变动编号规则");
         items.put("rule", entries("rule/ASSET_CHANGE_FLOW.json"));
         var approvals = new ArrayList<>(entries("approval/flows/ASSET_CHANGE_STD.json"));
         approvals.addAll(entries("approval/flows/ASSET_SCRAP.json"));
         items.put("approval", approvals);
         String version = requiredText(objectMapper.readTree(seed("manifest.json")), "seedVersion");
-        var checksums = new TreeMap<String,String>();
-        var counts = new TreeMap<String,Integer>();
-        items.forEach((section, rows) -> {
-            counts.put(section, rows.size());
-            checksums.put(filePath(section), sha256(writeJson(rows)));
-        });
-        return new ParsedPackage(new PackageManifest(SEED, OffsetDateTime.now(clock).toString(),
-                version, counts, checksums), items);
+        var checksums = new TreeMap<String, String>();
+        var counts = new TreeMap<String, Integer>();
+        items.forEach(
+                (section, rows) -> {
+                    counts.put(section, rows.size());
+                    checksums.put(filePath(section), sha256(writeJson(rows)));
+                });
+        return new ParsedPackage(
+                new PackageManifest(
+                        SEED, OffsetDateTime.now(clock).toString(), version, counts, checksums),
+                items);
     }
 
     @Transactional
     public PreviewResult previewDefaults() {
         if (ConfigActor.current().id() == null) throw invalid("请使用本人账号登录");
         var defaults = defaults();
-        var files = new TreeMap<String,byte[]>();
+        var files = new TreeMap<String, byte[]>();
         defaults.items().forEach((section, rows) -> files.put(filePath(section), writeJson(rows)));
         return preview(packageStorage.store(zip(defaults.manifest(), files), "asset-seed.zip"));
     }
@@ -255,19 +269,23 @@ public class ConfigPackageService {
         ParsedPackage parsed = parse(packageStorage.read(state.fileId()));
         boolean seed = SEED.equals(parsed.manifest().sourceEnv());
         if (seed) {
-            if (actor.id()==null || selections.values().stream().allMatch(List::isEmpty))
+            if (actor.id() == null || selections.values().stream().allMatch(List::isEmpty))
                 throw invalid("请选择本人预览中的新增项");
             var current = defaults().manifest();
             if (!current.systemVersion().equals(parsed.manifest().systemVersion())
                     || !current.checksums().equals(parsed.manifest().checksums()))
                 throw invalid("默认配置版本已变，请重新预览");
-            jdbcTemplate.execute("lock table sys.cfg_dict_item,sys.cfg_number_rule in share row exclusive mode");
+            jdbcTemplate.execute(
+                    "lock table sys.cfg_dict_item,sys.cfg_number_rule in share row exclusive mode");
         }
         Map<String, List<ConfigDiffEntry>> differences = diff(parsed.items());
-        if (seed && !Boolean.TRUE.equals(jdbcTemplate.queryForObject(
-                "select diff = ?::jsonb from sys.cfg_package_log where id=?",
-                Boolean.class, writeJsonText(differences), packageId)))
-            throw invalid("预览后配置已变化，请重新核对差异");
+        if (seed
+                && !Boolean.TRUE.equals(
+                        jdbcTemplate.queryForObject(
+                                "select diff = ?::jsonb from sys.cfg_package_log where id=?",
+                                Boolean.class,
+                                writeJsonText(differences),
+                                packageId))) throw invalid("预览后配置已变化，请重新核对差异");
         Map<String, List<ConfigItem>> bySection = parsed.items();
         Map<String, Map<String, ConfigItem>> itemsByCode = indexItems(bySection);
         Map<String, Map<String, ConfigChangeType>> changesByCode = indexChanges(differences);
@@ -292,8 +310,10 @@ public class ConfigPackageService {
                 }
             }
             if (!toApply.isEmpty()) {
-                var mode = seed && Set.of("rule","approval","asset-domains").contains(section)
-                        ? ConfigApplyMode.ADD_ONLY : ConfigApplyMode.ADD_AND_UPDATE;
+                var mode =
+                        seed && Set.of("rule", "approval", "asset-domains").contains(section)
+                                ? ConfigApplyMode.ADD_ONLY
+                                : ConfigApplyMode.ADD_AND_UPDATE;
                 invokeContributor(() -> contributor.apply(toApply, mode));
                 applied.put(section, toApply.stream().map(ConfigItem::code).sorted().toList());
             }

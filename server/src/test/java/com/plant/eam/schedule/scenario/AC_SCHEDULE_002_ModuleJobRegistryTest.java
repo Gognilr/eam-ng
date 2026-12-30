@@ -14,6 +14,7 @@ import com.github.kagkarlsson.scheduler.task.ExecutionComplete;
 import com.github.kagkarlsson.scheduler.task.ExecutionContext;
 import com.github.kagkarlsson.scheduler.task.ExecutionOperations;
 import com.github.kagkarlsson.scheduler.task.TaskInstance;
+import com.github.kagkarlsson.scheduler.task.helper.RecurringTask;
 import com.plant.eam.feature.api.ModuleStateView;
 import com.plant.eam.feature.api.ModuleToggleCommand;
 import com.plant.eam.feature.app.FeatureManagementService;
@@ -23,6 +24,7 @@ import com.plant.eam.schedule.support.ScheduleTestConfiguration.ScheduleScenario
 import com.plant.eam.support.DemoIntegrationTest;
 import com.plant.eam.support.DemoScenarioSupport;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,6 +42,24 @@ class AC_SCHEDULE_002_ModuleJobRegistryTest extends DemoScenarioSupport {
     @Autowired private ScheduleJobExecutionInterceptor interceptor;
     @Autowired private FeatureManagementService featureManagementService;
     @Autowired private ScheduleScenarioFixtures fixtures;
+    @Autowired private List<RecurringTask<?>> recurring;
+
+    @Test
+    @DisplayName("AC-SCHEDULE-002 九项业务周期任务以所属模块的登记编码各接入一次")
+    void registeredBusinessJobsAreRecurring() {
+        assertThat(recurring)
+                .extracting(task -> task.getName())
+                .containsOnlyOnce(
+                        "hazard.act-ranking",
+                        "hazard.deadline-check",
+                        "moc.emergency-overdue",
+                        "moc.temporary-expiry",
+                        "project.milestone-check",
+                        "report.manual-reminder",
+                        "report.monthly-draft",
+                        "report.nightly",
+                        "submission.due");
+    }
 
     @Test
     @DisplayName("AC-SCHEDULE-002 已登记任务写入执行记录，所属模块停用时跳过并重新排期")

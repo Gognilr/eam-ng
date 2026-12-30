@@ -20,6 +20,8 @@ record VerificationPayload(
         UUID draftId,
         UUID confirmation,
         int version) {
+    private static final int UUID_TIMESTAMP_SHIFT = 16;
+
     private static final int UUID_V7 = 7, RFC_VARIANT = 2;
 
     private static BizException invalid() {
@@ -63,8 +65,8 @@ record VerificationPayload(
                 || id.variant() != RFC_VARIANT
                 || !seen.add(id)
                 || at != null
-                        && id.getMostSignificantBits() >>> 16 != at.toInstant().toEpochMilli())
-            throw invalid();
+                        && id.getMostSignificantBits() >>> UUID_TIMESTAMP_SHIFT
+                                != at.toInstant().toEpochMilli()) throw invalid();
     }
 
     static VerificationPayload parse(Operation op, boolean draft, String owner, Clock clock) {

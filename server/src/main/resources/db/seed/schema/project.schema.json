@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "anyOf": [
+      {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "content"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "content": {
+            "type": "object",
+            "required": [
+              "code",
+              "name",
+              "version",
+              "enabled",
+              "stages",
+              "needsMoc",
+              "needsPssr",
+              "turnaround",
+              "designApproval",
+              "progress",
+              "numbering",
+              "fields",
+              "requiredDocs",
+              "pssrTemplate"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "stages": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "APPLY",
+                    "APPROVAL",
+                    "DESIGN",
+                    "TENDER",
+                    "PREPARE",
+                    "EXECUTE",
+                    "MID_ACCEPT",
+                    "FINAL_ACCEPT",
+                    "HANDOVER",
+                    "POST_EVAL"
+                  ]
+                },
+                "minItems": 1
+              },
+              "needsMoc": {
+                "type": "boolean"
+              },
+              "needsPssr": {
+                "type": "boolean"
+              },
+              "turnaround": {
+                "type": "boolean"
+              },
+              "designApproval": {
+                "type": "boolean"
+              },
+              "progress": {
+                "type": "string",
+                "enum": [
+                  "MILESTONE",
+                  "GANTT"
+                ]
+              },
+              "numbering": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "requiredDocs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "pssrTemplate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "content"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": "PSSR_STD"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "content": {
+            "type": "object",
+            "required": [
+              "工艺技术1",
+              "工艺技术2",
+              "工艺技术3",
+              "设备1",
+              "设备2",
+              "设备3",
+              "设备4",
+              "设备5",
+              "设备6",
+              "电气仪表1",
+              "电气仪表2",
+              "电气仪表3",
+              "安全消防1",
+              "安全消防2",
+              "安全消防3",
+              "人员1",
+              "人员2",
+              "管理1",
+              "管理2"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "工艺技术1": {
+                "type": "string",
+                "minLength": 1
+              },
+              "工艺技术2": {
+                "type": "string",
+                "minLength": 1
+              },
+              "工艺技术3": {
+                "type": "string",
+                "minLength": 1
+              },
+              "设备1": {
+                "type": "string",
+                "minLength": 1
+              },
+              "设备2": {
+                "type": "string",
+                "minLength": 1
+              },
+              "设备3": {
+                "type": "string",
+                "minLength": 1
+              },
+              "设备4": {
+                "type": "string",
+                "minLength": 1
+              },
+              "设备5": {
+                "type": "string",
+                "minLength": 1
+              },
+              "设备6": {
+                "type": "string",
+                "minLength": 1
+              },
+              "电气仪表1": {
+                "type": "string",
+                "minLength": 1
+              },
+              "电气仪表2": {
+                "type": "string",
+                "minLength": 1
+              },
+              "电气仪表3": {
+                "type": "string",
+                "minLength": 1
+              },
+              "安全消防1": {
+                "type": "string",
+                "minLength": 1
+              },
+              "安全消防2": {
+                "type": "string",
+                "minLength": 1
+              },
+              "安全消防3": {
+                "type": "string",
+                "minLength": 1
+              },
+              "人员1": {
+                "type": "string",
+                "minLength": 1
+              },
+              "人员2": {
+                "type": "string",
+                "minLength": 1
+              },
+              "管理1": {
+                "type": "string",
+                "minLength": 1
+              },
+              "管理2": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -4,7 +4,6 @@ import static com.plant.eam.inspection.api.PlanModel.*;
 import static com.plant.eam.inspection.domain.InspectionErrors.*;
 
 import com.plant.eam.common.api.BizException;
-
 import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -58,10 +57,17 @@ public final class InspectionWindows {
         require(hourly == (f.hours() != null) && (!hourly || f.hours() > 0));
         require(
                 weekly == (f.dayOfWeek() != null)
-                        && (!weekly || f.dayOfWeek() >= 1 && f.dayOfWeek() <= 7));
+                        && (!weekly
+                                || f.dayOfWeek() >= 1
+                                        && f.dayOfWeek() <= java.time.DayOfWeek.SUNDAY.getValue()));
         require(
                 monthly == (f.dayOfMonth() != null)
-                        && (!monthly || f.dayOfMonth() >= 1 && f.dayOfMonth() <= 31));
+                        && (!monthly
+                                || f.dayOfMonth() >= 1
+                                        && f.dayOfMonth()
+                                                <= java.time.temporal.ChronoField.DAY_OF_MONTH
+                                                        .range()
+                                                        .getMaximum()));
         require(shift == (f.shiftOffsetsMinutes() != null));
         require((kind == FrequencyKind.EVENT) == (f.event() != null));
         require((kind == FrequencyKind.TIMES_OF_DAY) == (f.times() != null));

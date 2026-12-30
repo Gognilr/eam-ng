@@ -11,15 +11,16 @@ import static com.plant.eam.inspection.app.InspectionAccess.*;
 import com.plant.eam.common.*;
 import com.plant.eam.common.imports.*;
 import com.plant.eam.common.security.*;
-
-import org.springframework.stereotype.*;
-
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
+import org.springframework.stereotype.*;
 
 /** 一行完整定义。重复组按原顺序解析，空单元格不隐式增补业务值。 */
 final class InspectionImportSheet {
+    private static final int ROUTE_STOP_FIELDS = 3;
+    private static final int MEASURING_POINT_FIELDS = 2;
+
     private InspectionImportSheet() {}
 
     static final String ITEMS = "INSP_CLASS_ITEMS",
@@ -101,6 +102,7 @@ final class InspectionImportSheet {
                                             true,
                                             "PATROL、SPOT、PRECISION、CARE、CARE_JOINT"),
                                     col("ownerOrgId", "属地 ID", ImportValueType.UUID, true, ""),
+                                    // hardcode-ok: 既有导入模板 teamOrgId 列标题，实际标识由每行传入。
                                     col("teamOrgId", "班组 ID", ImportValueType.UUID, true, ""),
                                     col("interval", "路线最短间隔秒", INTEGER, false, ""),
                                     col(
@@ -152,7 +154,7 @@ final class InspectionImportSheet {
 
     private static RouteStop stop(String line) {
         var parts = line.split("[|]", -1);
-        if (parts.length != 3) throw bad();
+        if (parts.length != ROUTE_STOP_FIELDS) throw bad();
         return new RouteStop(
                 uuid(parts[0].strip()),
                 parts[1].isBlank() ? null : Integer.valueOf(parts[1].strip()),
@@ -186,7 +188,7 @@ final class InspectionImportSheet {
                         .map(
                                 s -> {
                                     var pair = s.split("=", 2);
-                                    if (pair.length != 2) throw bad();
+                                    if (pair.length != MEASURING_POINT_FIELDS) throw bad();
                                     return new MeasuringPoint(pair[0].strip(), pair[1].strip());
                                 })
                         .toList();

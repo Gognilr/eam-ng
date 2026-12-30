@@ -44,9 +44,7 @@
         },
         {
           "condition": {
-            "fact": "ldar.medium",
-            "op": "eq",
-            "value": "OTHER"
+            "always": true
           },
           "outputs": {
             "thresholdPpm": 500,

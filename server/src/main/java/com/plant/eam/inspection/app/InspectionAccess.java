@@ -10,16 +10,16 @@ import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.*;
 import com.plant.eam.iam.api.*;
 import com.plant.eam.inspection.domain.CheckRules;
-
+import java.time.*;
+import java.util.*;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.*;
 
-import java.time.*;
-import java.util.*;
-
 @Component
 class InspectionAccess {
+    private static final int LEAF_CLASS_LEVEL = 3;
+
     static final String STD = "inspection:std:edit",
             ROUTES = "inspection:route:edit",
             BIND = "inspection:nfc:bind",
@@ -140,7 +140,7 @@ class InspectionAccess {
     ClassificationRef classification(UUID id, boolean write, boolean enabled) {
         if (write) checker.requireWrite(CLASS, id);
         var c = write ? locks.lockClass(id, enabled) : classes.get(id);
-        if (c.level() != 3) throw CheckRules.invalid();
+        if (c.level() != LEAF_CLASS_LEVEL) throw CheckRules.invalid();
         if (write) checker.requireWrite(CLASS, id);
         return c;
     }
@@ -174,7 +174,8 @@ class InspectionAccess {
                                 id,
                                 user == null ? null : user.userId(),
                                 user == null ? null : user.getUsername(),
-                                "INSP_TASK".equals(type) ? "巡检任务执行与判定"
+                                "INSP_TASK".equals(type)
+                                        ? "巡检任务执行与判定"
                                         : "INSP_ANOMALY".equals(type) ? "巡检异常发现与处置" : "巡检配置变更",
                                 detail))
                 == null) throw new BizException(CommonErrors.INTERNAL_ERROR);

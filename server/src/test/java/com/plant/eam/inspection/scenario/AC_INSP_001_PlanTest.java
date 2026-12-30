@@ -8,17 +8,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.plant.eam.authz.support.AuthzScenarioSupport;
 import com.plant.eam.inspection.app.InspectionGeneration;
 import com.plant.eam.support.DemoIntegrationTest;
-
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-
 import tools.jackson.databind.JsonNode;
-
-import java.time.*;
-import java.util.*;
-import java.util.concurrent.*;
 
 @DemoIntegrationTest
 @DisplayName("AC-INSP-001 每两小时巡检，重复生成、计划保留与重排不覆盖在办和历史")
@@ -272,7 +269,11 @@ class AC_INSP_001_PlanTest extends AuthzScenarioSupport {
         send(post(ROOT + "plans/actions/pause-by-unit"), pause, UUID.randomUUID(), 200);
         generation.fill(id);
         assertThat(active(id)).containsExactly(ids.getFirst());
-        send(post(ROOT + "plans/actions/resume-by-unit"), pause, UUID.randomUUID(), 409);
+        // 恢复不能带暂停理由。用合法的恢复报文分别验证旧版本冲突及当前版本成功。
+        var staleResume = Map.of("unitId", unit, "plans", pause.get("plans"));
+        send(post(ROOT + "plans/actions/resume-by-unit"), staleResume, UUID.randomUUID(), 409);
+        send(post(ROOT + "plans/actions/resume-by-unit"), pause, UUID.randomUUID(), 400);
+        assertThat(active(id)).containsExactly(ids.getFirst());
         var resume = Map.of("unitId", unit, "plans", List.of(Map.of("id", id, "version", 3)));
         send(post(ROOT + "plans/actions/resume-by-unit"), resume, UUID.randomUUID(), 200);
         assertThat(active(id)).hasSize(12).contains(ids.getFirst());
@@ -321,5 +322,21 @@ class AC_INSP_001_PlanTest extends AuthzScenarioSupport {
                         .andReturn()
                         .getResponse();
         return objectMapper.readTree(response.getContentAsByteArray());
+    }
+
+    @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.DisplayName("AC-INSP-001 巡检错误目录与既有回执逐码对应")
+    void stableProblemCodes() {
+        var codes = new java.util.HashSet<String>();
+        for (var value : com.plant.eam.inspection.domain.InspectionErrors.values()) {
+            String catalog = value.code();
+            assertThat(catalog).matches("INSPECTION-0(0[1-9]|1[0-2])");
+            assertThat(codes.add(catalog)).isTrue();
+            var problem = new com.plant.eam.common.api.BizException(value);
+            assertThat(problem.code())
+                    .isEqualTo("INSP-" + catalog.substring("INSPECTION-".length()));
+            assertThat(problem.status()).isEqualTo(value.status());
+        }
+        assertThat(codes).hasSize(12);
     }
 }
