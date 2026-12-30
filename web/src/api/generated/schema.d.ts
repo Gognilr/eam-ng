@@ -10483,32 +10483,32 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         JsonNode: {
-            empty?: boolean;
             array?: boolean;
-            null?: boolean;
-            object?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
+            binary?: boolean;
+            boolean?: boolean;
+            container?: boolean;
+            double?: boolean;
+            embeddedValue?: boolean;
+            empty?: boolean;
             float?: boolean;
+            floatingPointNumber?: boolean;
+            int?: boolean;
+            integralNumber?: boolean;
+            long?: boolean;
             missingNode?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            floatingPointNumber?: boolean;
-            bigDecimal?: boolean;
-            integralNumber?: boolean;
-            bigInteger?: boolean;
-            container?: boolean;
-            valueNode?: boolean;
-            long?: boolean;
+            null?: boolean;
             number?: boolean;
-            binary?: boolean;
+            object?: boolean;
+            pojo?: boolean;
+            short?: boolean;
+            string?: boolean;
             /** @deprecated */
             textual?: boolean;
-            short?: boolean;
-            double?: boolean;
-            pojo?: boolean;
-            boolean?: boolean;
-            string?: boolean;
-            int?: boolean;
-            embeddedValue?: boolean;
+            valueNode?: boolean;
         };
         RuleRowRequest: {
             /** Format: uuid */

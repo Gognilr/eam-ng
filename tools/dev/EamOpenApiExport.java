@@ -30,7 +30,20 @@ public class EamOpenApiExport {
     @EnableConfigurationProperties(SpringDocConfigProperties.class)
     @Import({SpringDocConfiguration.class, SpringDocWebMvcConfiguration.class,
             SpringDocSecurityConfiguration.class, SpringDocSpecPropertiesConfiguration.class})
-    static class ExportConfiguration {}
+    static class ExportConfiguration {
+        // JsonNode 的反射属性没有声明顺序。仅在 Springdoc 生成模型时固定这组键的顺序，
+        // 保留实际扫描的全部字段及定义。导出和客户端比对仍使用原始输出字节。
+        @org.springframework.context.annotation.Bean
+        org.springdoc.core.customizers.OpenApiCustomizer stableJsonNodeProperties() {
+            return api -> {
+                var schemas = api.getComponents().getSchemas();
+                var node = schemas.get("JsonNode");
+                if (node != null && node.getProperties() != null) {
+                    node.setProperties(new java.util.TreeMap<>(node.getProperties()));
+                }
+            };
+        }
+    }
 
     public static void main(String[] args) throws Exception {
         if (args.length != 2) throw new IllegalArgumentException("必需当前main源码目录与新输出文件");
