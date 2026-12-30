@@ -10,7 +10,6 @@ import java.util.*;
 public final class ReviewPolicy {
     private ReviewPolicy() {}
 
-    @io.swagger.v3.oas.annotations.media.Schema(name = "ReportTarget")
     public record Target(int year, String direction, BigDecimal value, int version) {
         public Boolean missed(int period, BigDecimal actual) {
             if (year != period || actual == null || value == null) return null;

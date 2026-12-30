@@ -13,7 +13,6 @@ import com.plant.eam.org.api.*;
 import com.plant.eam.report.api.TrialApi.*;
 import com.plant.eam.report.domain.*;
 import com.plant.eam.report.domain.ReportBook.Sheet;
-import com.plant.eam.report.domain.ReviewPolicy.Target;
 import com.plant.eam.rule.api.*;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
@@ -94,6 +93,16 @@ public class ReportDesk {
             int position,
             boolean enabled,
             @Min(0) int version) {}
+
+    @io.swagger.v3.oas.annotations.media.Schema(name = "ReportTarget")
+    public record Target(int year, String direction, BigDecimal value, int version) {
+        static Target from(ReviewPolicy.Target target) {
+            return target == null
+                    ? null
+                    : new Target(
+                            target.year(), target.direction(), target.value(), target.version());
+        }
+    }
 
     @io.swagger.v3.oas.annotations.media.Schema(name = "ReportIndicator")
     public record Indicator(Metric metric, Target target, Boolean missed, boolean verified) {}
@@ -247,19 +256,19 @@ public class ReportDesk {
         return definitions().get(edit.code());
     }
 
-    Map<String, Target> targets(int year) {
+    Map<String, ReviewPolicy.Target> targets(int year) {
         return targets(year, "");
     }
 
-    Map<String, Target> targets(int year, String dimension) {
-        var result = new TreeMap<String, Target>();
+    Map<String, ReviewPolicy.Target> targets(int year, String dimension) {
+        var result = new TreeMap<String, ReviewPolicy.Target>();
         db.query(
                 "select distinct on(code) * from report.kpi_target where year=? and dimension=? order by code,version desc",
                 (org.springframework.jdbc.core.RowCallbackHandler)
                         r ->
                                 result.put(
                                         r.getString("code"),
-                                        new Target(
+                                        new ReviewPolicy.Target(
                                                 year,
                                                 r.getString("direction"),
                                                 r.getBigDecimal("target"),
@@ -314,7 +323,7 @@ public class ReportDesk {
         db.queryForList(
                 "select pg_advisory_xact_lock(hashtextextended(?,0))",
                 "target/" + input.year() + "/" + input.code() + "/" + dimension);
-        Target previous = targets(input.year(), dimension).get(input.code());
+        ReviewPolicy.Target previous = targets(input.year(), dimension).get(input.code());
         if (input.version() != (previous == null ? 0 : previous.version())) throw conflict();
         var id =
                 db.queryForObject(
@@ -328,7 +337,7 @@ public class ReportDesk {
                         who,
                         dimension);
         log("target", who, id);
-        return targets(input.year(), dimension).get(input.code());
+        return Target.from(targets(input.year(), dimension).get(input.code()));
     }
 
     private Map<UUID, String> attributes(Set<UUID> ids, Map<UUID, Map<String, String>> data) {
@@ -463,7 +472,7 @@ public class ReportDesk {
                                     var t = targets.get(m.code());
                                     return new Indicator(
                                             m,
-                                            t,
+                                            Target.from(t),
                                             t == null ? null : t.missed(year, m.value()),
                                             ReviewPolicy.approved(m.code()) && m.value() != null);
                                 })
@@ -479,7 +488,7 @@ public class ReportDesk {
                                 .filter(v -> codes.contains(v.metric().code()))
                                 .toList());
         if (kinds.contains("USAGE")) {
-            var perOrg = new HashMap<String, Map<String, Target>>();
+            var perOrg = new HashMap<String, Map<String, ReviewPolicy.Target>>();
             for (var metric : ReportBook.details(edition.sources().values())) {
                 var root = metric.code().split("/", 2)[0];
                 if (!"NET_USAGE".equals(root) && !codes.contains(root)) continue;
@@ -502,7 +511,7 @@ public class ReportDesk {
                 values.add(
                         new Indicator(
                                 metric,
-                                target,
+                                Target.from(target),
                                 target == null
                                         ? null
                                         : target.missed(r.month().getYear(), metric.value()),
