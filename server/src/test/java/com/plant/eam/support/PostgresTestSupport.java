@@ -7,12 +7,14 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.sql.SQLException;
 import java.util.Arrays;
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.test.annotation.DirtiesContext.HierarchyMode;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestContext;
@@ -39,26 +41,29 @@ public abstract class PostgresTestSupport {
         }
     }
 
-    // 动态属性在普通单例前注册。每个上下文持有自己的库，关闭时先停调度和连接池，再停库并回收目录。
+    // 随机端口的 Tomcat 在 onRefresh 中就要用数据源。先注册库的销毁回调，再建角色并提供连接属性。
     @TestConfiguration(proxyBeanMethods = false)
     static class Database {
         @Bean(destroyMethod = "close")
-        EmbeddedPostgres embeddedPostgres() throws IOException {
+        static EmbeddedPostgres embeddedPostgres() throws IOException {
             return EmbeddedPostgres.builder().setPort(0).start();
         }
 
         @Bean
-        DynamicPropertyRegistrar datasource(EmbeddedPostgres postgres) throws SQLException {
+        static BeanFactoryPostProcessor datasource(
+                EmbeddedPostgres postgres, ConfigurableEnvironment environment)
+                throws SQLException {
             try (var connection = postgres.getPostgresDatabase().getConnection();
                     var statement = connection.createStatement()) {
                 statement.execute(
                         "create role eam_app nologin nosuperuser nocreatedb nocreaterole noinherit");
             }
-            return registry -> {
-                registry.add(
-                        "spring.datasource.url", () -> postgres.getJdbcUrl("postgres", "postgres"));
-                registry.add("spring.datasource.username", () -> "postgres");
-            };
+            return factory ->
+                    TestPropertyValues.of(
+                                    "spring.datasource.url="
+                                            + postgres.getJdbcUrl("postgres", "postgres"),
+                                    "spring.datasource.username=postgres")
+                            .applyTo(environment);
         }
     }
 
