@@ -36,15 +36,18 @@ class RunEventAccess {
 
     UserPrincipal actor() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()
-                || !(auth.getPrincipal() instanceof UserPrincipal user) || user.userId() == null)
+        if (auth == null
+                || !auth.isAuthenticated()
+                || !(auth.getPrincipal() instanceof UserPrincipal user)
+                || user.userId() == null)
             throw new BizException(CommonErrors.AUTHENTICATION_REQUIRED);
         return user;
     }
 
     Access read(UUID equipmentId) {
         var user = actor();
-        if (owners.stream().filter(o -> "EQUIPMENT".equals(o.docType())).count() != 1) throw denied();
+        if (owners.stream().filter(o -> "EQUIPMENT".equals(o.docType())).count() != 1)
+            throw denied();
         var parent = equipment.get(equipmentId);
         if (parent == null || !parent.id().equals(equipmentId)) throw missing();
         var writable = permissions.has(user.userId(), RECORD) && covers(user.userId(), parent);
@@ -63,7 +66,9 @@ class RunEventAccess {
         var actual = matches.getFirst().scopeOf(id).orElseThrow(RunEventAccess::missing);
         for (boolean write : List.of(false, true)) {
             var scope = scopes.scopeOf(actorId, "EQUIPMENT", write);
-            if (scope == null || !actorId.equals(scope.userId()) || !"EQUIPMENT".equals(scope.docType())
+            if (scope == null
+                    || !actorId.equals(scope.userId())
+                    || !"EQUIPMENT".equals(scope.docType())
                     || !scope.includesDocument(id, actual, write)) throw missing();
         }
         if (actor() != user) throw denied();
@@ -71,10 +76,17 @@ class RunEventAccess {
 
     private boolean covers(UUID user, EquipmentRef parent) {
         var scope = scopes.scopeOf(user, "EQUIPMENT", true);
-        var actual = new DocumentScope(
-                parent.ownerOrgId() == null ? Set.of() : Set.of(parent.ownerOrgId()),
-                parent.specialtyCode(), parent.domainCode(), true, true, true);
-        return scope != null && user.equals(scope.userId()) && "EQUIPMENT".equals(scope.docType())
+        var actual =
+                new DocumentScope(
+                        parent.ownerOrgId() == null ? Set.of() : Set.of(parent.ownerOrgId()),
+                        parent.specialtyCode(),
+                        parent.domainCode(),
+                        true,
+                        true,
+                        true);
+        return scope != null
+                && user.equals(scope.userId())
+                && "EQUIPMENT".equals(scope.docType())
                 && scope.includesDocument(parent.id(), actual, true);
     }
 

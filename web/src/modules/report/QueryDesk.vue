@@ -48,33 +48,157 @@ onMounted(()=>run(list));
 </script>
 <template>
   <section>
-    <h2>自助查询</h2><p v-if="error" role="alert">{{ error }}</p>
+    <h2>自助查询</h2><p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
     <template v-if="current()&&!lost">
-      <div class="tools"><span>套用查询条件，按当前统计范围重新取数</span><button v-for="q in saved" :key="q.id" :disabled="busy" @click="run(()=>open(q))">{{ q.name }}</button></div>
+      <div class="tools">
+        <span>套用查询条件，按当前统计范围重新取数</span><button
+          v-for="q in saved"
+          :key="q.id"
+          :disabled="busy"
+          @click="run(()=>open(q))"
+        >
+          {{ q.name }}
+        </button>
+      </div>
       <form @submit.prevent="run(query)">
-        <label>数据集<select v-model="form.dataset" @change="attrs=[];form.field='amount';form.group='unit';form.filter=''"><option v-for="(name,key) in sets" :key="key" :value="key">{{ name }}</option></select></label>
-        <label>分组<select v-model="form.group"><option v-for="(name,key) in all" :key="key" :value="key">{{ name }}</option></select></label>
-        <label>数值<select v-model="form.field"><option value="amount">原始量</option><option v-for="attr in attrs" :key="attr" :value="attr">{{ attr.slice(5) }}</option></select></label>
-        <label>汇总<select v-model="form.aggregate"><option v-for="(v,k) in {COUNT:'计数',AVG:'平均',SUM:'求和',MIN:'最小',MAX:'最大'}" :key="k" :value="k">{{ v }}</option></select></label>
-        <label>筛选<select v-model="form.filter"><option value="">不限</option><option v-for="(name,key) in all" :key="key" :value="key">{{ name }}</option></select></label>
-        <template v-if="form.filter"><select v-model="form.operator" aria-label="比较方式"><option v-for="(v,k) in {eq:'等于',ne:'不等于',gt:'大于',lt:'小于',ge:'不小于',le:'不大于'}" :key="k" :value="k">{{ v }}</option></select>
-          <input v-model.trim="form.expected" aria-label="比较值" required></template>
-        <label>显示<select v-model="form.chart"><option v-for="(v,k) in {TABLE:'表格',BAR:'柱图',LINE:'折线',PIE:'饼图'}" :key="k" :value="k">{{ v }}</option></select></label>
-        <button :disabled="busy">查询</button>
+        <label>数据集<select
+          v-model="form.dataset"
+          @change="attrs=[];form.field='amount';form.group='unit';form.filter=''"
+        ><option
+          v-for="(name,key) in sets"
+          :key="key"
+          :value="key"
+        >{{ name }}</option></select></label>
+        <label>分组<select v-model="form.group"><option
+          v-for="(name,key) in all"
+          :key="key"
+          :value="key"
+        >{{ name }}</option></select></label>
+        <label>数值<select v-model="form.field"><option value="amount">原始量</option><option
+          v-for="attr in attrs"
+          :key="attr"
+          :value="attr"
+        >{{ attr.slice(5) }}</option></select></label>
+        <label>汇总<select v-model="form.aggregate"><option
+          v-for="(v,k) in {COUNT:'计数',AVG:'平均',SUM:'求和',MIN:'最小',MAX:'最大'}"
+          :key="k"
+          :value="k"
+        >{{ v }}</option></select></label>
+        <label>筛选<select v-model="form.filter"><option value="">不限</option><option
+          v-for="(name,key) in all"
+          :key="key"
+          :value="key"
+        >{{ name }}</option></select></label>
+        <template v-if="form.filter">
+          <select
+            v-model="form.operator"
+            aria-label="比较方式"
+          >
+            <option
+              v-for="(v,k) in {eq:'等于',ne:'不等于',gt:'大于',lt:'小于',ge:'不小于',le:'不大于'}"
+              :key="k"
+              :value="k"
+            >
+              {{ v }}
+            </option>
+          </select>
+          <input
+            v-model.trim="form.expected"
+            aria-label="比较值"
+            required
+          >
+        </template>
+        <label>显示<select v-model="form.chart"><option
+          v-for="(v,k) in {TABLE:'表格',BAR:'柱图',LINE:'折线',PIE:'饼图'}"
+          :key="k"
+          :value="k"
+        >{{ v }}</option></select></label>
+        <button :disabled="busy">
+          查询
+        </button>
       </form>
       <small>首次查询设备后可选本次范围内的可检索数值参数。缺项单列，不以零补齐。</small>
       <template v-if="data">
-        <form @submit.prevent="run(save)"><label>查询名称<input v-model.trim="label" required></label><label>分享角色 ID（可选）<input v-model.trim="role"></label>
-          <button :disabled="busy">保存条件</button><button type="button" :disabled="busy" @click="run(excel)">导出 Excel</button></form>
-        <svg v-if="form.chart==='LINE'&&groups.every(g=>g.value!=null)" viewBox="0 0 400 200" width="100%" height="200"><polyline :points="line" fill="none" stroke="#225389" stroke-width="2"/></svg>
-        <svg v-if="form.chart==='PIE'&&arcs.length" viewBox="0 0 100 100" width="180" height="180">
-          <circle v-for="arc in arcs" :key="arc.label" cx="50" cy="50" r="25" stroke-width="50" fill="none" pathLength="100" :stroke-dasharray="arc.size+' 100'" :stroke-dashoffset="-arc.start" :stroke="arc.color"><title>{{ arc.label }}</title></circle>
+        <form @submit.prevent="run(save)">
+          <label>查询名称<input
+            v-model.trim="label"
+            required
+          ></label><label>分享角色 ID（可选）<input v-model.trim="role"></label>
+          <button :disabled="busy">
+            保存条件
+          </button><button
+            type="button"
+            :disabled="busy"
+            @click="run(excel)"
+          >
+            导出 Excel
+          </button>
+        </form>
+        <svg
+          v-if="form.chart==='LINE'&&groups.every(g=>g.value!=null)"
+          viewBox="0 0 400 200"
+          width="100%"
+          height="200"
+        ><polyline
+          :points="line"
+          fill="none"
+          stroke="#225389"
+          stroke-width="2"
+        /></svg>
+        <svg
+          v-if="form.chart==='PIE'&&arcs.length"
+          viewBox="0 0 100 100"
+          width="180"
+          height="180"
+        >
+          <circle
+            v-for="arc in arcs"
+            :key="arc.label"
+            cx="50"
+            cy="50"
+            r="25"
+            stroke-width="50"
+            fill="none"
+            pathLength="100"
+            :stroke-dasharray="arc.size+' 100'"
+            :stroke-dashoffset="-arc.start"
+            :stroke="arc.color"
+          ><title>{{ arc.label }}</title></circle>
         </svg>
-        <table><thead><tr><th>分组</th><th>汇总值</th><th>原件数</th><th>缺项</th></tr></thead>
-          <tbody><tr v-for="g in groups" :key="g.label"><td>{{ g.label }}</td><td><button @click="picked=g">{{ g.value??"缺依据" }}</button>
-            <span v-if="form.chart==='BAR'&&g.value!=null" class="bar" :style="{width:Math.abs(g.value)/max*100+'%'}" /></td><td>{{ g.rows }}</td><td>{{ g.missing }}</td></tr></tbody></table>
-        <p v-if="!groups.length">没有可读的匹配明细。</p>
-        <p v-for="id in picked?.sources" :key="id">{{ data.sources?.[id]?.reference }} · {{ id }} · {{ data.sources?.[id]?.occurred }}</p>
+        <table>
+          <thead><tr><th>分组</th><th>汇总值</th><th>原件数</th><th>缺项</th></tr></thead>
+          <tbody>
+            <tr
+              v-for="g in groups"
+              :key="g.label"
+            >
+              <td>{{ g.label }}</td><td>
+                <button @click="picked=g">
+                  {{ g.value??"缺依据" }}
+                </button>
+                <span
+                  v-if="form.chart==='BAR'&&g.value!=null"
+                  class="bar"
+                  :style="{width:Math.abs(g.value)/max*100+'%'}"
+                />
+              </td><td>{{ g.rows }}</td><td>{{ g.missing }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-if="!groups.length">
+          没有可读的匹配明细。
+        </p>
+        <p
+          v-for="id in picked?.sources"
+          :key="id"
+        >
+          {{ data.sources?.[id]?.reference }} · {{ id }} · {{ data.sources?.[id]?.occurred }}
+        </p>
       </template>
     </template>
   </section>

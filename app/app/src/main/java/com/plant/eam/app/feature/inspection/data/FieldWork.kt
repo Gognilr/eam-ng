@@ -6,10 +6,10 @@ import com.plant.eam.app.feature.verify.data.VerificationAttempt
 import com.plant.eam.app.feature.verify.data.VerificationStep
 import com.plant.eam.app.generated.infrastructure.Serializer
 import com.plant.eam.app.generated.model.CareInput
+import com.plant.eam.app.generated.model.FieldReading
 import com.plant.eam.app.generated.model.HazardDecision
 import com.plant.eam.app.generated.model.HazardFieldInput
 import com.plant.eam.app.generated.model.HazardReport
-import com.plant.eam.app.generated.model.FieldReading
 import com.plant.eam.app.generated.model.LubeInput
 import com.plant.eam.app.generated.model.PmDeferral
 import com.plant.eam.app.generated.model.RunEventCreate
@@ -31,7 +31,8 @@ internal const val RUN_RECORD = "asset:run-event:record"
 internal const val CARE_RECORD = "inspection:care:record"
 internal const val LUBE_EXECUTE = "pm:lube:execute"
 internal const val COMPLIANCE_EXECUTE = "specialty:compliance:execute"
-internal val FIELD_RIGHTS = setOf(COMPLIANCE_EXECUTE, LUBE_EXECUTE, HAZARD_REPORT, HAZARD_VIEW, RUN_RECORD, CARE_RECORD, InspectionAccess.EXECUTE)
+internal val FIELD_RIGHTS =
+    setOf(COMPLIANCE_EXECUTE, LUBE_EXECUTE, HAZARD_REPORT, HAZARD_VIEW, RUN_RECORD, CARE_RECORD, InspectionAccess.EXECUTE)
 
 @Serializable
 internal data class FieldInput(
@@ -97,9 +98,10 @@ internal class FieldRepository(
 
     fun special() = call { api.inspection.inspectionMspecialDesk() }
 
-    fun compliance() = call { api.inspection.inspectionComplianceTasks() }.also {
-        check(it.actor == ticket.user && it.device != null && current())
-    }
+    fun compliance() =
+        call { api.inspection.inspectionComplianceTasks() }.also {
+            check(it.actor == ticket.user && it.device != null && current())
+        }
 
     fun lubrication() = call { api.inspection.inspectionLubeTasks() }
 
@@ -116,35 +118,51 @@ internal class FieldRepository(
 
     fun visibleEntries(entries: List<FieldEntry>): List<FieldEntry> {
         entries.map { it.input.right }.distinct().forEach { user(it) }
-        val readable by lazy { hazards(false).reports.orEmpty().mapNotNull { it.id?.toString() }.toSet() }
+        val readable by lazy {
+            hazards(false)
+                .reports
+                .orEmpty()
+                .mapNotNull { it.id?.toString() }
+                .toSet()
+        }
         val reports by lazy { hazards(true).reports.orEmpty() }
         val mine by lazy { reports.mapNotNull { it.no }.toSet() }
-        return entries.filter { entry ->
-            when {
-                entry.input.action == "hazard" -> entry.result?.substringBefore(" · ")?.let { it in mine } ?: true
-                entry.input.right == HAZARD_REPORT -> reports.any { it.id?.toString() == entry.input.subject }
-                entry.input.right == HAZARD_VIEW -> entry.input.subject in readable
-                else -> true
-            }
-        }.also { check(current()) }
+        return entries
+            .filter { entry ->
+                when {
+                    entry.input.action == "hazard" -> entry.result?.substringBefore(" · ")?.let { it in mine } ?: true
+                    entry.input.right == HAZARD_REPORT -> reports.any { it.id?.toString() == entry.input.subject }
+                    entry.input.right == HAZARD_VIEW -> entry.input.subject in readable
+                    else -> true
+                }
+            }.also { check(current()) }
     }
 
     fun history(id: UUID) = call { api.hazard.hazardMhistory(id) }.also { check(it.original?.id == id) }
 
     fun tools() = call { api.hazard.hazardMtools() }
 
-    fun photo(id: UUID, file: UUID): ByteArray {
+    fun photo(
+        id: UUID,
+        file: UUID,
+    ): ByteArray {
         user(HAZARD_VIEW)
         val image = call { api.hazard.hazardMphoto(id, file) }
         check(image.mimeType?.startsWith("image/") == true)
-        val bytes = java.util.Base64.getDecoder().decode(checkNotNull(image.base64))
+        val bytes =
+            java.util.Base64
+                .getDecoder()
+                .decode(checkNotNull(image.base64))
         user(HAZARD_VIEW)
         return bytes
     }
 
     fun machine(code: String) = call { api.fieldRun.fieldrunLookup(code.trim()) }
 
-    fun send(original: FieldEntry, credential: String? = null): String {
+    fun send(
+        original: FieldEntry,
+        credential: String? = null,
+    ): String {
         check(original.pending && store.fieldEntries().single { it.key == original.key } == original)
         val input = original.input
         user(input.right)
@@ -159,7 +177,14 @@ internal class FieldRepository(
             check(request.files.map { it.fileId.toString() to it.sha256 } == input.photos.map { it.fileId to it.sha256 })
         }
         if (action == "hazard" || action == "report") {
-            val files = if (action == "hazard") codec.decodeFromString<HazardReport>(input.body).photos else codec.decodeFromString<HazardDecision>(input.body).photos
+            val files =
+                if (action ==
+                    "hazard"
+                ) {
+                    codec.decodeFromString<HazardReport>(input.body).photos
+                } else {
+                    codec.decodeFromString<HazardDecision>(input.body).photos
+                }
             check(files.map { it.fileId.toString() to it.sha256 } == input.photos.map { it.fileId to it.sha256 })
         }
         while (op.photoIndex < input.photos.size) {
@@ -176,75 +201,110 @@ internal class FieldRepository(
         }
         check(op.step == VerificationStep.PUSH && op.opId == original.key)
         user(input.right)
-        val result = try {
-            when (input.action) {
-                "compliance" -> {
-                    check(input.right == COMPLIANCE_EXECUTE && input.photos.isEmpty())
-                    val actual = codec.decodeFromString<FieldReading>(input.body).copy(operation = key)
-                    check(actual.actor == ticket.user)
-                    val id = UUID.fromString(input.subject)
-                    val receipt = call { api.inspection.inspectionComplianceRecord(id, actual) }
-                    check(receipt.id == id && receipt.code == actual.code && checkNotNull(receipt.version) > checkNotNull(actual.version))
-                    user(COMPLIANCE_EXECUTE)
-                    "检验原件已收 · " + id + " · 版本 " + receipt.version
-                }
-                "lube" -> {
-                    check(input.right == LUBE_EXECUTE)
-                    val actual = codec.decodeFromString<LubeInput>(input.body).copy(opId = key)
-                    val id = UUID.fromString(input.subject)
-                    check(actual.photos.orEmpty() == input.photos.map { UUID.fromString(it.fileId) })
-                    val receipt = call { api.inspection.inspectionLubeRecord(id, actual) }
-                    check(receipt.task == id && receipt.opId == key && receipt.recordedAt != null)
-                    "润滑实耗已回写 · " + checkNotNull(receipt.id)
-                }
-                "switch" -> {
-                    val task = call {
-                        api.inspection.inspectionSwitchComplete(UUID.fromString(input.subject), key, codec.decodeFromString<SwitchCommand>(input.body))
+        val result =
+            try {
+                when (input.action) {
+                    "compliance" -> {
+                        check(input.right == COMPLIANCE_EXECUTE && input.photos.isEmpty())
+                        val actual = codec.decodeFromString<FieldReading>(input.body).copy(operation = key)
+                        check(actual.actor == ticket.user)
+                        val id = UUID.fromString(input.subject)
+                        val receipt = call { api.inspection.inspectionComplianceRecord(id, actual) }
+                        check(
+                            receipt.id == id && receipt.code == actual.code && checkNotNull(receipt.version) > checkNotNull(actual.version),
+                        )
+                        user(COMPLIANCE_EXECUTE)
+                        "检验原件已收 · " + id + " · 版本 " + receipt.version
                     }
-                    check(task.receipt?.operationId == key && task.id.toString() == input.subject)
-                    "双机启停已登记 · " + task.receipt?.occurredAt
-                }
-                "run" -> {
-                    val event = call { api.fieldRun.fieldrunRecord(key, codec.decodeFromString<RunEventCreate>(input.body)) }
-                    check(event.equipmentId.toString() == input.subject)
-                    "启停原件 " + event.id
-                }
-                "special" -> {
-                    val row = call {
-                        api.inspection.inspectionMspecialRecord(UUID.fromString(input.subject), key, codec.decodeFromString<SpecialInput>(input.body))
+
+                    "lube" -> {
+                        check(input.right == LUBE_EXECUTE)
+                        val actual = codec.decodeFromString<LubeInput>(input.body).copy(opId = key)
+                        val id = UUID.fromString(input.subject)
+                        check(actual.photos.orEmpty() == input.photos.map { UUID.fromString(it.fileId) })
+                        val receipt = call { api.inspection.inspectionLubeRecord(id, actual) }
+                        check(receipt.task == id && receipt.opId == key && receipt.recordedAt != null)
+                        "润滑实耗已回写 · " + checkNotNull(receipt.id)
                     }
-                    "专项原件 " + checkNotNull(row.id)
-                }
-                "care" -> {
-                    val row = call {
-                        api.inspection.inspectionMcareRecord(UUID.fromString(input.subject), key, codec.decodeFromString<CareInput>(input.body))
+
+                    "switch" -> {
+                        val task =
+                            call {
+                                api.inspection.inspectionSwitchComplete(
+                                    UUID.fromString(input.subject),
+                                    key,
+                                    codec.decodeFromString<SwitchCommand>(input.body),
+                                )
+                            }
+                        check(task.receipt?.operationId == key && task.id.toString() == input.subject)
+                        "双机启停已登记 · " + task.receipt?.occurredAt
                     }
-                    "特护原件 " + checkNotNull(row.id)
-                }
-                else -> {
-                    val row = call {
-                        if (request != null) {
-                            api.hazard.hazardMgovern(UUID.fromString(input.subject), action, key, request.copy(credential = credential))
-                        } else if (input.action == "hazard") {
-                            api.hazard.hazardMreport(key, codec.decodeFromString<HazardReport>(input.body))
+
+                    "run" -> {
+                        val event = call { api.fieldRun.fieldrunRecord(key, codec.decodeFromString<RunEventCreate>(input.body)) }
+                        check(event.equipmentId.toString() == input.subject)
+                        "启停原件 " + event.id
+                    }
+
+                    "special" -> {
+                        val row =
+                            call {
+                                api.inspection.inspectionMspecialRecord(
+                                    UUID.fromString(input.subject),
+                                    key,
+                                    codec.decodeFromString<SpecialInput>(input.body),
+                                )
+                            }
+                        "专项原件 " + checkNotNull(row.id)
+                    }
+
+                    "care" -> {
+                        val row =
+                            call {
+                                api.inspection.inspectionMcareRecord(
+                                    UUID.fromString(input.subject),
+                                    key,
+                                    codec.decodeFromString<CareInput>(input.body),
+                                )
+                            }
+                        "特护原件 " + checkNotNull(row.id)
+                    }
+
+                    else -> {
+                        val row =
+                            call {
+                                if (request != null) {
+                                    api.hazard.hazardMgovern(
+                                        UUID.fromString(input.subject),
+                                        action,
+                                        key,
+                                        request.copy(credential = credential),
+                                    )
+                                } else if (input.action == "hazard") {
+                                    api.hazard.hazardMreport(key, codec.decodeFromString<HazardReport>(input.body))
+                                } else {
+                                    api.hazard.hazardMdecide(
+                                        UUID.fromString(input.subject),
+                                        input.action,
+                                        key,
+                                        codec.decodeFromString<HazardDecision>(input.body),
+                                    )
+                                }
+                            }
+                        check(row.id != null && row.version != null && !row.status.isNullOrBlank())
+                        if (action != "hazard") {
+                            val version = request?.version ?: codec.decodeFromString<HazardDecision>(input.body).version
+                            check(row.id.toString() == input.subject && row.version == version + 1)
                         } else {
-                            api.hazard.hazardMdecide(UUID.fromString(input.subject), input.action, key, codec.decodeFromString<HazardDecision>(input.body))
+                            check(row.version == 0)
                         }
+                        checkNotNull(row.no) + if (row.status == "DRAFT") " · 已存原件，待补证或分派核实人" else " · 已收到回执"
                     }
-                    check(row.id != null && row.version != null && !row.status.isNullOrBlank())
-                    if (action != "hazard") {
-                        val version = request?.version ?: codec.decodeFromString<HazardDecision>(input.body).version
-                        check(row.id.toString() == input.subject && row.version == version + 1)
-                    } else {
-                        check(row.version == 0)
-                    }
-                    checkNotNull(row.no) + if (row.status == "DRAFT") " · 已存原件，待补证或分派核实人" else " · 已收到回执"
                 }
+            } catch (failure: MobileHttpResponseException) {
+                if (failure.statusCode in setOf(400, 404, 409, 422)) store.updateField(entry, op.copy(step = VerificationStep.REJECTED))
+                throw failure
             }
-        } catch (failure: MobileHttpResponseException) {
-            if (failure.statusCode in setOf(400, 404, 409, 422)) store.updateField(entry, op.copy(step = VerificationStep.REJECTED))
-            throw failure
-        }
         user(input.right)
         store.updateField(entry, op.copy(step = VerificationStep.APPLIED), result)
         return result

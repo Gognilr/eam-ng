@@ -22,7 +22,9 @@ class AssetRuntimeProvider implements RuntimeProvider {
     @Override
     @Transactional(readOnly = true)
     public BigDecimal cumulativeHours(UUID equipmentId, OffsetDateTime at) {
-        if (equipmentId == null || at == null || at.toInstant().isAfter(clock.instant())
+        if (equipmentId == null
+                || at == null
+                || at.toInstant().isAfter(clock.instant())
                 || !events.exists(equipmentId)) return null;
         var line = events.timeline(equipmentId);
         if (line.needsReview()) return null;

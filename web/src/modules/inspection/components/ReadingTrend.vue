@@ -123,27 +123,26 @@ function apply() {
         class="inspection-line"
         @submit.prevent="apply"
       >
-        <label
-          >采集日期从
+        <label>采集日期从
           <input
             v-model="first"
             type="date"
             required
-        /></label>
-        <label
-          >至
+          ></label>
+        <label>至
           <input
             v-model="last"
             type="date"
             required
             :min="first || undefined"
-        /></label>
-        <button type="submit">查询读数</button>
+          ></label>
+        <button type="submit">
+          查询读数
+        </button>
         <span
           v-if="validation"
           role="alert"
-          >{{ validation }}</span
-        >
+        >{{ validation }}</span>
       </form>
     </template>
     <div class="inspection-stack">
@@ -165,7 +164,9 @@ function apply() {
           重试趋势
         </button>
       </p>
-      <p v-else-if="!series.data.value">请选择可查询的采集时段。</p>
+      <p v-else-if="!series.data.value">
+        请选择可查询的采集时段。
+      </p>
       <template v-else>
         <dl class="inspection-facts">
           <div>
@@ -175,10 +176,14 @@ function apply() {
               {{ formatDateTime(previous.recordAt, unconfirmed) }}
               <span v-if="previous.timeSuspect"> · 时钟存疑</span>
             </dd>
-            <dd v-else>所选时段未找到早于本次的可见读数。</dd>
+            <dd v-else>
+              所选时段未找到早于本次的可见读数。
+            </dd>
           </div>
         </dl>
-        <p v-if="!points.length">该时段没有可见的同一测点读数。</p>
+        <p v-if="!points.length">
+          该时段没有可见的同一测点读数。
+        </p>
         <template v-else>
           <figure
             v-if="chart"
@@ -237,16 +242,28 @@ function apply() {
               {{ readingUnit(snapshot, reading) }}
             </figcaption>
           </figure>
-          <p class="inspection-muted">单位或版本未核实、时钟存疑及断点处保留逐笔读数。</p>
+          <p class="inspection-muted">
+            单位或版本未核实、时钟存疑及断点处保留逐笔读数。
+          </p>
           <div class="inspection-table">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">现场时间</th>
-                  <th scope="col">读数</th>
-                  <th scope="col">单位</th>
-                  <th scope="col">原判与标记</th>
-                  <th scope="col">来源</th>
+                  <th scope="col">
+                    现场时间
+                  </th>
+                  <th scope="col">
+                    读数
+                  </th>
+                  <th scope="col">
+                    单位
+                  </th>
+                  <th scope="col">
+                    原判与标记
+                  </th>
+                  <th scope="col">
+                    来源
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -254,7 +271,9 @@ function apply() {
                   v-for="{ point, link } in pageRows"
                   :key="point.recordId"
                 >
-                  <td :title="point.recordAt">{{ formatDateTime(point.recordAt, unconfirmed) }}</td>
+                  <td :title="point.recordAt">
+                    {{ formatDateTime(point.recordAt, unconfirmed) }}
+                  </td>
                   <td>{{ point.value ?? unconfirmed }}</td>
                   <td>{{ units(point) }}</td>
                   <td>
@@ -267,8 +286,9 @@ function apply() {
                     <RouterLink
                       v-else-if="link"
                       :to="link"
-                      >查看原记录</RouterLink
                     >
+                      查看原记录
+                    </RouterLink>
                     <span v-else>{{ unconfirmed }}</span>
                   </td>
                 </tr>

@@ -10,11 +10,28 @@ import org.springframework.stereotype.Component;
 final class CompanyScopeProvider implements DocScopeApi {
     private final JdbcTemplate db;
 
-    CompanyScopeProvider(JdbcTemplate db){this.db=db;}
-    public String docType(){return "CONTRACTOR_COMPANY";}
-    public Optional<DocumentScope> scopeOf(UUID id){
-        return db.query("select owner_org_id,specialty_code from contractor.company where id=?",
-                (r,n)->new DocumentScope(Set.of(r.getObject(1,UUID.class)),r.getString(2),null,true,true,false),id)
-                .stream().findFirst();
+    CompanyScopeProvider(JdbcTemplate db) {
+        this.db = db;
+    }
+
+    public String docType() {
+        return "CONTRACTOR_COMPANY";
+    }
+
+    public Optional<DocumentScope> scopeOf(UUID id) {
+        return db
+                .query(
+                        "select owner_org_id,specialty_code from contractor.company where id=?",
+                        (r, n) ->
+                                new DocumentScope(
+                                        Set.of(r.getObject(1, UUID.class)),
+                                        r.getString(2),
+                                        null,
+                                        true,
+                                        true,
+                                        false),
+                        id)
+                .stream()
+                .findFirst();
     }
 }

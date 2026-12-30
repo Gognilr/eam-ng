@@ -7,6 +7,7 @@ import java.util.UUID;
 
 /** 多个输出需保持同一行的业务关联。未发布返回空，已发布但无命中返回空行集。 */
 public interface RuleMatchesApi {
-    record Matches(UUID versionId, List<Map<String,Object>> rows) {}
+    record Matches(UUID versionId, List<Map<String, Object>> rows) {}
+
     Optional<Matches> matchingRows(String typeCode, Facts facts);
 }

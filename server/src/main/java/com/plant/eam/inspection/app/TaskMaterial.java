@@ -9,11 +9,9 @@ import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.NoDataScope;
 import com.plant.eam.inspection.domain.CheckRules;
 import com.plant.eam.org.api.*;
-
+import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-
-import java.util.*;
 
 /** 调度不借用用户身份。只在计划行锁之后按已确认的完整来源集合复核，不从客户端接受快照。 */
 @Component
@@ -110,26 +108,29 @@ class TaskMaterial {
                 require(!d.nfcRequired());
                 continue;
             }
-            if (!issued) require(
-                    !db.queryForList(
-                                    """
+            if (!issued)
+                require(
+                        !db.queryForList(
+                                        """
                                     select id from inspection.checkpoint where id=? and version=? and enabled and location_id=?
                                     and owner_org_id=? and (not ? or nfc_uid is not null) for share
                                     """,
-                                    UUID.class,
-                                    stop.checkpointId(),
-                                    stop.checkpointVersion(),
-                                    stop.locationId(),
-                                    stop.ownerOrgId(),
-                                    d.nfcRequired())
-                            .isEmpty());
+                                        UUID.class,
+                                        stop.checkpointId(),
+                                        stop.checkpointVersion(),
+                                        stop.locationId(),
+                                        stop.ownerOrgId(),
+                                        d.nfcRequired())
+                                .isEmpty());
             require(assets.lockLocation(stop.locationId(), stop.ownerOrgId(), false));
         }
     }
 
     // 生成时目标版本必须完全相等。保留的已排任务只复查当前归属、有效性和原点位，
     // 从不读取新版路线成员。实物地点、分类及原域变化时，即便本人能跨属地查看也撤回。
-    List<TaskEquipment> current(ExecutionStore.Task task, ExecutionStore store,
+    List<TaskEquipment> current(
+            ExecutionStore.Task task,
+            ExecutionStore store,
             Map<TaskEquipment, TaskEquipment> refreshed) {
         verify(task.plan(), task.snapshot().target(), true);
         var byId = new LinkedHashMap<UUID, TaskEquipment>();
@@ -141,7 +142,9 @@ class TaskMaterial {
                 var current = refreshed.computeIfAbsent(original, this::refresh);
                 var id = current.machine().equipmentId();
                 var previous = byId.putIfAbsent(id, current);
-                require((previous == null || current.equals(previous)) && !task.items(id).isEmpty());
+                require(
+                        (previous == null || current.equals(previous))
+                                && !task.items(id).isEmpty());
             }
         }
         require(!byId.isEmpty());
@@ -165,8 +168,10 @@ class TaskMaterial {
 
     TaskEquipment refresh(TaskEquipment m) {
         var e = m.machine();
-        if (m.installationId()!=null)
-            require(m.installationId().equals(assets.lockInstallation(e.equipmentId(),m.locationId())));
+        if (m.installationId() != null)
+            require(
+                    m.installationId()
+                            .equals(assets.lockInstallation(e.equipmentId(), m.locationId())));
         var use = assets.lockUse(reference(m)).orElseThrow(() -> new BizException(TARGET));
         var machine =
                 new EquipmentChoice(
@@ -179,7 +184,12 @@ class TaskMaterial {
                         use.state(),
                         use.version());
         return new TaskEquipment(
-                machine, m.locationId(), m.unitId(), m.specialtyCode(), m.domainCode(),m.installationId());
+                machine,
+                m.locationId(),
+                m.unitId(),
+                m.specialtyCode(),
+                m.domainCode(),
+                m.installationId());
     }
 
     private TaskChecks checks(PlanDefinition d, EquipmentChoice machine) {
@@ -246,11 +256,17 @@ class TaskMaterial {
                 shifts);
     }
 
-    static void requireRisk(TaskSnapshot snapshot,UUID equipment,UUID item,String content){
-        require(equipment!=null&&item!=null&&content!=null);
-        require(snapshot.checks().stream().filter(c->equipment.equals(c.equipmentId()))
-                .flatMap(c->c.items().stream()).anyMatch(c->item.equals(c.id())
-                        &&c.item().enabled()&&content.equals(c.item().name())));
+    static void requireRisk(TaskSnapshot snapshot, UUID equipment, UUID item, String content) {
+        require(equipment != null && item != null && content != null);
+        require(
+                snapshot.checks().stream()
+                        .filter(c -> equipment.equals(c.equipmentId()))
+                        .flatMap(c -> c.items().stream())
+                        .anyMatch(
+                                c ->
+                                        item.equals(c.id())
+                                                && c.item().enabled()
+                                                && content.equals(c.item().name())));
     }
 
     static int count(TaskSnapshot snapshot) {

@@ -41,7 +41,9 @@ internal class AssetScanRepository(
                         view.installation in setOf(AssetScanView.Installation.INSTALLED, AssetScanView.Installation.VACANT)
                 }
 
-                else -> false
+                else -> {
+                    false
+                }
             },
         )
         return Result(byLocation, view)

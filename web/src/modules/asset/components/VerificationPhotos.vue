@@ -75,7 +75,9 @@ async function openPhoto(index: number): Promise<void> {
 <template>
   <section aria-label="现场铭牌照片">
     <h3>现场铭牌照片</h3>
-    <p v-if="!photos.length">无铭牌照片</p>
+    <p v-if="!photos.length">
+      无铭牌照片
+    </p>
     <ul
       v-else
       class="photos"
@@ -84,7 +86,9 @@ async function openPhoto(index: number): Promise<void> {
         v-for="(photo, index) in photos"
         :key="photo.fileId"
       >
-        <el-button @click="openPhoto(index)">查看照片 {{ index + 1 }}</el-button>
+        <el-button @click="openPhoto(index)">
+          查看照片 {{ index + 1 }}
+        </el-button>
         <span>拍摄于 {{ formatDateTime(photo.capturedAt) }}</span>
       </li>
     </ul>

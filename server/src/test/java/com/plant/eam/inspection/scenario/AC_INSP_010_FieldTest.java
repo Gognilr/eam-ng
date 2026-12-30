@@ -1,6 +1,7 @@
 package com.plant.eam.inspection.scenario;
 
 import static org.assertj.core.api.Assertions.*;
+
 import com.plant.eam.inspection.domain.FieldRules;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -11,9 +12,9 @@ class AC_INSP_010_FieldTest {
     void field() {
         var a = UUID.randomUUID();
         var b = UUID.randomUUID();
-        assertThat(FieldRules.switchable(a,b,"RUNNING","STANDBY",true,false)).isTrue();
-        assertThat(FieldRules.switchable(a,a,"RUNNING","STANDBY",true,false)).isFalse();
-        assertThat(FieldRules.switchable(a,b,"RUNNING","UNDER_REPAIR",true,false)).isFalse();
-        assertThat(FieldRules.switchable(a,b,"RUNNING","STANDBY",false,false)).isFalse();
+        assertThat(FieldRules.switchable(a, b, "RUNNING", "STANDBY", true, false)).isTrue();
+        assertThat(FieldRules.switchable(a, a, "RUNNING", "STANDBY", true, false)).isFalse();
+        assertThat(FieldRules.switchable(a, b, "RUNNING", "UNDER_REPAIR", true, false)).isFalse();
+        assertThat(FieldRules.switchable(a, b, "RUNNING", "STANDBY", false, false)).isFalse();
     }
 }

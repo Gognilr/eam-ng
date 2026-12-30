@@ -7,14 +7,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.plant.eam.authz.support.AuthzScenarioSupport;
 import com.plant.eam.support.DemoIntegrationTest;
-
+import java.util.*;
 import org.junit.jupiter.api.*;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-
 import tools.jackson.databind.JsonNode;
-
-import java.util.*;
 
 @DemoIntegrationTest
 @DisplayName("AC-INSP-014 下发仅更新预览时未定制的继承项")
@@ -121,7 +118,7 @@ class AC_INSP_014_PropagationTest extends AuthzScenarioSupport {
         assertThat(
                         authzJdbc.queryForObject(
                                 "select sum(version) from inspection.equip_check_item where"
-                                    + " source_std_item_id=?",
+                                        + " source_std_item_id=?",
                                 Long.class,
                                 source))
                 .isEqualTo(1L);
@@ -132,7 +129,7 @@ class AC_INSP_014_PropagationTest extends AuthzScenarioSupport {
         String request = preview();
         authzJdbc.update(
                 "update inspection.equip_check_item set customized=true,version=version+1 where"
-                    + " equipment_id=?",
+                        + " equipment_id=?",
                 machines.getFirst());
         call(post(BASE + "/actions/propagate"), request, 409);
         assertThat(names()).containsExactlyInAnyOrder("原记录", "本机记录");

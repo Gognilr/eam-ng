@@ -77,22 +77,29 @@ internal class RoomInspectionRows(
         }
 
     // 离线登录只续本人最近一次完整下载。只要窗口发生替换，旧凭据就不能再打开它。
-    fun authorizeSnapshot(epoch: String, rights: Set<String> = emptySet()) =
-        transaction {
-            val value = (listOf(epoch) + rights.sorted()).joinToString("\n")
-            dao.upsertRows(listOf(DatasetRowEntity(prefix + "access", "epoch", 1, null, value, clock.instant())))
-        }
+    fun authorizeSnapshot(
+        epoch: String,
+        rights: Set<String> = emptySet(),
+    ) = transaction {
+        val value = (listOf(epoch) + rights.sorted()).joinToString("\n")
+        dao.upsertRows(listOf(DatasetRowEntity(prefix + "access", "epoch", 1, null, value, clock.instant())))
+    }
 
     fun snapshotRights(epoch: String): Set<String> =
         transaction {
-            val lines = dao.rows(prefix + "access").singleOrNull()?.rowJson?.lines().orEmpty()
+            val lines =
+                dao
+                    .rows(prefix + "access")
+                    .singleOrNull()
+                    ?.rowJson
+                    ?.lines()
+                    .orEmpty()
             if (epoch.isEmpty() || lines.firstOrNull() != epoch) return@transaction emptySet()
             // 旧快照只曾给已下发任务的执行人，不从中推导任何异常权限。
             if (lines.size == 1) setOf(InspectionAccess.EXECUTE) else lines.drop(1).toSet()
         }
 
-    fun hasSnapshot(epoch: String): Boolean =
-        InspectionAccess.EXECUTE in snapshotRights(epoch)
+    fun hasSnapshot(epoch: String): Boolean = InspectionAccess.EXECUTE in snapshotRights(epoch)
 
     override fun replace(next: Map<String, List<DownloadedDatasetRow>>) {
         transaction {
@@ -179,6 +186,7 @@ internal class InspectionWindow(
             delivered = false
             val held = rows.read()
             val local = codes.associateWith { code -> held[code].orEmpty().associateBy { it.id }.toMutableMap() }
+
             fun versions(selected: Set<String>) =
                 local.filterKeys { it in selected }.mapValues { (_, items) ->
                     items.values.sortedBy { it.id }.map { LocalVersion(it.id, it.version) }
@@ -186,7 +194,11 @@ internal class InspectionWindow(
             guard()
             val first = gateway.pull(clean.copy(windowed = clean.windowed + versions(codes).filterValues { it.isNotEmpty() }))
             val withdrawn = codes.associateWith { mutableSetOf<String>() }
-            val selected = first.datasets.map { it.code }.toSet().intersect(codes)
+            val selected =
+                first.datasets
+                    .map { it.code }
+                    .toSet()
+                    .intersect(codes)
             val execute = first.modules["inspection"] == true && InspectionAccess.EXECUTE in first.permissions
             val verify = first.modules["hazard"] == true && HAZARD_VIEW in first.permissions
             var response = first
@@ -201,7 +213,8 @@ internal class InspectionWindow(
                 check(pages.size == selected.size && pages.map { it.code }.toSet() == selected) { "现场窗口未收齐" }
                 check(!execute || selected.containsAll(ordinary)) { "巡检窗口未收齐" }
                 check(!verify || HAZARDS in selected) { "核实窗口未收齐" }
-                if (first.permissions.intersect(ANOMALY_RIGHTS + WORK_RIGHTS + FIELD_RIGHTS) != response.permissions.intersect(ANOMALY_RIGHTS + WORK_RIGHTS + FIELD_RIGHTS) ||
+                if (first.permissions.intersect(ANOMALY_RIGHTS + WORK_RIGHTS + FIELD_RIGHTS) !=
+                    response.permissions.intersect(ANOMALY_RIGHTS + WORK_RIGHTS + FIELD_RIGHTS) ||
                     first.modules != response.modules ||
                     InspectionAccess.canRecordRun(first.permissions.toSet()) != InspectionAccess.canRecordRun(response.permissions.toSet())
                 ) {
@@ -212,12 +225,21 @@ internal class InspectionWindow(
                 pages.forEach { page -> applyPage(page, local.getValue(page.code), withdrawn.getValue(page.code)) }
                 if (pages.none { it.hasMore }) {
                     if (ANOMALY_VIEW !in response.permissions) local.getValue(OPEN).clear()
-                    val next = local.filterKeys { it in selected && if (it == HAZARDS) verify else execute }
-                        .mapValues { it.value.values.toList() }
+                    val next =
+                        local
+                            .filterKeys { it in selected && if (it == HAZARDS) verify else execute }
+                            .mapValues { it.value.values.toList() }
                     for ((code, key) in mapOf(SPECIAL to "subtaskId", HAZARDS to "hazardId")) {
                         for (row in next[code].orEmpty()) {
                             val item = Json.parseToJsonElement(row.json).jsonObject
-                            if (code == HAZARDS) check(item.getValue("version").jsonPrimitive.int.toLong() == row.version)
+                            if (code == HAZARDS) {
+                                check(
+                                    item
+                                        .getValue("version")
+                                        .jsonPrimitive.int
+                                        .toLong() == row.version,
+                                )
+                            }
                             check(item.getValue(key).jsonPrimitive.content == row.id && item.getValue("version").jsonPrimitive.int >= 0)
                         }
                     }

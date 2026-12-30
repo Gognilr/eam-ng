@@ -5,13 +5,11 @@ import com.plant.eam.authz.api.*;
 import com.plant.eam.common.CommonErrors;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.*;
-
+import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.*;
 
 @Service
 @NoDataScope(reason = "分类查看并绑定 EQUIPMENT 同一授权的属地、专业、域 WRITE，逐项复用台账 READ 和对象 WRITE")

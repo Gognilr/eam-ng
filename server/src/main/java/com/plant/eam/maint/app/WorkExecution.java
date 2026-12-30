@@ -47,8 +47,9 @@ class WorkExecution {
             EquipmentArchiveApi archive,
             RuleEngine rules,
             DataScopeChecker access,
-            SideStockApi stock, WorkQuality quality) {
-        this.quality=quality;
+            SideStockApi stock,
+            WorkQuality quality) {
+        this.quality = quality;
         this.db = db;
         this.json = json;
         this.evidence = List.copyOf(evidence);
@@ -81,9 +82,14 @@ class WorkExecution {
     }
 
     private Optional<Proof> proof(State r, UserPrincipal u, String action, WorkCommand command) {
-        if ("complete".equals(action) && Boolean.TRUE.equals(db.queryForObject("""
+        if ("complete".equals(action)
+                && Boolean.TRUE.equals(
+                        db.queryForObject(
+                                """
             select exists(select 1 from maint.wo_outsource where wo_id=? and status not in ('RETURNED','REJECTED','CANCELLED'))
-            """,Boolean.class,r.id()))) return Optional.empty();
+            """,
+                                Boolean.class,
+                                r.id()))) return Optional.empty();
         if (evidence.size() != 1) return Optional.empty();
         return evidence.getFirst()
                 .verified(
@@ -106,7 +112,13 @@ class WorkExecution {
     }
 
     private record Finished(
-            UUID id, UUID actor, WorkCommand command, Proof proof, boolean feedback, int level, int total) {}
+            UUID id,
+            UUID actor,
+            WorkCommand command,
+            Proof proof,
+            boolean feedback,
+            int level,
+            int total) {}
 
     // B04 §5.4 只认当前版本及完整的动作链，游离反馈不能作为验收前置。
     private Optional<Finished> last(State r) {
@@ -143,14 +155,22 @@ class WorkExecution {
                                         rs.getObject(2, UUID.class),
                                         json.readValue(rs.getString(3), WorkCommand.class),
                                         json.readValue(rs.getString(4), Proof.class),
-                                        rs.getBoolean(5),rs.getInt(6),rs.getInt(7)),
+                                        rs.getBoolean(5),
+                                        rs.getInt(6),
+                                        rs.getInt(7)),
                         r.id(),
                         r.version())
                 .stream()
                 .findFirst();
     }
 
-    void offer(State r, UserPrincipal u, List<String> actions, boolean worker, boolean local, boolean online) {
+    void offer(
+            State r,
+            UserPrincipal u,
+            List<String> actions,
+            boolean worker,
+            boolean local,
+            boolean online) {
         if (r.status().equals("PREPARING")
                 && worker
                 && (u.deviceId() == null || online)
@@ -168,7 +188,7 @@ class WorkExecution {
                 && proof(r, u, "resume").isPresent()) actions.add("resume");
         if (r.status().equals("PENDING_ACCEPTANCE") && !u.userId().equals(r.worker())) {
             var finished = last(r).orElse(null);
-            if (finished == null || finished.level>finished.total) return;
+            if (finished == null || finished.level > finished.total) return;
             if (!finished.feedback) {
                 if (local && proof(r, u, "feedback").isPresent()) actions.add("feedback");
             } else {
@@ -286,8 +306,10 @@ class WorkExecution {
                         .get("levels");
         if (!(levels instanceof List<?> list) || list.isEmpty()) throw missing("验收规则层级");
         for (var item : list) {
-            if (!(item instanceof Map<?,?> level) || !(level.get("name") instanceof String name)
-                    || name.isBlank() || !(level.get("signatureRequired") instanceof Boolean))
+            if (!(item instanceof Map<?, ?> level)
+                    || !(level.get("name") instanceof String name)
+                    || name.isBlank()
+                    || !(level.get("signatureRequired") instanceof Boolean))
                 throw missing("验收级名称和签认要求");
         }
         db.update(
@@ -305,10 +327,15 @@ class WorkExecution {
                 json.writeValueAsString(list.getFirst()),
                 r.id(),
                 r.version());
-        int ordinal=0;
-        for (var item:list) db.update("""
+        int ordinal = 0;
+        for (var item : list)
+            db.update(
+                    """
                 insert into maint.wo_acceptance_level(completion_id,level_no,snapshot) values(?,?,?::jsonb)
-                """,completion,++ordinal,json.writeValueAsString(item));
+                """,
+                    completion,
+                    ++ordinal,
+                    json.writeValueAsString(item));
         return device.classId();
     }
 
@@ -373,7 +400,13 @@ class WorkExecution {
                 != 1) throw stale();
     }
 
-    String perform(State r, UserPrincipal u, String action, WorkCommand c, OffsetDateTime now, boolean online) {
+    String perform(
+            State r,
+            UserPrincipal u,
+            String action,
+            WorkCommand c,
+            OffsetDateTime now,
+            boolean online) {
         access.requireWrite("WO", r.id());
         var p =
                 action.equals("log")
@@ -405,25 +438,42 @@ class WorkExecution {
                         json.writeValueAsString(c),
                         p == null ? null : json.writeValueAsString(p),
                         finished == null ? null : finished.id);
-        if (Set.of("accept","accept-fail").contains(action)) {
-            if (p.signature()==null || finished==null || !finished.feedback
-                    || finished.level>finished.total) throw missing("本级原始签认");
+        if (Set.of("accept", "accept-fail").contains(action)) {
+            if (p.signature() == null
+                    || finished == null
+                    || !finished.feedback
+                    || finished.level > finished.total) throw missing("本级原始签认");
             if (p.sources().containsKey("SIGN_OFF")) {
-                db.queryForList("select pg_advisory_xact_lock(hashtextextended(cast(? as text),5))",p.signature());
-                if (Boolean.TRUE.equals(db.queryForObject(
-                        "select exists(select 1 from maint.wo_acceptance_result where signature_id=?)",
-                        Boolean.class,p.signature()))) throw missing("该签名已用于其他验收结论");
+                db.queryForList(
+                        "select pg_advisory_xact_lock(hashtextextended(cast(? as text),5))",
+                        p.signature());
+                if (Boolean.TRUE.equals(
+                        db.queryForObject(
+                                "select exists(select 1 from maint.wo_acceptance_result where signature_id=?)",
+                                Boolean.class,
+                                p.signature()))) throw missing("该签名已用于其他验收结论");
             }
             // Q-665 历史单级已留首级快照，只引用原件，不能用新规则补写。
-            if (finished.total==1) db.update("""
+            if (finished.total == 1)
+                db.update(
+                        """
                     insert into maint.wo_acceptance_level(completion_id,level_no,snapshot)
                     select completion_id,1,level_snapshot from maint.wo_acceptance_round
                     where completion_id=? and wo_id=? on conflict do nothing
-                    """,finished.id,r.id());
-            db.update("""
+                    """,
+                        finished.id,
+                        r.id());
+            db.update(
+                    """
                     insert into maint.wo_acceptance_result(execution_id,wo_id,wo_version,completion_id,level_no,signature_id)
                     values(?,?,?,?,?,?)
-                    """,id,r.id(),r.version()+1,finished.id,finished.level,p.signature());
+                    """,
+                    id,
+                    r.id(),
+                    r.version() + 1,
+                    finished.id,
+                    finished.level,
+                    p.signature());
         }
         switch (action) {
             case "start" -> {
@@ -455,12 +505,16 @@ class WorkExecution {
                                 .contains(Objects.toString(record.repairResult(), ""))
                         || !Set.of("GOOD", "DEFECTIVE", "BAD")
                                 .contains(Objects.toString(record.techStatus(), ""))) throw bad();
-                db.update("""
+                db.update(
+                        """
                         insert into maint.wo_completion_fact(completion_id,action_id)
                         select ?,id from maint.wo_action where wo_id=? and version<=?
                           and action in ('issue','use','reverse-use','handover','return-stock','replace-part','cost','outsource','qc')
-                        """,id,r.id(),r.version());
-                quality.freeze(r,id,p);
+                        """,
+                        id,
+                        r.id(),
+                        r.version());
+                quality.freeze(r, id, p);
                 recordCompletion(r, consume(r, p, u, now, id), record.part().strip(), now);
                 asset(
                         r,
@@ -476,7 +530,7 @@ class WorkExecution {
             case "accept" -> {
                 if (p.signature() == null || finished == null || !finished.feedback)
                     throw missing("原维修记录、属地反馈及验收签名");
-                if (finished.level<finished.total) return "PENDING_ACCEPTANCE";
+                if (finished.level < finished.total) return "PENDING_ACCEPTANCE";
                 var info = finished.command.record();
                 asset(
                         r,
@@ -484,11 +538,11 @@ class WorkExecution {
                         WriteKind.EVENT,
                         Map.of(
                                 "eventType",
-                                Set.of("PM","PLANNED").contains(r.type())?"PM":"REPAIR",
+                                Set.of("PM", "PLANNED").contains(r.type()) ? "PM" : "REPAIR",
                                 "occurredAt",
                                 now.toString(),
                                 "title",
-                                Set.of("PM","PLANNED").contains(r.type())?"维护验收关闭":"故障维修验收关闭",
+                                Set.of("PM", "PLANNED").contains(r.type()) ? "维护验收关闭" : "故障维修验收关闭",
                                 "description",
                                 info.measure(),
                                 "attrs",

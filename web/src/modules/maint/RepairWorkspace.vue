@@ -27,14 +27,26 @@ provide(inspectionAccessLost, () => { lost.value = true; });
 </script>
 
 <template>
-  <main v-if="allowed" :key="epoch + route.fullPath" class="inspection repair">
+  <main
+    v-if="allowed"
+    :key="epoch + route.fullPath"
+    class="inspection repair"
+  >
     <FailureSettings v-if="settings" />
     <FailureCases v-else-if="cases" />
     <RepairForm v-else-if="route.name === 'maint.work-order.form'" />
-    <RepairDetail v-else-if="route.params.id" :id="String(route.params.id)" />
+    <RepairDetail
+      v-else-if="route.params.id"
+      :id="String(route.params.id)"
+    />
     <RepairList v-else />
   </main>
-  <p v-else role="alert">当前账号无权查看此工单入口，请刷新菜单。</p>
+  <p
+    v-else
+    role="alert"
+  >
+    当前账号无权查看此工单入口，请刷新菜单。
+  </p>
 </template>
 
 <style>

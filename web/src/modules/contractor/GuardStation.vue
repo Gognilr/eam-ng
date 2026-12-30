@@ -54,43 +54,107 @@ function save(action: string) {
 }
 </script>
 <template>
-  <p role="alert">{{ error }}</p><p role="status">{{ message }}</p>
+  <p role="alert">
+    {{ error }}
+  </p><p role="status">
+    {{ message }}
+  </p>
   <section v-if="!lost && current()">
     <form @submit.prevent="scan">
-      <label>岗亭<input v-model.trim="point" required></label>
-      <label>扫描准入证或物资码<input v-model.trim="code" autocomplete="off" required @input="snapshot=undefined"></label>
-      <button :disabled="busy || !!pending">核验</button>
+      <label>岗亭<input
+        v-model.trim="point"
+        required
+      ></label>
+      <label>扫描准入证或物资码<input
+        v-model.trim="code"
+        autocomplete="off"
+        required
+        @input="snapshot=undefined"
+      ></label>
+      <button :disabled="busy || !!pending">
+        核验
+      </button>
     </form>
-    <p v-if="pending">回执尚未确认，不能据此放行。
-      <button :disabled="busy" @click="save(pending.direction)">按原号重试</button>
-      <button :disabled="busy" @click="pending=undefined; snapshot=undefined">重新核实原单</button>
+    <p v-if="pending">
+      回执尚未确认，不能据此放行。
+      <button
+        :disabled="busy"
+        @click="save(pending.direction)"
+      >
+        按原号重试
+      </button>
+      <button
+        :disabled="busy"
+        @click="pending=undefined; snapshot=undefined"
+      >
+        重新核实原单
+      </button>
     </p>
-    <fieldset v-if="snapshot" :disabled="busy || !!pending">
+    <fieldset
+      v-if="snapshot"
+      :disabled="busy || !!pending"
+    >
       <legend>核验时刻 {{ snapshot.cachedAt }} · {{ snapshot.manual ? "人工登记" : "闸机记录进出" }}</legend>
       <template v-if="pass">
-        <img v-if="pass.photo" width="120" :src="'data:image/jpeg;base64,'+pass.photo" alt="核对本人">
+        <img
+          v-if="pass.photo"
+          width="120"
+          :src="'data:image/jpeg;base64,'+pass.photo"
+          alt="核对本人"
+        >
         <h2>{{ pass.name }} · {{ pass.company }}</h2>
         <strong v-if="pass.status !== 'VALID'">禁止入厂，请核对期限、培训与限制</strong>
         <p>{{ pass.number }} · {{ pass.validFrom }} 至 {{ pass.validTo }} · 陪同 {{ pass.escort || "未指定" }}</p>
-        <p v-for="item of pass.items" :key="item.name">{{ item.name }} {{ item.quantity }} {{ item.unit }}</p>
-        <label>登记区域<select v-model="area"><option value="">选择实际区域</option><option v-for="z of pass.zones" :key="z.locationId" :value="z.locationId">{{ z.name }}</option></select></label>
+        <p
+          v-for="item of pass.items"
+          :key="item.name"
+        >
+          {{ item.name }} {{ item.quantity }} {{ item.unit }}
+        </p>
+        <label>登记区域<select v-model="area"><option value="">选择实际区域</option><option
+          v-for="z of pass.zones"
+          :key="z.locationId"
+          :value="z.locationId"
+        >{{ z.name }}</option></select></label>
       </template>
       <template v-if="goods">
         <h2>{{ goods.number }} · {{ goods.company }}</h2>
         <p>{{ goods.reason }} {{ goods.workOrder }} {{ goods.accessories }}</p>
         <p>数量留空即不选该行。请核对实物号和附件。换机不得沿用原机记录。</p>
-        <div v-for="l in goods.lines" :key="l.id">
+        <div
+          v-for="l in goods.lines"
+          :key="l.id"
+        >
           <template v-if="l.id && lineValues[l.id]">
             <b>{{ l.name }} · {{ l.serial }}</b> 登记 {{ l.planned }}，入 {{ l.received }}，出 {{ l.outbound }}，余 {{ l.remaining }}，返 {{ l.returned }} {{ l.unit }}
-            <label>本次数量<input v-model="lineValues[l.id]!.qty" type="number" min="0" step="0.0001"></label>
-            <label v-if="l.serial">实物号<input v-model.trim="lineValues[l.id]!.serial" autocomplete="off"></label>
+            <label>本次数量<input
+              v-model="lineValues[l.id]!.qty"
+              type="number"
+              min="0"
+              step="0.0001"
+            ></label>
+            <label v-if="l.serial">实物号<input
+              v-model.trim="lineValues[l.id]!.serial"
+              autocomplete="off"
+            ></label>
           </template>
         </div>
         <label>异常说明<input v-model.trim="anomaly"></label>
-        <label>异常照片<input type="file" accept="image/jpeg" capture="environment" @change="photo=firstFile($event)"></label>
+        <label>异常照片<input
+          type="file"
+          accept="image/jpeg"
+          capture="environment"
+          @change="photo=firstFile($event)"
+        ></label>
       </template>
-      <button v-for="act of (goods ?? pass)?.availableActions" :key="act"
-        :disabled="!!pass && !area || (act==='ANOMALY' ? !photo || !anomaly : !!photo || !!anomaly)" @click="save(act)">{{ labels[act] }}</button>
+      <button
+        v-for="act of (goods ?? pass)?.availableActions"
+        :key="act"
+        :disabled="!!pass && !area || (act==='ANOMALY' ? !photo || !anomaly : !!photo || !!anomaly)"
+        @click="save(act)"
+      >
+        {{ labels[act] }}
+      </button>
     </fieldset>
   </section>
 </template>

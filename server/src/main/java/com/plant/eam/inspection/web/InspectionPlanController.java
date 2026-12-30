@@ -5,17 +5,13 @@ import static com.plant.eam.inspection.api.PlanModel.*;
 import com.plant.eam.common.PageResult;
 import com.plant.eam.inspection.app.InspectionPlans;
 import com.plant.eam.inspection.app.InspectionTargets;
-
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import jakarta.validation.Valid;
-
+import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.*;
 
 @RestController
 @Tag(name = "inspection")

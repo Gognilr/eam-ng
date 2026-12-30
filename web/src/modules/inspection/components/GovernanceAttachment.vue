@@ -27,11 +27,31 @@ watch(file.data,(blob,_,onCleanup)=>{
 <template>
   <figure>
     <figcaption>{{ caption }}</figcaption>
-    <button v-if="!inline" type="button" @click="open=!open">{{open?"收起":"获取原件"}}</button>
-    <span v-if="file.busy.value" role="status">正在读取原件…</span>
-    <span v-if="file.failure.value" role="alert">{{file.failure.value}}</span>
-    <img v-if="url && file.data.value?.image" :src="url" :alt="caption" />
-    <a v-else-if="url" :href="url" download="治理原件.pdf">下载 PDF 原件</a>
+    <button
+      v-if="!inline"
+      type="button"
+      @click="open=!open"
+    >
+      {{ open?"收起":"获取原件" }}
+    </button>
+    <span
+      v-if="file.busy.value"
+      role="status"
+    >正在读取原件…</span>
+    <span
+      v-if="file.failure.value"
+      role="alert"
+    >{{ file.failure.value }}</span>
+    <img
+      v-if="url && file.data.value?.image"
+      :src="url"
+      :alt="caption"
+    >
+    <a
+      v-else-if="url"
+      :href="url"
+      download="治理原件.pdf"
+    >下载 PDF 原件</a>
   </figure>
 </template>
 <style scoped>

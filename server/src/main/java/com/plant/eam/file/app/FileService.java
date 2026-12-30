@@ -650,7 +650,8 @@ public class FileService
                 }
             }
             writes.create(path, fileContent);
-            if (rule.thumbnail() && (mimeType.startsWith("image/") && !mimeType.equals("image/vnd.dwg"))) {
+            if (rule.thumbnail()
+                    && (mimeType.startsWith("image/") && !mimeType.equals("image/vnd.dwg"))) {
                 Path relativePath = Path.of(relative);
                 String baseName = relativePath.getFileName().toString();
                 int extensionIndex = baseName.lastIndexOf('.');

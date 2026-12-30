@@ -164,7 +164,10 @@ async function cancelDelegation(delegation: ApprovalDelegation): Promise<void> {
       >{{ count }} 项待办</span>
     </header>
 
-    <p v-if="canReviewVerification" class="tool-toolbar">
+    <p
+      v-if="canReviewVerification"
+      class="tool-toolbar"
+    >
       <router-link :to="verificationPath">
         现场核对复核
       </router-link>

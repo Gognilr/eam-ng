@@ -27,7 +27,8 @@ public class WorkOrderApproval {
             Clock clock,
             StateLogApi states,
             AuditApi audit,
-            ObjectMapper json, WorkOrigins origins) {
+            ObjectMapper json,
+            WorkOrigins origins) {
         this.origins = origins;
         this.db = db;
         this.proofs = proofs;
@@ -116,6 +117,6 @@ public class WorkOrderApproval {
                         "维修审批结果",
                         refs));
         proof.get().verify();
-        origins.changed(id,v + 1,action);
+        origins.changed(id, v + 1, action);
     }
 }

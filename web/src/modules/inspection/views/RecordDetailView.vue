@@ -110,15 +110,18 @@ function stateLabel(state?: string) {
     <RouterLink
       :to="back"
       class="inspection-back"
-      >{{ taskId ? "返回任务与记录列表" : "返回巡检记录列表" }}</RouterLink
     >
+      {{ taskId ? "返回任务与记录列表" : "返回巡检记录列表" }}
+    </RouterLink>
     <section class="inspection-panel">
       <h1>{{ entry ? readingName(entry.snapshot, entry.reading) : "巡检现场记录" }}</h1>
       <RouterLink
         v-if="entry?.reading.equipmentId && auth.can('inspection:anomaly:view') && router.hasRoute('inspection.anomaly.list')"
         :to="{ name: 'inspection.anomaly.list', query: { equipmentId: entry.reading.equipmentId,
-          checkItemId: entry.reading.checkItemId, pointCode: entry.reading.pointCode } }"
-      >查看该项历次异常与复查</RouterLink>
+                                                         checkItemId: entry.reading.checkItemId, pointCode: entry.reading.pointCode } }"
+      >
+        查看该项历次异常与复查
+      </RouterLink>
       <p
         v-if="original.busy.value"
         role="status"
@@ -211,21 +214,29 @@ function stateLabel(state?: string) {
               {{ formatDateTime(previousCount.recordAt, unconfirmed) }}
               <span v-if="previousCount.timeSuspect"> · 时钟存疑</span>
             </dd>
-            <dd v-else>{{ unconfirmed }}</dd>
+            <dd v-else>
+              {{ unconfirmed }}
+            </dd>
           </div>
         </dl>
         <ul
           v-if="
             entry.reading.timeSuspect ||
-            entry.action?.timeSuspect ||
-            entry.reading.sameValueFlag ||
-            entry.action?.reason
+              entry.action?.timeSuspect ||
+              entry.reading.sameValueFlag ||
+              entry.action?.reason
           "
           class="inspection-options"
         >
-          <li v-if="entry.reading.timeSuspect || entry.action?.timeSuspect">现场时钟存疑</li>
-          <li v-if="entry.reading.sameValueFlag">服务端标记连续同值</li>
-          <li v-if="entry.action?.reason">{{ entry.action.reason }}</li>
+          <li v-if="entry.reading.timeSuspect || entry.action?.timeSuspect">
+            现场时钟存疑
+          </li>
+          <li v-if="entry.reading.sameValueFlag">
+            服务端标记连续同值
+          </li>
+          <li v-if="entry.action?.reason">
+            {{ entry.action.reason }}
+          </li>
         </ul>
         <PhotoEvidence
           v-if="entry.reading.photoIds?.length"

@@ -77,23 +77,28 @@ import java.io.ByteArrayOutputStream
 import java.util.UUID
 
 @Composable
-private fun Handwriting(enabled: Boolean, submit: (String) -> Unit) {
+private fun Handwriting(
+    enabled: Boolean,
+    submit: (String) -> Unit,
+) {
     val lines = remember { mutableStateListOf<Pair<Offset, Offset>>() }
     var previous by remember { mutableStateOf(Offset.Zero) }
     Text("阅读并同意后，请本人在下方手写签名")
     Canvas(
         Modifier.fillMaxWidth().height(160.dp).background(Color.White).pointerInput(enabled) {
-            if (enabled) detectDragGestures(
-                onDragStart = { previous = it },
-                onDrag = { event, _ ->
-                    event.consume()
-                    lines.add(
-                        Offset(previous.x / size.width, previous.y / size.height) to
-                            Offset(event.position.x / size.width, event.position.y / size.height),
-                    )
-                    previous = event.position
-                },
-            )
+            if (enabled) {
+                detectDragGestures(
+                    onDragStart = { previous = it },
+                    onDrag = { event, _ ->
+                        event.consume()
+                        lines.add(
+                            Offset(previous.x / size.width, previous.y / size.height) to
+                                Offset(event.position.x / size.width, event.position.y / size.height),
+                        )
+                        previous = event.position
+                    },
+                )
+            }
         },
     ) {
         for ((a, b) in lines) {
@@ -117,11 +122,15 @@ private fun Handwriting(enabled: Boolean, submit: (String) -> Unit) {
 }
 
 @Composable
-private fun Photo(encoded: String, description: String) {
-    val bitmap = remember(encoded) {
-        val bytes = Base64.decode(encoded, Base64.DEFAULT)
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-    }
+private fun Photo(
+    encoded: String,
+    description: String,
+) {
+    val bitmap =
+        remember(encoded) {
+            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }
     if (bitmap != null) {
         Image(bitmap.asImageBitmap(), description, Modifier.fillMaxWidth().height(186.dp))
     }
@@ -136,7 +145,13 @@ private fun ExamForm(
     submit: (ExamDraft) -> Unit,
 ) {
     val paper = draft.sitting.paper.takeUnless { draft.sealed }
-    val selected = remember(draft) { draft.submission?.answers.orEmpty().associate { it.questionId to it.choices } }
+    val selected =
+        remember(draft) {
+            draft.submission
+                ?.answers
+                .orEmpty()
+                .associate { it.questionId to it.choices }
+        }
     var choices by remember(draft) { mutableStateOf(selected) }
     Text("第 ${draft.sitting.attemptNo} 次 · ${if (draft.sealed) "已封卷，等待回执" else "答题中"}")
     val editable = !draft.sealed && enabled
@@ -148,34 +163,43 @@ private fun ExamForm(
             val option = i.toString()
             Row {
                 Checkbox(option in prior, enabled = editable, onCheckedChange = { checked ->
-                    choices = choices + (id to when {
-                        !checked -> prior - option
-                        item.kind == "MULTIPLE" -> prior + option
-                        else -> listOf(option)
-                    })
+                    choices = choices + (
+                        id to
+                            when {
+                                !checked -> prior - option
+                                item.kind == "MULTIPLE" -> prior + option
+                                else -> listOf(option)
+                            }
+                    )
                 })
                 Text(text)
             }
         }
     }
-    fun answer() = Submission(
-        paper?.questions.orEmpty().map { question ->
-            val id = requireNotNull(question.id)
-            Selection(id, choices[id].orEmpty())
-        },
-        paper == null,
-    )
+
+    fun answer() =
+        Submission(
+            paper?.questions.orEmpty().map { question ->
+                val id = requireNotNull(question.id)
+                Selection(id, choices[id].orEmpty())
+            },
+            paper == null,
+        )
     if (editable && paper != null) Button(onClick = { save(draft.copy(submission = answer())) }) { Text("本机保存答题进度") }
-    if (!draft.sealed || online) Button(
-        enabled = enabled,
-        onClick = { submit(if (draft.sealed) draft else draft.copy(submission = answer(), sealed = true)) },
-    ) {
-        Text(when {
-            draft.sealed -> "按原卷补交"
-            !online -> "离线封卷，联网后补交"
-            paper == null -> "已阅读并理解安全告知"
-            else -> "确认交卷"
-        })
+    if (!draft.sealed || online) {
+        Button(
+            enabled = enabled,
+            onClick = { submit(if (draft.sealed) draft else draft.copy(submission = answer(), sealed = true)) },
+        ) {
+            Text(
+                when {
+                    draft.sealed -> "按原卷补交"
+                    !online -> "离线封卷，联网后补交"
+                    paper == null -> "已阅读并理解安全告知"
+                    else -> "确认交卷"
+                },
+            )
+        }
     }
 }
 
@@ -257,23 +281,39 @@ internal fun LearningScreen(
         results = emptyList()
         rights = api.contractor.mobileContractorRights().accepted()
         if (rights?.proctor == true) {
-            val pending = api.contractor.mobileContractorPending().accepted().items.orEmpty()
-            drafts = withContext(Dispatchers.IO) {
-                store.restrictOffline(pending.mapNotNull { it.id }.toSet())
-                val local = store.pending()
-                pending.map { row ->
-                    val active = local.singleOrNull { it.sitting == row } ?: ExamDraft(row)
-                    store.save(active)
-                    active
-                } + local.filter { saved -> saved.sealed && pending.none { it.id == saved.sitting.id } }
-            }
+            val pending =
+                api.contractor
+                    .mobileContractorPending()
+                    .accepted()
+                    .items
+                    .orEmpty()
+            drafts =
+                withContext(Dispatchers.IO) {
+                    store.restrictOffline(pending.mapNotNull { it.id }.toSet())
+                    val local = store.pending()
+                    pending.map { row ->
+                        val active = local.singleOrNull { it.sitting == row } ?: ExamDraft(row)
+                        store.save(active)
+                        active
+                    } + local.filter { saved -> saved.sealed && pending.none { it.id == saved.sitting.id } }
+                }
         } else {
             withContext(Dispatchers.IO) { store.restrictOffline(emptySet()) }
         }
         if (rights?.proctor == true || rights?.enroll == true) {
-            companies = api.contractor.mobileContractorCompanies().accepted().items.orEmpty()
+            companies =
+                api.contractor
+                    .mobileContractorCompanies()
+                    .accepted()
+                    .items
+                    .orEmpty()
         }
-        readings = api.library.mobileKnowledgeAssigned().accepted().items.orEmpty()
+        readings =
+            api.library
+                .mobileKnowledgeAssigned()
+                .accepted()
+                .items
+                .orEmpty()
     }
     LaunchedEffect(Unit) { launch { load() } }
     BackHandler { if (mode == "首页" || busy) exit() else launch { load() } }
@@ -293,40 +333,53 @@ internal fun LearningScreen(
         val sheet = drawing
         val exam = draft
         when {
-            exam != null -> key(exam.sitting.id) {
-                ExamForm(
-                    exam, !busy, api != null,
-                    save = { next ->
-                        launch {
-                            withContext(Dispatchers.IO) { store.save(next) }
-                            draft = next
-                            status = "已加密保存在本机"
-                        }
-                    },
-                    submit = { next ->
-                        launch {
-                            if (!exam.sealed) withContext(Dispatchers.IO) { store.save(next) }
-                            draft = next
-                            if (api != null) {
-                                val id = requireNotNull(next.sitting.id)
-                                val result = api.contractor.mobileContractorSubmit(id, requireNotNull(next.submission)).accepted()
-                                check(result.id == id && result.finishedAt != null)
-                                withContext(Dispatchers.IO) { store.discard(id) }
-                                load()
-                                status = "成绩 ${result.score} 分 · " + if (result.passed == true) "合格至 ${result.validTo}" else "未通过"
-                            } else {
-                                status = "已封卷。联网后用原监考账号在原终端补交。"
+            exam != null -> {
+                key(exam.sitting.id) {
+                    ExamForm(
+                        exam,
+                        !busy,
+                        api != null,
+                        save = { next ->
+                            launch {
+                                withContext(Dispatchers.IO) { store.save(next) }
+                                draft = next
+                                status = "已加密保存在本机"
                             }
-                        }
-                    },
-                )
+                        },
+                        submit = { next ->
+                            launch {
+                                if (!exam.sealed) withContext(Dispatchers.IO) { store.save(next) }
+                                draft = next
+                                if (api != null) {
+                                    val id = requireNotNull(next.sitting.id)
+                                    val result = api.contractor.mobileContractorSubmit(id, requireNotNull(next.submission)).accepted()
+                                    check(result.id == id && result.finishedAt != null)
+                                    withContext(Dispatchers.IO) { store.discard(id) }
+                                    load()
+                                    status = "成绩 ${result.score} 分 · " + if (result.passed == true) "合格至 ${result.validTo}" else "未通过"
+                                } else {
+                                    status = "已封卷。联网后用原监考账号在原终端补交。"
+                                }
+                            }
+                        },
+                    )
+                }
             }
+
             current != null && api != null -> {
                 Text(if (current.revision == null) "${current.title} · ${current.id}" else "${current.title} · 第 ${current.revision} 版")
                 Text(current.body.orEmpty())
-                if (current.fileId != null) Button(enabled = !busy, onClick = {
-                    launch { media = api.library.mobileKnowledgeMedia(requireNotNull(current.id)).accepted().value }
-                }) { Text("读取本版附件") }
+                if (current.fileId != null) {
+                    Button(enabled = !busy, onClick = {
+                        launch {
+                            media =
+                                api.library
+                                    .mobileKnowledgeMedia(requireNotNull(current.id))
+                                    .accepted()
+                                    .value
+                        }
+                    }) { Text("读取本版附件") }
+                }
                 media?.let { ControlledMedia(current.mime, it) }
                 assignment?.takeIf { "confirm" in it.availableActions.orEmpty() }?.let { row ->
                     Button(enabled = !busy, onClick = {
@@ -338,6 +391,7 @@ internal fun LearningScreen(
                     }) { Text("确认已阅读并理解") }
                 }
             }
+
             sheet != null && api != null -> {
                 Text("${sheet.number} · ${sheet.title} · ${sheet.revision} · ${sheet.status}")
                 Text("位号 ${sheet.tag ?: "未关联位置"}")
@@ -367,9 +421,13 @@ internal fun LearningScreen(
                     }) { Text("${other.number} · ${other.revision} · ${other.status}") }
                 }
             }
+
             mode == "首页" -> {
                 for (row in drafts) {
-                    Button(enabled = !busy, onClick = { draft = row; mode = "考试" }) {
+                    Button(enabled = !busy, onClick = {
+                        draft = row
+                        mode = "考试"
+                    }) {
                         Text(if (row.sealed) "待补交 · ${row.sitting.id}" else "继续答题 · ${row.sitting.id}")
                     }
                 }
@@ -383,15 +441,22 @@ internal fun LearningScreen(
                         Button(enabled = !busy && (proc || row.route?.startsWith("/knowledge/documents/") == true), onClick = {
                             launch {
                                 val id = requireNotNull(row.sourceId)
-                                val detail = if (proc) {
-                                    val doc = api.library.mobileKnowledgeProcedure(id).accepted()
-                                    check(doc.id == id && !doc.text.isNullOrBlank())
-                                    Edition(id = id, title = doc.title, body = doc.text)
-                                } else {
-                                    api.library.mobileKnowledgeOriginal(id).accepted()
-                                }
+                                val detail =
+                                    if (proc) {
+                                        val doc = api.library.mobileKnowledgeProcedure(id).accepted()
+                                        check(doc.id == id && !doc.text.isNullOrBlank())
+                                        Edition(id = id, title = doc.title, body = doc.text)
+                                    } else {
+                                        api.library.mobileKnowledgeOriginal(id).accepted()
+                                    }
                                 api.library.mobileKnowledgeRead(requireNotNull(row.id), "open").accepted()
-                                assignment = api.library.mobileKnowledgeAssigned().accepted().items.orEmpty().single { it.id == row.id }
+                                assignment =
+                                    api.library
+                                        .mobileKnowledgeAssigned()
+                                        .accepted()
+                                        .items
+                                        .orEmpty()
+                                        .single { it.id == row.id }
                                 mode = "阅读"
                                 original = detail
                             }
@@ -399,48 +464,68 @@ internal fun LearningScreen(
                     }
                     OutlinedTextField(query, { query = it }, label = { Text("查图号、位号、规程和故障案例") })
                     Button(enabled = !busy && query.isNotBlank(), onClick = {
-                        launch { results = api.library.mobileKnowledgeSearch(query.trim(), 0).accepted().items.orEmpty() }
+                        launch {
+                            results =
+                                api.library
+                                    .mobileKnowledgeSearch(query.trim(), 0)
+                                    .accepted()
+                                    .items
+                                    .orEmpty()
+                        }
                     }) { Text("全文检索") }
                     for (hit in results) {
                         Text("${hit.title}\n${hit.snippet.orEmpty()}")
-                        if (hit.docType == "PROC") Button(enabled = !busy, onClick = {
-                            launch {
-                                val id = requireNotNull(hit.docId)
-                                val doc = api.library.mobileKnowledgeProcedure(id).accepted()
-                                check(doc.id == id && !doc.text.isNullOrBlank())
-                                original = Edition(id = id, title = doc.title, body = doc.text)
-                                mode = "原件"
-                            }
-                        }) { Text("查看本版规程") }
-                        if (hit.docType == "DRAWING") Button(enabled = !busy, onClick = {
-                            launch {
-                                val edition = api.library.mobileKnowledgeDrawing(requireNotNull(hit.docId)).accepted()
-                                val versions = api.library.mobileKnowledgeDrawings(equipmentId = requireNotNull(edition.equipment)).accepted()
-                                check(store.active())
-                                drawings = versions
-                                drawing = edition
-                                media = null
-                                mode = "图纸与历史版本"
-                            }
-                        }) { Text("查看关联图纸") }
-                        if (hit.docType == "KB_DOC") Button(enabled = !busy, onClick = {
-                            launch {
-                                original = api.library.mobileKnowledgeOriginal(requireNotNull(hit.docId)).accepted()
-                                mode = "原件"
-                            }
-                        }) { Text("查看原版") }
+                        if (hit.docType == "PROC") {
+                            Button(enabled = !busy, onClick = {
+                                launch {
+                                    val id = requireNotNull(hit.docId)
+                                    val doc = api.library.mobileKnowledgeProcedure(id).accepted()
+                                    check(doc.id == id && !doc.text.isNullOrBlank())
+                                    original = Edition(id = id, title = doc.title, body = doc.text)
+                                    mode = "原件"
+                                }
+                            }) { Text("查看本版规程") }
+                        }
+                        if (hit.docType == "DRAWING") {
+                            Button(enabled = !busy, onClick = {
+                                launch {
+                                    val edition = api.library.mobileKnowledgeDrawing(requireNotNull(hit.docId)).accepted()
+                                    val versions =
+                                        api.library
+                                            .mobileKnowledgeDrawings(
+                                                equipmentId = requireNotNull(edition.equipment),
+                                            ).accepted()
+                                    check(store.active())
+                                    drawings = versions
+                                    drawing = edition
+                                    media = null
+                                    mode = "图纸与历史版本"
+                                }
+                            }) { Text("查看关联图纸") }
+                        }
+                        if (hit.docType == "KB_DOC") {
+                            Button(enabled = !busy, onClick = {
+                                launch {
+                                    original = api.library.mobileKnowledgeOriginal(requireNotNull(hit.docId)).accepted()
+                                    mode = "原件"
+                                }
+                            }) { Text("查看原版") }
+                        }
                     }
                 }
             }
-            api != null -> key(mode) {
-                RegistrationOrExam(app, api, registration, user, companies, mode == "人员建档", !busy, ::launch, { next ->
-                    withContext(Dispatchers.IO) { store.save(next) }
-                    draft = next
-                    mode = "考试"
-                }, {
-                    load()
-                    status = "已登记，档案可在单位名录中查回"
-                })
+
+            api != null -> {
+                key(mode) {
+                    RegistrationOrExam(app, api, registration, user, companies, mode == "人员建档", !busy, ::launch, { next ->
+                        withContext(Dispatchers.IO) { store.save(next) }
+                        draft = next
+                        mode = "考试"
+                    }, {
+                        load()
+                        status = "已登记，档案可在单位名录中查回"
+                    })
+                }
             }
         }
     }
@@ -487,16 +572,32 @@ private fun RegistrationOrExam(
                 Button(enabled = enabled, onClick = {
                     run {
                         if (enroll) {
-                            notices = service.mobileContractorNotices().accepted().items.orEmpty()
+                            notices =
+                                service
+                                    .mobileContractorNotices()
+                                    .accepted()
+                                    .items
+                                    .orEmpty()
                         } else {
-                            people = service.mobileContractorDossier(requireNotNull(row.id)).accepted().persons.orEmpty()
-                            schemes = service.mobileContractorSchemes().accepted().items.orEmpty()
+                            people =
+                                service
+                                    .mobileContractorDossier(requireNotNull(row.id))
+                                    .accepted()
+                                    .persons
+                                    .orEmpty()
+                            schemes =
+                                service
+                                    .mobileContractorSchemes()
+                                    .accepted()
+                                    .items
+                                    .orEmpty()
                         }
                         company = row
                     }
                 }) { Text(row.name.orEmpty()) }
             }
         }
+
         enroll && lesson == null -> {
             Text("请见证人选定当前生效的个人信息告知书")
             if (notices.isEmpty()) Text("没有可用的告知原件，不能采集个人信息")
@@ -504,14 +605,25 @@ private fun RegistrationOrExam(
                 Button(enabled = enabled, onClick = { course = notice }) { Text(notice.title.orEmpty()) }
             }
         }
+
         !enroll && person == null -> {
             Text("${selected.name} · 选择考生")
             for (row in people) {
                 Button(enabled = enabled && "exam" in row.availableActions.orEmpty(), onClick = { person = row }) {
-                    Text("${row.name} · ${row.identityMask} · ${if (row.evidence?.blocked == true) "限制中" else row.evidence?.passedLevels.orEmpty().joinToString()}")
+                    Text(
+                        "${row.name} · ${row.identityMask} · ${if (row.evidence?.blocked == true) {
+                            "限制中"
+                        } else {
+                            row.evidence
+                                ?.passedLevels
+                                .orEmpty()
+                                .joinToString()
+                        }}",
+                    )
                 }
             }
         }
+
         lesson == null -> {
             Text("请选择本次教育级别")
             for (row in schemes) {
@@ -523,21 +635,33 @@ private fun RegistrationOrExam(
                 }) { Text("${row.name} · ${row.passScore} 分合格") }
             }
         }
+
         else -> {
             Text(lesson.title.orEmpty())
             Text(lesson.body.orEmpty())
             if (lesson.fileId != null) {
                 Button(enabled = enabled, onClick = {
-                    run { media = api.library.mobileKnowledgeMedia(requireNotNull(lesson.id)).accepted().value }
+                    run {
+                        media =
+                            api.library
+                                .mobileKnowledgeMedia(requireNotNull(lesson.id))
+                                .accepted()
+                                .value
+                    }
                 }) { Text("查看原版附件") }
                 media?.let { ControlledMedia(lesson.mime, it) }
             }
             if (enroll && consent == null) {
                 Handwriting(enabled) { ink ->
                     run {
-                        consent = requireNotNull(
-                            service.mobileContractorConsent(ConsentForm(requireNotNull(selected.id), requireNotNull(lesson.id), ink)).accepted().value,
-                        )
+                        consent =
+                            requireNotNull(
+                                service
+                                    .mobileContractorConsent(
+                                        ConsentForm(requireNotNull(selected.id), requireNotNull(lesson.id), ink),
+                                    ).accepted()
+                                    .value,
+                            )
                     }
                 }
             } else {
@@ -549,13 +673,23 @@ private fun RegistrationOrExam(
                 }
                 OutlinedTextField(
                     identity,
-                    { identity = it; portrait = null; confirmed = false },
+                    {
+                        identity = it
+                        portrait = null
+                        confirmed = false
+                    },
                     enabled = enabled,
                     label = { Text("本人身份证号") },
                     visualTransformation = PasswordVisualTransformation(),
                 )
                 if (identity.isNotBlank() && !capture) {
-                    Button(enabled = enabled, onClick = { capture = true; failure = false; confirmed = false; photo = null; portrait = null }) {
+                    Button(enabled = enabled, onClick = {
+                        capture = true
+                        failure = false
+                        confirmed = false
+                        photo = null
+                        portrait = null
+                    }) {
                         Text("本人现场拍照")
                     }
                 }
@@ -563,14 +697,20 @@ private fun RegistrationOrExam(
                     Box(Modifier.fillMaxWidth().height(360.dp)) {
                         CameraPermissionGate {
                             FieldPhotoCapture(
-                                app.clock, WatermarkLocation.Training(registration.deviceNo), user.toString(),
-                                requireNotNull(consent ?: scheme?.id).toString(), if (enroll) "告知" else "培训",
+                                app.clock,
+                                WatermarkLocation.Training(registration.deviceNo),
+                                user.toString(),
+                                requireNotNull(consent ?: scheme?.id).toString(),
+                                if (enroll) "告知" else "培训",
                                 { _, data ->
                                     photo = Base64.encodeToString(data, Base64.NO_WRAP)
                                     data.fill(0)
                                     capture = false
                                 },
-                                { failure = true; capture = false },
+                                {
+                                    failure = true
+                                    capture = false
+                                },
                             )
                         }
                     }
@@ -582,14 +722,18 @@ private fun RegistrationOrExam(
                     if (enroll) {
                         Button(enabled = enabled && name.isNotBlank() && phone.isNotBlank() && identity.isNotBlank(), onClick = {
                             run {
-                                service.mobileContractorEnroll(Registration(requireNotNull(consent), name, identity, phone, image)).accepted()
+                                service
+                                    .mobileContractorEnroll(
+                                        Registration(requireNotNull(consent), name, identity, phone, image),
+                                    ).accepted()
                                 onRegistered()
                             }
                         }) { Text("见证并登记") }
                     } else {
                         Button(enabled = enabled, onClick = {
                             run {
-                                portrait = service.mobileContractorVerify(requireNotNull(person?.id), IdentityCheck(identity)).accepted().photo
+                                portrait =
+                                    service.mobileContractorVerify(requireNotNull(person?.id), IdentityCheck(identity)).accepted().photo
                             }
                         }) { Text("核对档案照片") }
                         portrait?.let { stored ->
@@ -601,7 +745,8 @@ private fun RegistrationOrExam(
                             }
                             Button(enabled = enabled && confirmed, onClick = {
                                 run {
-                                    val input = StartExam(request, requireNotNull(person?.id), requireNotNull(scheme?.id), identity, image, true)
+                                    val input =
+                                        StartExam(request, requireNotNull(person?.id), requireNotNull(scheme?.id), identity, image, true)
                                     val sitting = service.mobileContractorStart(input).accepted()
                                     check(sitting.personId == person?.id && sitting.schemeId == scheme?.id)
                                     onStart(ExamDraft(sitting))

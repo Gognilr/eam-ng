@@ -6,13 +6,11 @@ import static com.plant.eam.inspection.app.InspectionDirectory.save;
 
 import com.plant.eam.common.*;
 import com.plant.eam.common.security.*;
-
+import java.time.*;
+import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.*;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.*;
-import java.util.*;
 
 @Service
 @NoDataScope(reason = "当前打卡点按 INSP_CHECKPOINT 及 ASSET_LOCATION 复核。NFC 只允许在线持权、在册受控终端，不从 Web 接收 UID")

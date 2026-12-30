@@ -33,7 +33,8 @@ class AC_FEATURE_001_SwitchAccessTest extends DemoScenarioSupport {
     }
 
     private Map<String, ModuleOption> options(MockHttpSession session) throws Exception {
-        return Arrays.stream(objectMapper.readValue(load(session, "/switches"), ModuleOption[].class))
+        return Arrays.stream(
+                        objectMapper.readValue(load(session, "/switches"), ModuleOption[].class))
                 .collect(Collectors.toMap(ModuleOption::code, Function.identity()));
     }
 
@@ -47,7 +48,8 @@ class AC_FEATURE_001_SwitchAccessTest extends DemoScenarioSupport {
         grantUserPermission(users.authorUserId(), "ops:module:toggle");
         var viewer = login(users.approverUsername(), users.approverPassword());
         var operator = login(users.authorUsername(), users.authorPassword());
-        mockMvc.perform(get(MODULES + "/switches").session(viewer)).andExpect(status().isForbidden());
+        mockMvc.perform(get(MODULES + "/switches").session(viewer))
+                .andExpect(status().isForbidden());
         var before = options(operator);
         assertThat(before).containsOnlyKeys("hazard.risk", "hazard.act", "permit", "submission");
         assertThat(before.get("hazard.risk").availableActions()).containsExactly("disable");
@@ -58,18 +60,22 @@ class AC_FEATURE_001_SwitchAccessTest extends DemoScenarioSupport {
             assertThat(option.blocked()).isNotBlank();
             assertThat(option.availableActions()).isEmpty();
             var history = load(viewer, "/" + code + "/logs");
-            var request = objectMapper.writeValueAsBytes(new ModuleToggleCommand("虚构联验", option.version()));
-            mockMvc.perform(post(MODULES + "/{code}/actions/enable", code)
-                            .session(viewer)
-                            .with(csrf())
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(request))
+            var request =
+                    objectMapper.writeValueAsBytes(
+                            new ModuleToggleCommand("虚构联验", option.version()));
+            mockMvc.perform(
+                            post(MODULES + "/{code}/actions/enable", code)
+                                    .session(viewer)
+                                    .with(csrf())
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(request))
                     .andExpect(status().isForbidden());
-            mockMvc.perform(post(MODULES + "/{code}/actions/enable", code)
-                            .session(operator)
-                            .with(csrf())
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(request))
+            mockMvc.perform(
+                            post(MODULES + "/{code}/actions/enable", code)
+                                    .session(operator)
+                                    .with(csrf())
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(request))
                     .andExpect(status().isConflict());
             assertThat(options(operator)).isEqualTo(before);
             assertThat(load(viewer, "/" + code + "/logs")).isEqualTo(history);

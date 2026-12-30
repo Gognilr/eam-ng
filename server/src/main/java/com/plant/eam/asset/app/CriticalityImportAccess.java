@@ -53,8 +53,7 @@ final class CriticalityImportAccess {
                 || !auth.isAuthenticated()
                 || !(auth.getPrincipal() instanceof UserPrincipal p)
                 || !actor.equals(p.userId())) throw denied();
-        for (var permission : required)
-            if (!permissions.has(actor, permission)) throw denied();
+        for (var permission : required) if (!permissions.has(actor, permission)) throw denied();
         if (auth != SecurityContextHolder.getContext().getAuthentication()) throw denied();
     }
 
@@ -155,10 +154,16 @@ final class CriticalityImportAccess {
 
     Target bom(UUID actor, String batch, String code, Integer version, String tag, boolean lock) {
         require(actor, BomImportDef.EQUIPMENT);
-        return resolveTarget(actor, new Input(batch,code,version,tag,null,null,null), lock, null, BomImportDef.EQUIPMENT);
+        return resolveTarget(
+                actor,
+                new Input(batch, code, version, tag, null, null, null),
+                lock,
+                null,
+                BomImportDef.EQUIPMENT);
     }
 
-    private Target resolveTarget(UUID actor, Input input, boolean lock, UUID assessor, List<String> required) {
+    private Target resolveTarget(
+            UUID actor, Input input, boolean lock, UUID assessor, List<String> required) {
         var origin = input.batch() == null ? null : original(actor, input);
         String code = origin == null ? input.code() : origin.code();
         var position =

@@ -4,7 +4,6 @@ import static com.plant.eam.inspection.api.InspectionModel.*;
 
 import com.plant.eam.common.*;
 import com.plant.eam.common.api.BizException;
-
 import java.math.BigDecimal;
 import java.util.*;
 

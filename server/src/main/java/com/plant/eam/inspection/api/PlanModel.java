@@ -4,7 +4,6 @@ import static com.plant.eam.inspection.api.InspectionModel.*;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
-
 import java.time.*;
 import java.util.*;
 
@@ -122,7 +121,8 @@ public final class PlanModel {
             UUID locationId,
             UUID unitId,
             String specialtyCode,
-            String domainCode, UUID installationId) {}
+            String domainCode,
+            UUID installationId) {}
 
     public record TaskStop(
             int seq,
@@ -181,9 +181,10 @@ public final class PlanModel {
             boolean suspicious,
             OffsetDateTime withdrawnAt,
             String withdrawReason,
-            UUID eventId, ShiftWindow shift) {}
+            UUID eventId,
+            ShiftWindow shift) {}
 
-    public record ShiftWindow(String code,OffsetDateTime start,OffsetDateTime end) {}
+    public record ShiftWindow(String code, OffsetDateTime start, OffsetDateTime end) {}
 
     public record TaskPointView(
             UUID id,

@@ -59,10 +59,11 @@ public class ConfigManagementService implements FeatureFlagApi {
         if (version == null) {
             throw new BizException(ConfigErrors.CONFIGURATION_INVALID, "缺少系统参数版本号");
         }
-        if(code.startsWith("pm.predict.")){
+        if (code.startsWith("pm.predict.")) {
             switches.require(EDIT);
             lockVersion("pm.condition-forecast");
-            if(enabled("pm.condition-forecast"))throw new BizException(ConfigErrors.CONFIGURATION_INVALID,"请先关闭预测再调整参数");
+            if (enabled("pm.condition-forecast"))
+                throw new BizException(ConfigErrors.CONFIGURATION_INVALID, "请先关闭预测再调整参数");
         }
         ParameterState parameter = parameter(code);
         if (!parameter.editable()) {
@@ -112,14 +113,16 @@ public class ConfigManagementService implements FeatureFlagApi {
         if (version == null) {
             throw new BizException(ConfigErrors.CONFIGURATION_INVALID, "缺少功能开关版本号");
         }
-        if ("KB_QA".equalsIgnoreCase(code)||"knowledge.qa".equalsIgnoreCase(code))
-            throw new BizException(ConfigErrors.CONFIGURATION_INVALID,"知识问答暂缓");
-        var manager=MANAGED.contains(code)?switches.require(EDIT):null;
-        if(manager!=null){
-            if(lockVersion(code)!=version)throw new BizException(ConfigErrors.CONFIGURATION_CONFLICT,code);
-            if(enabled){
-                String reason=blocked(code,version,true);
-                if(reason!=null&&!reason.isBlank())throw new BizException(ConfigErrors.CONFIGURATION_INVALID,reason);
+        if ("KB_QA".equalsIgnoreCase(code) || "knowledge.qa".equalsIgnoreCase(code))
+            throw new BizException(ConfigErrors.CONFIGURATION_INVALID, "知识问答暂缓");
+        var manager = MANAGED.contains(code) ? switches.require(EDIT) : null;
+        if (manager != null) {
+            if (lockVersion(code) != version)
+                throw new BizException(ConfigErrors.CONFIGURATION_CONFLICT, code);
+            if (enabled) {
+                String reason = blocked(code, version, true);
+                if (reason != null && !reason.isBlank())
+                    throw new BizException(ConfigErrors.CONFIGURATION_INVALID, reason);
             }
         }
         UUID id =
@@ -150,7 +153,7 @@ public class ConfigManagementService implements FeatureFlagApi {
                 id,
                 "已修改功能开关",
                 Map.of("code", code, "enabled", enabled));
-        if(manager!=null)switches.recheck(manager,EDIT);
+        if (manager != null) switches.recheck(manager, EDIT);
         return featureFlags().stream()
                 .filter(flag -> flag.code().equals(code))
                 .findFirst()
@@ -237,47 +240,99 @@ public class ConfigManagementService implements FeatureFlagApi {
             boolean editable) {}
 
     @org.springframework.beans.factory.annotation.Autowired
-    private org.springframework.beans.factory.ObjectProvider<com.plant.eam.config.api.FlagRequirement> requirements;
+    private org.springframework.beans.factory.ObjectProvider<
+                    com.plant.eam.config.api.FlagRequirement>
+            requirements;
+
     @org.springframework.beans.factory.annotation.Autowired
     private com.plant.eam.common.security.SwitchAccess switches;
-    private static final String EDIT="sys:config:edit";
-    private static final java.util.Set<String> MANAGED=java.util.Set.of(
-            "inspection.missed-penalty","specialty.se-overdue-ban","pm.condition-forecast");
 
-    @Override @Transactional
-    public long lockVersion(String code) {
-        return jdbcTemplate.queryForObject("select version from sys.cfg_feature_flag where code=? for update",Long.class,code);
-    }
-    @Override @Transactional
-    public boolean enabledForWrite(String code) {
-        return jdbcTemplate.query("select enabled from sys.cfg_feature_flag where code=? for share",
-                (r,n)->r.getBoolean(1),code).stream().findFirst().orElse(false);
-    }
-    private String blocked(String code,long version,boolean enabling) {
-        if("specialty.se-overdue-ban".equals(code))return null;
-        return requirements.orderedStream().filter(r->r.code().equals(code)).findFirst()
-                .map(r->java.util.Objects.toString(r.blocked(version,enabling),"")).orElse("缺少启用依据");
-    }
+    private static final String EDIT = "sys:config:edit";
+    private static final java.util.Set<String> MANAGED =
+            java.util.Set.of(
+                    "inspection.missed-penalty",
+                    "specialty.se-overdue-ban",
+                    "pm.condition-forecast");
+
+    @Override
     @Transactional
-    public List<com.plant.eam.config.api.SwitchOption> options(){
-        var who=switches.require(EDIT);
-        var options=featureFlags().stream().filter(f->MANAGED.contains(f.code())).map(f->{
-            var reason=f.enabled()?null:blocked(f.code(),f.version(),false);
-            var impact=switch(f.code()){
-                case "pm.condition-forecast"->"关闭后停止计算及办理，保留历史和巡检预警";
-                case "inspection.missed-penalty"->"只影响后续考核，关闭后只统计";
-                default->"开启后仅对已核准适用且逾期的特种设备禁用，关闭后只提醒";
-            };
-            return new com.plant.eam.config.api.SwitchOption(f.code(),f.name(),f.enabled(),f.version(),
-                    f.description(),impact,reason,reason!=null&&!reason.isBlank()?List.of():List.of(f.enabled()?"disable":"enable"));
-        }).toList();
-        switches.recheck(who,EDIT);
+    public long lockVersion(String code) {
+        return jdbcTemplate.queryForObject(
+                "select version from sys.cfg_feature_flag where code=? for update",
+                Long.class,
+                code);
+    }
+
+    @Override
+    @Transactional
+    public boolean enabledForWrite(String code) {
+        return jdbcTemplate
+                .query(
+                        "select enabled from sys.cfg_feature_flag where code=? for share",
+                        (r, n) -> r.getBoolean(1),
+                        code)
+                .stream()
+                .findFirst()
+                .orElse(false);
+    }
+
+    private String blocked(String code, long version, boolean enabling) {
+        if ("specialty.se-overdue-ban".equals(code)) return null;
+        return requirements
+                .orderedStream()
+                .filter(r -> r.code().equals(code))
+                .findFirst()
+                .map(r -> java.util.Objects.toString(r.blocked(version, enabling), ""))
+                .orElse("缺少启用依据");
+    }
+
+    @Transactional
+    public List<com.plant.eam.config.api.SwitchOption> options() {
+        var who = switches.require(EDIT);
+        var options =
+                featureFlags().stream()
+                        .filter(f -> MANAGED.contains(f.code()))
+                        .map(
+                                f -> {
+                                    var reason =
+                                            f.enabled()
+                                                    ? null
+                                                    : blocked(f.code(), f.version(), false);
+                                    var impact =
+                                            switch (f.code()) {
+                                                case "pm.condition-forecast" ->
+                                                        "关闭后停止计算及办理，保留历史和巡检预警";
+                                                case "inspection.missed-penalty" ->
+                                                        "只影响后续考核，关闭后只统计";
+                                                default -> "开启后仅对已核准适用且逾期的特种设备禁用，关闭后只提醒";
+                                            };
+                                    return new com.plant.eam.config.api.SwitchOption(
+                                            f.code(),
+                                            f.name(),
+                                            f.enabled(),
+                                            f.version(),
+                                            f.description(),
+                                            impact,
+                                            reason,
+                                            reason != null && !reason.isBlank()
+                                                    ? List.of()
+                                                    : List.of(f.enabled() ? "disable" : "enable"));
+                                })
+                        .toList();
+        switches.recheck(who, EDIT);
         return options;
     }
 
-    @Override @Transactional
-    public long enabledVersion(String code){
-        return jdbcTemplate.query("select version from sys.cfg_feature_flag where code=? and enabled for share",
-                (r,n)->r.getLong(1),code).stream().findFirst().orElse(-1L);
+    @Override
+    @Transactional
+    public long enabledVersion(String code) {
+        return jdbcTemplate
+                .query(
+                        "select version from sys.cfg_feature_flag where code=? and enabled for share",
+                        (r, n) -> r.getLong(1),
+                        code)
+                .stream()
+                .findFirst()
+                .orElse(-1L);
     }
 }

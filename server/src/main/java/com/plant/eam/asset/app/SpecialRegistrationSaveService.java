@@ -34,8 +34,10 @@ public class SpecialRegistrationSaveService {
     private static final int ORG_LIMIT = 200;
     private static final int CONCLUSION_LIMIT = 100;
     private static final int GRADE_LIMIT = 10;
+
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.context.ApplicationEventPublisher publisher;
+
     private final SpecialRegistrationValuesCoordinator coordinator;
     private final FileBusinessReferenceApi files;
     private final AuditApi audit;
@@ -165,9 +167,11 @@ public class SpecialRegistrationSaveService {
                         recheck(equipmentId, prepared, frozen, nextVersion);
                     }
                 });
-        var saved=ref(equipmentId);
-        if (publisher!=null) publisher.publishEvent(new com.plant.eam.asset.api.RegistrationRecorded(
-                equipmentId,registrationId,saved.version()));
+        var saved = ref(equipmentId);
+        if (publisher != null)
+            publisher.publishEvent(
+                    new com.plant.eam.asset.api.RegistrationRecorded(
+                            equipmentId, registrationId, saved.version()));
         return saved;
     }
 

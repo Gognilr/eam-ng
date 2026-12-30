@@ -46,23 +46,27 @@ import tools.jackson.databind.ObjectMapper;
 public class ScheduleService implements ScheduleApi, com.plant.eam.schedule.api.GeneratedDueApi {
     @Override
     @Transactional
-    public void reopen(UUID id,String type,UUID document) {
-        var row=loadDue(id,true);
-        if (!"GENERATED".equals(row.status()) || !Objects.equals(row.generatedDocType(),type)
-                || document==null || !document.equals(row.generatedDocId()))
+    public void reopen(UUID id, String type, UUID document) {
+        var row = loadDue(id, true);
+        if (!"GENERATED".equals(row.status())
+                || !Objects.equals(row.generatedDocType(), type)
+                || document == null
+                || !document.equals(row.generatedDocId()))
             throw new BizException(ScheduleErrors.DUE_GENERATION_CONFLICT);
-        jdbcTemplate.update("""
+        jdbcTemplate.update(
+                """
                 update sys.sch_due set status='UPCOMING',generated_doc_type=null,generated_doc_id=null,
                     generated_at=null,updated_at=?,version=version+1 where id=?
-                """,OffsetDateTime.now(clock),id);
+                """,
+                OffsetDateTime.now(clock),
+                id);
     }
 
     @Override
-    @Transactional(readOnly=true)
+    @Transactional(readOnly = true)
     public RecurrenceRuleView rule(UUID id) {
-        return loadRule(id,false).view(objectMapper);
+        return loadRule(id, false).view(objectMapper);
     }
-
 
     private static final List<String> TRIGGER_KINDS = List.of("TIME", "RUNTIME", "TIME_OR_RUNTIME");
     private static final List<String> CYCLE_MODES = List.of("FLOATING", "FIXED");
@@ -303,7 +307,7 @@ public class ScheduleService implements ScheduleApi, com.plant.eam.schedule.api.
         DueRow due = loadDue(dueId, true);
         RuleRow rule = loadRule(due.ruleId(), true);
         if ("DONE".equals(due.status())) {
-            if (due.doneAt()!=null && due.doneAt().toInstant().equals(doneAt.toInstant())) {
+            if (due.doneAt() != null && due.doneAt().toInstant().equals(doneAt.toInstant())) {
                 return;
             }
             throw new BizException(ScheduleErrors.DUE_STATE_CONFLICT);
@@ -314,7 +318,8 @@ public class ScheduleService implements ScheduleApi, com.plant.eam.schedule.api.
         Boolean onTime = isOnTime(rule, due, doneAt, runtimeHoursOrNull);
         boolean floating = "FLOATING".equals(rule.cycleMode());
         LocalDate base = floating ? doneAt.toLocalDate() : due.dueDate();
-        BigDecimal meter = floating && runtimeHoursOrNull != null ? runtimeHoursOrNull : due.dueRuntime();
+        BigDecimal meter =
+                floating && runtimeHoursOrNull != null ? runtimeHoursOrNull : due.dueRuntime();
         OffsetDateTime now = OffsetDateTime.now(clock);
         jdbcTemplate.update(
                 "update sys.sch_due set status = 'DONE', done_at = ?, on_time = ?, updated_at = ?, version = version + 1 where id = ?",

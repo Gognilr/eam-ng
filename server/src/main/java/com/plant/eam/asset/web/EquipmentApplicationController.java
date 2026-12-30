@@ -45,7 +45,9 @@ public class EquipmentApplicationController {
     }
 
     @PostMapping("/{id}/actions/withdraw")
-    @io.swagger.v3.oas.annotations.Operation(operationId="asset_application_withdraw",summary="原申请人撤回未处理的设备申请")
+    @io.swagger.v3.oas.annotations.Operation(
+            operationId = "asset_application_withdraw",
+            summary = "原申请人撤回未处理的设备申请")
     public EquipmentApplications withdraw(@PathVariable UUID id) {
         forms.withdraw(id);
         return forms.mine();

@@ -136,26 +136,37 @@ class VerificationAccess {
         return true;
     }
 
-    List<VerificationQueries.VerificationModelChoice> models(UUID actor, Evidence evidence, String query) {
-        if (evidence.classification() == null || evidence.manufacturer() == null
+    List<VerificationQueries.VerificationModelChoice> models(
+            UUID actor, Evidence evidence, String query) {
+        if (evidence.classification() == null
+                || evidence.manufacturer() == null
                 || !has(actor, "asset:class:view")
-                || !covers(actor,"ASSET_CLASS",evidence.classification(),false,null)) throw missing();
-        return db.query("""
+                || !covers(actor, "ASSET_CLASS", evidence.classification(), false, null))
+            throw missing();
+        return db.query(
+                """
                 select m.id,m.model_no,f.name from asset.model m
                 join asset.manufacturer f on m.manufacturer_id=f.id
                 join asset.equip_class c on c.id=m.class_id
                 where m.class_id=? and m.manufacturer_id=? and m.enabled and c.enabled and f.enabled
                   and position(lower(?) in lower(m.model_no))>0
                 order by (m.id is not distinct from ?::uuid) desc,m.model_no,m.id limit 21
-                """,(r,n)->new VerificationQueries.VerificationModelChoice(
-                        r.getObject(1,UUID.class),r.getString(2),r.getString(3)),
-                evidence.classification(),evidence.manufacturer(),query,evidence.values().modelId());
+                """,
+                (r, n) ->
+                        new VerificationQueries.VerificationModelChoice(
+                                r.getObject(1, UUID.class), r.getString(2), r.getString(3)),
+                evidence.classification(),
+                evidence.manufacturer(),
+                query,
+                evidence.values().modelId());
     }
 
     String locationName(UUID actor, Target target) {
-        if (target.locationId()==null || !has(actor,"asset:location:view")
-                || !covers(actor,"ASSET_LOCATION",target.locationId(),false,null)) return null;
-        return db.queryForObject("select name from asset.location where id=?",String.class,target.locationId());
+        if (target.locationId() == null
+                || !has(actor, "asset:location:view")
+                || !covers(actor, "ASSET_LOCATION", target.locationId(), false, null)) return null;
+        return db.queryForObject(
+                "select name from asset.location where id=?", String.class, target.locationId());
     }
 
     boolean writable(UUID actor, Entry row, String permission) {

@@ -83,20 +83,17 @@ function submit() {
     @submit.prevent="submit"
   >
     <div class="inspection-grid">
-      <label
-        >编码<input
-          v-model.trim="item.code"
-          maxlength="40"
-          required
-      /></label>
-      <label
-        >名称<input
-          v-model.trim="item.name"
-          maxlength="100"
-          required
-      /></label>
-      <label
-        >检查层次
+      <label>编码<input
+        v-model.trim="item.code"
+        maxlength="40"
+        required
+      ></label>
+      <label>名称<input
+        v-model.trim="item.name"
+        maxlength="100"
+        required
+      ></label>
+      <label>检查层次
         <select v-model="item.layer">
           <option
             v-for="(name, code) in layers"
@@ -107,8 +104,7 @@ function submit() {
           </option>
         </select>
       </label>
-      <label
-        >检查类型
+      <label>检查类型
         <select v-model="item.itemType">
           <option
             v-for="(name, code) in itemTypes"
@@ -119,8 +115,7 @@ function submit() {
           </option>
         </select>
       </label>
-      <label
-        >检查方法
+      <label>检查方法
         <select v-model="item.methodCode">
           <option value="">未指定</option>
           <option
@@ -138,18 +133,15 @@ function submit() {
           </option>
         </select>
       </label>
-      <label
-        >工具<input
-          v-model.trim="item.tool"
-          maxlength="100"
-      /></label>
-      <label
-        >参考仪表位号<input
-          v-model.trim="item.refTag"
-          maxlength="50"
-      /></label>
-      <label
-        >拍照规则
+      <label>工具<input
+        v-model.trim="item.tool"
+        maxlength="100"
+      ></label>
+      <label>参考仪表位号<input
+        v-model.trim="item.refTag"
+        maxlength="50"
+      ></label>
+      <label>拍照规则
         <select v-model="item.photoRule">
           <option
             v-for="(name, code) in photoRules"
@@ -160,13 +152,12 @@ function submit() {
           </option>
         </select>
       </label>
-      <label
-        >排序<input
-          v-model.number="item.sort"
-          type="number"
-          step="1"
-          required
-      /></label>
+      <label>排序<input
+        v-model.number="item.sort"
+        type="number"
+        step="1"
+        required
+      ></label>
     </div>
     <fieldset>
       <legend>适用设备状态</legend>
@@ -174,12 +165,11 @@ function submit() {
         <label
           v-for="(name, code) in states"
           :key="code"
-          ><input
-            v-model="item.applicableStates"
-            type="checkbox"
-            :value="code"
-          />{{ name }}</label
-        >
+        ><input
+          v-model="item.applicableStates"
+          type="checkbox"
+          :value="code"
+        >{{ name }}</label>
       </div>
     </fieldset>
     <fieldset
@@ -187,8 +177,7 @@ function submit() {
       class="inspection-grid"
     >
       <legend>计量、限值与趋势</legend>
-      <label
-        >计量单位
+      <label>计量单位
         <select
           v-model="item.unitCode"
           required
@@ -212,33 +201,30 @@ function submit() {
       <label
         v-for="(name, field) in limits"
         :key="field"
-        >{{ name
-        }}<input
-          v-model.number="item[field]"
-          type="number"
-          step="any"
-      /></label>
-      <label
-        >连续上升次数<input
-          v-model.number="item.trendRiseCount"
-          type="number"
-          min="1"
-          step="1"
-      /></label>
-      <label
-        >变化率（%）<input
-          v-model.number="item.trendRatePct"
-          type="number"
-          step="any"
-      /></label>
+      >{{ name
+      }}<input
+        v-model.number="item[field]"
+        type="number"
+        step="any"
+      ></label>
+      <label>连续上升次数<input
+        v-model.number="item.trendRiseCount"
+        type="number"
+        min="1"
+        step="1"
+      ></label>
+      <label>变化率（%）<input
+        v-model.number="item.trendRatePct"
+        type="number"
+        step="any"
+      ></label>
     </fieldset>
     <fieldset
       v-if="item.itemType === 'COUNT'"
       class="inspection-grid"
     >
       <legend>计数与两率口径</legend>
-      <label
-        >计数异常等级
+      <label>计数异常等级
         <select
           v-model="item.countLevel"
           required
@@ -253,8 +239,7 @@ function submit() {
           </option>
         </select>
       </label>
-      <label
-        >泄漏分类
+      <label>泄漏分类
         <select v-model="item.leakKind">
           <option value="">未指定</option>
           <option
@@ -272,7 +257,9 @@ function submit() {
       class="inspection-stack"
     >
       <legend>异常现象</legend>
-      <p v-if="!options.phenomena?.length">当前没有可选异常现象，请核对巡检字典配置。</p>
+      <p v-if="!options.phenomena?.length">
+        当前没有可选异常现象，请核对巡检字典配置。
+      </p>
       <div
         v-for="(row, index) in item.phenomena"
         :key="row.code"
@@ -280,10 +267,9 @@ function submit() {
       >
         <span>{{
           options.phenomena?.find((option) => option.code === row.code)?.name ??
-          "原现象（当前选项不可用）"
+            "原现象（当前选项不可用）"
         }}</span>
-        <label
-          >等级
+        <label>等级
           <select v-model="row.level">
             <option value="">使用字典等级</option>
             <option
@@ -310,7 +296,9 @@ function submit() {
           v-model="phenomenon"
           aria-label="待添加异常现象"
         >
-          <option value="">选择现象</option>
+          <option value="">
+            选择现象
+          </option>
           <option
             v-for="option in options.phenomena"
             :key="option.code"
@@ -335,20 +323,18 @@ function submit() {
         :key="index"
         class="inspection-line"
       >
-        <label
-          >测点编码
+        <label>测点编码
           <input
             v-model.trim="point.code"
             maxlength="20"
             required
-        /></label>
-        <label
-          >测点名称
+          ></label>
+        <label>测点名称
           <input
             v-model.trim="point.name"
             maxlength="100"
             required
-        /></label>
+          ></label>
         <button
           type="button"
           @click="item.points.splice(index, 1)"
@@ -363,12 +349,10 @@ function submit() {
         添加测点
       </button>
     </fieldset>
-    <label
-      ><input
-        v-model="item.enabled"
-        type="checkbox"
-      />启用此检查项</label
-    >
+    <label><input
+      v-model="item.enabled"
+      type="checkbox"
+    >启用此检查项</label>
     <p
       v-if="validation"
       role="alert"

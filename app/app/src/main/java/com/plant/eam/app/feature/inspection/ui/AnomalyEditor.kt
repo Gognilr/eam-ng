@@ -28,11 +28,15 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 
 @Composable
-internal fun AnomalyEditor(editor: AnomalyPage.Editor, model: AnomalyViewModel, now: Instant) {
+internal fun AnomalyEditor(
+    editor: AnomalyPage.Editor,
+    model: AnomalyViewModel,
+    now: Instant,
+) {
     val handling = editor.detail != null
     val urgent = editor.level == "URGENT" && !handling
     val needsEvidence = editor.action == "onsite-fixed"
-    val ready = handling || editor.local && editor.code.isNotBlank() || editor.target != null
+    val ready = handling || (editor.local && editor.code.isNotBlank()) || editor.target != null
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (editor.local) FieldText("仅保存在本机，未上报、未通知。联网后须重新核实现场。", warning = true)
         if (urgent) FieldText("紧急异常请同时电话通知，登记不能确认抢修、隐患或通知已送达。", strong = true, warning = true)
@@ -99,25 +103,31 @@ internal fun AnomalyEditor(editor: AnomalyPage.Editor, model: AnomalyViewModel, 
                     FieldButton("取消选用", Modifier) { model.edit(editor.copy(photos = editor.photos - photo)) }
                 }
             }
-            val canSubmit = when {
-                !handling -> editor.description.isNotBlank() && (editor.item?.points.isNullOrEmpty() || editor.point != null)
-                needsEvidence -> editor.photos.isNotEmpty() && editor.description.isNotBlank()
-                editor.action == "observe" -> editor.until?.toInstant()?.isAfter(now) == true
-                else -> true
-            }
-            val label = when {
-                editor.local -> "仅存本机采集稿"
-                handling -> "确认${actionText[editor.action.orEmpty()]}"
-                urgent -> "登记紧急异常"
-                else -> "提交异常"
-            }
+            val canSubmit =
+                when {
+                    !handling -> editor.description.isNotBlank() && (editor.item?.points.isNullOrEmpty() || editor.point != null)
+                    needsEvidence -> editor.photos.isNotEmpty() && editor.description.isNotBlank()
+                    editor.action == "observe" -> editor.until?.toInstant()?.isAfter(now) == true
+                    else -> true
+                }
+            val label =
+                when {
+                    editor.local -> "仅存本机采集稿"
+                    handling -> "确认${actionText[editor.action.orEmpty()]}"
+                    urgent -> "登记紧急异常"
+                    else -> "提交异常"
+                }
             FieldButton(label, main = true, enabled = canSubmit) { model.submit(editor) }
         }
     }
 }
 
 @Composable
-private fun TargetChoices(editor: AnomalyPage.Editor, target: AnomalyTarget, model: AnomalyViewModel) {
+private fun TargetChoices(
+    editor: AnomalyPage.Editor,
+    target: AnomalyTarget,
+    model: AnomalyViewModel,
+) {
     var items by remember(target) { mutableStateOf(false) }
     var phenomena by remember(target) { mutableStateOf(false) }
     if (!target.items.isNullOrEmpty()) {
@@ -160,7 +170,11 @@ private fun TargetChoices(editor: AnomalyPage.Editor, target: AnomalyTarget, mod
 }
 
 @Composable
-private fun ObservationTime(value: OffsetDateTime?, now: Instant, select: (OffsetDateTime) -> Unit) {
+private fun ObservationTime(
+    value: OffsetDateTime?,
+    now: Instant,
+    select: (OffsetDateTime) -> Unit,
+) {
     val context = LocalContext.current
     var choosing by remember { mutableStateOf(false) }
     var day by remember { mutableStateOf<LocalDate?>(null) }

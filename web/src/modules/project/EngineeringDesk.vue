@@ -70,41 +70,139 @@ watch([()=>route.fullPath,()=>auth.user],()=>{
 <template>
   <main class="engineering">
     <header>
-      <RouterLink v-if="route.params.id||route.query.order" :to="base">返回台账</RouterLink>
+      <RouterLink
+        v-if="route.params.id||route.query.order"
+        :to="base"
+      >
+        返回台账
+      </RouterLink>
       <h1>{{ file?.title || (moc ? "变更管理" : "工程项目") }}</h1>
-      <button :disabled="busy" @click="action='';load()">重新读取</button>
+      <button
+        :disabled="busy"
+        @click="action='';load()"
+      >
+        重新读取
+      </button>
     </header>
-    <p v-if="message" role="alert">{{message}}</p><p v-if="receipt" role="status">{{receipt}}</p>
+    <p
+      v-if="message"
+      role="alert"
+    >
+      {{ message }}
+    </p><p
+      v-if="receipt"
+      role="status"
+    >
+      {{ receipt }}
+    </p>
     <template v-if="file">
-      <p>{{file.number}}　{{label(file.status)}}　版本 {{file.version}}　{{file.type}}　{{file.equipment||file.location}}</p>
-      <p v-if="file.opinion">审批意见　{{file.opinion}}</p>
-      <RouterLink v-if="file.approval && router.hasRoute('approval-todo')" :to="{name:'approval-todo'}">查看审批待办</RouterLink>
-      <p v-if="file.sourceType">来源　{{file.sourceType}}　{{file.sourceId}} · 第 {{file.sourceVersion}} 版</p>
-      <RouterLink v-if="file.sourceType==='WO'" :to="'/maint/work-orders/'+file.sourceId">查看原工单</RouterLink>
-      <RouterLink v-if="file.sourceType==='PROJECT'" :to="'/project/projects/'+file.sourceId">查看原项目</RouterLink>
-      <RouterLink v-if="file.sourceType==='PM_BACKLOG'" :to="'/pm/backlog/'+file.sourceId">查看原停机待办</RouterLink>
+      <p>{{ file.number }}　{{ label(file.status) }}　版本 {{ file.version }}　{{ file.type }}　{{ file.equipment||file.location }}</p>
+      <p v-if="file.opinion">
+        审批意见　{{ file.opinion }}
+      </p>
+      <RouterLink
+        v-if="file.approval && router.hasRoute('approval-todo')"
+        :to="{name:'approval-todo'}"
+      >
+        查看审批待办
+      </RouterLink>
+      <p v-if="file.sourceType">
+        来源　{{ file.sourceType }}　{{ file.sourceId }} · 第 {{ file.sourceVersion }} 版
+      </p>
+      <RouterLink
+        v-if="file.sourceType==='WO'"
+        :to="'/maint/work-orders/'+file.sourceId"
+      >
+        查看原工单
+      </RouterLink>
+      <RouterLink
+        v-if="file.sourceType==='PROJECT'"
+        :to="'/project/projects/'+file.sourceId"
+      >
+        查看原项目
+      </RouterLink>
+      <RouterLink
+        v-if="file.sourceType==='PM_BACKLOG'"
+        :to="'/pm/backlog/'+file.sourceId"
+      >
+        查看原停机待办
+      </RouterLink>
     </template>
     <nav>
-      <button v-for="op in current?.availableActions??board?.availableActions" :key="op" :disabled="busy"
-        :aria-pressed="action===op" @click="action=op;message='';receipt=''">{{op==='create'?(moc?'申请变更':'申报项目'):names[op]??op}}</button>
+      <button
+        v-for="op in current?.availableActions??board?.availableActions"
+        :key="op"
+        :disabled="busy"
+        :aria-pressed="action===op"
+        @click="action=op;message='';receipt=''"
+      >
+        {{ op==='create'?(moc?'申请变更':'申报项目'):names[op]??op }}
+      </button>
     </nav>
-    <ApplicationForm v-if="action" :key="action" :moc="moc" :register="register" :changes="changes"
-      :project="project" :change="change" :action="action" :busy="busy" @save="load" @cancel="action=''" />
-    <ChangeEvidence v-if="change" :detail="change" />
-    <TurnaroundPanel v-if="project?.file?.id" :key="project.file.id" :detail="project" :busy="busy" @changed="load()" />
-    <ProjectEvidence v-if="project" :detail="project" />
-    <section v-if="current"><h2>办理记录</h2>
-      <ol><li v-for="h in current.history" :key="h.revision">第 {{h.version}} 版　{{label(h.action)}}　{{h.at}}　{{h.actor??"系统回执"}}</li></ol>
+    <ApplicationForm
+      v-if="action"
+      :key="action"
+      :moc="moc"
+      :register="register"
+      :changes="changes"
+      :project="project"
+      :change="change"
+      :action="action"
+      :busy="busy"
+      @save="load"
+      @cancel="action=''"
+    />
+    <ChangeEvidence
+      v-if="change"
+      :detail="change"
+    />
+    <TurnaroundPanel
+      v-if="project?.file?.id"
+      :key="project.file.id"
+      :detail="project"
+      :busy="busy"
+      @changed="load()"
+    />
+    <ProjectEvidence
+      v-if="project"
+      :detail="project"
+    />
+    <section v-if="current">
+      <h2>办理记录</h2>
+      <ol>
+        <li
+          v-for="h in current.history"
+          :key="h.revision"
+        >
+          第 {{ h.version }} 版　{{ label(h.action) }}　{{ h.at }}　{{ h.actor??"系统回执" }}
+        </li>
+      </ol>
     </section>
     <section v-if="!route.params.id">
-      <label>筛选台账<input v-model="find" type="search" placeholder="编号、名称或阶段"></label>
-      <table><thead><tr><th>编号与名称</th><th>类型</th><th>阶段</th><th>{{moc?"分级":"里程碑"}}</th></tr></thead>
-        <tbody><tr v-for="r in rows" :key="r.id">
-          <td><RouterLink :to="base+'/'+r.id">{{r.number}}　{{r.title}}</RouterLink></td>
-          <td>{{changes?.types?.[r.type??'']??register?.types?.find(t=>t.code===r.type)?.name??r.type}}</td>
-          <td>{{label(r.status)}}</td><td>{{'level' in r?label(r.level):'milestones' in r?r.milestones?.length:'—'}}</td>
-        </tr></tbody>
-      </table><p v-if="!busy&&!rows.length">当前范围没有匹配的记录。</p>
+      <label>筛选台账<input
+        v-model="find"
+        type="search"
+        placeholder="编号、名称或阶段"
+      ></label>
+      <table>
+        <thead><tr><th>编号与名称</th><th>类型</th><th>阶段</th><th>{{ moc?"分级":"里程碑" }}</th></tr></thead>
+        <tbody>
+          <tr
+            v-for="r in rows"
+            :key="r.id"
+          >
+            <td>
+              <RouterLink :to="base+'/'+r.id">
+                {{ r.number }}　{{ r.title }}
+              </RouterLink>
+            </td>
+            <td>{{ changes?.types?.[r.type??'']??register?.types?.find(t=>t.code===r.type)?.name??r.type }}</td>
+            <td>{{ label(r.status) }}</td><td>{{ 'level' in r?label(r.level):'milestones' in r?r.milestones?.length:'—' }}</td>
+          </tr>
+        </tbody>
+      </table><p v-if="!busy&&!rows.length">
+        当前范围没有匹配的记录。
+      </p>
     </section>
   </main>
 </template>

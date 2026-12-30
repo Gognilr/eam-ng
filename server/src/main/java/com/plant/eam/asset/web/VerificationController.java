@@ -61,9 +61,10 @@ public class VerificationController {
     }
 
     @PostMapping(RECORDS + "/{id}/actions/withdraw")
-    @Operation(operationId="asset_verifyRecord_withdraw",summary="原复核人撤回关联的未办理重要申请")
-    public VerificationRecordView withdraw(@PathVariable UUID id,@Valid @RequestBody VerificationCompleteParams body){
-        return service.act(id,body.version(),Action.WITHDRAW,null,body.reviewId());
+    @Operation(operationId = "asset_verifyRecord_withdraw", summary = "原复核人撤回关联的未办理重要申请")
+    public VerificationRecordView withdraw(
+            @PathVariable UUID id, @Valid @RequestBody VerificationCompleteParams body) {
+        return service.act(id, body.version(), Action.WITHDRAW, null, body.reviewId());
     }
 
     @PostMapping(RECORDS + "/{id}/actions/complete")
@@ -94,8 +95,9 @@ public class VerificationController {
     @GetMapping("/mapi/v1/asset/verify-models")
     @PreAuthorize("hasAuthority('asset:verify:submit') and hasAuthority('asset:class:view')")
     @Operation(operationId = "asset_verifyModels_list", summary = "核对原设备时仅选可见同厂同子类型号")
-    public VerificationChoices models(@RequestParam String content,@RequestParam(defaultValue="") String q) {
-        return service.models(content,q);
+    public VerificationChoices models(
+            @RequestParam String content, @RequestParam(defaultValue = "") String q) {
+        return service.models(content, q);
     }
 
     @GetMapping("/mapi/v1/asset/verify-records/{entityId}")

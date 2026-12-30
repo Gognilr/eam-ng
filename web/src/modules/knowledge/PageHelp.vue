@@ -33,18 +33,61 @@ async function dismiss() {
 }
 </script>
 <template>
-  <el-button v-if="topics.length" text aria-label="当前页面帮助" @click="open = true">?</el-button>
-  <el-drawer v-model="open" title="操作帮助" destroy-on-close>
-    <article v-for="topic in topics" :key="topic.id">
+  <el-button
+    v-if="topics.length"
+    text
+    aria-label="当前页面帮助"
+    @click="open = true"
+  >
+    ?
+  </el-button>
+  <el-drawer
+    v-model="open"
+    title="操作帮助"
+    destroy-on-close
+  >
+    <article
+      v-for="topic in topics"
+      :key="topic.id"
+    >
       <h3>{{ topic.title }}</h3>
-      <p style="white-space: pre-wrap">{{ topic.body }}</p>
-      <video v-if="topic.mime === 'video/mp4'" width="100%" controls preload="metadata" :poster="topic.posterId ? '/api/v1/file/files/' + topic.posterId + '/content' : undefined" :src="'/api/v1/file/files/' + topic.fileId + '/content'" />
-      <router-link :to="'/knowledge/documents/' + topic.id">查看原版</router-link>
+      <p style="white-space: pre-wrap">
+        {{ topic.body }}
+      </p>
+      <video
+        v-if="topic.mime === 'video/mp4'"
+        width="100%"
+        controls
+        preload="metadata"
+        :poster="topic.posterId ? '/api/v1/file/files/' + topic.posterId + '/content' : undefined"
+        :src="'/api/v1/file/files/' + topic.fileId + '/content'"
+      />
+      <router-link :to="'/knowledge/documents/' + topic.id">
+        查看原版
+      </router-link>
     </article>
   </el-drawer>
-  <el-dialog :model-value="!!notes.length" title="本次更新" :show-close="false" :close-on-click-modal="false" :close-on-press-escape="false">
-    <article v-for="row in notes" :key="row.id"><h3>{{ row.title }}</h3><p>{{ row.body }}</p></article>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <el-button @click="dismiss">已了解并关闭</el-button>
+  <el-dialog
+    :model-value="!!notes.length"
+    title="本次更新"
+    :show-close="false"
+    :close-on-click-modal="false"
+    :close-on-press-escape="false"
+  >
+    <article
+      v-for="row in notes"
+      :key="row.id"
+    >
+      <h3>{{ row.title }}</h3><p>{{ row.body }}</p>
+    </article>
+    <p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <el-button @click="dismiss">
+      已了解并关闭
+    </el-button>
   </el-dialog>
 </template>

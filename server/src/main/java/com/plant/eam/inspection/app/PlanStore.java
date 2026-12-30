@@ -4,16 +4,13 @@ import static com.plant.eam.inspection.api.PlanModel.*;
 import static com.plant.eam.inspection.app.InspectionAccess.*;
 
 import com.plant.eam.common.security.*;
-
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.namedparam.*;
-import org.springframework.stereotype.Component;
-
-import tools.jackson.databind.ObjectMapper;
-
 import java.sql.*;
 import java.time.*;
 import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.*;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 @NoDataScope(reason = "仅供计划服务按对象读写校验，列表先限属地再核全部引用；后台只锁已启用的日常计划")
@@ -62,18 +59,31 @@ class PlanStore {
                 .orElseThrow(InspectionAccess::missing);
     }
 
-    void verifyRiskMaterial(UUID id,TaskSnapshot snapshot){
-        db.query("""
+    void verifyRiskMaterial(UUID id, TaskSnapshot snapshot) {
+        db.query(
+                """
             select risk_equipment,risk_item,risk_content from inspection.plan where id=? and risk_check
-            """,q->{TaskMaterial.requireRisk(snapshot,q.getObject(1,UUID.class),q.getObject(2,UUID.class),q.getString(3));},id);
+            """,
+                q -> {
+                    TaskMaterial.requireRisk(
+                            snapshot,
+                            q.getObject(1, UUID.class),
+                            q.getObject(2, UUID.class),
+                            q.getString(3));
+                },
+                id);
     }
 
-    boolean risk(UUID id){
-        return Boolean.TRUE.equals(db.queryForObject("select risk_check from inspection.plan where id=?",Boolean.class,id));
+    boolean risk(UUID id) {
+        return Boolean.TRUE.equals(
+                db.queryForObject(
+                        "select risk_check from inspection.plan where id=?", Boolean.class, id));
     }
 
-    boolean stopped(UUID id){
-        return Boolean.TRUE.equals(db.queryForObject("select risk_paused from inspection.plan where id=?",Boolean.class,id));
+    boolean stopped(UUID id) {
+        return Boolean.TRUE.equals(
+                db.queryForObject(
+                        "select risk_paused from inspection.plan where id=?", Boolean.class, id));
     }
 
     static String organizations(ScopeFilter scope) {

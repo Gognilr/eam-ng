@@ -48,9 +48,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal sealed interface FieldPage {
     data object Busy : FieldPage
 
-    class Notice(val text: String) : FieldPage
+    class Notice(
+        val text: String,
+    ) : FieldPage
 
-    class Admin(val list: CheckpointPage, val message: String? = null) : FieldPage
+    class Admin(
+        val list: CheckpointPage,
+        val message: String? = null,
+    ) : FieldPage
 
     class Home(
         val sheets: List<RouteSheet>,
@@ -85,7 +90,10 @@ internal sealed interface FieldPage {
         val place: WatermarkLocation.Inspection,
     ) : FieldPage
 
-    class Preview(val editor: Editor, val jpeg: ByteArray) : FieldPage
+    class Preview(
+        val editor: Editor,
+        val jpeg: ByteArray,
+    ) : FieldPage
 }
 
 internal class InspectionViewModel(
@@ -178,7 +186,12 @@ internal class InspectionViewModel(
             val snapshot = if (ticket.registration.mode == TerminalMode.SHARED) app.activeOfflineSnapshot() else null
             val epoch = snapshot?.verificationSnapshot(ticket.user, clockTime())
             if (ticket.epoch != null) check(ticket.epoch == epoch)
-            val employee = snapshot?.credentials?.singleOrNull { it.userId == ticket.user }?.name?.takeIf { epoch != null && it.isNotBlank() }
+            val employee =
+                snapshot
+                    ?.credentials
+                    ?.singleOrNull { it.userId == ticket.user }
+                    ?.name
+                    ?.takeIf { epoch != null && it.isNotBlank() }
             person = employee.orEmpty()
             runAllowed = false
             connected = false
@@ -222,11 +235,17 @@ internal class InspectionViewModel(
 
     fun list() = load { home() }
 
-    fun checkpoints(query: String, page: Int) {
+    fun checkpoints(
+        query: String,
+        page: Int,
+    ) {
         load { FieldPage.Admin(checkNotNull(repository).checkpoints(query, page)) }
     }
 
-    fun readBinding(view: FieldPage.Admin, uid: String) {
+    fun readBinding(
+        view: FieldPage.Admin,
+        uid: String,
+    ) {
         if (page !== view || !admin || !current()) return
         bindingTag = uid
         tagReady = true
@@ -237,7 +256,11 @@ internal class InspectionViewModel(
         tagReady = false
     }
 
-    fun bind(view: FieldPage.Admin, point: CheckpointView, pending: InspectionEntry?) {
+    fun bind(
+        view: FieldPage.Admin,
+        point: CheckpointView,
+        pending: InspectionEntry?,
+    ) {
         if (page !== view) return
         val now = clockTime()
         val uid = bindingTag
@@ -249,25 +272,34 @@ internal class InspectionViewModel(
         }
     }
 
-    private fun routePage(sheet: RouteSheet, local: Boolean, notice: String? = null): FieldPage.Route {
+    private fun routePage(
+        sheet: RouteSheet,
+        local: Boolean,
+        notice: String? = null,
+    ): FieldPage.Route {
         val drafts = store.local().filter { it.task == sheet.id }
         val last = store.entries().firstOrNull { it.entity == sheet.id && it.action != BIND }
         return FieldPage.Route(sheet, local, drafts, last, notice)
     }
 
     private fun RouteSheet.withLocalMaterials(frozen: RouteSheet): RouteSheet {
-        val merged = stops.map { point ->
-            val original = frozen.stops.single { it.seq == point.seq && it.point == point.point }
-            if (point.machines.isEmpty() && !point.submitted && (point.tag != null || START in actions)) {
-                point.copy(machines = original.machines, tag = point.tag ?: original.tag)
-            } else {
-                point
+        val merged =
+            stops.map { point ->
+                val original = frozen.stops.single { it.seq == point.seq && it.point == point.point }
+                if (point.machines.isEmpty() && !point.submitted && (point.tag != null || START in actions)) {
+                    point.copy(machines = original.machines, tag = point.tag ?: original.tag)
+                } else {
+                    point
+                }
             }
-        }
         return copy(stops = merged)
     }
 
-    fun open(id: String, local: Boolean, begin: Boolean = false) {
+    fun open(
+        id: String,
+        local: Boolean,
+        begin: Boolean = false,
+    ) {
         val now = clockTime()
         load {
             val packet = packets.getValue(id)
@@ -309,7 +341,10 @@ internal class InspectionViewModel(
         }
     }
 
-    fun readTag(route: FieldPage.Route, uid: String) {
+    fun readTag(
+        route: FieldPage.Route,
+        uid: String,
+    ) {
         if (page !== route || !current()) return
         val point = route.sheet.matchingTag(uid, route.local)
         if (point == null) {
@@ -340,11 +375,14 @@ internal class InspectionViewModel(
                 damage -> DAMAGE in point.actions
                 else -> SUBMIT in point.actions
             }
-        if (!allowed || !route.local && route.last?.pending == true) return
+        if (!allowed || (!route.local && route.last?.pending == true)) return
         page = FieldPage.Editor(route, point, damage, input)
     }
 
-    fun task(route: FieldPage.Route, action: String) {
+    fun task(
+        route: FieldPage.Route,
+        action: String,
+    ) {
         if (page !== route || route.local || action !in listOf(START, FINISH)) return
         val at = clockTime()
         load { perform(route, action, 0, FieldCapture(), at) }
@@ -384,7 +422,10 @@ internal class InspectionViewModel(
         return updated
     }
 
-    fun save(editor: FieldPage.Editor, local: Boolean) {
+    fun save(
+        editor: FieldPage.Editor,
+        local: Boolean,
+    ) {
         if (page !== editor || !current()) return
         val at = clockTime()
         val capture = editor.capture
@@ -418,16 +459,28 @@ internal class InspectionViewModel(
         }
     }
 
-    fun camera(editor: FieldPage.Editor, row: FieldRow?) {
+    fun camera(
+        editor: FieldPage.Editor,
+        row: FieldRow?,
+    ) {
         if (page !== editor || !current() || person.isBlank()) return
         val machine = editor.point.machines.singleOrNull { it.id == row?.machine }
         val evidence = downloaded[editor.route.sheet.id]?.stops?.singleOrNull { it.seq == editor.point.seq }
-        val title = machine?.title ?: evidence?.machines.orEmpty().joinToString("、") { it.title }.ifBlank { "标签异常 · 待现场核对" }
+        val title =
+            machine?.title ?: evidence
+                ?.machines
+                .orEmpty()
+                .joinToString("、") { it.title }
+                .ifBlank { "标签异常 · 待现场核对" }
         val location = if (editor.point.checkpoint == null) editor.route.sheet.source else editor.point.name
         page = FieldPage.Camera(editor, row, WatermarkLocation.Inspection(location, title))
     }
 
-    fun captured(camera: FieldPage.Camera, at: Instant, jpeg: ByteArray) {
+    fun captured(
+        camera: FieldPage.Camera,
+        at: Instant,
+        jpeg: ByteArray,
+    ) {
         if (page !== camera) return
         val shot = PlateShot.capture(at, jpeg)
         load {
@@ -446,7 +499,10 @@ internal class InspectionViewModel(
         }
     }
 
-    fun preview(editor: FieldPage.Editor, meta: PlateMeta) {
+    fun preview(
+        editor: FieldPage.Editor,
+        meta: PlateMeta,
+    ) {
         if (page === editor) load { FieldPage.Preview(editor, store.photo(meta)) }
     }
 

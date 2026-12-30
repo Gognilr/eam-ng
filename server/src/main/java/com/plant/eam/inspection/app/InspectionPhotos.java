@@ -24,8 +24,12 @@ class InspectionPhotos implements BusinessFileOwnerProvider {
     private final VerificationPhotoApi mobile;
     private final JdbcTemplate db;
 
-    InspectionPhotos(ObjectProvider<InspectionAccess> access, ObjectProvider<InspectionTasks> tasks,
-            ObjectProvider<FileBusinessReferenceApi> files, VerificationPhotoApi mobile, JdbcTemplate db) {
+    InspectionPhotos(
+            ObjectProvider<InspectionAccess> access,
+            ObjectProvider<InspectionTasks> tasks,
+            ObjectProvider<FileBusinessReferenceApi> files,
+            VerificationPhotoApi mobile,
+            JdbcTemplate db) {
         this.access = access;
         this.tasks = tasks;
         this.files = files;
@@ -33,30 +37,40 @@ class InspectionPhotos implements BusinessFileOwnerProvider {
         this.db = db;
     }
 
-    public String docType() { return "INSP_EXECUTION"; }
+    public String docType() {
+        return "INSP_EXECUTION";
+    }
 
-    private record Binding(UUID actor, UUID device, UUID operation) implements TransactionSynchronization {}
+    private record Binding(UUID actor, UUID device, UUID operation)
+            implements TransactionSynchronization {}
 
     private boolean binding(UUID actor, UUID operation) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()
                 || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) return false;
         var user = access.getObject().actor();
-        return actor.equals(user.userId()) && user.deviceId() != null
+        return actor.equals(user.userId())
+                && user.deviceId() != null
                 && TransactionSynchronizationManager.getSynchronizations()
-                        .contains(new Binding(actor,user.deviceId(),operation));
+                        .contains(new Binding(actor, user.deviceId(), operation));
     }
 
     public UUID requireWrite(UUID actor, UUID id) {
-        if (!binding(actor,id)) throw missing();
+        if (!binding(actor, id)) throw missing();
         return actor;
     }
 
     public boolean canRead(UUID actor, UUID id) {
         try {
-            if (binding(actor,id)) return true;
-            if (!actor.equals(access.getObject().require(FieldAccess.RECORD).userId())) return false;
-            var rows = db.queryForList("select task_id from inspection.execution where op_id=?",UUID.class,id);
-            return rows.size() == 1 && tasks.getObject().visible(rows.getFirst())
+            if (binding(actor, id)) return true;
+            if (!actor.equals(access.getObject().require(FieldAccess.RECORD).userId()))
+                return false;
+            var rows =
+                    db.queryForList(
+                            "select task_id from inspection.execution where op_id=?",
+                            UUID.class,
+                            id);
+            return rows.size() == 1
+                    && tasks.getObject().visible(rows.getFirst())
                     && actor.equals(access.getObject().require(FieldAccess.RECORD).userId());
         } catch (BizException denied) {
             return false;
@@ -65,15 +79,17 @@ class InspectionPhotos implements BusinessFileOwnerProvider {
 
     void verify(List<Photo> photos) {
         for (var p : photos.stream().sorted(Comparator.comparing(Photo::fileId)).toList()) {
-            if (!mobile.temporary(p.fileId(),p.sha256())) throw new BizException(InspectionErrors.PHOTO);
+            if (!mobile.temporary(p.fileId(), p.sha256()))
+                throw new BizException(InspectionErrors.PHOTO);
         }
     }
 
     void bind(ExecutionStore.Action a) {
         if (a.input().photos().isEmpty()) return;
         TransactionSynchronizationManager.registerSynchronization(
-                new Binding(a.actor().userId(),a.actor().deviceId(),a.id()));
+                new Binding(a.actor().userId(), a.actor().deviceId(), a.id()));
         for (var p : a.input().photos())
-            if (!p.fileId().equals(files.getObject().bind(p.fileId(),docType(),a.id()))) throw missing();
+            if (!p.fileId().equals(files.getObject().bind(p.fileId(), docType(), a.id())))
+                throw missing();
     }
 }

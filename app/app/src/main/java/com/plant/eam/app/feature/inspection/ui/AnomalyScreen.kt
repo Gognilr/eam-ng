@@ -63,6 +63,7 @@ import java.util.UUID
 
 internal val siteZone = ZoneId.of("Asia/Shanghai")
 private val siteTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(siteZone)
+
 internal fun moment(time: OffsetDateTime?) = time?.let(siteTime::format) ?: "时间待核对"
 
 internal fun grade(level: String?) =
@@ -74,21 +75,43 @@ internal fun grade(level: String?) =
         else -> "待核对"
     }
 
-private val states = mapOf(
-    "PENDING" to "待处置", "OBSERVING" to "观察中", "HANDLING" to "处置中",
-    "ELIMINATED" to "已消除", "CLOSED" to "已关闭", "INVALID" to "误报作废",
-)
+private val states =
+    mapOf(
+        "PENDING" to "待处置",
+        "OBSERVING" to "观察中",
+        "HANDLING" to "处置中",
+        "ELIMINATED" to "已消除",
+        "CLOSED" to "已关闭",
+        "INVALID" to "误报作废",
+    )
 
-internal val actionText = mapOf(
-    "onsite-fixed" to "现场已处理", "observe" to "列入观察", "recheck-ok" to "复查正常",
-    "to-repair" to "转报修", "invalidate" to "标记误报", "RAISED" to "首次发现",
-    "FOUND" to "再次发现", "RECHECK_BAD" to "复查仍异常", "OBSERVE_DUE" to "观察到期",
-    "OVERDUE" to "超时升级", "LINK_WO" to "关联工单", "LINK_HAZARD" to "关联隐患",
-    "STATE_WO" to "工单反馈", "STATE_HAZARD" to "隐患反馈",
-)
+internal val actionText =
+    mapOf(
+        "onsite-fixed" to "现场已处理",
+        "observe" to "列入观察",
+        "recheck-ok" to "复查正常",
+        "to-repair" to "转报修",
+        "invalidate" to "标记误报",
+        "RAISED" to "首次发现",
+        "FOUND" to "再次发现",
+        "RECHECK_BAD" to "复查仍异常",
+        "OBSERVE_DUE" to "观察到期",
+        "OVERDUE" to "超时升级",
+        "LINK_WO" to "关联工单",
+        "LINK_HAZARD" to "关联隐患",
+        "STATE_WO" to "工单反馈",
+        "STATE_HAZARD" to "隐患反馈",
+    )
 
 @Composable
-internal fun AnomalyScreen(app: EamApplication, ticket: InspectionTicket, urgent: Boolean, initial: UUID?, work: (UUID) -> Unit, exit: () -> Unit) {
+internal fun AnomalyScreen(
+    app: EamApplication,
+    ticket: InspectionTicket,
+    urgent: Boolean,
+    initial: UUID?,
+    work: (UUID) -> Unit,
+    exit: () -> Unit,
+) {
     val activity = LocalContext.current as Activity
     val lifecycle = (activity as LifecycleOwner).lifecycle
     val scope = rememberCoroutineScope()
@@ -115,12 +138,19 @@ internal fun AnomalyScreen(app: EamApplication, ticket: InspectionTicket, urgent
                         model.visible(true)
                         foreground = true
                     }
+
                     Lifecycle.Event.ON_PAUSE -> {
                         foreground = false
                         model.visible(false)
                     }
-                    Lifecycle.Event.ON_STOP -> leave()
-                    else -> Unit
+
+                    Lifecycle.Event.ON_STOP -> {
+                        leave()
+                    }
+
+                    else -> {
+                        Unit
+                    }
                 }
             }
         lifecycle.addObserver(observer)
@@ -135,7 +165,13 @@ internal fun AnomalyScreen(app: EamApplication, ticket: InspectionTicket, urgent
         while (model.active()) {
             if (!entered && foreground) {
                 entered = true
-                if (initial != null) model.open(initial) else if (urgent) model.begin(true) else model.home()
+                if (initial != null) {
+                    model.open(initial)
+                } else if (urgent) {
+                    model.begin(true)
+                } else {
+                    model.home()
+                }
             }
             now = app.clock.instant()
             remaining = app.sessionRemainingMillis()
@@ -146,7 +182,12 @@ internal fun AnomalyScreen(app: EamApplication, ticket: InspectionTicket, urgent
     if (!foreground || !model.active()) return
     Surface(Modifier.fillMaxSize(), color = Color(0xFFF8F7F3), contentColor = Color(0xFF1C1D1A)) {
         Column(
-            Modifier.safeDrawingPadding().imePadding().widthIn(max = 720.dp).fillMaxSize().padding(12.dp),
+            Modifier
+                .safeDrawingPadding()
+                .imePadding()
+                .widthIn(max = 720.dp)
+                .fillMaxSize()
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,23 +202,40 @@ internal fun AnomalyScreen(app: EamApplication, ticket: InspectionTicket, urgent
             }
             if (model.warning.isNotBlank()) FieldText(model.warning, warning = true)
             when (val page = model.page) {
-                AnomalyPage.Busy -> FieldText("正在核对本人、本机资料和原操作…")
-                is AnomalyPage.Home -> key(page) { AnomalyHome(page, model, now) }
-                is AnomalyPage.Detail -> key(page) { AnomalyDetails(page, model, work) }
-                is AnomalyPage.Editor -> AnomalyEditor(page, model, now)
+                AnomalyPage.Busy -> {
+                    FieldText("正在核对本人、本机资料和原操作…")
+                }
+
+                is AnomalyPage.Home -> {
+                    key(page) { AnomalyHome(page, model, now) }
+                }
+
+                is AnomalyPage.Detail -> {
+                    key(page) { AnomalyDetails(page, model, work) }
+                }
+
+                is AnomalyPage.Editor -> {
+                    AnomalyEditor(page, model, now)
+                }
+
                 is AnomalyPage.Notice -> {
                     FieldText(page.message, warning = true)
                     FieldButton("回到异常与本机回执") { model.home() }
                 }
+
                 is AnomalyPage.Receipt -> {
                     Operation(page.entry, model, now)
                     FieldButton("回到异常与本机回执") { model.home() }
                 }
-                is AnomalyPage.Scan -> QrScanScreen(
-                    { model.back(::leave) },
-                    { model.scanned(page, null) },
-                    { model.scanned(page, it) },
-                )
+
+                is AnomalyPage.Scan -> {
+                    QrScanScreen(
+                        { model.back(::leave) },
+                        { model.scanned(page, null) },
+                        { model.scanned(page, it) },
+                    )
+                }
+
                 is AnomalyPage.Camera -> {
                     var failed by remember(page) { mutableStateOf(false) }
                     val editor = page.editor
@@ -197,10 +255,14 @@ internal fun AnomalyScreen(app: EamApplication, ticket: InspectionTicket, urgent
                         }
                     }
                 }
+
                 is AnomalyPage.Preview -> {
                     val bitmap = remember(page) { BitmapFactory.decodeByteArray(page.bytes, 0, page.bytes.size) }
-                    if (bitmap == null) FieldText("照片无法读取", warning = true)
-                    else Image(bitmap.asImageBitmap(), "异常现场照片", Modifier.fillMaxWidth())
+                    if (bitmap == null) {
+                        FieldText("照片无法读取", warning = true)
+                    } else {
+                        Image(bitmap.asImageBitmap(), "异常现场照片", Modifier.fillMaxWidth())
+                    }
                 }
             }
         }
@@ -208,13 +270,21 @@ internal fun AnomalyScreen(app: EamApplication, ticket: InspectionTicket, urgent
 }
 
 @Composable
-private fun Operation(entry: InspectionEntry, model: AnomalyViewModel, now: Instant) {
-    val kind = when (entry.action) {
-        HANDLE -> "处置"
-        URGENT -> "紧急异常"
-        else -> "上报"
-    }
-    FieldText("$kind · ${entry.referenceCode ?: entry.entity.takeLast(8)} · ${siteTime.format(Instant.parse(entry.attempt.at))}", strong = true)
+private fun Operation(
+    entry: InspectionEntry,
+    model: AnomalyViewModel,
+    now: Instant,
+) {
+    val kind =
+        when (entry.action) {
+            HANDLE -> "处置"
+            URGENT -> "紧急异常"
+            else -> "上报"
+        }
+    FieldText(
+        "$kind · ${entry.referenceCode ?: entry.entity.takeLast(8)} · ${siteTime.format(Instant.parse(entry.attempt.at))}",
+        strong = true,
+    )
     FieldText("操作尾号 ${entry.attempt.opId.takeLast(8)} · ${entry.description()}", warning = entry.attempt.step != VerificationStep.APPLIED)
     if (entry.action == URGENT) FieldText("未确认通知送达，请同时电话通知。", warning = true)
     if (entry.pending && model.ticket.epoch == null) {
@@ -223,7 +293,11 @@ private fun Operation(entry: InspectionEntry, model: AnomalyViewModel, now: Inst
 }
 
 @Composable
-private fun AnomalyHome(page: AnomalyPage.Home, model: AnomalyViewModel, now: Instant) {
+private fun AnomalyHome(
+    page: AnomalyPage.Home,
+    model: AnomalyViewModel,
+    now: Instant,
+) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             if (page.offline) FieldText("仅本机资料，无法确认实时状态。不能办理处置或发送采集稿。", warning = true)
@@ -290,39 +364,45 @@ private fun Summary(row: AnomalySummary) {
 }
 
 private fun branchText(row: AnomalyBranch): String {
-    val kind = when (row.request) {
-        "EMERGENCY" -> "事故抢修"
-        "DRAFT" -> "报修草稿"
-        "TO_REPAIR" -> "转报修"
-        "URGENT" -> "紧急隐患"
-        else -> if (row.targetType == "WO") "维修" else "隐患"
-    }
+    val kind =
+        when (row.request) {
+            "EMERGENCY" -> "事故抢修"
+            "DRAFT" -> "报修草稿"
+            "TO_REPAIR" -> "转报修"
+            "URGENT" -> "紧急隐患"
+            else -> if (row.targetType == "WO") "维修" else "隐患"
+        }
     if (row.stage == "SOURCE_DRAFT") return "$kind · 已留来源草稿，请设备员在管理端核对"
     if (row.stage == "SUPERSEDED") return "$kind · 原请求已结束"
     if (row.targetId == null || row.stage == "PENDING_CONNECTION") return "$kind · 待接，尚无单据回执"
-    val status = when (row.stage) {
-        "WO_DRAFT" -> "草稿待确认，尚未提交"
-        "LINKED" -> "已关联"
-        "CLOSED" -> if (row.targetType == "WO") "工单已关闭" else "隐患已销号"
-        "REJECTED" -> "已驳回"
-        "VOIDED" -> "已作废"
-        "CANCELLED" -> "已撤销"
-        "RECTIFIED" -> "已整改，待销号"
-        "IN_PROGRESS" -> "执行中"
-        "PENDING_ACCEPTANCE" -> "待验收"
-        "DRAFT" -> if (row.targetType == "HAZARD") "初报已存，待补证或分派核实人" else "已退回草稿"
-        "PENDING_VERIFY" -> "待核实"
-        "PENDING_RECTIFY" -> "待整改"
-        "PENDING_MAJOR_CONFIRM" -> "待重大确认"
-        "DUPLICATE" -> "核实为重复上报"
-        "NOT_HAZARD" -> "核实为非隐患"
-        else -> workStates[row.stage] ?: "进度待核对"
-    }
+    val status =
+        when (row.stage) {
+            "WO_DRAFT" -> "草稿待确认，尚未提交"
+            "LINKED" -> "已关联"
+            "CLOSED" -> if (row.targetType == "WO") "工单已关闭" else "隐患已销号"
+            "REJECTED" -> "已驳回"
+            "VOIDED" -> "已作废"
+            "CANCELLED" -> "已撤销"
+            "RECTIFIED" -> "已整改，待销号"
+            "IN_PROGRESS" -> "执行中"
+            "PENDING_ACCEPTANCE" -> "待验收"
+            "DRAFT" -> if (row.targetType == "HAZARD") "初报已存，待补证或分派核实人" else "已退回草稿"
+            "PENDING_VERIFY" -> "待核实"
+            "PENDING_RECTIFY" -> "待整改"
+            "PENDING_MAJOR_CONFIRM" -> "待重大确认"
+            "DUPLICATE" -> "核实为重复上报"
+            "NOT_HAZARD" -> "核实为非隐患"
+            else -> workStates[row.stage] ?: "进度待核对"
+        }
     return listOfNotNull(kind, row.targetNo, status).joinToString(" · ")
 }
 
 @Composable
-private fun AnomalyDetails(page: AnomalyPage.Detail, model: AnomalyViewModel, work: (UUID) -> Unit) {
+private fun AnomalyDetails(
+    page: AnomalyPage.Detail,
+    model: AnomalyViewModel,
+    work: (UUID) -> Unit,
+) {
     val detail = page.data
     val row = checkNotNull(detail.anomaly)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -346,13 +426,14 @@ private fun AnomalyDetails(page: AnomalyPage.Detail, model: AnomalyViewModel, wo
         }
         items(detail.occurrences.orEmpty()) { at ->
             HorizontalDivider()
-            val source = when (at.source) {
-                "MANUAL" -> "手工上报"
-                "TREND" -> "趋势预警"
-                "URGENT_BUTTON" -> "紧急上报"
-                "CARE" -> "特护"
-                else -> "巡检发现"
-            }
+            val source =
+                when (at.source) {
+                    "MANUAL" -> "手工上报"
+                    "TREND" -> "趋势预警"
+                    "URGENT_BUTTON" -> "紧急上报"
+                    "CARE" -> "特护"
+                    else -> "巡检发现"
+                }
             FieldText("$source · ${grade(at.level?.value)} · ${moment(at.foundAt)}", strong = true)
             FieldText("接收 ${moment(at.receivedAt)}")
             if (at.timeSuspect == true) FieldText("终端时间存疑", warning = true)
@@ -370,7 +451,11 @@ private fun AnomalyDetails(page: AnomalyPage.Detail, model: AnomalyViewModel, wo
         item { FieldText("处置历史", strong = true) }
         items(detail.history.orEmpty()) { entry ->
             HorizontalDivider()
-            FieldText("${moment(entry.actedAt)} · ${actionText[entry.action.orEmpty()] ?: "状态反馈"} · ${states[entry.toStatus.orEmpty()].orEmpty()}")
+            FieldText(
+                "${moment(
+                    entry.actedAt,
+                )} · ${actionText[entry.action.orEmpty()] ?: "状态反馈"} · ${states[entry.toStatus.orEmpty()].orEmpty()}",
+            )
             entry.comment?.let { FieldText(it) }
             entry.observeUntil?.let { FieldText("观察至 ${moment(it)}") }
             if (entry.timeSuspect == true) FieldText("终端时间存疑，接收于 ${moment(entry.receivedAt)}", warning = true)

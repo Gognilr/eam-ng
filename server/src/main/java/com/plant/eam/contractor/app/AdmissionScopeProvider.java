@@ -10,13 +10,31 @@ import org.springframework.stereotype.Component;
 final class AdmissionScopeProvider implements DocScopeApi {
     private final JdbcTemplate db;
 
-    AdmissionScopeProvider(JdbcTemplate db){this.db=db;}
-    public String docType(){return "CONTRACTOR_ADMISSION";}
-    public Optional<DocumentScope> scopeOf(UUID id){
-        return db.query("""
+    AdmissionScopeProvider(JdbcTemplate db) {
+        this.db = db;
+    }
+
+    public String docType() {
+        return "CONTRACTOR_ADMISSION";
+    }
+
+    public Optional<DocumentScope> scopeOf(UUID id) {
+        return db
+                .query(
+                        """
                 select c.owner_org_id,c.specialty_code from contractor.company_admission a
                 join contractor.company c on c.id=a.company_id where a.id=?
-                """,(r,n)->new DocumentScope(Set.of(r.getObject(1,UUID.class)),r.getString(2),null,true,true,false),id)
-                .stream().findFirst();
+                """,
+                        (r, n) ->
+                                new DocumentScope(
+                                        Set.of(r.getObject(1, UUID.class)),
+                                        r.getString(2),
+                                        null,
+                                        true,
+                                        true,
+                                        false),
+                        id)
+                .stream()
+                .findFirst();
     }
 }

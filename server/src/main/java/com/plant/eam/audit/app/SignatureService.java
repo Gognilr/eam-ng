@@ -204,9 +204,13 @@ public class SignatureService implements SignatureApi {
         var available = contents.stream().filter(p -> row.docType().equals(p.docType())).toList();
         boolean valid = false;
         if (available.size() == 1) {
-            var content = available.getFirst() instanceof com.plant.eam.audit.spi.HistoricalSignableContentProvider historical
-                    ? historical.signedContent(row.docId(),s.purpose(),id)
-                    : available.getFirst().signableContent(row.docId(), s.purpose());
+            var content =
+                    available.getFirst()
+                                    instanceof
+                                    com.plant.eam.audit.spi.HistoricalSignableContentProvider
+                                            historical
+                            ? historical.signedContent(row.docId(), s.purpose(), id)
+                            : available.getFirst().signableContent(row.docId(), s.purpose());
             valid =
                     content != null
                             && Objects.equals(

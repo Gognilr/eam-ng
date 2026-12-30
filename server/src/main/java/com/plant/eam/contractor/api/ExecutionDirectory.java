@@ -7,7 +7,7 @@ public interface ExecutionDirectory {
 
     List<CompanyChoice> choices(UUID order, UUID owner, String specialty);
 
-    default List<CompanyChoice> repairChoices(UUID order,UUID owner,String specialty) {
+    default List<CompanyChoice> repairChoices(UUID order, UUID owner, String specialty) {
         return List.of();
     }
 

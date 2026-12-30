@@ -1,15 +1,12 @@
 package com.plant.eam.inspection.scenario;
 
 import static com.plant.eam.inspection.api.InspectionModel.*;
-
 import static org.assertj.core.api.Assertions.*;
 
 import com.plant.eam.inspection.domain.CheckRules;
-
-import org.junit.jupiter.api.*;
-
 import java.math.BigDecimal;
 import java.util.*;
+import org.junit.jupiter.api.*;
 
 @DisplayName("AC-INSP-003 运行、备用和检修取不同检查项")
 class AC_INSP_003_ApplicabilityTest {

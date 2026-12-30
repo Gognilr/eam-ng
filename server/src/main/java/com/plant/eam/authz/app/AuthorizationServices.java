@@ -54,7 +54,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Service
 class AuthorizationServices
-        implements PermissionApi, com.plant.eam.authz.api.RoleMembershipApi,
+        implements PermissionApi,
+                com.plant.eam.authz.api.RoleMembershipApi,
                 ParticipantApi,
                 UserScopeApi,
                 DataScopeChecker,
@@ -82,6 +83,7 @@ class AuthorizationServices
             CurrentUserApi currentUserApi,
             OrgQueryApi orgQueryApi,
             ModuleStatusApi moduleStatusApi,
+            // 单据实现会依赖通知和实时权限。延迟解析实现集合，实际核权仍走完整范围判定。
             List<DocScopeApi> docScopeApis,
             Clock clock,
             ApplicationEventPublisher eventPublisher) {

@@ -20,8 +20,8 @@ import com.plant.eam.app.generated.model.VerificationChoices
 import com.plant.eam.app.generated.model.VerificationMobileView
 import com.plant.eam.app.generated.model.VerificationMobileView.Result
 import com.plant.eam.app.generated.model.VerificationMobileView.Status
-import com.plant.eam.app.generated.model.VerificationPhoto
 import com.plant.eam.app.generated.model.VerificationModelChoice
+import com.plant.eam.app.generated.model.VerificationPhoto
 import com.plant.eam.app.generated.model.VerificationProposal
 import com.plant.eam.app.generated.model.VerificationTarget
 import com.plant.eam.app.generated.model.VerificationTargetView
@@ -117,7 +117,8 @@ class AC_ASSET_010_VerificationTest {
                 return Response.success(basis)
             }
 
-            override suspend fun assetVerifyRecordMine(entityId: UUID): Response<VerificationMobileView> = Response.success(checkNotNull(mine))
+            override suspend fun assetVerifyRecordMine(entityId: UUID): Response<VerificationMobileView> =
+                Response.success(checkNotNull(mine))
         }
     private val received = mutableListOf<Int>()
     private val files =
@@ -166,6 +167,7 @@ class AC_ASSET_010_VerificationTest {
     @DisplayName("AC-ASSET-010 普通手机、失权、模块关闭、异类码和位置冒用实物均不开放")
     fun accessAndTargets() {
         val permissions = setOf("asset:verify:submit", "asset:location:view", "asset:equipment:view")
+
         fun allowed(
             kind: String,
             mode: TerminalMode,
@@ -184,11 +186,24 @@ class AC_ASSET_010_VerificationTest {
         assertThrows(Exception::class.java) { store().save(form, Result.MATCH, proposed, emptyList(), true) }
         assertThrows(Exception::class.java) { store().save(form, Result.MISMATCH, basis.original, emptyList(), true) }
         assertThrows(Exception::class.java) { store().save(form, Result.EXTRA, proposed, emptyList(), true) }
-        basis = VerificationTargetView(VerificationTarget(locationId = UUID.randomUUID(), locationVersion = 2), basis.asOf, actions, locationCode = "LOC01")
+        basis =
+            VerificationTargetView(
+                VerificationTarget(locationId = UUID.randomUUID(), locationVersion = 2),
+                basis.asOf,
+                actions,
+                locationCode = "LOC01",
+            )
         val location = repo().open("EAM1:LOC:LOC01", null)
         val extra = store().save(location, Result.EXTRA, proposed, emptyList(), true)
         repo().send(extra)
-        assertEquals(setOf("locationId", "locationVersion"), sent.single().payload.jsonObject.getValue("target").jsonObject.keys)
+        assertEquals(
+            setOf("locationId", "locationVersion"),
+            sent
+                .single()
+                .payload.jsonObject
+                .getValue("target")
+                .jsonObject.keys,
+        )
     }
 
     @Test
@@ -207,7 +222,12 @@ class AC_ASSET_010_VerificationTest {
         val uploaded = repo().send(local)
         assertEquals(listOf("init", "part0", "part1", "complete", "asset.verify.confirm"), calls)
         val first = sent.single()
-        assertEquals(local.filledAt, first.payload.jsonObject.getValue("filledAt").jsonPrimitive.content)
+        assertEquals(
+            local.filledAt,
+            first.payload.jsonObject
+                .getValue("filledAt")
+                .jsonPrimitive.content,
+        )
         assertNotEquals(local.filledAt, first.deviceTime)
         assertEquals(listOf(shot.meta.fileId), first.fileIds)
         assertEquals(clock.millis(), UUID.fromString(first.opId).mostSignificantBits ushr 16)
@@ -244,10 +264,21 @@ class AC_ASSET_010_VerificationTest {
         assertNotEquals(first.opId, second.opId)
         assertEquals(first.entityId, second.entityId)
         assertEquals(setOf("owner", "draftId", "confirmationId", "version"), second.payload.jsonObject.keys)
-        assertEquals("4", second.payload.jsonObject.getValue("version").jsonPrimitive.content)
+        assertEquals(
+            "4",
+            second.payload.jsonObject
+                .getValue("version")
+                .jsonPrimitive.content,
+        )
         assertTrue(second.fileIds.isEmpty())
         assertThrows(Exception::class.java) { repo().inspect(submitted) }
-        mine = draft.copy(status = Status.PENDING, version = 5, availableActions = emptyList(), submittedAt = OffsetDateTime.parse(second.deviceTime))
+        mine =
+            draft.copy(
+                status = Status.PENDING,
+                version = 5,
+                availableActions = emptyList(),
+                submittedAt = OffsetDateTime.parse(second.deviceTime),
+            )
         assertEquals(Status.PENDING, repo().inspect(submitted).remote?.status)
         assertThrows(Exception::class.java) { repo().send(uploaded, draft) }
         assertEquals(2, sent.size)
@@ -298,7 +329,12 @@ class AC_ASSET_010_VerificationTest {
         val uncertain = repo().send(store().records().single())
         assertEquals(VerificationStep.REVIEW, uncertain.attempt?.step)
         assertEquals(listOf("init", "part0", "init", "part1", "complete", "complete", "asset.verify.submit"), calls)
-        assertEquals(setOf("owner", "target", "result", "photos"), sent.single().payload.jsonObject.keys)
+        assertEquals(
+            setOf("owner", "target", "result", "photos"),
+            sent
+                .single()
+                .payload.jsonObject.keys,
+        )
         clock.advance(Duration.ofMinutes(1))
         reply = { SyncOperationResult(it, OperationResultStatus.DUPLICATE, null, null, "REJECTED") }
         val rejected = repo().send(uncertain)
@@ -330,6 +366,13 @@ class AC_ASSET_010_VerificationTest {
         }
         assertThrows(Exception::class.java) { repo().send(local) }
         active = true
-        assertEquals(VerificationStep.PUSH, store().records().single().attempt?.step)
+        assertEquals(
+            VerificationStep.PUSH,
+            store()
+                .records()
+                .single()
+                .attempt
+                ?.step,
+        )
     }
 }

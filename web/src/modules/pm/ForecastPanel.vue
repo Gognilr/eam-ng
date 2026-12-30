@@ -105,22 +105,62 @@ onBeforeUnmount(() => { generation++; });
 </script>
 
 <template>
-  <section v-if="allowed" class="forecast" aria-label="设备状态预测" :aria-busy="busy">
+  <section
+    v-if="allowed"
+    class="forecast"
+    aria-label="设备状态预测"
+    :aria-busy="busy"
+  >
     <header>
       <h2>设备状态预测</h2>
-      <button :disabled="busy" @click="load(current?.id ?? selected)">刷新</button>
+      <button
+        :disabled="busy"
+        @click="load(current?.id ?? selected)"
+      >
+        刷新
+      </button>
       <span v-if="page">{{ page.enabled ? "预测已开启" : "预测已关闭，仅查历史。巡检预警照常运行。" }}</span>
     </header>
-    <p v-if="busy" role="status">正在核实预测记录…</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="message" role="status">{{ message }}</p>
-    <p v-if="page && !page.rows?.length">当前范围没有预测预警。</p>
-    <div v-if="page?.rows?.length" class="scroll">
+    <p
+      v-if="busy"
+      role="status"
+    >
+      正在核实预测记录…
+    </p>
+    <p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <p
+      v-if="message"
+      role="status"
+    >
+      {{ message }}
+    </p>
+    <p v-if="page && !page.rows?.length">
+      当前范围没有预测预警。
+    </p>
+    <div
+      v-if="page?.rows?.length"
+      class="scroll"
+    >
       <table>
         <thead><tr><th>测量项目与测点</th><th>最后读数</th><th>预计触限</th><th>状态</th></tr></thead>
         <tbody>
-          <tr v-for="r in page.rows" :key="r.id">
-            <td><button :aria-pressed="r.id === current?.id" @click="load(r.id)">{{ title(r) }}</button></td>
+          <tr
+            v-for="r in page.rows"
+            :key="r.id"
+          >
+            <td>
+              <button
+                :aria-pressed="r.id === current?.id"
+                @click="load(r.id)"
+              >
+                {{ title(r) }}
+              </button>
+            </td>
             <td>{{ r.evidence?.trace?.samples?.at(-1)?.value }} {{ r.evidence?.trace?.key?.unit }}</td>
             <td>{{ formatDateTime(r.evidence?.estimate?.crossing, "—") }}</td>
             <td>{{ states[r.status ?? ""] }}</td>
@@ -131,16 +171,25 @@ onBeforeUnmount(() => { generation++; });
     <article v-if="detail && current && sample?.evidence">
       <h3>{{ title(current) }}</h3>
       <p>
-        <RouterLink :to="'/asset/equipments/' + current.evidence?.trace?.key?.equipment">设备一页通</RouterLink>
+        <RouterLink :to="'/asset/equipments/' + current.evidence?.trace?.key?.equipment">
+          设备一页通
+        </RouterLink>
         · {{ states[current.status ?? ""] }} {{ current.reason }}
-        <RouterLink v-if="current.resultId" :to="current.resultType === 'WO'
-          ? '/maint/work-orders/' + current.resultId : '/pm/backlog/' + current.resultId">
+        <RouterLink
+          v-if="current.resultId"
+          :to="current.resultType === 'WO'
+            ? '/maint/work-orders/' + current.resultId : '/pm/backlog/' + current.resultId"
+        >
           {{ current.resultType === "WO" ? "查看预防性维护工单" : "查看停机待办" }}
         </RouterLink>
       </p>
       <label>预测与处理历史
         <select v-model="sample">
-          <option v-for="entry in detail.history" :key="entry.version" :value="entry">
+          <option
+            v-for="entry in detail.history"
+            :key="entry.version"
+            :value="entry"
+          >
             第 {{ (entry.version ?? 0) + 1 }} 版 · {{ formatDateTime(entry.updated) }} · {{ states[entry.status ?? ""] }}
           </option>
         </select>
@@ -154,40 +203,86 @@ onBeforeUnmount(() => { generation++; });
       <ForecastTrend :evidence="sample.evidence" />
       <details>
         <summary>测量原件 · 检查项版本 {{ sample.evidence.trace?.key?.revision }}</summary>
-        <ul><li v-for="p in sample.evidence.trace?.samples" :key="p.recordId">
-          <RouterLink v-if="p.careUnit" :to="{ path: auth.can('inspection:care:record') ?
-            '/inspection/care/' + p.careUnit : '/inspection/care-units', query: { batch: p.recordId } }">
-            {{ formatDateTime(p.at) }} · 特护原件
-          </RouterLink>
-          <RouterLink v-else :to="'/inspection/records/' + p.recordId">{{ formatDateTime(p.at) }}</RouterLink>
-          · {{ p.value }} {{ sample.evidence.trace?.key?.unit }}
-        </li></ul>
+        <ul>
+          <li
+            v-for="p in sample.evidence.trace?.samples"
+            :key="p.recordId"
+          >
+            <RouterLink
+              v-if="p.careUnit"
+              :to="{ path: auth.can('inspection:care:record') ?
+                '/inspection/care/' + p.careUnit : '/inspection/care-units', query: { batch: p.recordId } }"
+            >
+              {{ formatDateTime(p.at) }} · 特护原件
+            </RouterLink>
+            <RouterLink
+              v-else
+              :to="'/inspection/records/' + p.recordId"
+            >
+              {{ formatDateTime(p.at) }}
+            </RouterLink>
+            · {{ p.value }} {{ sample.evidence.trace?.key?.unit }}
+          </li>
+        </ul>
       </details>
       <template v-if="sample.version === current.version && detail.enabled">
         <div class="bar">
-          <button v-for="action in detail.availableActions" :key="action" @click="begin(action)">{{ labels[action] }}</button>
+          <button
+            v-for="action in detail.availableActions"
+            :key="action"
+            @click="begin(action)"
+          >
+            {{ labels[action] }}
+          </button>
         </div>
-        <p v-if="current.status === 'OPEN' && !detail.availableActions?.length">当前无可办动作，请核实最新测量、安装和办理权限。</p>
+        <p v-if="current.status === 'OPEN' && !detail.availableActions?.length">
+          当前无可办动作，请核实最新测量、安装和办理权限。
+        </p>
         <p v-if="detail.availableActions?.length === 1 && detail.availableActions.includes('dismiss')">
           转单前须有当前有效预测、同次安装及相应办理权限。
         </p>
-        <form v-if="mode && detail.availableActions?.includes(mode)" @submit.prevent="load(current?.id, mode)">
-          <label v-if="mode === 'dismiss'">忽略原因 <textarea v-model.trim="reason" required maxlength="500" /></label>
+        <form
+          v-if="mode && detail.availableActions?.includes(mode)"
+          @submit.prevent="load(current?.id, mode)"
+        >
+          <label v-if="mode === 'dismiss'">忽略原因 <textarea
+            v-model.trim="reason"
+            required
+            maxlength="500"
+          /></label>
           <template v-else>
             <WorkFields v-model="work" />
-            <label v-if="mode === 'backlog'">优先级编码 <input v-model.trim="priority" required maxlength="40"></label>
-            <p v-if="mode === 'backlog' && !work.stop">请指定停机条件。</p>
-            <p v-if="mode === 'order' && work.stop">需要停机时请加入停机待办。</p>
+            <label v-if="mode === 'backlog'">优先级编码 <input
+              v-model.trim="priority"
+              required
+              maxlength="40"
+            ></label>
+            <p v-if="mode === 'backlog' && !work.stop">
+              请指定停机条件。
+            </p>
+            <p v-if="mode === 'order' && work.stop">
+              需要停机时请加入停机待办。
+            </p>
           </template>
-          <button type="submit" :disabled="busy || (mode === 'dismiss' ? !reason : mode === 'order' ? !!work.stop : !work.stop)">
+          <button
+            type="submit"
+            :disabled="busy || (mode === 'dismiss' ? !reason : mode === 'order' ? !!work.stop : !work.stop)"
+          >
             确认{{ labels[mode] }}
           </button>
-          <button type="button" @click="mode = ''">取消</button>
+          <button
+            type="button"
+            @click="mode = ''"
+          >
+            取消
+          </button>
         </form>
       </template>
     </article>
   </section>
-  <p v-else>没有状态预测或原件查看权限。</p>
+  <p v-else>
+    没有状态预测或原件查看权限。
+  </p>
 </template>
 
 <style scoped>

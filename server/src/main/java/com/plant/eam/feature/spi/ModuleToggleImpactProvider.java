@@ -10,5 +10,7 @@ public interface ModuleToggleImpactProvider {
 
     List<ModuleImpactItem> impacts();
 
-    default String blocker(boolean enable,int version,java.util.UUID actor){return "缺少启停核实依据";}
+    default String blocker(boolean enable, int version, java.util.UUID actor) {
+        return "缺少启停核实依据";
+    }
 }

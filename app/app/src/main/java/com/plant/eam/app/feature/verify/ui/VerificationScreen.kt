@@ -135,8 +135,13 @@ internal fun VerificationScreen(
                         model.pause()
                     }
 
-                    Lifecycle.Event.ON_STOP -> exit()
-                    else -> Unit
+                    Lifecycle.Event.ON_STOP -> {
+                        exit()
+                    }
+
+                    else -> {
+                        Unit
+                    }
                 }
             }
         lifecycle.addObserver(observer)
@@ -175,12 +180,30 @@ internal fun VerificationScreen(
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     key(page) {
                         when (page) {
-                            VerificationPage.Loading -> Text("正在核对，请保持本页打开。离开会停止后续传输。")
-                            is VerificationPage.Notice -> Text(page.message, fontSize = 18.sp)
-                            is VerificationPage.Home -> Home(page, model)
-                            is VerificationPage.Scan -> Scan(page, scanner, model)
-                            is VerificationPage.Editor -> VerificationEditor(page, model)
-                            is VerificationPage.Detail -> VerificationReadback(page.value)
+                            VerificationPage.Loading -> {
+                                Text("正在核对，请保持本页打开。离开会停止后续传输。")
+                            }
+
+                            is VerificationPage.Notice -> {
+                                Text(page.message, fontSize = 18.sp)
+                            }
+
+                            is VerificationPage.Home -> {
+                                Home(page, model)
+                            }
+
+                            is VerificationPage.Scan -> {
+                                Scan(page, scanner, model)
+                            }
+
+                            is VerificationPage.Editor -> {
+                                VerificationEditor(page, model)
+                            }
+
+                            is VerificationPage.Detail -> {
+                                VerificationReadback(page.value)
+                            }
+
                             is VerificationPage.Camera -> {
                                 CameraPermissionGate {
                                     FieldPhotoCapture(
@@ -241,12 +264,20 @@ private fun Actions(
             else -> null
         }
     if (needs != null) Text(needs)
-    val retryAt = detail?.value?.record?.attempt?.retryAt ?: 0L
+    val retryAt =
+        detail
+            ?.value
+            ?.record
+            ?.attempt
+            ?.retryAt ?: 0L
     if (retryAt > now) Text("请在 ${(retryAt - now + 999) / 1000} 秒后按原号重试")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         VerificationButton("返回", Modifier.weight(1f), click = back)
         when (page) {
-            is VerificationPage.Home -> VerificationButton("扫码核对", Modifier.weight(2f), main = true) { model.scan() }
+            is VerificationPage.Home -> {
+                VerificationButton("扫码核对", Modifier.weight(2f), main = true) { model.scan() }
+            }
+
             is VerificationPage.Editor -> {
                 val actions = page.form.basis.availableActions
                 val direct = model.online && actions.offers("submit")
@@ -262,12 +293,16 @@ private fun Actions(
                 val label = page.value.action
                 if (label != null) {
                     VerificationButton(label, Modifier.weight(2f), main = true, enabled = retryAt <= now) { model.send(page) }
-                } else if (model.online && page.value.record.attempt?.step == VerificationStep.APPLIED) {
+                } else if (model.online && page.value.record.attempt
+                        ?.step == VerificationStep.APPLIED
+                ) {
                     VerificationButton("刷新原单", Modifier.weight(2f)) { model.refresh(page) }
                 }
             }
 
-            else -> Unit
+            else -> {
+                Unit
+            }
         }
     }
 }

@@ -56,7 +56,8 @@ public class RunEventController {
     }
 
     @GetMapping("/runtime")
-    @Operation(operationId = "asset_runtime_get",
+    @Operation(
+            operationId = "asset_runtime_get",
             summary = "按实物查询运行时长、启动次数、日月累计及待核对状态",
             description = "from 含、to 不含，均使用带偏移时刻。日、月按上海时间划分。needsReview 时有缺口，不能作为完整统计。")
     public RuntimeView runtime(

@@ -5,14 +5,11 @@ import static com.plant.eam.inspection.app.InspectionAccess.*;
 
 import com.plant.eam.common.*;
 import com.plant.eam.common.security.NoDataScope;
-
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
-
-import tools.jackson.databind.ObjectMapper;
-
 import java.time.*;
 import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 @NoDataScope(reason = "任务写入以已锁日常计划为界，重排需原任务范围、状态、版本及未开始证明，打卡点只从原版同键生成")

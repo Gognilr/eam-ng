@@ -30,7 +30,9 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class FeatureManagementService
-        implements ModuleStatusApi, com.plant.eam.feature.api.FeatureGuardApi, com.plant.eam.feature.api.FeatureOperationsApi {
+        implements ModuleStatusApi,
+                com.plant.eam.feature.api.FeatureGuardApi,
+                com.plant.eam.feature.api.FeatureOperationsApi {
 
     private final JdbcTemplate jdbcTemplate;
     private final Ids ids;
@@ -110,9 +112,10 @@ public class FeatureManagementService
     @Transactional
     public ModuleStateView toggle(
             String moduleCode, boolean enabled, ModuleToggleCommand command, UUID operatorId) {
-        if(MANAGED.contains(moduleCode)){
-            switches.recheck(operatorId,TOGGLE);
-            jdbcTemplate.queryForList("select code from sys.mod_module where code=? for update",moduleCode);
+        if (MANAGED.contains(moduleCode)) {
+            switches.recheck(operatorId, TOGGLE);
+            jdbcTemplate.queryForList(
+                    "select code from sys.mod_module where code=? for update", moduleCode);
         }
         ModuleStateView current = requireModule(moduleCode);
         if (!current.toggleable()) {
@@ -135,9 +138,10 @@ public class FeatureManagementService
             return current;
         }
 
-        if(MANAGED.contains(moduleCode)){
-            var reasonBlocked=blocker(current,operatorId);
-            if(reasonBlocked!=null)throw new BizException(CommonErrors.VERSION_CONFLICT,reasonBlocked);
+        if (MANAGED.contains(moduleCode)) {
+            var reasonBlocked = blocker(current, operatorId);
+            if (reasonBlocked != null)
+                throw new BizException(CommonErrors.VERSION_CONFLICT, reasonBlocked);
         }
         ModuleImpactView impact = impact(moduleCode);
         OffsetDateTime now = OffsetDateTime.now(clock);
@@ -155,23 +159,25 @@ public class FeatureManagementService
             throw new BizException(FeatureErrors.MODULE_STATE_CONFLICT);
         }
         insertLog(moduleCode, enabled ? "ENABLE" : "DISABLE", reason, impact, operatorId, now);
-        var auditId=auditApi.log(
-                new AuditCommand(
-                        "CONFIG",
-                        enabled ? "MODULE_ENABLE" : "MODULE_DISABLE",
-                        "feature",
-                        null,
-                        null,
-                        operatorId,
-                        null,
-                        enabled ? "模块已启用" : "模块已停用",
-                        new ModuleToggleAuditDetail(moduleCode, reason, impact.items())));
-        if(auditId==null)throw new BizException(CommonErrors.VERSION_CONFLICT);
+        var auditId =
+                auditApi.log(
+                        new AuditCommand(
+                                "CONFIG",
+                                enabled ? "MODULE_ENABLE" : "MODULE_DISABLE",
+                                "feature",
+                                null,
+                                null,
+                                operatorId,
+                                null,
+                                enabled ? "模块已启用" : "模块已停用",
+                                new ModuleToggleAuditDetail(moduleCode, reason, impact.items())));
+        if (auditId == null) throw new BizException(CommonErrors.VERSION_CONFLICT);
         eventPublisher.publishEvent(new ModuleToggled(moduleCode, enabled, operatorId, now));
-        if(MANAGED.contains(moduleCode)){
-            switches.recheck(operatorId,TOGGLE);
+        if (MANAGED.contains(moduleCode)) {
+            switches.recheck(operatorId, TOGGLE);
             // 复核本次动作原版依据，含提交前过期、撤回和停用联动失败。
-            if (blocker(current, operatorId) != null) throw new BizException(CommonErrors.VERSION_CONFLICT);
+            if (blocker(current, operatorId) != null)
+                throw new BizException(CommonErrors.VERSION_CONFLICT);
         }
         return requireModule(moduleCode);
     }
@@ -204,10 +210,13 @@ public class FeatureManagementService
     }
 
     @Override
-    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public boolean enabledForWrite(String code) {
-        return jdbcTemplate.query("select enabled from sys.mod_module where code=? for share",
-            rs -> rs.next() && rs.getBoolean(1),code) && isEnabled(code);
+        return jdbcTemplate.query(
+                        "select enabled from sys.mod_module where code=? for share",
+                        rs -> rs.next() && rs.getBoolean(1),
+                        code)
+                && isEnabled(code);
     }
 
     private ModuleStateView requireModule(String moduleCode) {
@@ -267,37 +276,73 @@ public class FeatureManagementService
     private record ModuleToggleAuditDetail(
             String moduleCode, String reason, List<ModuleImpactItem> impact) {}
 
-    private static final String TOGGLE="ops:module:toggle";
+    private static final String TOGGLE = "ops:module:toggle";
     private static final java.util.Set<String> MANAGED =
             java.util.Set.of("permit", "submission", "hazard.risk", "hazard.act");
+
     @org.springframework.beans.factory.annotation.Autowired
     private com.plant.eam.common.security.SwitchAccess switches;
 
-    public record ModuleOption(String code,String name,boolean enabled,int version,String condition,
-            String impact,String blocked,List<String> availableActions) {}
-    private String blocker(ModuleStateView row,UUID actor){
-        if(!row.toggleable())return "模块不允许切换";
+    public record ModuleOption(
+            String code,
+            String name,
+            boolean enabled,
+            int version,
+            String condition,
+            String impact,
+            String blocked,
+            List<String> availableActions) {}
+
+    private String blocker(ModuleStateView row, UUID actor) {
+        if (!row.toggleable()) return "模块不允许切换";
         if (row.parentCode() != null && !isEnabled(row.parentCode())) return "所属模块未启用";
-        var providers=impactProviders.stream().filter(p->row.code().equals(p.moduleCode())).toList();
-        if(providers.size()!=1)return "缺少唯一的模块启停核实服务";
-        return providers.getFirst().blocker(!row.enabled(),row.version(),actor);
+        var providers =
+                impactProviders.stream().filter(p -> row.code().equals(p.moduleCode())).toList();
+        if (providers.size() != 1) return "缺少唯一的模块启停核实服务";
+        return providers.getFirst().blocker(!row.enabled(), row.version(), actor);
     }
+
     @Transactional
-    public List<ModuleOption> options(){
-        UUID actor=switches.require(TOGGLE);
-        var options=list().stream().filter(r->MANAGED.contains(r.code())).map(row->{
-            var reason=blocker(row,actor);
-            String detail=impact(row.code()).items().stream().map(i->i.description()+(i.count()>0?"（"+i.count()+"）":""))
-                    .collect(java.util.stream.Collectors.joining("，"));
-            return new ModuleOption(row.code(),row.name(),row.enabled(),row.version(),
-                    switch (row.code()) {
-                        case "permit" -> "须有启用批准，复核和演练有效。在办、隔离及恢复逐票核实";
-                        case "submission" -> "启用的模拟通道、有效映射和维护授权，真实报送未开放";
-                        default -> row.degradationNote();
-                    },
-                    detail,reason,reason==null?List.of(row.enabled()?"disable":"enable"):List.of());
-        }).toList();
-        switches.recheck(actor,TOGGLE);
+    public List<ModuleOption> options() {
+        UUID actor = switches.require(TOGGLE);
+        var options =
+                list().stream()
+                        .filter(r -> MANAGED.contains(r.code()))
+                        .map(
+                                row -> {
+                                    var reason = blocker(row, actor);
+                                    String detail =
+                                            impact(row.code()).items().stream()
+                                                    .map(
+                                                            i ->
+                                                                    i.description()
+                                                                            + (i.count() > 0
+                                                                                    ? "（"
+                                                                                            + i
+                                                                                                    .count()
+                                                                                            + "）"
+                                                                                    : ""))
+                                                    .collect(
+                                                            java.util.stream.Collectors.joining(
+                                                                    "，"));
+                                    return new ModuleOption(
+                                            row.code(),
+                                            row.name(),
+                                            row.enabled(),
+                                            row.version(),
+                                            switch (row.code()) {
+                                                case "permit" -> "须有启用批准，复核和演练有效。在办、隔离及恢复逐票核实";
+                                                case "submission" -> "启用的模拟通道、有效映射和维护授权，真实报送未开放";
+                                                default -> row.degradationNote();
+                                            },
+                                            detail,
+                                            reason,
+                                            reason == null
+                                                    ? List.of(row.enabled() ? "disable" : "enable")
+                                                    : List.of());
+                                })
+                        .toList();
+        switches.recheck(actor, TOGGLE);
         return options;
     }
 }

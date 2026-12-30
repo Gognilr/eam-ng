@@ -26,10 +26,10 @@ import tools.jackson.databind.JsonNode;
 @Component
 public class ApproverResolver implements com.plant.eam.approval.api.ApproverMatchApi {
     @Override
-    public boolean matches(UUID actor, JsonNode strategies, Map<String,Object> facts) {
-        return resolveRecipients(strategies,facts).stream().anyMatch(user -> actor.equals(user.id()));
+    public boolean matches(UUID actor, JsonNode strategies, Map<String, Object> facts) {
+        return resolveRecipients(strategies, facts).stream()
+                .anyMatch(user -> actor.equals(user.id()));
     }
-
 
     private static final String FLOW_ADMIN_PERMISSION = "sys:flow:admin";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");

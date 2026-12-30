@@ -19,40 +19,73 @@ class InspectionRunSource implements RunEventSourceProvider {
     private final ObjectProvider<FieldAccess> access;
     private final ObjectProvider<ExecutionStore> store;
 
-    InspectionRunSource(JdbcTemplate db, ObjectProvider<FieldAccess> access, ObjectProvider<ExecutionStore> store) {
+    InspectionRunSource(
+            JdbcTemplate db,
+            ObjectProvider<FieldAccess> access,
+            ObjectProvider<ExecutionStore> store) {
         this.db = db;
         this.access = access;
         this.store = store;
     }
 
-    private record Confirmed(UUID op, UUID machine, UUID actor) implements TransactionSynchronization {}
+    private record Confirmed(UUID op, UUID machine, UUID actor)
+            implements TransactionSynchronization {}
 
     void confirm(RunEventCmd cmd, UUID actor) {
         TransactionSynchronizationManager.registerSynchronization(
-                new Confirmed(cmd.sourceActionId(),cmd.equipmentId(),actor));
+                new Confirmed(cmd.sourceActionId(), cmd.equipmentId(), actor));
     }
 
-    public RunEventSource source() { return RunEventSource.INSPECTION; }
+    public RunEventSource source() {
+        return RunEventSource.INSPECTION;
+    }
 
     public boolean authorized(UUID actor, RunEventCmd cmd) {
-        if (cmd == null || cmd.source() != source() || !TASK.equals(cmd.sourceDocType())
-                || cmd.eventType() == null || cmd.occurredAt() == null || cmd.deviceTime() == null
-                || !cmd.occurredAt().isEqual(cmd.deviceTime()) || cmd.remark() != null
+        if (cmd == null
+                || cmd.source() != source()
+                || !TASK.equals(cmd.sourceDocType())
+                || cmd.eventType() == null
+                || cmd.occurredAt() == null
+                || cmd.deviceTime() == null
+                || !cmd.occurredAt().isEqual(cmd.deviceTime())
+                || cmd.remark() != null
                 || !TransactionSynchronizationManager.isSynchronizationActive()
-                || !TransactionSynchronizationManager.getSynchronizations().contains(
-                        new Confirmed(cmd.sourceActionId(),cmd.equipmentId(),actor))) return false;
+                || !TransactionSynchronizationManager.getSynchronizations()
+                        .contains(new Confirmed(cmd.sourceActionId(), cmd.equipmentId(), actor)))
+            return false;
         var user = access.getObject().identity(null);
         if (!user.userId().equals(actor)) return false;
-        var task = store.getObject().load(cmd.sourceDocId(),false);
-        access.getObject().require(task,user,false);
-        return task.open() && db.queryForList("""
+        var task = store.getObject().load(cmd.sourceDocId(), false);
+        access.getObject().require(task, user, false);
+        return task.open()
+                && db
+                        .queryForList(
+                                """
                 select e.seq from inspection.execution e join inspection.submission_machine m on m.op_id=e.op_id
                 where e.task_id=? and e.op_id=? and e.action='insp.record.submit' and not e.time_suspect
                 and e.actor_id=? and e.person_id=? and e.device_id=? and e.device_time=?
                 and m.equipment_id=? and m.equipment_version=? and m.run_event=?
-                """,Integer.class,cmd.sourceDocId(),cmd.sourceActionId(),actor,user.personId(),user.deviceId(),
-                cmd.deviceTime(),cmd.equipmentId(),cmd.version(),cmd.eventType().name()).stream()
-                .anyMatch(seq -> task.stop(seq).equipment().stream()
-                        .anyMatch(m -> m.machine().equipmentId().equals(cmd.equipmentId())));
+                """,
+                                Integer.class,
+                                cmd.sourceDocId(),
+                                cmd.sourceActionId(),
+                                actor,
+                                user.personId(),
+                                user.deviceId(),
+                                cmd.deviceTime(),
+                                cmd.equipmentId(),
+                                cmd.version(),
+                                cmd.eventType().name())
+                        .stream()
+                        .anyMatch(
+                                seq ->
+                                        task.stop(seq).equipment().stream()
+                                                .anyMatch(
+                                                        m ->
+                                                                m.machine()
+                                                                        .equipmentId()
+                                                                        .equals(
+                                                                                cmd
+                                                                                        .equipmentId())));
     }
 }

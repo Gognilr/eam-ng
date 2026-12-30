@@ -331,7 +331,8 @@ public class EquipmentImportDef implements ImportDef, ImportIssueReview {
     }
 
     String origin(ImportRow row, ImportContext context, EquipmentImportResolver.Plan plan) {
-        return (context.references().containsKey("pipelineSheet") ? "PIPELINE/" : "") + context.jobId()
+        return (context.references().containsKey("pipelineSheet") ? "PIPELINE/" : "")
+                + context.jobId()
                 + "/"
                 + context.sourceHash()
                 + "/"

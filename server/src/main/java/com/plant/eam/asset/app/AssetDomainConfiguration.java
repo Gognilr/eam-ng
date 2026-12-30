@@ -79,7 +79,8 @@ public class AssetDomainConfiguration implements ConfigContributor {
     public void apply(List<ConfigItem> items, ConfigApplyMode mode) {
         var actor = actor("sys:package:import");
         validate(items);
-        if (mode != ConfigApplyMode.ADD_AND_UPDATE && mode != ConfigApplyMode.ADD_ONLY) throw invalid();
+        if (mode != ConfigApplyMode.ADD_AND_UPDATE && mode != ConfigApplyMode.ADD_ONLY)
+            throw invalid();
         // 固定自然键顺序，避免两个配置包反向锁域导致死锁。
         for (var item : items.stream().sorted(Comparator.comparing(ConfigItem::code)).toList()) {
             same(actor, "sys:package:import");

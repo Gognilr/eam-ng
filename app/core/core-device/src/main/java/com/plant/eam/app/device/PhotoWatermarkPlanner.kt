@@ -24,11 +24,18 @@ sealed interface WatermarkLocation {
         }
     }
 
-    data class Gate(val point: String, val document: String) : WatermarkLocation {
-        init { require(point.isNotBlank() && document.isNotBlank()) }
+    data class Gate(
+        val point: String,
+        val document: String,
+    ) : WatermarkLocation {
+        init {
+            require(point.isNotBlank() && document.isNotBlank())
+        }
     }
 
-    data class Training(val terminal: String) : WatermarkLocation {
+    data class Training(
+        val terminal: String,
+    ) : WatermarkLocation {
         init {
             require(terminal.isNotBlank())
         }

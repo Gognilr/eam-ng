@@ -4,16 +4,12 @@ import static com.plant.eam.inspection.api.InspectionModel.*;
 
 import com.plant.eam.common.PageResult;
 import com.plant.eam.inspection.app.*;
-
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import jakarta.validation.Valid;
-
+import java.util.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.*;
 
 @RestController
 @Tag(name = "inspection")

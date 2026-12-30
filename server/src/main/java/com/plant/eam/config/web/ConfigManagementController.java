@@ -49,17 +49,21 @@ public class ConfigManagementController {
     @PreAuthorize("hasAuthority('sys:config:edit')")
     @Operation(operationId = "config_featureFlag_update", summary = "修改功能开关")
     public FeatureFlagView updateFeatureFlag(
-            @PathVariable String code, @jakarta.validation.Valid @RequestBody FeatureFlagRequest request) {
+            @PathVariable String code,
+            @jakarta.validation.Valid @RequestBody FeatureFlagRequest request) {
         return configManagementService.updateFeatureFlag(
                 code, request.enabled(), request.version());
     }
 
     public record ParameterValueRequest(String value, Long version) {}
 
-    public record FeatureFlagRequest(@jakarta.validation.constraints.NotNull Boolean enabled, Long version) {}
+    public record FeatureFlagRequest(
+            @jakarta.validation.constraints.NotNull Boolean enabled, Long version) {}
 
     @GetMapping("/switches")
     @PreAuthorize("hasAuthority('sys:config:edit')")
-    @Operation(operationId="config_switches",summary="功能开关与当前启用条件")
-    public List<com.plant.eam.config.api.SwitchOption> switches(){return configManagementService.options();}
+    @Operation(operationId = "config_switches", summary = "功能开关与当前启用条件")
+    public List<com.plant.eam.config.api.SwitchOption> switches() {
+        return configManagementService.options();
+    }
 }

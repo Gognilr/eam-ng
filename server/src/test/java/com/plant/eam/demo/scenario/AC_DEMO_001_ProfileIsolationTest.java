@@ -18,7 +18,8 @@ class AC_DEMO_001_ProfileIsolationTest {
     void mixedProfilesAreRejectedBeforeRefresh() {
         var guard = new com.plant.eam.common.config.ProductionProfileGuard();
         for (String profile : java.util.List.of("dev", "test")) {
-            try (var context = new org.springframework.context.support.GenericApplicationContext()) {
+            try (var context =
+                    new org.springframework.context.support.GenericApplicationContext()) {
                 context.getEnvironment().setActiveProfiles(profile);
                 guard.initialize(context);
                 context.getEnvironment().setActiveProfiles(profile, "prod");

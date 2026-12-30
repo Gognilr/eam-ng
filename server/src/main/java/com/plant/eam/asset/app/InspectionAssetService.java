@@ -4,12 +4,10 @@ import com.plant.eam.asset.api.*;
 import com.plant.eam.common.CommonErrors;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.NoDataScope;
-
+import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
-
-import java.util.*;
 
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
@@ -23,11 +21,15 @@ class InspectionAssetService implements InspectionAssetApi {
     private final java.time.Clock clock;
 
     InspectionAssetService(
-            JdbcTemplate db, LocationMaintenanceService locations, AssetReferenceLockApi locks,
-            RunEventAccess runtime, RunEventStore events, java.time.Clock clock) {
-        this.runtime=runtime;
-        this.events=events;
-        this.clock=clock;
+            JdbcTemplate db,
+            LocationMaintenanceService locations,
+            AssetReferenceLockApi locks,
+            RunEventAccess runtime,
+            RunEventStore events,
+            java.time.Clock clock) {
+        this.runtime = runtime;
+        this.events = events;
+        this.clock = clock;
         this.db = db;
         this.locations = locations;
         this.locks = locks;
@@ -98,21 +100,30 @@ class InspectionAssetService implements InspectionAssetApi {
                 .isEmpty();
     }
 
-    public boolean switchReady(UUID equipment,boolean outgoing) {
+    public boolean switchReady(UUID equipment, boolean outgoing) {
         runtime.requireMobileScope(equipment);
-        var access=runtime.read(equipment);
-        var e=access.parent();
-        var line=events.timeline(equipment);
+        var access = runtime.read(equipment);
+        var e = access.parent();
+        var line = events.timeline(equipment);
         runtime.unchanged(access);
-        return access.writable() && !line.needsReview() && outgoing==line.runningAt(clock.instant())
-                && (outgoing ? "RUNNING".equals(e.useStatus()) : "STANDBY".equals(e.useStatus()) && !e.usageBlocked());
+        return access.writable()
+                && !line.needsReview()
+                && outgoing == line.runningAt(clock.instant())
+                && (outgoing
+                        ? "RUNNING".equals(e.useStatus())
+                        : "STANDBY".equals(e.useStatus()) && !e.usageBlocked());
     }
 
     public UUID lockInstallation(UUID equipment, UUID location) {
-        var rows = db.queryForList("""
+        var rows =
+                db.queryForList(
+                        """
                 select id from asset.install_hist where equipment_id=? and location_id=? and removed_at is null for share
-                """,UUID.class,equipment,location);
-        if (rows.size()!=1) throw new BizException(CommonErrors.VERSION_CONFLICT);
+                """,
+                        UUID.class,
+                        equipment,
+                        location);
+        if (rows.size() != 1) throw new BizException(CommonErrors.VERSION_CONFLICT);
         return rows.getFirst();
     }
 
@@ -142,8 +153,11 @@ class InspectionAssetService implements InspectionAssetApi {
                 .findFirst();
     }
 
-    @Override public Optional<Placement> placement(UUID equipment) {
-        var rows=db.query("""
+    @Override
+    public Optional<Placement> placement(UUID equipment) {
+        var rows =
+                db.query(
+                        """
                 select e.id,e.owner_org_id,e.location_id,e.unit_id,e.class_id,e.domain_code,e.specialty_code,
                        e.equip_code,e.name,e.tag_no,h.id,h.installed_at
                 from asset.equipment e join asset.install_hist h on h.equipment_id=e.id and h.location_id=e.location_id
@@ -152,10 +166,23 @@ class InspectionAssetService implements InspectionAssetApi {
                     and (other.equipment_id=e.id or other.location_id=e.location_id)
                     and (other.removed_at is null or other.removed_at>h.installed_at))
                 for share of h,e
-                """,(r,n)->new Placement(new Machine(r.getObject(1,UUID.class),r.getObject(2,UUID.class),
-                r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getObject(5,UUID.class),
-                r.getString(6),r.getString(7),r.getString(8),r.getString(9),r.getString(10)),
-                r.getObject(11,UUID.class),r.getTimestamp(12).toInstant()),equipment);
-        return rows.size()==1?Optional.of(rows.getFirst()):Optional.empty();
+                """,
+                        (r, n) ->
+                                new Placement(
+                                        new Machine(
+                                                r.getObject(1, UUID.class),
+                                                r.getObject(2, UUID.class),
+                                                r.getObject(3, UUID.class),
+                                                r.getObject(4, UUID.class),
+                                                r.getObject(5, UUID.class),
+                                                r.getString(6),
+                                                r.getString(7),
+                                                r.getString(8),
+                                                r.getString(9),
+                                                r.getString(10)),
+                                        r.getObject(11, UUID.class),
+                                        r.getTimestamp(12).toInstant()),
+                        equipment);
+        return rows.size() == 1 ? Optional.of(rows.getFirst()) : Optional.empty();
     }
 }

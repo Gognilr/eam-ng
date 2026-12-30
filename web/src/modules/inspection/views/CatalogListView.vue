@@ -64,9 +64,9 @@ function changeTab(tab: Catalog) {
     @page-change="router.replace({ query: { ...route.query, page: $event } })"
   >
     <template #toolbar>
-      <RouterLink :to="{ path: base + '/new', query: route.query }"
-        >新增{{ tabs[kind] }}</RouterLink
-      >
+      <RouterLink :to="{ path: base + '/new', query: route.query }">
+        新增{{ tabs[kind] }}
+      </RouterLink>
     </template>
     <template #filters>
       <div class="inspection-stack">
@@ -88,16 +88,17 @@ function changeTab(tab: Catalog) {
           class="inspection-line"
           @submit.prevent="applyFilters"
         >
-          <label>编码或名称 <input v-model="search" /></label>
-          <label
-            >状态
+          <label>编码或名称 <input v-model="search"></label>
+          <label>状态
             <select v-model="enabled">
               <option value="">全部</option>
               <option value="yes">启用</option>
               <option value="no">停用</option>
             </select>
           </label>
-          <button type="submit">查询</button>
+          <button type="submit">
+            查询
+          </button>
         </form>
       </div>
     </template>
@@ -119,7 +120,9 @@ function changeTab(tab: Catalog) {
         重试
       </button>
     </p>
-    <p v-else-if="!data?.items?.length">当前条件没有{{ tabs[kind] }}。</p>
+    <p v-else-if="!data?.items?.length">
+      当前条件没有{{ tabs[kind] }}。
+    </p>
     <div
       v-else
       class="inspection-table"
@@ -127,11 +130,21 @@ function changeTab(tab: Catalog) {
       <table>
         <thead>
           <tr>
-            <th scope="col">编码</th>
-            <th scope="col">名称</th>
-            <th scope="col">{{ kind === "checkpoints" ? "位置 / NFC" : "巡检层次" }}</th>
-            <th scope="col">启用状态</th>
-            <th scope="col">版本</th>
+            <th scope="col">
+              编码
+            </th>
+            <th scope="col">
+              名称
+            </th>
+            <th scope="col">
+              {{ kind === "checkpoints" ? "位置 / NFC" : "巡检层次" }}
+            </th>
+            <th scope="col">
+              启用状态
+            </th>
+            <th scope="col">
+              版本
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -144,13 +157,16 @@ function changeTab(tab: Catalog) {
               <RouterLink
                 v-if="row.id"
                 :to="{ path: base + '/' + row.id, query: route.query }"
-                >{{ row.name }}</RouterLink
               >
+                {{ row.name }}
+              </RouterLink>
             </td>
             <td v-if="'bound' in row">
               {{ row.locationName }} / {{ row.bound ? "已绑定" : "待绑定" }}
             </td>
-            <td v-else>{{ "layer" in row && row.layer ? layers[row.layer] : "—" }}</td>
+            <td v-else>
+              {{ "layer" in row && row.layer ? layers[row.layer] : "—" }}
+            </td>
             <td>{{ row.enabled ? "启用" : "停用" }}</td>
             <td>{{ row.version ?? "—" }}</td>
           </tr>

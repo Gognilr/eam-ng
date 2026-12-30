@@ -142,20 +142,69 @@ onBeforeUnmount(() => { generation++; });
 </script>
 
 <template>
-  <section v-if="visible" aria-label="功能与集成开关" :aria-busy="busy" class="switches">
-    <header><h2>功能与集成开关</h2><button :disabled="busy" @click="reload()">重新读取</button></header>
+  <section
+    v-if="visible"
+    aria-label="功能与集成开关"
+    :aria-busy="busy"
+    class="switches"
+  >
+    <header>
+      <h2>功能与集成开关</h2><button
+        :disabled="busy"
+        @click="reload()"
+      >
+        重新读取
+      </button>
+    </header>
     <p>只显示当前账号有权管理的项目。启用不会给人员授予业务权限。</p>
-    <p v-if="busy" role="status">正在核实…</p>
-    <p v-if="result" role="status">{{ result }}</p>
-    <p v-for="message in errors" :key="message" role="alert">{{ message }}</p>
-    <form v-if="selected" @submit.prevent="apply">
+    <p
+      v-if="busy"
+      role="status"
+    >
+      正在核实…
+    </p>
+    <p
+      v-if="result"
+      role="status"
+    >
+      {{ result }}
+    </p>
+    <p
+      v-for="message in errors"
+      :key="message"
+      role="alert"
+    >
+      {{ message }}
+    </p>
+    <form
+      v-if="selected"
+      @submit.prevent="apply"
+    >
       <strong>确认{{ selected.enabled ? "关闭" : "开启" }}{{ selected.name }}</strong>
       <p>{{ selected.condition }}。{{ selected.impact }}</p>
-      <label v-if="selected.group === 'module'">启停原因 <input v-model.trim="reason" maxlength="500" required></label>
-      <button type="submit" :disabled="busy || (selected.group === 'module' && !reason)">确认变更</button>
-      <button type="button" :disabled="busy" @click="selected = undefined">取消</button>
+      <label v-if="selected.group === 'module'">启停原因 <input
+        v-model.trim="reason"
+        maxlength="500"
+        required
+      ></label>
+      <button
+        type="submit"
+        :disabled="busy || (selected.group === 'module' && !reason)"
+      >
+        确认变更
+      </button>
+      <button
+        type="button"
+        :disabled="busy"
+        @click="selected = undefined"
+      >
+        取消
+      </button>
     </form>
-    <section v-if="report" aria-label="预测时间分样回测">
+    <section
+      v-if="report"
+      aria-label="预测时间分样回测"
+    >
       <h3>按测点留出最后 {{ report.settings?.lead }} 天</h3>
       <p>训练窗口 {{ report.settings?.window }} 天，至少 {{ report.settings?.minimum }} 笔。有效测点组 {{ report.groups }}，实际触限方向 {{ report.hits }}。</p>
       <template v-if="report.groups">
@@ -167,36 +216,67 @@ onBeforeUnmount(() => { generation++; });
             <tr><td>首尾两点直线</td><td>{{ report.simple?.falseAlarms }}</td><td>{{ report.simple?.missed }}</td></tr>
           </tbody>
         </table>
-        <p v-if="!report.hits">验证期没有实际触限，无法核实漏报，暂不能启用。</p>
-        <form v-if="report.availableActions?.includes('confirm')" @submit.prevent="backtest(true)">
-          <label>复核意见 <input v-model.trim="reason" required maxlength="500"></label>
-          <button type="submit" :disabled="busy || !reason">确认已核实样本与结果</button>
+        <p v-if="!report.hits">
+          验证期没有实际触限，无法核实漏报，暂不能启用。
+        </p>
+        <form
+          v-if="report.availableActions?.includes('confirm')"
+          @submit.prevent="backtest(true)"
+        >
+          <label>复核意见 <input
+            v-model.trim="reason"
+            required
+            maxlength="500"
+          ></label>
+          <button
+            type="submit"
+            :disabled="busy || !reason"
+          >
+            确认已核实样本与结果
+          </button>
         </form>
       </template>
-      <p v-else>没有满足三个月有效历史和分样条件的可见测点，无法确认。</p>
+      <p v-else>
+        没有满足三个月有效历史和分样条件的可见测点，无法确认。
+      </p>
     </section>
     <div class="scroll">
       <table>
         <thead><tr><th>项目</th><th>当前状态</th><th>启停条件及影响</th><th>办理</th></tr></thead>
         <tbody>
-          <tr v-for="row in rows" :key="row.code">
+          <tr
+            v-for="row in rows"
+            :key="row.code"
+          >
             <td>{{ row.name }}<small>{{ names[row.group] }} · 版本 {{ row.version }}</small></td>
-            <td>{{ row.enabled ? "已开启" : "已关闭" }}
+            <td>
+              {{ row.enabled ? "已开启" : "已关闭" }}
               <small v-if="'mode' in row && row.mode">{{ modes[row.mode] ?? "档位待核实" }}</small>
               <small v-if="'status' in row && row.status">{{ state[row.status] ?? "状态待核实" }}</small>
             </td>
             <td>{{ row.condition }}<small>{{ row.impact }}</small><strong v-if="row.blocked">{{ row.blocked }}</strong></td>
             <td>
-              <button v-if="allowed(row)" :disabled="busy" :data-switch="row.code" @click="select(row)">
+              <button
+                v-if="allowed(row)"
+                :disabled="busy"
+                :data-switch="row.code"
+                @click="select(row)"
+              >
                 {{ row.enabled ? "关闭" : "开启" }}
               </button>
-              <button v-if="row.code === 'pm.condition-forecast' && !row.enabled &&
-                auth.can('inspection:record:view') && auth.can('asset:equipment:view')" :disabled="busy" @click="backtest(false)">
+              <button
+                v-if="row.code === 'pm.condition-forecast' && !row.enabled &&
+                  auth.can('inspection:record:view') && auth.can('asset:equipment:view')"
+                :disabled="busy"
+                @click="backtest(false)"
+              >
                 读取回测
               </button>
             </td>
           </tr>
-          <tr v-if="auth.can(groups.config)"><td>知识问答</td><td>已关闭</td><td>本轮暂缓，仍可检索有权查看的资料。</td><td>暂不可用</td></tr>
+          <tr v-if="auth.can(groups.config)">
+            <td>知识问答</td><td>已关闭</td><td>本轮暂缓，仍可检索有权查看的资料。</td><td>暂不可用</td>
+          </tr>
         </tbody>
       </table>
     </div>

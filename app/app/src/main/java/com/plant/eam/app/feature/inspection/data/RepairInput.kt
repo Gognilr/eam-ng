@@ -28,22 +28,40 @@ internal const val CASE_VIEW = "maint:case:view"
 internal const val WORK_EXECUTE = "maint:wo:execute"
 internal const val WORK_LOCAL = "maint:wo:territory"
 internal val WORK_RIGHTS = setOf(WORK_VIEW, WORK_CREATE, WORK_TAKE, CASE_VIEW, WORK_EXECUTE, WORK_LOCAL)
-internal val executionLabels = mapOf(
-    "arrive" to "扫码到场", "start" to "在线开工", "log" to "工作日志", "suspend" to "暂停", "resume" to "在线恢复",
-    "record-completion" to "完工照片和停机区间", "complete" to "彻底修复", "complete-temporary" to "临时处理并跟踪",
-    "feedback" to "属地反馈", "accept" to "核对原签认通过", "accept-fail" to "核对原签认退回",
-    "issue" to "实领", "use" to "装用", "reverse-use" to "冲正装用", "return-stock" to "退库",
-    "record-side-materials" to "完工直接领用", "record-side-return" to "完工退料", "prepare-parts" to "备料",
-    "replace-part" to "确认换件", "handover" to "交接", "outsource" to "外修登记", "qc" to "质量记录",
-)
+internal val executionLabels =
+    mapOf(
+        "arrive" to "扫码到场",
+        "start" to "在线开工",
+        "log" to "工作日志",
+        "suspend" to "暂停",
+        "resume" to "在线恢复",
+        "record-completion" to "完工照片和停机区间",
+        "complete" to "彻底修复",
+        "complete-temporary" to "临时处理并跟踪",
+        "feedback" to "属地反馈",
+        "accept" to "核对原签认通过",
+        "accept-fail" to "核对原签认退回",
+        "issue" to "实领",
+        "use" to "装用",
+        "reverse-use" to "冲正装用",
+        "return-stock" to "退库",
+        "record-side-materials" to "完工直接领用",
+        "record-side-return" to "完工退料",
+        "prepare-parts" to "备料",
+        "replace-part" to "确认换件",
+        "handover" to "交接",
+        "outsource" to "外修登记",
+        "qc" to "质量记录",
+    )
 
-internal fun repairRight(action: String) = when (action) {
-    "take", "refuse" -> WORK_TAKE
-    "feedback" -> WORK_LOCAL
-    "accept", "accept-fail" -> WORK_VIEW
-    "collect-work", in executionLabels -> WORK_EXECUTE
-    else -> WORK_CREATE
-}
+internal fun repairRight(action: String) =
+    when (action) {
+        "take", "refuse" -> WORK_TAKE
+        "feedback" -> WORK_LOCAL
+        "accept", "accept-fail" -> WORK_VIEW
+        "collect-work", in executionLabels -> WORK_EXECUTE
+        else -> WORK_CREATE
+    }
 
 @Serializable
 internal data class RepairInput(
@@ -77,7 +95,13 @@ internal data class RepairEntry(
     override fun toString() = "现场报修回执"
 }
 
-internal fun repairEntry(owner: String, input: RepairInput, online: Boolean, at: Instant, seq: Long): RepairEntry {
+internal fun repairEntry(
+    owner: String,
+    input: RepairInput,
+    online: Boolean,
+    at: Instant,
+    seq: Long,
+): RepairEntry {
     require(input.subject.isNotBlank())
     if (input.action == "collect-work") {
         require(!online && input.execution == null && input.text.isNotBlank())
@@ -134,15 +158,25 @@ internal class RepairRepository(
 
     fun detail(id: UUID) = call { api.maint.maintFieldGet(id) }.also { check(it.row?.id == id && it.version != null) }
 
-    fun execution(id: UUID) = call { api.maint.maintFieldExecutionView(id) }.also {
-        check(it.id == id && it.version != null && it.installationId != null)
-    }
+    fun execution(id: UUID) =
+        call { api.maint.maintFieldExecutionView(id) }.also {
+            check(it.id == id && it.version != null && it.installationId != null)
+        }
 
-    fun target(code: String, tag: Boolean) = call { api.maint.maintFieldTarget(code.trim(), tag) }
+    fun target(
+        code: String,
+        tag: Boolean,
+    ) = call { api.maint.maintFieldTarget(code.trim(), tag) }
 
-    fun similar(equipment: UUID, code: String) = call { api.maint.maintFieldSimilar(equipment, code) }
+    fun similar(
+        equipment: UUID,
+        code: String,
+    ) = call { api.maint.maintFieldSimilar(equipment, code) }
 
-    fun photo(id: UUID, file: UUID) = call { api.maint.maintFieldPhoto(id, file) }
+    fun photo(
+        id: UUID,
+        file: UUID,
+    ) = call { api.maint.maintFieldPhoto(id, file) }
 
     fun send(original: RepairEntry): UUID {
         check(original.pending && store.repairs().single { it.key == original.key } == original)
@@ -167,31 +201,37 @@ internal class RepairRepository(
         }
         check(op.step == VerificationStep.PUSH && op.opId == original.key)
         user(right)
-        val receipt = try {
-            if (input.action == "create") {
-                val report = FaultReport(
-                    id,
-                    UUID.fromString(checkNotNull(input.location)),
-                    UUID.fromString(checkNotNull(input.installation)),
-                    OffsetDateTime.parse(input.occurred),
-                    input.text,
-                )
-                val photos = input.photos.map { ReportPhoto(UUID.fromString(it.fileId), it.sha256) }
-                call { api.maint.maintFieldDraft(key, DraftWrite(report, photos, input.priority, input.phenomenon)) }
-            } else if (input.action in executionLabels) {
-                val body = Serializer.kotlinxSerializationJson.decodeFromString(ExecutionInput.serializer(), checkNotNull(input.execution))
-                check(body.version == input.version)
-                call { api.maint.maintFieldExecutionWrite(id, input.action, key, body) }
-            } else {
-                val action = FieldAction(checkNotNull(input.version), input.text.takeIf { it.isNotBlank() })
-                call { api.maint.maintFieldAct(key, id, input.action, action) }
+        val receipt =
+            try {
+                if (input.action == "create") {
+                    val report =
+                        FaultReport(
+                            id,
+                            UUID.fromString(checkNotNull(input.location)),
+                            UUID.fromString(checkNotNull(input.installation)),
+                            OffsetDateTime.parse(input.occurred),
+                            input.text,
+                        )
+                    val photos = input.photos.map { ReportPhoto(UUID.fromString(it.fileId), it.sha256) }
+                    call { api.maint.maintFieldDraft(key, DraftWrite(report, photos, input.priority, input.phenomenon)) }
+                } else if (input.action in executionLabels) {
+                    val body =
+                        Serializer.kotlinxSerializationJson.decodeFromString(
+                            ExecutionInput.serializer(),
+                            checkNotNull(input.execution),
+                        )
+                    check(body.version == input.version)
+                    call { api.maint.maintFieldExecutionWrite(id, input.action, key, body) }
+                } else {
+                    val action = FieldAction(checkNotNull(input.version), input.text.takeIf { it.isNotBlank() })
+                    call { api.maint.maintFieldAct(key, id, input.action, action) }
+                }
+            } catch (failure: MobileHttpResponseException) {
+                if (failure.statusCode in setOf(400, 404, 409, 422)) {
+                    store.updateRepair(entry, op.copy(step = VerificationStep.REJECTED))
+                }
+                throw failure
             }
-        } catch (failure: MobileHttpResponseException) {
-            if (failure.statusCode in setOf(400, 404, 409, 422)) {
-                store.updateRepair(entry, op.copy(step = VerificationStep.REJECTED))
-            }
-            throw failure
-        }
         val order = checkNotNull(receipt.id)
         check(receipt.appliedVersion != null && (input.action == "create" || order == id))
         if (input.action in executionLabels) check(receipt.appliedVersion == checkNotNull(input.version) + 1)

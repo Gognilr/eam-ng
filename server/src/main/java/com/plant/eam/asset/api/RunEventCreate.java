@@ -9,7 +9,8 @@ import java.util.UUID;
 @Schema(additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
 public record RunEventCreate(
         @NotNull @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID equipmentId,
-        @NotNull @PositiveOrZero @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "0") Integer version,
+        @NotNull @PositiveOrZero @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "0")
+                Integer version,
         @NotNull @Schema(requiredMode = Schema.RequiredMode.REQUIRED) RunEventType eventType,
         @Schema(description = "发生时刻，缺省使用服务端当前时刻") OffsetDateTime occurredAt,
         @Size(max = 200) String remark,

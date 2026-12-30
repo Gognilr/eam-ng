@@ -17,7 +17,9 @@ function move(index: number, delta: number) {
 
 <template>
   <div>
-    <p v-if="!members.length">尚未选择设备。</p>
+    <p v-if="!members.length">
+      尚未选择设备。
+    </p>
     <ol
       v-else
       class="inspection-options"

@@ -43,11 +43,15 @@ internal class AnomalyInput(
     val code: String?,
 )
 
-internal class OpenFinding(val id: UUID, val label: String)
+internal class OpenFinding(
+    val id: UUID,
+    val label: String,
+)
 
 internal fun InspectionPacket.openFindings(sheet: RouteSheet): List<OpenFinding> =
     anomalies?.get("anomalies")?.jsonArray.orEmpty().map { row ->
         val item = row.jsonObject
+
         fun field(name: String) = item[name]?.jsonPrimitive?.contentOrNull
         val machine = sheet.stops.flatMap { it.machines }.firstOrNull { it.id == field("equipmentId") }
         val check = machine?.rows?.firstOrNull { it.item.id == field("checkItemId") && it.point.code == field("pointCode") }
@@ -57,10 +61,11 @@ internal fun InspectionPacket.openFindings(sheet: RouteSheet): List<OpenFinding>
                 field("recheck") == "true" -> "本次复查"
                 else -> "未关闭异常"
             }
-        val until = field("observeUntil")?.let {
-            val time = OffsetDateTime.parse(it).withOffsetSameInstant(java.time.ZoneOffset.ofHours(8))
-            "复查至 " + time.toLocalDateTime().toString().replace('T', ' ')
-        }
+        val until =
+            field("observeUntil")?.let {
+                val time = OffsetDateTime.parse(it).withOffsetSameInstant(java.time.ZoneOffset.ofHours(8))
+                "复查至 " + time.toLocalDateTime().toString().replace('T', ' ')
+            }
         val name = listOfNotNull(machine?.title, check?.item?.name, field("pointCode"), until).joinToString(" · ")
         OpenFinding(UUID.fromString(checkNotNull(field("id"))), "$reminder · $name · ${field("occurrenceCount")} 次")
     }
@@ -86,7 +91,7 @@ internal fun fieldReport(
     photos: List<PlateMeta>,
 ): AnomalyInput {
     check(level in setOf("WARN", "ALARM", "URGENT") && description.isNotBlank())
-    check(target.equipmentId != null || level == "URGENT" && item == null)
+    check(target.equipmentId != null || (level == "URGENT" && item == null))
     check(phenomenon == null || target.phenomena.orEmpty().any { it.code == phenomenon })
     check(item == null || item in target.items.orEmpty())
     check(if (point == null) item?.points.isNullOrEmpty() else item?.points.orEmpty().any { it.code == point })
@@ -123,7 +128,7 @@ internal fun fieldHandling(
 ): AnomalyInput {
     val row = checkNotNull(detail.anomaly)
     check(action in mobileHandling && action in detail.availableActions.orEmpty())
-    check(action != "onsite-fixed" || comment.isNotBlank() && photos.isNotEmpty())
+    check(action != "onsite-fixed" || (comment.isNotBlank() && photos.isNotEmpty()))
     check((action == "observe") == (until != null))
     val version = checkNotNull(row.version)
     val body =
@@ -141,7 +146,9 @@ internal fun InspectionEntry.sameTarget(target: AnomalyTarget): Boolean {
     fun value(key: String) = payload[key]?.jsonPrimitive?.content
     if (entity != (target.equipmentId ?: target.locationId)?.toString() ||
         value("equipmentId") != target.equipmentId?.toString() || value("locationId") != target.locationId?.toString()
-    ) return false
+    ) {
+        return false
+    }
     val phenomenon = value("phenomenonCode")
     if (phenomenon != null && target.phenomena.orEmpty().none { it.code == phenomenon }) return false
     val id = value("checkItemId") ?: return true

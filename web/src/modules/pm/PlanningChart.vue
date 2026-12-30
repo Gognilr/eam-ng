@@ -26,27 +26,100 @@ function drop(start: string) {
 </script>
 <template>
   <div class="bar">
-    <button v-for="v in ['甘特图','日历','列表']" :key="v" :aria-pressed="display===v" @click="display=v">{{ v }}</button>
+    <button
+      v-for="v in ['甘特图','日历','列表']"
+      :key="v"
+      :aria-pressed="display===v"
+      @click="display=v"
+    >
+      {{ v }}
+    </button>
     <label>分组 <select v-model="grouping"><option>装置</option><option>专业</option><option>执行单位</option><option>停机窗口</option></select></label>
     <span v-if="editable">拖动横条或打开计划项调整日期</span>
   </div>
-  <div v-if="display==='甘特图'" class="chart" :style="{ gridTemplateColumns: '190px repeat('+days.length+', 34px)' }">
-    <strong>计划项</strong><span v-for="d in days" :key="d" :title="d">{{ d.endsWith('-01') ? d.slice(5,7)+'月' : d.slice(-2) }}</span>
-    <template v-for="(row,n) in entries" :key="row.id">
-      <button class="label" :style="{ gridRow:n+2 }" :title="group(row)" @click="emit('open',row)">{{ group(row) }} · {{ row.title }}</button>
-      <span v-for="(d,i) in days" :key="d" :style="{gridColumn:i+2,gridRow:n+2}" @dragover.prevent @drop.prevent="drop(d)" />
-      <button v-if="row.start && row.end" class="block" :draggable="editable && row.availableActions?.includes('edit')"
+  <div
+    v-if="display==='甘特图'"
+    class="chart"
+    :style="{ gridTemplateColumns: '190px repeat('+days.length+', 34px)' }"
+  >
+    <strong>计划项</strong><span
+      v-for="d in days"
+      :key="d"
+      :title="d"
+    >{{ d.endsWith('-01') ? d.slice(5,7)+'月' : d.slice(-2) }}</span>
+    <template
+      v-for="(row,n) in entries"
+      :key="row.id"
+    >
+      <button
+        class="label"
+        :style="{ gridRow:n+2 }"
+        :title="group(row)"
+        @click="emit('open',row)"
+      >
+        {{ group(row) }} · {{ row.title }}
+      </button>
+      <span
+        v-for="(d,i) in days"
+        :key="d"
+        :style="{gridColumn:i+2,gridRow:n+2}"
+        @dragover.prevent
+        @drop.prevent="drop(d)"
+      />
+      <button
+        v-if="row.start && row.end"
+        class="block"
+        :draggable="editable && row.availableActions?.includes('edit')"
         :style="{gridRow:n+2,gridColumn:(count(start,row.start)+2)+' / span '+(count(row.start,row.end)+1)}"
-        :title="row.start+' 至 '+row.end" @dragstart="current=row" @dragend="current=undefined" @click="emit('open',row)">{{ row.title }}</button>
+        :title="row.start+' 至 '+row.end"
+        @dragstart="current=row"
+        @dragend="current=undefined"
+        @click="emit('open',row)"
+      >
+        {{ row.title }}
+      </button>
     </template>
   </div>
-  <div v-else-if="display==='日历'" class="calendar">
-    <div v-for="d in days" :key="d"><strong>{{ d.slice(5) }}</strong>
-      <button v-for="item in entries.filter(r => r.start && r.end && r.start<=d && r.end>=d)" :key="item.id" @click="emit('open',item)">{{ item.title }}</button>
+  <div
+    v-else-if="display==='日历'"
+    class="calendar"
+  >
+    <div
+      v-for="d in days"
+      :key="d"
+    >
+      <strong>{{ d.slice(5) }}</strong>
+      <button
+        v-for="item in entries.filter(r => r.start && r.end && r.start<=d && r.end>=d)"
+        :key="item.id"
+        @click="emit('open',item)"
+      >
+        {{ item.title }}
+      </button>
     </div>
   </div>
-  <table v-else><tbody><tr v-for="row in entries" :key="row.id"><td>{{ group(row) }}</td><td><button @click="emit('open',row)">{{ row.title }}</button></td>
-    <td>{{row.start}} 至 {{row.end}}</td><td><RouterLink v-if="row.order" :to="'/maint/work-orders/'+row.order">查工单</RouterLink></td></tr></tbody></table>
+  <table v-else>
+    <tbody>
+      <tr
+        v-for="row in entries"
+        :key="row.id"
+      >
+        <td>{{ group(row) }}</td><td>
+          <button @click="emit('open',row)">
+            {{ row.title }}
+          </button>
+        </td>
+        <td>{{ row.start }} 至 {{ row.end }}</td><td>
+          <RouterLink
+            v-if="row.order"
+            :to="'/maint/work-orders/'+row.order"
+          >
+            查工单
+          </RouterLink>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 </template>
 <style scoped>
 .chart { display:grid; overflow:auto; font-variant-numeric:tabular-nums; margin-block:12px }

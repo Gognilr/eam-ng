@@ -241,7 +241,8 @@ public class ApprovalFlowManagementService implements ApprovalFlowApi, ConfigCon
                 throw new BizException(ApprovalErrors.FLOW_DEFINITION_INVALID);
             }
             ConfigItem current = exportOne(item.code()).orElse(null);
-            if (mode == ConfigApplyMode.ADD_ONLY && current != null) throw new BizException(ApprovalErrors.FLOW_DEFINITION_INVALID);
+            if (mode == ConfigApplyMode.ADD_ONLY && current != null)
+                throw new BizException(ApprovalErrors.FLOW_DEFINITION_INVALID);
             if (current != null && same(current, item)) continue;
             ApprovalFlowDraftView draft = draftIfPresent(item.code()).orElse(null);
             if (mode == ConfigApplyMode.ADD_ONLY && draft != null)

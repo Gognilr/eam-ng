@@ -78,43 +78,180 @@ function register() {
 }
 </script>
 <template>
-  <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
-  <fieldset v-if="!lost" :disabled="busy" class="inspection-stack">
-    <form v-if="auth.can('knowledge:question:edit')" class="inspection-panel" @submit.prevent="save">
+  <p
+    v-if="error"
+    role="alert"
+  >
+    {{ error }}
+  </p><p
+    v-if="message"
+    role="status"
+  >
+    {{ message }}
+  </p>
+  <fieldset
+    v-if="!lost"
+    :disabled="busy"
+    class="inspection-stack"
+  >
+    <form
+      v-if="auth.can('knowledge:question:edit')"
+      class="inspection-panel"
+      @submit.prevent="save"
+    >
       <h2>编制试题</h2>
       <div class="inspection-line">
-        <select v-model="q.category" required @change="clearQuestion();pasted='';run(list)"><option disabled value="">题库分类</option><option v-for="c in categories" :key="c.code" :value="c.code">{{ c.name }}</option></select>
-        <select v-model="q.kind" @change="answer=[]"><option value="SINGLE">单选</option><option value="MULTIPLE">多选</option><option value="BOOLEAN">判断</option></select>
+        <select
+          v-model="q.category"
+          required
+          @change="clearQuestion();pasted='';run(list)"
+        >
+          <option
+            disabled
+            value=""
+          >
+            题库分类
+          </option><option
+            v-for="c in categories"
+            :key="c.code"
+            :value="c.code"
+          >
+            {{ c.name }}
+          </option>
+        </select>
+        <select
+          v-model="q.kind"
+          @change="answer=[]"
+        >
+          <option value="SINGLE">
+            单选
+          </option><option value="MULTIPLE">
+            多选
+          </option><option value="BOOLEAN">
+            判断
+          </option>
+        </select>
       </div>
-      <input v-model="q.stem" required placeholder="题干">
-      <textarea v-if="q.kind !== 'BOOLEAN'" v-model="q.choices" rows="4" required placeholder="一行一个选项" @input="answer=[]" />
-      <div class="inspection-line">选择正确项
-        <label v-for="(choice,index) in options" :key="index"><input v-model="answer" type="checkbox" :value="String(index)"> {{ choice }}</label>
+      <input
+        v-model="q.stem"
+        required
+        placeholder="题干"
+      >
+      <textarea
+        v-if="q.kind !== 'BOOLEAN'"
+        v-model="q.choices"
+        rows="4"
+        required
+        placeholder="一行一个选项"
+        @input="answer=[]"
+      />
+      <div class="inspection-line">
+        选择正确项
+        <label
+          v-for="(choice,index) in options"
+          :key="index"
+        ><input
+          v-model="answer"
+          type="checkbox"
+          :value="String(index)"
+        > {{ choice }}</label>
       </div>
-      <textarea v-model="q.explanation" required placeholder="答案解析" />
-      <button :disabled="q.kind === 'MULTIPLE' ? answer.length < 2 : answer.length !== 1">{{ previous ? "保存修订，保留旧卷" : "保存试题" }}</button>
-      <button v-if="previous" type="button" @click="clearQuestion">取消修订</button>
+      <textarea
+        v-model="q.explanation"
+        required
+        placeholder="答案解析"
+      />
+      <button :disabled="q.kind === 'MULTIPLE' ? answer.length < 2 : answer.length !== 1">
+        {{ previous ? "保存修订，保留旧卷" : "保存试题" }}
+      </button>
+      <button
+        v-if="previous"
+        type="button"
+        @click="clearQuestion"
+      >
+        取消修订
+      </button>
       <details v-if="q.category">
         <summary>批量粘贴当前分类试题</summary>
         <p>从表格复制五列，每题一行。依次为题型（单选、多选或判断）、题干、选项、正确序号、解析。选项以 | 分隔，序号从 1 开始，多个序号用逗号分隔。</p>
-        <textarea v-model="pasted" rows="6" autocomplete="off" placeholder="在此粘贴五列内容" />
-        <button type="button" :disabled="!pasted.trim()" @click="importBatch">整批保存</button>
+        <textarea
+          v-model="pasted"
+          rows="6"
+          autocomplete="off"
+          placeholder="在此粘贴五列内容"
+        />
+        <button
+          type="button"
+          :disabled="!pasted.trim()"
+          @click="importBatch"
+        >
+          整批保存
+        </button>
       </details>
-      <p v-for="item in questions" :key="item.id">{{ item.stem }}　{{ item.choices?.join(' / ') }}
-        <button type="button" @click="replace(item)">修订</button>
-        <button type="button" @click="disable(item.id)">停用</button>
+      <p
+        v-for="item in questions"
+        :key="item.id"
+      >
+        {{ item.stem }}　{{ item.choices?.join(' / ') }}
+        <button
+          type="button"
+          @click="replace(item)"
+        >
+          修订
+        </button>
+        <button
+          type="button"
+          @click="disable(item.id)"
+        >
+          停用
+        </button>
       </p>
     </form>
-    <form v-if="auth.can('knowledge:training:edit')" class="inspection-panel" @submit.prevent="register">
+    <form
+      v-if="auth.can('knowledge:training:edit')"
+      class="inspection-panel"
+      @submit.prevent="register"
+    >
       <h2>内部培训登记</h2>
       <div class="inspection-grid">
-        <label>参加人员<select v-model="record.personId" required @change="run(history)"><option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option></select></label>
-        <label>课程原版<select v-model="record.courseId" required><option v-for="d in courses" :key="d.id" :value="d.id">{{ d.title }} · 第 {{ d.revision }} 版</option></select></label>
-        <label>培训时间<input v-model="record.heldAt" type="datetime-local" required></label>
-        <label>成绩（可选）<input v-model="record.score" type="number" min="0" max="100"></label>
+        <label>参加人员<select
+          v-model="record.personId"
+          required
+          @change="run(history)"
+        ><option
+          v-for="p in people"
+          :key="p.id"
+          :value="p.id"
+        >{{ p.name }}</option></select></label>
+        <label>课程原版<select
+          v-model="record.courseId"
+          required
+        ><option
+          v-for="d in courses"
+          :key="d.id"
+          :value="d.id"
+        >{{ d.title }} · 第 {{ d.revision }} 版</option></select></label>
+        <label>培训时间<input
+          v-model="record.heldAt"
+          type="datetime-local"
+          required
+        ></label>
+        <label>成绩（可选）<input
+          v-model="record.score"
+          type="number"
+          min="0"
+          max="100"
+        ></label>
       </div>
       <button>登记并查回</button>
-      <p v-for="r in records" :key="r.heldAt"><router-link :to="'/knowledge/documents/'+r.courseId">课程原件</router-link>　{{ r.heldAt }}　{{ r.score ?? '未考试' }}</p>
+      <p
+        v-for="r in records"
+        :key="r.heldAt"
+      >
+        <router-link :to="'/knowledge/documents/'+r.courseId">
+          课程原件
+        </router-link>　{{ r.heldAt }}　{{ r.score ?? '未考试' }}
+      </p>
     </form>
   </fieldset>
 </template>

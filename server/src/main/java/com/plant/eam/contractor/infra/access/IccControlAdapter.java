@@ -4,7 +4,15 @@ import com.plant.eam.contractor.domain.AccessControlAdapter;
 
 @org.springframework.stereotype.Component
 class IccControlAdapter implements AccessControlAdapter {
-    public String mode(){return "ICC_API";}
-    public String pending(){return "PENDING";}
-    public boolean automatic(){return true;}
+    public String mode() {
+        return "ICC_API";
+    }
+
+    public String pending() {
+        return "PENDING";
+    }
+
+    public boolean automatic() {
+        return true;
+    }
 }

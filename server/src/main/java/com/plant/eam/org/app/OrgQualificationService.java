@@ -40,10 +40,17 @@ public class OrgQualificationService implements com.plant.eam.org.api.Certificat
     @Override
     @Transactional(readOnly = true)
     public List<Type> certificates() {
-        return types(false).stream().filter(row -> "CERT".equals(row.category()))
-                .map(row -> new Type(row.code(), row.name(), row.remindDays(), row.requiresAttachment())).toList();
+        return types(false).stream()
+                .filter(row -> "CERT".equals(row.category()))
+                .map(
+                        row ->
+                                new Type(
+                                        row.code(),
+                                        row.name(),
+                                        row.remindDays(),
+                                        row.requiresAttachment()))
+                .toList();
     }
-
 
     private final JdbcTemplate jdbcTemplate;
     private final NamedParameterJdbcTemplate namedJdbcTemplate;

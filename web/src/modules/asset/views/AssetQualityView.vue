@@ -67,36 +67,85 @@ function detail(id?: string) {
 }
 </script>
 <template>
-  <section class="tool-page quality" data-page-code="asset.quality.report">
+  <section
+    class="tool-page quality"
+    data-page-code="asset.quality.report"
+  >
     <header class="tool-heading">
-      <h1 class="page-heading">主数据完整度</h1>
-      <el-button :disabled="!allowed || result.isFetching.value" @click="result.refetch()">刷新</el-button>
+      <h1 class="page-heading">
+        主数据完整度
+      </h1>
+      <el-button
+        :disabled="!allowed || result.isFetching.value"
+        @click="result.refetch()"
+      >
+        刷新
+      </el-button>
     </header>
     <p>当前可见装置与子类，按实物计数。点击数量查明细。进度按当前安装最近一次正式核对统计。差异率为有差异台数占已核对台数的比例，尚无核对时显示横线。</p>
-    <router-link v-if="selected.classId || selected.unitId || selected.unassigned" to="/asset/quality">返回全部分组</router-link>
-    <p v-if="!allowed" role="alert">请核实完整度、设备、位置和分类查看权限。</p>
-    <p v-else-if="result.isError.value" role="alert">{{ errorMessage(result.error.value) }}</p>
-    <p v-else-if="result.isPaused.value">连接中断，恢复后请刷新。</p>
-    <p v-else-if="!report">正在重新核对可见范围…</p>
+    <router-link
+      v-if="selected.classId || selected.unitId || selected.unassigned"
+      to="/asset/quality"
+    >
+      返回全部分组
+    </router-link>
+    <p
+      v-if="!allowed"
+      role="alert"
+    >
+      请核实完整度、设备、位置和分类查看权限。
+    </p>
+    <p
+      v-else-if="result.isError.value"
+      role="alert"
+    >
+      {{ errorMessage(result.error.value) }}
+    </p>
+    <p v-else-if="result.isPaused.value">
+      连接中断，恢复后请刷新。
+    </p>
+    <p v-else-if="!report">
+      正在重新核对可见范围…
+    </p>
     <template v-else>
       <div class="scroll">
         <table>
-          <thead><tr>
-            <th>装置 / 子类</th><th>核对进度</th><th>差异率</th><th>缺字段</th>
-            <th v-for="key in metrics" :key="key">{{ labels[key] }}</th>
-          </tr></thead>
+          <thead>
+            <tr>
+              <th>装置 / 子类</th><th>核对进度</th><th>差异率</th><th>缺字段</th>
+              <th
+                v-for="key in metrics"
+                :key="key"
+              >
+                {{ labels[key] }}
+              </th>
+            </tr>
+          </thead>
           <tbody>
-            <tr v-for="group in report.groups" :key="(group.unitId ?? '') + group.classId">
+            <tr
+              v-for="group in report.groups"
+              :key="(group.unitId ?? '') + group.classId"
+            >
               <th>
-                <button @click="narrow(group, 'unit')">{{ group.unitName ?? '未装机' }}</button>
+                <button @click="narrow(group, 'unit')">
+                  {{ group.unitName ?? '未装机' }}
+                </button>
                 /
-                <button @click="narrow(group, 'category')">{{ group.className }}</button>
+                <button @click="narrow(group, 'category')">
+                  {{ group.className }}
+                </button>
               </th>
               <td>{{ (group.total ?? 0) - (group.counts?.UNVERIFIED ?? 0) }} / {{ group.total }}</td>
               <td>{{ variance(group) }}</td>
               <td>{{ group.missingFields }}</td>
-              <td v-for="key in metrics" :key="key">
-                <button :aria-label="[group.unitName,group.className,labels[key]].join(' ')" @click="drill(group, key)">
+              <td
+                v-for="key in metrics"
+                :key="key"
+              >
+                <button
+                  :aria-label="[group.unitName,group.className,labels[key]].join(' ')"
+                  @click="drill(group, key)"
+                >
                   {{ key === 'ALL' ? group.total : group.counts?.[key] ?? 0 }}
                 </button>
               </td>
@@ -104,19 +153,36 @@ function detail(id?: string) {
           </tbody>
         </table>
       </div>
-      <p v-if="!report.groups?.length">当前范围暂无分组。</p>
+      <p v-if="!report.groups?.length">
+        当前范围暂无分组。
+      </p>
       <label>下钻条件
-        <select :value="selected.metric" @change="router.push({ query: { ...route.query, issue: ($event.target as HTMLSelectElement).value, page: 1 } })">
-          <option v-for="metric in metrics" :key="metric" :value="metric">{{ labels[metric] }}</option>
+        <select
+          :value="selected.metric"
+          @change="router.push({ query: { ...route.query, issue: ($event.target as HTMLSelectElement).value, page: 1 } })"
+        >
+          <option
+            v-for="metric in metrics"
+            :key="metric"
+            :value="metric"
+          >{{ labels[metric] }}</option>
         </select>
       </label>
       <h2>{{ labels[selected.metric] }} · {{ report.devices?.total }} 台</h2>
       <table v-if="report.devices?.items?.length">
         <thead><tr><th>编码</th><th>名称</th><th>位号</th><th>缺字段</th><th>需要核对</th></tr></thead>
         <tbody>
-          <tr v-for="item in report.devices.items" :key="item.id">
+          <tr
+            v-for="item in report.devices.items"
+            :key="item.id"
+          >
             <td>
-              <router-link v-if="detail(item.id)" :to="detail(item.id) ?? ''">{{ item.equipCode }}</router-link>
+              <router-link
+                v-if="detail(item.id)"
+                :to="detail(item.id) ?? ''"
+              >
+                {{ item.equipCode }}
+              </router-link>
               <span v-else>{{ item.equipCode }}</span>
             </td>
             <td>{{ item.name }}</td><td>{{ item.tagNo ?? '未安装' }}</td><td>{{ item.missingFields }}</td>
@@ -124,11 +190,23 @@ function detail(id?: string) {
           </tr>
         </tbody>
       </table>
-      <p v-else>该分组和条件下没有可见实物。</p>
+      <p v-else>
+        该分组和条件下没有可见实物。
+      </p>
       <footer>
-        <el-button :disabled="selected.page === 1" @click="jump(selected.page - 1)">上一页</el-button>
+        <el-button
+          :disabled="selected.page === 1"
+          @click="jump(selected.page - 1)"
+        >
+          上一页
+        </el-button>
         第 {{ selected.page }} 页
-        <el-button :disabled="selected.page * selected.size >= (report.devices?.total ?? 0)" @click="jump(selected.page + 1)">下一页</el-button>
+        <el-button
+          :disabled="selected.page * selected.size >= (report.devices?.total ?? 0)"
+          @click="jump(selected.page + 1)"
+        >
+          下一页
+        </el-button>
       </footer>
     </template>
   </section>

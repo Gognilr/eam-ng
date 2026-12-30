@@ -1,8 +1,9 @@
 package com.plant.eam.hazard.scenario;
 
 import static org.assertj.core.api.Assertions.*;
-import com.plant.eam.hazard.domain.HazardRules;
+
 import com.plant.eam.common.api.BizException;
+import com.plant.eam.hazard.domain.HazardRules;
 import java.util.*;
 import org.junit.jupiter.api.*;
 

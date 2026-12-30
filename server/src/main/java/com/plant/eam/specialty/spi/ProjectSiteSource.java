@@ -1,9 +1,9 @@
 package com.plant.eam.specialty.spi;
 
-import java.util.*;
 import java.time.*;
-import java.math.BigDecimal;
+import java.util.*;
 
 public interface ProjectSiteSource {
-    boolean available(UUID project,UUID order,UUID location,UUID blind,String action,boolean completed);
+    boolean available(
+            UUID project, UUID order, UUID location, UUID blind, String action, boolean completed);
 }

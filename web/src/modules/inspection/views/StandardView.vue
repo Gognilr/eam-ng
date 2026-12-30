@@ -154,8 +154,7 @@ function confirm() {
             >
               切换至{{ mode === "class" ? "单台设备" : "子类标准" }}
             </button>
-            <label
-              >层次
+            <label>层次
               <select v-model="layer">
                 <option :value="undefined">全部</option>
                 <option
@@ -217,7 +216,9 @@ function confirm() {
         >
           刷新原标准或设备检查项
         </button>
-        <p v-if="!selected">请选择{{ mode === "class" ? "设备子类" : "设备" }}。</p>
+        <p v-if="!selected">
+          请选择{{ mode === "class" ? "设备子类" : "设备" }}。
+        </p>
         <p
           v-else-if="list.busy.value"
           role="status"
@@ -246,7 +247,9 @@ function confirm() {
               新增检查项
             </button>
           </div>
-          <p v-if="!pageRows.length">当前条件没有检查项。</p>
+          <p v-if="!pageRows.length">
+            当前条件没有检查项。
+          </p>
           <div
             v-else
             class="inspection-table"
@@ -254,11 +257,21 @@ function confirm() {
             <table>
               <thead>
                 <tr>
-                  <th scope="col">检查项</th>
-                  <th scope="col">层次 / 类型</th>
-                  <th scope="col">来源</th>
-                  <th scope="col">版本 / 状态</th>
-                  <th scope="col">操作</th>
+                  <th scope="col">
+                    检查项
+                  </th>
+                  <th scope="col">
+                    层次 / 类型
+                  </th>
+                  <th scope="col">
+                    来源
+                  </th>
+                  <th scope="col">
+                    版本 / 状态
+                  </th>
+                  <th scope="col">
+                    操作
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -298,11 +311,11 @@ function confirm() {
                       type="button"
                       :disabled="
                         saving ||
-                        conflict ||
-                        !!edit ||
-                        !!preview ||
-                        !row.id ||
-                        !validVersion(row.version)
+                          conflict ||
+                          !!edit ||
+                          !!preview ||
+                          !row.id ||
+                          !validVersion(row.version)
                       "
                       @click="prepare(row)"
                     >
@@ -427,7 +440,9 @@ function confirm() {
       >
         {{ compare.failure.value }}
       </p>
-      <p v-else-if="!compare.data.value?.items?.length">没有差异记录。</p>
+      <p v-else-if="!compare.data.value?.items?.length">
+        没有差异记录。
+      </p>
       <ul v-else>
         <li
           v-for="(row, index) in compare.data.value.items"
@@ -436,8 +451,7 @@ function confirm() {
           {{ row.equipmentItem?.item?.name ?? row.standard?.item?.name }} ·
           {{ describeDifference(row.difference) }}
           <span v-if="row.equipmentItem?.sourceVersion !== undefined">
-            · 继承版本 {{ row.equipmentItem.sourceVersion }}</span
-          >
+            · 继承版本 {{ row.equipmentItem.sourceVersion }}</span>
         </li>
       </ul>
     </section>
@@ -468,7 +482,9 @@ function confirm() {
         <p v-if="applicable.data.value.skipReason">
           服务端判定跳过 · {{ applicable.data.value.skipReason }}
         </p>
-        <p v-else-if="!applicable.data.value.items?.length">当前没有适用检查项。</p>
+        <p v-else-if="!applicable.data.value.items?.length">
+          当前没有适用检查项。
+        </p>
         <ul v-else>
           <li
             v-for="row in applicable.data.value.items"

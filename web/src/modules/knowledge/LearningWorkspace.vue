@@ -13,13 +13,21 @@ const epoch = ref(0);
 watch(() => auth.user, () => epoch.value++, { deep: true, flush: "sync" });
 </script>
 <template>
-  <main v-if="auth.user?.id && flattenMenuTree(auth.user.menus).some(m => m.routePath === route.meta.menuPath)"
-    :key="epoch + route.fullPath" class="inspection learning">
+  <main
+    v-if="auth.user?.id && flattenMenuTree(auth.user.menus).some(m => m.routePath === route.meta.menuPath)"
+    :key="epoch + route.fullPath"
+    class="inspection learning"
+  >
     <LibraryDesk v-if="route.meta.menuPath === '/knowledge'" />
     <AppointmentDesk v-else-if="route.meta.menuPath === '/org/appointments'" />
     <AdmissionDesk v-else />
   </main>
-  <p v-else role="alert">菜单权限已变更，请刷新后重试。</p>
+  <p
+    v-else
+    role="alert"
+  >
+    菜单权限已变更，请刷新后重试。
+  </p>
 </template>
 <style>
 .learning fieldset { min-width: 0; margin: 0; padding: 0; border: none; }

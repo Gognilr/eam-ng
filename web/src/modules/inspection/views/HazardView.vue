@@ -110,73 +110,271 @@ function decide() {
   <main class="inspection-stack">
     <div class="inspection-line">
       <h1>{{ mine ? "随手拍与我的上报" : "隐患治理" }}</h1>
-      <button :disabled="uploading || write.busy.value" @click="reset(); desk.refresh(); origin.refresh()">刷新原件</button>
+      <button
+        :disabled="uploading || write.busy.value"
+        @click="reset(); desk.refresh(); origin.refresh()"
+      >
+        刷新原件
+      </button>
     </div>
-    <p v-if="tools.failure.value" role="alert">{{ tools.failure.value }}</p>
-    <p v-if="mine">本年度累计积分 {{ tools.data.value?.personalPoints ?? "待核对" }}</p>
-    <PreventionTools v-else-if="tools.data.value" :tools="tools.data.value" @refresh="tools.refresh(); desk.refresh()" />
-    <p v-if="notify" role="status">{{ notify }}</p>
-    <p v-if="desk.failure.value || write.failure.value || origin.failure.value" role="alert">{{ desk.failure.value || write.failure.value || origin.failure.value }}</p>
-    <fieldset class="inspection-stack" :disabled="write.busy.value || write.conflict.value">
-      <form v-if="mine && !target && actionsInclude(desk.data.value,'report')" class="inspection-panel inspection-stack" @submit.prevent="report(false)">
+    <p
+      v-if="tools.failure.value"
+      role="alert"
+    >
+      {{ tools.failure.value }}
+    </p>
+    <p v-if="mine">
+      本年度累计积分 {{ tools.data.value?.personalPoints ?? "待核对" }}
+    </p>
+    <PreventionTools
+      v-else-if="tools.data.value"
+      :tools="tools.data.value"
+      @refresh="tools.refresh(); desk.refresh()"
+    />
+    <p
+      v-if="notify"
+      role="status"
+    >
+      {{ notify }}
+    </p>
+    <p
+      v-if="desk.failure.value || write.failure.value || origin.failure.value"
+      role="alert"
+    >
+      {{ desk.failure.value || write.failure.value || origin.failure.value }}
+    </p>
+    <fieldset
+      class="inspection-stack"
+      :disabled="write.busy.value || write.conflict.value"
+    >
+      <form
+        v-if="mine && !target && actionsInclude(desk.data.value,'report')"
+        class="inspection-panel inspection-stack"
+        @submit.prevent="report(false)"
+      >
         <template v-if="source">
           <h2>巡检异常 {{ origin.data.value?.anomaly?.docNo }}</h2>
           <p>{{ origin.data.value?.anomaly?.description }} · 保留原实物、发现时间和原照片权限</p>
-          <RouterLink to="/hazard/my-reports">取消转入</RouterLink>
+          <RouterLink to="/hazard/my-reports">
+            取消转入
+          </RouterLink>
         </template>
         <template v-else>
-          <button v-if="route.query.permit && route.query.patrol" type="button" :disabled="!!text" @click="fromPatrol">从许可巡查原件带入</button>
-          <div class="inspection-line"><label><input v-model="location" type="checkbox" />按位置上报</label>
-            <label>{{ location ? "现场位号" : "设备编码" }} <input v-model.trim="code" required /></label></div>
-          <label>现场情况 <textarea v-model.trim="text" maxlength="2000" required /></label>
+          <button
+            v-if="route.query.permit && route.query.patrol"
+            type="button"
+            :disabled="!!text"
+            @click="fromPatrol"
+          >
+            从许可巡查原件带入
+          </button>
+          <div class="inspection-line">
+            <label><input
+              v-model="location"
+              type="checkbox"
+            >按位置上报</label>
+            <label>{{ location ? "现场位号" : "设备编码" }} <input
+              v-model.trim="code"
+              required
+            ></label>
+          </div>
+          <label>现场情况 <textarea
+            v-model.trim="text"
+            maxlength="2000"
+            required
+          /></label>
         </template>
         <div class="inspection-line">
-          <label>类别 <select v-model="category"><option value="">待核实</option><option v-for="opt in desk.data.value?.categories" :key="opt.code" :value="opt.code">{{ opt.name }}</option></select></label>
-          <label>建议级别 <select v-model="level"><option value="">待核实</option><option v-for="opt in desk.data.value?.levels" :key="opt.code" :value="opt.code">{{ opt.name }}</option></select></label>
+          <label>类别 <select v-model="category"><option value="">待核实</option><option
+            v-for="opt in desk.data.value?.categories"
+            :key="opt.code"
+            :value="opt.code"
+          >{{ opt.name }}</option></select></label>
+          <label>建议级别 <select v-model="level"><option value="">待核实</option><option
+            v-for="opt in desk.data.value?.levels"
+            :key="opt.code"
+            :value="opt.code"
+          >{{ opt.name }}</option></select></label>
         </div>
-        <AnomalyPhotos v-model="photos" v-model:uploading="uploading" />
+        <AnomalyPhotos
+          v-model="photos"
+          v-model:uploading="uploading"
+        />
         <div class="inspection-line">
-          <button :disabled="uploading || (source ? !actionsInclude(origin.data.value,'to-hazard') : !photos.length)">实名上报</button>
-          <button v-if="!source" type="button" :disabled="uploading" @click="report(true)">保存草稿</button>
+          <button :disabled="uploading || (source ? !actionsInclude(origin.data.value,'to-hazard') : !photos.length)">
+            实名上报
+          </button>
+          <button
+            v-if="!source"
+            type="button"
+            :disabled="uploading"
+            @click="report(true)"
+          >
+            保存草稿
+          </button>
         </div>
       </form>
-      <p v-if="!desk.busy.value && !rows.length">未查到有权查看的原件。</p>
-      <section v-for="row in rows" :key="row.id" class="inspection-panel inspection-stack">
+      <p v-if="!desk.busy.value && !rows.length">
+        未查到有权查看的原件。
+      </p>
+      <section
+        v-for="row in rows"
+        :key="row.id"
+        class="inspection-panel inspection-stack"
+      >
         <h2>{{ row.no }} · {{ stages[row.status ?? ""] ?? "待核对" }}</h2>
         <p>发生 {{ formatDateTime(row.foundAt) }} · 接收 {{ formatDateTime(row.receivedAt) }} · 版本 {{ row.version }}</p>
         <p>{{ row.description }}</p>
-        <p v-if="row.status === 'DRAFT'">{{ row.photoIds?.length ? "原件已保存，待有效规则分派核实人。" : "原件缺少照片，请补齐。" }}</p>
-        <p v-if="row.reason">退回依据 · {{ row.reason }}</p>
-        <p v-if="row.measures">{{ row.measures }} · 整改期限 {{ formatDateTime(row.dueAt) }}</p>
+        <p v-if="row.status === 'DRAFT'">
+          {{ row.photoIds?.length ? "原件已保存，待有效规则分派核实人。" : "原件缺少照片，请补齐。" }}
+        </p>
+        <p v-if="row.reason">
+          退回依据 · {{ row.reason }}
+        </p>
+        <p v-if="row.measures">
+          {{ row.measures }} · 整改期限 {{ formatDateTime(row.dueAt) }}
+        </p>
         <PhotoEvidence :file-ids="row.photoIds ?? []" />
-        <RouterLink v-if="row.anomalyId && router.hasRoute('inspection.anomaly.detail')" :to="'/inspection/anomalies/' + row.anomalyId">巡检原件与分支</RouterLink>
-        <div class="inspection-line"><button v-for="a in row.availableActions?.filter(k => labels[k])" :key="a" :disabled="uploading" @click="select(row,a)">{{ labels[a] }}</button></div>
-        <GovernancePanel v-if="!mine && row.id && tools.data.value" :key="row.id + '/' + row.version" :row="row"
-          :tools="tools.data.value" :levels="desk.data.value?.levels ?? []" @saved="saved" />
-        <form v-if="target && target.id === row.id" class="inspection-stack" @submit.prevent="decide">
-          <label v-if="action === 'reject-not-hazard'">退回原因 <textarea v-model.trim="reason" maxlength="500" required /></label>
-          <label v-if="action === 'mark-duplicate'">并入原单 <select v-model="duplicate" required><option v-for="other in desk.data.value?.reports?.filter(o => o.id !== row.id)" :key="other.id" :value="other.id">{{ other.no }}</option></select></label>
-          <AnomalyPhotos v-if="action === 'report'" v-model="photos" v-model:uploading="uploading" />
+        <RouterLink
+          v-if="row.anomalyId && router.hasRoute('inspection.anomaly.detail')"
+          :to="'/inspection/anomalies/' + row.anomalyId"
+        >
+          巡检原件与分支
+        </RouterLink>
+        <div class="inspection-line">
+          <button
+            v-for="a in row.availableActions?.filter(k => labels[k])"
+            :key="a"
+            :disabled="uploading"
+            @click="select(row,a)"
+          >
+            {{ labels[a] }}
+          </button>
+        </div>
+        <GovernancePanel
+          v-if="!mine && row.id && tools.data.value"
+          :key="row.id + '/' + row.version"
+          :row="row"
+          :tools="tools.data.value"
+          :levels="desk.data.value?.levels ?? []"
+          @saved="saved"
+        />
+        <form
+          v-if="target && target.id === row.id"
+          class="inspection-stack"
+          @submit.prevent="decide"
+        >
+          <label v-if="action === 'reject-not-hazard'">退回原因 <textarea
+            v-model.trim="reason"
+            maxlength="500"
+            required
+          /></label>
+          <label v-if="action === 'mark-duplicate'">并入原单 <select
+            v-model="duplicate"
+            required
+          ><option
+            v-for="other in desk.data.value?.reports?.filter(o => o.id !== row.id)"
+            :key="other.id"
+            :value="other.id"
+          >{{ other.no }}</option></select></label>
+          <AnomalyPhotos
+            v-if="action === 'report'"
+            v-model="photos"
+            v-model:uploading="uploading"
+          />
           <template v-if="action === 'verify'">
-            <label>类别 <select v-model="category" required><option v-for="opt in desk.data.value?.categories" :key="opt.code" :value="opt.code">{{ opt.name }}</option></select></label>
-            <label>级别 <select v-model="level" required><option v-for="opt in desk.data.value?.levels" :key="opt.code" :value="opt.code">{{ opt.name }}</option></select></label>
-            <ReferencePicker kind="org" caption="责任单位" :selected="unit" @select="unit = $event; person = undefined" />
-            <ReferencePicker v-if="unit" kind="person" caption="责任人" :parent-id="unit.id" :selected="person" @select="person = $event" />
+            <label>类别 <select
+              v-model="category"
+              required
+            ><option
+              v-for="opt in desk.data.value?.categories"
+              :key="opt.code"
+              :value="opt.code"
+            >{{ opt.name }}</option></select></label>
+            <label>级别 <select
+              v-model="level"
+              required
+            ><option
+              v-for="opt in desk.data.value?.levels"
+              :key="opt.code"
+              :value="opt.code"
+            >{{ opt.name }}</option></select></label>
+            <ReferencePicker
+              kind="org"
+              caption="责任单位"
+              :selected="unit"
+              @select="unit = $event; person = undefined"
+            />
+            <ReferencePicker
+              v-if="unit"
+              kind="person"
+              caption="责任人"
+              :parent-id="unit.id"
+              :selected="person"
+              @select="person = $event"
+            />
             <fieldset v-if="category === 'BEHAVIOR'">
               <legend>涉及人员 · 外来人员按单位与人员配对记分，内部员工只登记</legend>
-              <div v-for="(entry,index) in people" :key="index" class="inspection-line">
-                <label>人员编号<input v-model.trim="entry.person" required /></label>
-                <label>外来单位编号（内部留空）<input v-model.trim="entry.company" @change="entry.company ||= undefined" /></label>
-                <label>行为<select v-model="entry.behavior" required><option v-for="item in tools.data.value?.behaviors" :key="item.code" :value="item.code">{{ item.name }}</option></select></label>
-                <button type="button" @click="people.splice(index, 1)">移除</button>
+              <div
+                v-for="(entry,index) in people"
+                :key="index"
+                class="inspection-line"
+              >
+                <label>人员编号<input
+                  v-model.trim="entry.person"
+                  required
+                ></label>
+                <label>外来单位编号（内部留空）<input
+                  v-model.trim="entry.company"
+                  @change="entry.company ||= undefined"
+                ></label>
+                <label>行为<select
+                  v-model="entry.behavior"
+                  required
+                ><option
+                  v-for="item in tools.data.value?.behaviors"
+                  :key="item.code"
+                  :value="item.code"
+                >{{ item.name }}</option></select></label>
+                <button
+                  type="button"
+                  @click="people.splice(index, 1)"
+                >
+                  移除
+                </button>
               </div>
-              <button type="button" @click="people.push({person:'', behavior:''})">增加人员</button>
+              <button
+                type="button"
+                @click="people.push({person:'', behavior:''})"
+              >
+                增加人员
+              </button>
             </fieldset>
-            <label>整改期限 <input v-model="due" type="datetime-local" required /></label>
-            <label>整改措施 <textarea v-model.trim="measures" required /></label>
-            <label>临时措施 <select v-model="temporary" required><option :value="true">需要</option><option :value="false">不需要</option></select></label>
+            <label>整改期限 <input
+              v-model="due"
+              type="datetime-local"
+              required
+            ></label>
+            <label>整改措施 <textarea
+              v-model.trim="measures"
+              required
+            /></label>
+            <label>临时措施 <select
+              v-model="temporary"
+              required
+            ><option :value="true">需要</option><option :value="false">不需要</option></select></label>
           </template>
-          <div class="inspection-line"><button :disabled="uploading">确认{{ labels[action] }}</button><button type="button" :disabled="uploading" @click="reset">取消</button></div>
+          <div class="inspection-line">
+            <button :disabled="uploading">
+              确认{{ labels[action] }}
+            </button><button
+              type="button"
+              :disabled="uploading"
+              @click="reset"
+            >
+              取消
+            </button>
+          </div>
         </form>
       </section>
     </fieldset>

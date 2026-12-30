@@ -25,7 +25,11 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.Callable
 
-internal data class PendingSignature(val request: ProjectSignature, val png: ByteArray, val strokes: ByteArray)
+internal data class PendingSignature(
+    val request: ProjectSignature,
+    val png: ByteArray,
+    val strokes: ByteArray,
+)
 
 // 缓存与进度回执按原人、原设备和凭据快照分开。准入证码、照片和笔迹不落入缓存。
 internal class ProjectStore(
@@ -39,36 +43,57 @@ internal class ProjectStore(
     private val json = Serializer.kotlinxSerializationJson
     private val owner = "local/project/$user|" + registration.deviceNo + "|" + registration.keyAlias
     private val offline = app.offlineGuard(user, registration)
+
     private fun epoch() = app.activeOfflineSnapshot()?.verificationSnapshot(user, app.clock.instant())
+
     private val bundle by lazy { app.learningApi(requireNotNull(session), registration) }
     private val api get() = bundle.inspection
+
     private fun key() = UuidV7Generator.generate(app.clock.instant())
 
     fun active(): Boolean =
         if (session == null) offline() && epoch() != null else session.userId == user && app.canScanAsset(session, registration)
 
     private fun <T> locked(body: () -> T): T =
-        db.runInTransaction(Callable {
-            check(active())
-            body().also { check(active()) }
-        })
+        db.runInTransaction(
+            Callable {
+                check(active())
+                body().also { check(active()) }
+            },
+        )
 
     private fun read(name: String) =
-        dao.rows(owner).filter { it.entityId.startsWith("$name/") }.sortedBy { it.entityId }.joinToString("") { it.rowJson }
+        dao
+            .rows(owner)
+            .filter { it.entityId.startsWith("$name/") }
+            .sortedBy { it.entityId }
+            .joinToString("") { it.rowJson }
 
-    private fun store(name: String, content: String) {
-        dao.rows(owner).map { it.entityId }.filter { it.startsWith("$name/") }.chunked(500).forEach { dao.deleteRows(owner, it) }
+    private fun store(
+        name: String,
+        content: String,
+    ) {
+        dao
+            .rows(owner)
+            .map { it.entityId }
+            .filter { it.startsWith("$name/") }
+            .chunked(500)
+            .forEach { dao.deleteRows(owner, it) }
         if (content.isNotEmpty()) {
-            dao.upsertRows(content.chunked(256 * 1024).mapIndexed { index, piece ->
-                DatasetRowEntity(owner, name + "/" + index.toString().padStart(6, '0'), 1L, null, piece, app.clock.instant())
-            })
+            dao.upsertRows(
+                content.chunked(256 * 1024).mapIndexed { index, piece ->
+                    DatasetRowEntity(owner, name + "/" + index.toString().padStart(6, '0'), 1L, null, piece, app.clock.instant())
+                },
+            )
         }
     }
 
     suspend fun board(): ProjectBoard {
-        if (session == null) return locked {
-            check(read("epoch") == epoch())
-            json.decodeFromString<ProjectBoard>(read("board"))
+        if (session == null) {
+            return locked {
+                check(read("epoch") == epoch())
+                json.decodeFromString<ProjectBoard>(read("board"))
+            }
         }
         val response = api.inspectionProjects()
         if (!response.isSuccessful) {
@@ -80,24 +105,39 @@ internal class ProjectStore(
             store("epoch", epoch().orEmpty())
             store("board", json.encodeToString(data))
             // 每次拉取后仅保留仍可见且未换版的详情。
-            val current = data.rows.orEmpty().flatMap { row ->
-                listOf("view-", "site-").map { it + row.id + "-" + row.version }
-            }.toSet()
-            dao.rows(owner).map { it.entityId.substringBefore('/') }.distinct()
-                .filter { (it.startsWith("view-") || it.startsWith("site-")) && it !in current }.forEach { store(it, "") }
+            val current =
+                data.rows
+                    .orEmpty()
+                    .flatMap { row ->
+                        listOf("view-", "site-").map { it + row.id + "-" + row.version }
+                    }.toSet()
+            dao
+                .rows(owner)
+                .map { it.entityId.substringBefore('/') }
+                .distinct()
+                .filter { (it.startsWith("view-") || it.startsWith("site-")) && it !in current }
+                .forEach { store(it, "") }
         }
         return data
     }
 
-    suspend fun detail(id: UUID, version: Int): ProjectView {
+    suspend fun detail(
+        id: UUID,
+        version: Int,
+    ): ProjectView {
         val name = "view-$id-$version"
-        if (session == null) return locked {
-            check(read("epoch") == epoch())
-            json.decodeFromString<ProjectView>(read(name)).also { check(it.file?.id == id && it.file?.version == version) }
+        if (session == null) {
+            return locked {
+                check(read("epoch") == epoch())
+                json.decodeFromString<ProjectView>(read(name)).also { check(it.file?.id == id && it.file?.version == version) }
+            }
         }
         val response = api.inspectionProjectView(id)
         if (!response.isSuccessful) {
-            locked { store(name, ""); store("epoch", "") }
+            locked {
+                store(name, "")
+                store("epoch", "")
+            }
             error("项目已变化")
         }
         val view = requireNotNull(response.body())
@@ -106,7 +146,11 @@ internal class ProjectStore(
         return view
     }
 
-    fun queue(id: UUID, action: String, command: ProjectCommand) = locked {
+    fun queue(
+        id: UUID,
+        action: String,
+        command: ProjectCommand,
+    ) = locked {
         check(read("queue-$id").isEmpty())
         val view = json.decodeFromString<ProjectView>(read("view-$id-" + command.version))
         check(action in view.availableActions.orEmpty() && view.file?.id == id)
@@ -121,10 +165,12 @@ internal class ProjectStore(
         val body = json.decodeFromString<ProjectCommand>(parts[2])
         val response = api.inspectionProjectAction(id, parts[1], UUID.fromString(parts[0]), body)
         if (!response.isSuccessful) {
-            if (response.code() in setOf(400, 404, 409, 422)) locked {
-                store("rejected-" + parts[0], original)
-                store("queue-$id", "")
-                store("epoch", "")
+            if (response.code() in setOf(400, 404, 409, 422)) {
+                locked {
+                    store("rejected-" + parts[0], original)
+                    store("queue-$id", "")
+                    store("epoch", "")
+                }
             }
             error("原件需复核")
         }
@@ -139,18 +185,26 @@ internal class ProjectStore(
         return result
     }
 
-    suspend fun site(id: UUID, version: Int): SiteWindow {
+    suspend fun site(
+        id: UUID,
+        version: Int,
+    ): SiteWindow {
         val name = "site-$id-$version"
-        if (session == null) return locked {
-            check(read("epoch") == epoch())
-            json.decodeFromString<SiteWindow>(read(name)).also {
-                check(it.actor == user && it.project == id && it.version == version)
+        if (session == null) {
+            return locked {
+                check(read("epoch") == epoch())
+                json.decodeFromString<SiteWindow>(read(name)).also {
+                    check(it.actor == user && it.project == id && it.version == version)
+                }
             }
         }
         check(active())
         val response = api.inspectionProjectSite(id)
         if (!response.isSuccessful) {
-            locked { store(name, ""); store("epoch", "") }
+            locked {
+                store(name, "")
+                store("epoch", "")
+            }
             error("请核对现场范围")
         }
         val page = requireNotNull(response.body())
@@ -159,12 +213,22 @@ internal class ProjectStore(
         return page
     }
 
-    fun operator(): String = locked {
-        app.activeOfflineSnapshot()?.credentials?.firstOrNull { it.userId == user }?.empNo
-            ?.takeIf { it.isNotBlank() } ?: user.toString()
-    }
+    fun operator(): String =
+        locked {
+            app
+                .activeOfflineSnapshot()
+                ?.credentials
+                ?.firstOrNull { it.userId == user }
+                ?.empNo
+                ?.takeIf { it.isNotBlank() } ?: user.toString()
+        }
 
-    fun queueSite(page: SiteWindow, action: String, input: SiteNote, photo: ByteArray?) = locked {
+    fun queueSite(
+        page: SiteWindow,
+        action: String,
+        input: SiteNote,
+        photo: ByteArray?,
+    ) = locked {
         val id = requireNotNull(page.project)
         check(read("field-$id").isEmpty() && read("queue-$id").isEmpty())
         check(page.actor == user && page.device != null && action in page.availableActions.orEmpty())
@@ -172,18 +236,23 @@ internal class ProjectStore(
         check(json.decodeFromString<SiteWindow>(read("site-$id-" + page.version)) == page)
         val op = key()
         val file = photo?.let { key() }
-        val body = input.copy(
-            version = page.version, actor = user, device = page.device, file = file,
-            observed = input.observed ?: java.time.OffsetDateTime.now(app.clock),
-        )
+        val body =
+            input.copy(
+                version = page.version,
+                actor = user,
+                device = page.device,
+                file = file,
+                observed = input.observed ?: java.time.OffsetDateTime.now(app.clock),
+            )
         if (photo != null) store("photo-$op", android.util.Base64.encodeToString(photo, android.util.Base64.NO_WRAP))
         store("field-$id", "$op|$action|" + json.encodeToString(body))
     }
 
-    fun pendingSite(id: UUID): SiteNote? = locked {
-        val payload = read("field-$id")
-        if (payload.isEmpty()) null else json.decodeFromString<SiteNote>(payload.split('|', limit = 3)[2])
-    }
+    fun pendingSite(id: UUID): SiteNote? =
+        locked {
+            val payload = read("field-$id")
+            if (payload.isEmpty()) null else json.decodeFromString<SiteNote>(payload.split('|', limit = 3)[2])
+        }
 
     fun siteResult(id: UUID): String = locked { read("result-$id") }
 
@@ -214,18 +283,22 @@ internal class ProjectStore(
         check(active())
         val response = api.inspectionProjectRecord(id, parts[1], op, body)
         if (!response.isSuccessful) {
-            if (response.code() in setOf(400, 403, 404, 409, 422)) locked {
-                check(read("field-$id") == original)
-                store("declined-$op", original)
-                store("field-$id", "")
-                store("epoch", "")
-                store("result-$id", "未受理 · 原稿保留，请复核操作号 $op")
+            if (response.code() in setOf(400, 403, 404, 409, 422)) {
+                locked {
+                    check(read("field-$id") == original)
+                    store("declined-$op", original)
+                    store("field-$id", "")
+                    store("epoch", "")
+                    store("result-$id", "未受理 · 原稿保留，请复核操作号 $op")
+                }
             }
             error("未取得现场回执")
         }
         val data = requireNotNull(response.body())
-        check(data.project == id && data.actor == user && data.device == body.device &&
-            (data.version ?: -1) > requireNotNull(body.version))
+        check(
+            data.project == id && data.actor == user && data.device == body.device &&
+                (data.version ?: -1) > requireNotNull(body.version),
+        )
         locked {
             check(read("field-$id") == original)
             store("field-receipt-$op", original + "|" + data.version + "|" + data.refreshed)
@@ -237,26 +310,44 @@ internal class ProjectStore(
         return data
     }
 
-    suspend fun inspect(id: UUID, scan: ProjectScan): ProjectIdentity {
+    suspend fun inspect(
+        id: UUID,
+        scan: ProjectScan,
+    ): ProjectIdentity {
         check(active() && registration.deviceKind == "EX_PAD")
         val badge = requireNotNull(api.inspectionProjectPass(id, scan).body())
         check(badge.person == scan.person && badge.photo != null && active())
         return badge
     }
 
-    fun capture(scan: ProjectScan, badge: ProjectIdentity, version: Int, image: ByteArray, data: ByteArray): PendingSignature {
+    fun capture(
+        scan: ProjectScan,
+        badge: ProjectIdentity,
+        version: Int,
+        image: ByteArray,
+        data: ByteArray,
+    ): PendingSignature {
         val intent = ProjectFieldInk(version, scan.target, scan.person, badge.pass, badge.version, true, key(), key())
         return PendingSignature(ProjectSignature(key(), intent, scan.code), image, data)
     }
 
-    suspend fun sign(id: UUID, pending: PendingSignature): ProjectView {
+    suspend fun sign(
+        id: UUID,
+        pending: PendingSignature,
+    ): ProjectView {
         check(active() && registration.deviceKind == "EX_PAD")
         val body = pending.request
         val ink = requireNotNull(body.intent)
         val root = File(app.noBackupFilesDir, "project-ink")
         check(root.mkdirs() || root.isDirectory)
         val uploader = ApiFileUploadUploader(bundle.files, InMemoryFileUploadProgressStore(), root)
-        fun upload(fileId: UUID, bytes: ByteArray, category: String, suffix: String) {
+
+        fun upload(
+            fileId: UUID,
+            bytes: ByteArray,
+            category: String,
+            suffix: String,
+        ) {
             check(active())
             val file = File.createTempFile("ink-", suffix, root)
             try {

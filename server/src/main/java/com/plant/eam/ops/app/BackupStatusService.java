@@ -216,11 +216,14 @@ public class BackupStatusService {
             if (target != null && !target.matches("[A-Za-z0-9_.-]{1,128}")) target = null;
             String summary = status.equals("OK") ? "备份状态报告成功" : "备份状态报告失败";
             if (json.has("fileScope") || json.has("restoreProof")) {
-                if (!status.equals("OK") || target == null || sizeBytes == null
+                if (!status.equals("OK")
+                        || target == null
+                        || sizeBytes == null
                         || json.has("fileScope") == json.has("restoreProof")) return;
-                summary = json.has("fileScope")
-                        ? fileSummary(json.path("fileScope"), kind, target, sizeBytes)
-                        : restoreSummary(json.path("restoreProof"), kind);
+                summary =
+                        json.has("fileScope")
+                                ? fileSummary(json.path("fileScope"), kind, target, sizeBytes)
+                                : restoreSummary(json.path("restoreProof"), kind);
             }
             LocalDate planned = null;
             UUID run = null;
@@ -288,7 +291,8 @@ public class BackupStatusService {
         long count = 0;
         long bytes = 0;
         for (var item : scope) {
-            if (!item.isObject() || item.size() != 4 // hardcode-ok: 分类范围四个固定字段
+            if (!item.isObject()
+                    || item.size() != 4 // hardcode-ok: 分类范围四个固定字段
                     || !categories.add(digest(item, "categorySha256")))
                 throw new IllegalArgumentException("文件分类无效或重复");
             digest(item, "treeSha256");
@@ -299,19 +303,26 @@ public class BackupStatusService {
             bytes = Math.addExact(bytes, size);
         }
         if (bytes != expectedBytes) throw new IllegalArgumentException("文件合计与范围不符");
-        return "在线文件 " + target.substring("online-files-".length()) + " 年 · "
-                + categories.size() + " 个分类 · " + count + " 个文件";
+        return "在线文件 "
+                + target.substring("online-files-".length())
+                + " 年 · "
+                + categories.size()
+                + " 个分类 · "
+                + count
+                + " 个文件";
     }
 
     private String restoreSummary(JsonNode proof, String kind) {
-        if (!kind.equals("RESTORE_TEST") || !proof.isObject()
+        if (!kind.equals("RESTORE_TEST")
+                || !proof.isObject()
                 || proof.size() != 4) // hardcode-ok: 结构恢复四个固定字段
-            throw new IllegalArgumentException("恢复依据无效");
+        throw new IllegalArgumentException("恢复依据无效");
         digest(proof, "releasePackageSha256");
         digest(proof, "backupManifestSha256");
         String id = string(proof, "backupId");
         long length = nonNegative(proof.path("chainLength"));
-        if (!id.matches("[0-9]{8}-[0-9]{4}-(full|incr)") || length < 1
+        if (!id.matches("[0-9]{8}-[0-9]{4}-(full|incr)")
+                || length < 1
                 || length > 128 // hardcode-ok: Get-EamRestoreChain 链长技术上限
                 || (length == 1) != id.endsWith("-full"))
             throw new IllegalArgumentException("恢复点与依赖不一致");

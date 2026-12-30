@@ -4,13 +4,13 @@ import com.plant.eam.app.database.DatasetRowEntity
 import com.plant.eam.app.feature.verify.data.PlateMeta
 import com.plant.eam.app.feature.verify.data.PlateShot
 import com.plant.eam.app.feature.verify.data.VerificationAttempt
-import com.plant.eam.app.generated.infrastructure.Serializer
-import com.plant.eam.app.generated.model.FieldWindow
-import com.plant.eam.app.generated.model.LubeWindow
 import com.plant.eam.app.feature.verify.data.VerificationRows
 import com.plant.eam.app.feature.verify.data.VerificationStep
 import com.plant.eam.app.feature.verify.data.digest
 import com.plant.eam.app.feature.verify.data.newId
+import com.plant.eam.app.generated.infrastructure.Serializer
+import com.plant.eam.app.generated.model.FieldWindow
+import com.plant.eam.app.generated.model.LubeWindow
 import com.plant.eam.app.sync.OperationResultStatus
 import com.plant.eam.app.sync.SyncOperationJson
 import com.plant.eam.app.sync.SyncOperationResult
@@ -51,9 +51,11 @@ internal data class LocalReading(
 ) {
     override fun toString() = "本机巡检草稿"
 
-    fun matches(sheet: RouteSheet, stop: RouteStop) =
-        task == sheet.id && plan == sheet.planVersion && seq == stop.seq && point == stop.point &&
-            version == sheet.version && equipment == stop.machines.associate { it.id to it.version }
+    fun matches(
+        sheet: RouteSheet,
+        stop: RouteStop,
+    ) = task == sheet.id && plan == sheet.planVersion && seq == stop.seq && point == stop.point &&
+        version == sheet.version && equipment == stop.machines.associate { it.id to it.version }
 }
 
 @Serializable
@@ -87,19 +89,30 @@ internal fun settleInspection(
     now: Instant,
 ): VerificationAttempt {
     check(op.step == VerificationStep.PUSH)
-    if (reply == null || reply.opId != op.opId || reply.status != OperationResultStatus.DUPLICATE && reply.originalStatus != null) {
+    if (reply == null || reply.opId != op.opId || (reply.status != OperationResultStatus.DUPLICATE && reply.originalStatus != null)) {
         return op.copy(step = VerificationStep.REVIEW)
     }
     return when (reply.status) {
-        OperationResultStatus.APPLIED -> op.copy(step = VerificationStep.APPLIED)
-        OperationResultStatus.REJECTED -> op.copy(step = VerificationStep.REJECTED)
-        OperationResultStatus.PENDING_REVIEW -> op.copy(step = VerificationStep.REVIEW)
-        OperationResultStatus.DUPLICATE ->
+        OperationResultStatus.APPLIED -> {
+            op.copy(step = VerificationStep.APPLIED)
+        }
+
+        OperationResultStatus.REJECTED -> {
+            op.copy(step = VerificationStep.REJECTED)
+        }
+
+        OperationResultStatus.PENDING_REVIEW -> {
+            op.copy(step = VerificationStep.REVIEW)
+        }
+
+        OperationResultStatus.DUPLICATE -> {
             when (reply.originalStatus) {
                 "APPLIED" -> op.copy(step = VerificationStep.APPLIED)
                 "REJECTED" -> op.copy(step = VerificationStep.REJECTED)
                 else -> op.copy(step = VerificationStep.REVIEW)
             }
+        }
+
         OperationResultStatus.RETRY -> {
             val delay = (30_000L shl op.retries.coerceAtMost(6)).coerceAtMost(1_800_000L)
             op.copy(step = VerificationStep.RETRY, retries = op.retries + 1, retryAt = now.toEpochMilli() + delay)
@@ -108,7 +121,12 @@ internal fun settleInspection(
 }
 
 // 只接受原操作的下一步。业务回执、分片合并与下一张照片不能相互代替。
-internal fun advanceEvidence(old: VerificationAttempt, next: VerificationAttempt, count: Int, result: String?) {
+internal fun advanceEvidence(
+    old: VerificationAttempt,
+    next: VerificationAttempt,
+    count: Int,
+    result: String?,
+) {
     check(old.opId == next.opId && old.seq == next.seq && old.at == next.at)
     check(old.photoIndex in 0..count && (next.step == VerificationStep.APPLIED) == !result.isNullOrBlank())
     when (old.step) {
@@ -116,15 +134,20 @@ internal fun advanceEvidence(old: VerificationAttempt, next: VerificationAttempt
             check(old.photoIndex < count && next.photoIndex == old.photoIndex)
             check(next.received.containsAll(old.received) && next.step in setOf(VerificationStep.PARTS, VerificationStep.COMPLETE))
         }
+
         VerificationStep.COMPLETE -> {
             check(next.photoIndex == old.photoIndex + 1 && next.photoIndex <= count && next.received.isEmpty())
             check(next.step == if (next.photoIndex == count) VerificationStep.PUSH else VerificationStep.PARTS)
         }
+
         VerificationStep.PUSH -> {
             check(old.photoIndex == count && next.photoIndex == count)
             check(next.step == VerificationStep.APPLIED || next.step == VerificationStep.REJECTED)
         }
-        else -> error("本机回执已终止或待核对")
+
+        else -> {
+            error("本机回执已终止或待核对")
+        }
     }
 }
 
@@ -147,59 +170,84 @@ internal class InspectionStore(
             block().also { guard() }
         }
 
-    private fun row(code: String, key: String, data: String) = DatasetRowEntity(code, key, 1, null, data, clock.instant())
+    private fun row(
+        code: String,
+        key: String,
+        data: String,
+    ) = DatasetRowEntity(code, key, 1, null, data, clock.instant())
 
-    private fun persist(code: String, id: String, data: String) {
+    private fun persist(
+        code: String,
+        id: String,
+        data: String,
+    ) {
         rows.write(listOf(row(code, id, digest(data.toByteArray()) + "|" + data)))
     }
 
-    private inline fun <reified T> read(code: String, validate: (T, String) -> Boolean): List<T> {
+    private inline fun <reified T> read(
+        code: String,
+        validate: (T, String) -> Boolean,
+    ): List<T> {
         guard()
-        return rows.read(code).map {
-            val data = it.rowJson.substringAfter('|')
-            check(digest(data.toByteArray()) == it.rowJson.substringBefore('|'))
-            Json.decodeFromString<T>(data).also { value -> check(validate(value, it.entityId)) }
-        }.also { guard() }
+        return rows
+            .read(code)
+            .map {
+                val data = it.rowJson.substringAfter('|')
+                check(digest(data.toByteArray()) == it.rowJson.substringBefore('|'))
+                Json.decodeFromString<T>(data).also { value -> check(validate(value, it.entityId)) }
+            }.also { guard() }
     }
 
-    fun entries() = read<InspectionEntry>(ledger) { e, id -> e.owner == owner && e.attempt.opId == id }.sortedByDescending { it.attempt.seq }
+    fun entries() =
+        read<InspectionEntry>(ledger) { e, id -> e.owner == owner && e.attempt.opId == id }.sortedByDescending { it.attempt.seq }
 
     fun local() = read<LocalReading>(drafts) { d, id -> d.owner == owner && d.id == id }.sortedByDescending { it.collected }
 
     private val fieldRows = root + "field-work"
 
-    fun fieldEntries() =
-        read<FieldEntry>(fieldRows) { e, id -> e.owner == owner && e.key == id }.sortedByDescending { it.collected }
+    fun fieldEntries() = read<FieldEntry>(fieldRows) { e, id -> e.owner == owner && e.key == id }.sortedByDescending { it.collected }
 
-    fun saveCompliance(epoch: String, window: FieldWindow) {
+    fun saveCompliance(
+        epoch: String,
+        window: FieldWindow,
+    ) {
         val data = Serializer.kotlinxSerializationJson.encodeToString(window)
         transaction { persist(root + "compliance", "current", Json.encodeToString(epoch + "\n" + data)) }
     }
 
     fun compliance(epoch: String): FieldWindow {
-        val data = read<String>(root + "compliance") { value, id ->
-            id == "current" && value.substringBefore('\n') == epoch
-        }.single()
+        val data =
+            read<String>(root + "compliance") { value, id ->
+                id == "current" && value.substringBefore('\n') == epoch
+            }.single()
         return Serializer.kotlinxSerializationJson.decodeFromString(data.substringAfter('\n'))
     }
 
-    fun saveLubrication(epoch: String, window: LubeWindow) {
+    fun saveLubrication(
+        epoch: String,
+        window: LubeWindow,
+    ) {
         val data = Serializer.kotlinxSerializationJson.encodeToString(window)
         transaction { persist(root + "lube", "current", Json.encodeToString(epoch + "\n" + data)) }
     }
 
     fun lubrication(epoch: String): LubeWindow {
-        val data = read<String>(root + "lube") { value, id ->
-            id == "current" && value.substringBefore('\n') == epoch
-        }.single()
+        val data =
+            read<String>(root + "lube") { value, id ->
+                id == "current" && value.substringBefore('\n') == epoch
+            }.single()
         return Serializer.kotlinxSerializationJson.decodeFromString(data.substringAfter('\n'))
     }
 
-    fun startField(input: FieldInput, online: Boolean): FieldEntry {
+    fun startField(
+        input: FieldInput,
+        online: Boolean,
+    ): FieldEntry {
         val now = clock.instant()
         verify(input.photos, now)
-        val record = input.action == "lube" && input.right == LUBE_EXECUTE ||
-            input.action == "compliance" && input.right == COMPLIANCE_EXECUTE
+        val record =
+            (input.action == "lube" && input.right == LUBE_EXECUTE) ||
+                (input.action == "compliance" && input.right == COMPLIANCE_EXECUTE)
         require(online || input.action == "hazard" || record)
         return transaction {
             val prior = fieldEntries()
@@ -211,7 +259,10 @@ internal class InspectionStore(
                 val codec = Serializer.kotlinxSerializationJson
                 val sourceReport = codec.decodeFromString<com.plant.eam.app.generated.model.HazardReport>(draft.input.body)
                 val confirmation = codec.decodeFromString<com.plant.eam.app.generated.model.HazardReport>(input.body)
-                check(sourceReport.foundAt == confirmation.foundAt && sourceReport.code == confirmation.code && sourceReport.location == confirmation.location)
+                check(
+                    sourceReport.foundAt == confirmation.foundAt && sourceReport.code == confirmation.code &&
+                        sourceReport.location == confirmation.location,
+                )
                 check(prior.none { it.input.draftKey == source && it.attempt?.step != VerificationStep.REJECTED })
             }
             val key = newId(now)
@@ -223,7 +274,11 @@ internal class InspectionStore(
         }
     }
 
-    fun updateField(entry: FieldEntry, op: VerificationAttempt, result: String? = null): FieldEntry =
+    fun updateField(
+        entry: FieldEntry,
+        op: VerificationAttempt,
+        result: String? = null,
+    ): FieldEntry =
         transaction {
             check(entry.pending && entry.owner == owner && fieldEntries().single { it.key == entry.key } == entry)
             val old = checkNotNull(entry.attempt)
@@ -236,10 +291,12 @@ internal class InspectionStore(
 
     private val repairRows = root + "repair"
 
-    fun repairs() =
-        read<RepairEntry>(repairRows) { e, id -> e.owner == owner && e.key == id }.sortedByDescending { it.collected }
+    fun repairs() = read<RepairEntry>(repairRows) { e, id -> e.owner == owner && e.key == id }.sortedByDescending { it.collected }
 
-    fun startRepair(input: RepairInput, online: Boolean): RepairEntry {
+    fun startRepair(
+        input: RepairInput,
+        online: Boolean,
+    ): RepairEntry {
         val at = clock.instant()
         verify(input.photos, at)
         return transaction {
@@ -251,7 +308,11 @@ internal class InspectionStore(
         }
     }
 
-    fun updateRepair(entry: RepairEntry, op: VerificationAttempt, result: String? = null): RepairEntry =
+    fun updateRepair(
+        entry: RepairEntry,
+        op: VerificationAttempt,
+        result: String? = null,
+    ): RepairEntry =
         transaction {
             check(entry.pending && entry.owner == owner && repairs().single { it.key == entry.key } == entry)
             val old = checkNotNull(entry.attempt)
@@ -285,10 +346,11 @@ internal class InspectionStore(
 
     fun photo(meta: PlateMeta): ByteArray {
         guard()
-        val parts = rows.read(root + meta.fileId).mapIndexed { index, row ->
-            check(row.entityId == index.toString().padStart(8, '0'))
-            row.rowJson
-        }
+        val parts =
+            rows.read(root + meta.fileId).mapIndexed { index, row ->
+                check(row.entityId == index.toString().padStart(8, '0'))
+                row.rowJson
+            }
         return meta.verified(Base64.getDecoder().decode(parts.joinToString(""))).also { guard() }
     }
 
@@ -301,7 +363,10 @@ internal class InspectionStore(
             rows.write(parts.mapIndexed { index, part -> row(key, index.toString().padStart(8, '0'), part) })
         }
 
-    private fun verify(photos: List<PlateMeta>, at: Instant) {
+    private fun verify(
+        photos: List<PlateMeta>,
+        at: Instant,
+    ) {
         check(photos.map { it.fileId }.distinct().size == photos.size)
         photos.forEach {
             check(Instant.parse(it.capturedAt) <= at)
@@ -309,7 +374,12 @@ internal class InspectionStore(
         }
     }
 
-    fun collect(sheet: RouteSheet, point: RouteStop, capture: FieldCapture, at: Instant): LocalReading {
+    fun collect(
+        sheet: RouteSheet,
+        point: RouteStop,
+        capture: FieldCapture,
+        at: Instant,
+    ): LocalReading {
         verify(capture.photos(), at)
         val draft =
             LocalReading(
@@ -366,7 +436,11 @@ internal class InspectionStore(
             ready
         }
 
-    fun advance(entry: InspectionEntry, next: VerificationAttempt, notice: String = ""): InspectionEntry =
+    fun advance(
+        entry: InspectionEntry,
+        next: VerificationAttempt,
+        notice: String = "",
+    ): InspectionEntry =
         transaction {
             requireCurrent(entry)
             val old = entry.attempt

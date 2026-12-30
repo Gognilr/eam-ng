@@ -55,11 +55,16 @@ public class RuleEngineService implements RuleEngine, com.plant.eam.rule.api.Rul
     @Transactional(readOnly = true)
     public java.util.Optional<Matches> matchingRows(String typeCode, Facts facts) {
         typeCatalog.require(typeCode);
-        var versions = jdbcTemplate.queryForList("""
+        var versions =
+                jdbcTemplate.queryForList(
+                        """
                 select v.id from sys.rule_set s join sys.rule_set_version v on v.rule_set_id=s.id
                 where s.type_code=? and v.status='PUBLISHED' and v.effective_from<=?
                 order by v.effective_from desc,v.version_no desc limit 1
-                """, UUID.class, typeCode, OffsetDateTime.now(clock));
+                """,
+                        UUID.class,
+                        typeCode,
+                        OffsetDateTime.now(clock));
         if (versions.isEmpty()) return java.util.Optional.empty();
         UUID version = versions.getFirst();
         try {
@@ -73,15 +78,23 @@ public class RuleEngineService implements RuleEngine, com.plant.eam.rule.api.Rul
 
     @Override
     @Transactional
-    public java.util.Optional<Decision> suggestion(String typeCode,Facts facts) {
-        var versions=jdbcTemplate.queryForList("""
+    public java.util.Optional<Decision> suggestion(String typeCode, Facts facts) {
+        var versions =
+                jdbcTemplate.queryForList(
+                        """
                 select v.id from sys.rule_set s join sys.rule_set_version v on v.rule_set_id=s.id
                 where s.type_code=? and v.status='PUBLISHED' and v.effective_from<=?
                 order by v.effective_from desc,v.version_no desc limit 1
-                """,UUID.class,typeCode,OffsetDateTime.now(clock));
+                """,
+                        UUID.class,
+                        typeCode,
+                        OffsetDateTime.now(clock));
         if (versions.isEmpty()) return java.util.Optional.empty();
-        try { return java.util.Optional.of(evaluate(typeCode,versions.getFirst(),facts)); }
-        catch (BizException unavailable) { return java.util.Optional.empty(); }
+        try {
+            return java.util.Optional.of(evaluate(typeCode, versions.getFirst(), facts));
+        } catch (BizException unavailable) {
+            return java.util.Optional.empty();
+        }
     }
 
     @Override
@@ -213,7 +226,8 @@ public class RuleEngineService implements RuleEngine, com.plant.eam.rule.api.Rul
                         matchedIds,
                         outputs,
                         Map.of("hitPolicy", hitPolicy.name(), "rows", rowTraces));
-        return new EvaluationSummary(decision, factsUsed, matched.stream().map(MatchedRule::outputs).toList());
+        return new EvaluationSummary(
+                decision, factsUsed, matched.stream().map(MatchedRule::outputs).toList());
     }
 
     private PreparedStatement insertDecision(
@@ -303,7 +317,8 @@ public class RuleEngineService implements RuleEngine, com.plant.eam.rule.api.Rul
 
     private record MatchedRule(UUID id, Map<String, Object> outputs) {}
 
-    private record EvaluationSummary(Decision decision, Map<String, Object> factsUsed, List<Map<String,Object>> rows) {}
+    private record EvaluationSummary(
+            Decision decision, Map<String, Object> factsUsed, List<Map<String, Object>> rows) {}
 
     private record VersionRef(UUID ruleSetId, UUID versionId, OffsetDateTime effectiveFrom) {}
 
@@ -313,10 +328,16 @@ public class RuleEngineService implements RuleEngine, com.plant.eam.rule.api.Rul
             tools.jackson.databind.JsonNode condition,
             Map<String, Object> outputs) {}
 
-    @Override public boolean published(String typeCode){
-        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+    @Override
+    public boolean published(String typeCode) {
+        return Boolean.TRUE.equals(
+                jdbcTemplate.queryForObject(
+                        """
                 select exists(select 1 from sys.rule_set s join sys.rule_set_version v on v.rule_set_id=s.id
                     where s.type_code=? and v.status='PUBLISHED' and v.effective_from<=?)
-                """,Boolean.class,typeCode,OffsetDateTime.now(clock)));
+                """,
+                        Boolean.class,
+                        typeCode,
+                        OffsetDateTime.now(clock)));
     }
 }

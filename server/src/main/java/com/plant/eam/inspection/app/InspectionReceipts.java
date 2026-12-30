@@ -6,14 +6,11 @@ import static com.plant.eam.inspection.app.InspectionAccess.*;
 import com.plant.eam.common.*;
 import com.plant.eam.common.imports.ImportFingerprint;
 import com.plant.eam.common.security.*;
-
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.*;
-
-import tools.jackson.databind.ObjectMapper;
-
 import java.time.*;
 import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.*;
+import tools.jackson.databind.ObjectMapper;
 
 /** 04 §7。按用户和操作绑定原件，移动 opId 全局判重。只返回标识供原范围服务重读。 */
 @Component

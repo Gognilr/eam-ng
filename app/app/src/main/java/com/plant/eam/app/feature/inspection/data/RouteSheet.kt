@@ -23,7 +23,10 @@ internal object InspectionAccess {
     const val EXECUTE = "inspection:task:execute"
     const val MANAGE = "inspection:nfc:bind"
 
-    fun controlled(kind: String, mode: TerminalMode) = kind == "EX_PHONE" || (kind == "EX_PAD" && mode == TerminalMode.SHARED)
+    fun controlled(
+        kind: String,
+        mode: TerminalMode,
+    ) = kind == "EX_PHONE" || (kind == "EX_PAD" && mode == TerminalMode.SHARED)
 
     fun canRecordRun(rights: Set<String>) = "asset:run-event:record" in rights && "asset:equipment:view" in rights
 }
@@ -40,7 +43,10 @@ internal data class RouteStop(
 ) {
     override fun toString() = "巡检点 $seq"
 
-    fun canCollect(required: Boolean, input: FieldCapture): Boolean {
+    fun canCollect(
+        required: Boolean,
+        input: FieldCapture,
+    ): Boolean {
         if (submitted) return false
         if (SUBMIT in actions) return true
         if (!required) return actions.isEmpty()
@@ -64,8 +70,10 @@ internal data class RouteSheet(
 ) {
     override fun toString() = "本班任务"
 
-    fun matchingTag(uid: String, local: Boolean) =
-        stops.singleOrNull { !it.submitted && it.tag == uid && (local || CHECK_IN in it.actions) }
+    fun matchingTag(
+        uid: String,
+        local: Boolean,
+    ) = stops.singleOrNull { !it.submitted && it.tag == uid && (local || CHECK_IN in it.actions) }
 }
 
 private val codec = Serializer.kotlinxSerializationJson
@@ -97,7 +105,11 @@ private fun CheckItem.frozen(options: CheckOptions): FieldItem {
                 Finding(p.code, option?.name ?: p.code, checkNotNull(p.level?.value ?: option?.defaultLevel?.value))
             }
         }
-    val method = options.methods.orEmpty().singleOrNull { it.code == d.methodCode }?.name ?: d.methodCode
+    val method =
+        options.methods
+            .orEmpty()
+            .singleOrNull { it.code == d.methodCode }
+            ?.name ?: d.methodCode
     return FieldItem(
         checkNotNull(id).toString(),
         checkNotNull(version),
@@ -112,7 +124,10 @@ private fun CheckItem.frozen(options: CheckOptions): FieldItem {
         d.alarmHigh?.toPlainString(),
         d.countLevel?.value,
         findings,
-        options.units.orEmpty().singleOrNull { it.code == d.unitCode }?.name ?: d.unitCode.orEmpty(),
+        options.units
+            .orEmpty()
+            .singleOrNull { it.code == d.unitCode }
+            ?.name ?: d.unitCode.orEmpty(),
         listOfNotNull(method, d.tool, d.refTag?.let { "参考位号 $it" }).joinToString(" · "),
     )
 }
@@ -133,7 +148,12 @@ private fun equipment(
             item.points.map { p ->
                 val last = values.singleOrNull { it.checkItemId.toString() == item.id && it.pointCode == p.code }
                 val value = last?.valueNum?.toPlainString() ?: last?.valueInt?.toString()
-                val previous = value?.let { "$it ${item.unit} · ${checkNotNull(last?.recordAt).withOffsetSameInstant(java.time.ZoneOffset.ofHours(8)).toLocalDateTime()}" }
+                val previous =
+                    value?.let {
+                        "$it ${item.unit} · ${checkNotNull(
+                            last?.recordAt,
+                        ).withOffsetSameInstant(java.time.ZoneOffset.ofHours(8)).toLocalDateTime()}"
+                    }
                 FieldRow(id, item, p, previous)
             }
         }
@@ -158,53 +178,59 @@ internal fun InspectionPacket.sheet(live: FieldTask? = null): RouteSheet {
     val previous = lastValues?.rows("readings").orEmpty().groupBy { it.required("equipmentId") }
     val options = checks?.let { codec.decodeFromJsonElement<CheckOptions>(it.getValue("options")) }
     val projected =
-        stops.map { stop ->
-            val seq = stop.number("seq")
-            val point = stop.text("taskPointId")
-            val checkpoint = stop.text("checkpointId")
-            val now = live?.stops?.single { it.seq == seq }
-            if (now != null) check(now.taskPointId?.toString() == point && now.checkpointId?.toString() == checkpoint)
-            val actions = if (now != null) checkNotNull(now.availableActions) else stop.strings("availableActions")
-            val ids = stop.strings("equipmentIds")
-            val visible = now?.machines.orEmpty()
-            if (now != null && SUBMIT in actions) check(visible.map { it.equipment?.equipmentId.toString() } == ids)
-            val machines =
-                if (now != null && SUBMIT !in actions) {
-                    emptyList()
-                } else {
-                    ids.map { machine ->
-                        val snapshot = materials.getValue(machine)
-                        val real = visible.singleOrNull { it.equipment?.equipmentId.toString() == machine }
-                        val meta = real?.equipment ?: codec.decodeFromJsonElement<EquipmentChoice>(snapshot)
-                        val items = codec.decodeFromJsonElement<List<CheckItem>>(snapshot.getValue("items"))
-                        val allowed =
-                            if (real == null) {
-                                snapshot.strings("applicableItemIds").toSet()
-                            } else {
-                                checkNotNull(real.items).map { row ->
-                                    check(items.single { it.id == row.id }.let { it.version == row.version && it.item == row.item })
-                                    checkNotNull(row.id).toString()
-                                }.toSet()
-                            }
-                        val values =
-                            if (real != null) checkNotNull(real.lastValues) else previous[machine].orEmpty().map {
-                                codec.decodeFromJsonElement<LastReading>(it)
-                            }
-                        equipment(meta, items, checkNotNull(options), values, allowed)
+        stops
+            .map { stop ->
+                val seq = stop.number("seq")
+                val point = stop.text("taskPointId")
+                val checkpoint = stop.text("checkpointId")
+                val now = live?.stops?.single { it.seq == seq }
+                if (now != null) check(now.taskPointId?.toString() == point && now.checkpointId?.toString() == checkpoint)
+                val actions = if (now != null) checkNotNull(now.availableActions) else stop.strings("availableActions")
+                val ids = stop.strings("equipmentIds")
+                val visible = now?.machines.orEmpty()
+                if (now != null && SUBMIT in actions) check(visible.map { it.equipment?.equipmentId.toString() } == ids)
+                val machines =
+                    if (now != null && SUBMIT !in actions) {
+                        emptyList()
+                    } else {
+                        ids.map { machine ->
+                            val snapshot = materials.getValue(machine)
+                            val real = visible.singleOrNull { it.equipment?.equipmentId.toString() == machine }
+                            val meta = real?.equipment ?: codec.decodeFromJsonElement<EquipmentChoice>(snapshot)
+                            val items = codec.decodeFromJsonElement<List<CheckItem>>(snapshot.getValue("items"))
+                            val allowed =
+                                if (real == null) {
+                                    snapshot.strings("applicableItemIds").toSet()
+                                } else {
+                                    checkNotNull(real.items)
+                                        .map { row ->
+                                            check(items.single { it.id == row.id }.let { it.version == row.version && it.item == row.item })
+                                            checkNotNull(row.id).toString()
+                                        }.toSet()
+                                }
+                            val values =
+                                if (real != null) {
+                                    checkNotNull(real.lastValues)
+                                } else {
+                                    previous[machine].orEmpty().map {
+                                        codec.decodeFromJsonElement<LastReading>(it)
+                                    }
+                                }
+                            equipment(meta, items, checkNotNull(options), values, allowed)
+                        }
                     }
-                }
-            val label = listOfNotNull(stop.text("code"), stop.text("name")).distinct().joinToString(" · ")
-            RouteStop(
-                seq,
-                point,
-                label.ifBlank { "对象组 $seq" },
-                now?.let { checkNotNull(it.submitted) } ?: stop.getValue("submitted").jsonPrimitive.boolean,
-                actions,
-                stop.text("nfcUid")?.takeIf { now == null || CHECK_IN in actions },
-                machines,
-                checkpoint,
-            )
-        }.sortedBy { it.seq }
+                val label = listOfNotNull(stop.text("code"), stop.text("name")).distinct().joinToString(" · ")
+                RouteStop(
+                    seq,
+                    point,
+                    label.ifBlank { "对象组 $seq" },
+                    now?.let { checkNotNull(it.submitted) } ?: stop.getValue("submitted").jsonPrimitive.boolean,
+                    actions,
+                    stop.text("nfcUid")?.takeIf { now == null || CHECK_IN in actions },
+                    machines,
+                    checkpoint,
+                )
+            }.sortedBy { it.seq }
     check(projected.map { it.seq }.distinct().size == projected.size)
     val kind = if (task.required("targetKind") == "ROUTE") "路线" else "对象组"
     val origin = listOfNotNull(route?.text("code"), route?.text("name")).joinToString(" ")

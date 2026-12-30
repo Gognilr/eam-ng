@@ -30,16 +30,40 @@ const dots = computed(() => {
 </script>
 
 <template>
-  <p v-if="!dots.length">没有同版本、同单位的可比读数</p>
+  <p v-if="!dots.length">
+    没有同版本、同单位的可比读数
+  </p>
   <figure v-else>
-    <svg viewBox="0 0 440 120" role="img" aria-label="按实际采集时间排列的测量原值">
-      <path d="M 6 4 V 114 H 436" stroke="currentColor" fill="none" />
-      <circle v-for="point in dots" :key="point.time" :cx="point.cx" :cy="point.cy" r="3" fill="currentColor">
+    <svg
+      viewBox="0 0 440 120"
+      role="img"
+      aria-label="按实际采集时间排列的测量原值"
+    >
+      <path
+        d="M 6 4 V 114 H 436"
+        stroke="currentColor"
+        fill="none"
+      />
+      <circle
+        v-for="point in dots"
+        :key="point.time"
+        :cx="point.cx"
+        :cy="point.cy"
+        r="3"
+        fill="currentColor"
+      >
         <title>{{ point.label }}</title>
       </circle>
     </svg>
     <figcaption>按采集时间排列，同一测点只显示同版本原值。缺测处不连线。</figcaption>
-    <ol><li v-for="point in dots" :key="point.time">{{ point.label }}</li></ol>
+    <ol>
+      <li
+        v-for="point in dots"
+        :key="point.time"
+      >
+        {{ point.label }}
+      </li>
+    </ol>
   </figure>
 </template>
 

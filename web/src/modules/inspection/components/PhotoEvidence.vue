@@ -79,6 +79,6 @@ watch(
       :src="source"
       :alt="'现场照片 ' + (fileIds.indexOf(selection) + 1)"
       class="inspection-photo"
-    />
+    >
   </div>
 </template>

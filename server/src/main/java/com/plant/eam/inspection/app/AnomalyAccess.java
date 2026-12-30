@@ -16,46 +16,69 @@ class AnomalyAccess implements DocScopeApi {
     private final ObjectProvider<InspectionAccess> provider;
     private final ObjectProvider<InspectionTasks> tasks;
 
-    AnomalyAccess(JdbcTemplate db, ObjectProvider<InspectionAccess> provider, ObjectProvider<InspectionTasks> tasks) {
+    AnomalyAccess(
+            JdbcTemplate db,
+            ObjectProvider<InspectionAccess> provider,
+            ObjectProvider<InspectionTasks> tasks) {
         this.db = db;
         this.provider = provider;
         this.tasks = tasks;
     }
 
-    public String docType() { return DOC; }
+    public String docType() {
+        return DOC;
+    }
 
     public Optional<DocumentScope> scopeOf(UUID key) {
-        return db.query("""
+        return db
+                .query(
+                        """
                 select owner_org_id,specialty_code,domain_code,equipment_id is not null as machine
                 from inspection.anomaly where id=?
-                """,(r,n) -> new DocumentScope(Set.of(r.getObject(1,UUID.class)),r.getString(2),
-                r.getString(3),true,r.getBoolean(4),r.getBoolean(4)),key).stream().findFirst();
+                """,
+                        (r, n) ->
+                                new DocumentScope(
+                                        Set.of(r.getObject(1, UUID.class)),
+                                        r.getString(2),
+                                        r.getString(3),
+                                        true,
+                                        r.getBoolean(4),
+                                        r.getBoolean(4)),
+                        key)
+                .stream()
+                .findFirst();
     }
 
     private static boolean reference(InspectionAccess access, String type, UUID key) {
-        return key == null || access.checker.canRead(type,key);
+        return key == null || access.checker.canRead(type, key);
     }
 
     boolean target(UUID key, Target target, boolean write) {
         var access = provider.getObject();
-        return access.scope(DOC,write).includesDocument(key,target.scope(),write)
-                && (target.equipment()==null || access.scope(EQUIP,false).includesDocument(null,target.scope(),false))
-                && reference(access,EQUIP,target.equipment())
-                && reference(access,"ASSET_LOCATION",target.location())
-                && reference(access,"ASSET_LOCATION",target.unit());
+        return access.scope(DOC, write).includesDocument(key, target.scope(), write)
+                && (target.equipment() == null
+                        || access.scope(EQUIP, false).includesDocument(null, target.scope(), false))
+                && reference(access, EQUIP, target.equipment())
+                && reference(access, "ASSET_LOCATION", target.location())
+                && reference(access, "ASSET_LOCATION", target.unit());
     }
 
     boolean allowed(State s, boolean write) {
         var access = provider.getObject();
-        if (!target(s.id(),s.target(),write) || !access.checker.canRead(DOC,s.id())) return false;
-        var origins = db.queryForList("""
+        if (!target(s.id(), s.target(), write) || !access.checker.canRead(DOC, s.id()))
+            return false;
+        var origins =
+                db.queryForList(
+                        """
                 select distinct task_id from inspection.anomaly_occurrence where anomaly_id=? and task_id is not null
-                """,UUID.class,s.id());
+                """,
+                        UUID.class,
+                        s.id());
         return origins.stream().allMatch(tasks.getObject()::visible);
     }
 
     void require(State s, boolean write) {
-        if (!allowed(s,write)) throw missing();
-        if (write) provider.getObject().checker.requireWrite(DOC,s.id());
+        if (!allowed(s, write)) throw missing();
+        if (write) provider.getObject().checker.requireWrite(DOC, s.id());
     }
 }

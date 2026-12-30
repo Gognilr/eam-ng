@@ -19,10 +19,22 @@ onMounted(()=>{void load(); timer=window.setInterval(load,60000);});
 onUnmounted(()=>{++serial;window.clearInterval(timer);});
 </script>
 <template>
-  <aside v-if="board || energy" aria-label="当班作业和联锁摘除">
-    <RouterLink v-if="board" to="/maint/permits">当班许可 {{active.length}} 项 · {{stamp(board.asOf)}}</RouterLink>
-    <RouterLink v-for="v in removed" :key="v.file?.id" :to="'/specialty/energy/'+v.file?.id">
-      摘除中 {{v.file?.plan?.circuit}} · 计划恢复 {{stamp(v.file?.plan?.due)}}
+  <aside
+    v-if="board || energy"
+    aria-label="当班作业和联锁摘除"
+  >
+    <RouterLink
+      v-if="board"
+      to="/maint/permits"
+    >
+      当班许可 {{ active.length }} 项 · {{ stamp(board.asOf) }}
+    </RouterLink>
+    <RouterLink
+      v-for="v in removed"
+      :key="v.file?.id"
+      :to="'/specialty/energy/'+v.file?.id"
+    >
+      摘除中 {{ v.file?.plan?.circuit }} · 计划恢复 {{ stamp(v.file?.plan?.due) }}
     </RouterLink>
   </aside>
 </template>

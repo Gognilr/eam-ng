@@ -23,8 +23,10 @@ class AC_ASSET_008_RuntimeTimelineTest {
         var range = line.range(start, stop);
         assertThat(range.total().micros()).isEqualTo(7_200_000_000L);
         assertThat(range.total().starts()).isOne();
-        assertThat(range.days()).containsOnlyKeys(LocalDate.of(2026, 1, 31), LocalDate.of(2026, 2, 1));
-        assertThat(range.days().values()).extracting(v -> v.micros())
+        assertThat(range.days())
+                .containsOnlyKeys(LocalDate.of(2026, 1, 31), LocalDate.of(2026, 2, 1));
+        assertThat(range.days().values())
+                .extracting(v -> v.micros())
                 .containsExactly(3_600_000_000L, 3_600_000_000L);
         assertThat(range.days().values()).extracting(v -> v.starts()).containsExactly(1, 0);
         assertThat(line.range(midnight, stop).total().starts()).isZero();
@@ -52,19 +54,27 @@ class AC_ASSET_008_RuntimeTimelineTest {
         var orphan = RuntimeTimeline.of(List.of(new Point(STOP, stop)));
         assertThat(orphan.needsReview()).isTrue();
         assertThat(orphan.cumulative(stop).micros()).isZero();
-        var gap = RuntimeTimeline.of(List.of(new Point(START, start), new Point(START, midnight),
-                new Point(STOP, stop)));
+        var gap =
+                RuntimeTimeline.of(
+                        List.of(
+                                new Point(START, start),
+                                new Point(START, midnight),
+                                new Point(STOP, stop)));
         assertThat(gap.needsReview()).isTrue();
-        assertThat(gap.reviewDays()).containsExactlyInAnyOrder(
-                LocalDate.of(2026, 1, 31), LocalDate.of(2026, 2, 1));
+        assertThat(gap.reviewDays())
+                .containsExactlyInAnyOrder(LocalDate.of(2026, 1, 31), LocalDate.of(2026, 2, 1));
         assertThat(orphan.reviewDays()).containsExactly(LocalDate.of(2026, 2, 1));
         assertThat(gap.cumulative(stop).hours()).isEqualByComparingTo("1");
         assertThatThrownBy(() -> line.range(stop, start)).isInstanceOf(BizException.class);
-        assertThatThrownBy(() -> RuntimeTimeline.of(
-                List.of(new Point(START, stop), new Point(STOP, start))))
+        assertThatThrownBy(
+                        () ->
+                                RuntimeTimeline.of(
+                                        List.of(new Point(START, stop), new Point(STOP, start))))
                 .isInstanceOf(BizException.class);
-        assertThatThrownBy(() -> RuntimeTimeline.of(
-                List.of(new Point(START, start), new Point(STOP, start))))
+        assertThatThrownBy(
+                        () ->
+                                RuntimeTimeline.of(
+                                        List.of(new Point(START, start), new Point(STOP, start))))
                 .isInstanceOf(BizException.class);
     }
 }

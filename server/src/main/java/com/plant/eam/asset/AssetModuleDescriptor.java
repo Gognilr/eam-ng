@@ -160,12 +160,33 @@ class AssetModuleDescriptor implements EamModule {
                         null,
                         "asset:change:view",
                         310),
-                new ModuleMenuDef("asset:verify:list", code(), null, "现场核对复核",
-                        "/asset/verify-records", null, "asset:verify:review", 311),
-                new ModuleMenuDef("asset:quality:report", code(), null, "主数据完整度",
-                        "/asset/quality", null, "asset:quality:view", 312),
-                new ModuleMenuDef("asset:class:list", code(), null, "分类与型号",
-                        "/asset/classes", null, "asset:class:view", 313));
+                new ModuleMenuDef(
+                        "asset:verify:list",
+                        code(),
+                        null,
+                        "现场核对复核",
+                        "/asset/verify-records",
+                        null,
+                        "asset:verify:review",
+                        311),
+                new ModuleMenuDef(
+                        "asset:quality:report",
+                        code(),
+                        null,
+                        "主数据完整度",
+                        "/asset/quality",
+                        null,
+                        "asset:quality:view",
+                        312),
+                new ModuleMenuDef(
+                        "asset:class:list",
+                        code(),
+                        null,
+                        "分类与型号",
+                        "/asset/classes",
+                        null,
+                        "asset:class:view",
+                        313));
     }
 
     public List<ModuleRuleSetTypeDef> ruleSetTypes() {

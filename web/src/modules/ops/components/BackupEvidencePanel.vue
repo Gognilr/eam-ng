@@ -161,7 +161,9 @@ function reportStatus(run: components["schemas"]["BackupRunView"]): string {
             <p>开始 {{ formatDateTime(latestOnline.startedAt, "未记录") }} · 完成 {{ formatDateTime(latestOnline.finishedAt, "未记录") }}</p>
             <p>仅核对本次分类和年份，归档卷另查。</p>
           </template>
-          <p v-else>最近 100 条中未见在线文件备份报告。</p>
+          <p v-else>
+            最近 100 条中未见在线文件备份报告。
+          </p>
         </section>
         <section aria-label="最近恢复演练记录">
           <h3>最近恢复演练记录</h3>

@@ -7,11 +7,9 @@ import com.plant.eam.common.*;
 import com.plant.eam.common.security.*;
 import com.plant.eam.config.api.*;
 import com.plant.eam.inspection.domain.CheckRules;
-
-import org.springframework.stereotype.*;
-
 import java.time.*;
 import java.util.*;
+import org.springframework.stereotype.*;
 
 @Component
 class CheckCatalog {

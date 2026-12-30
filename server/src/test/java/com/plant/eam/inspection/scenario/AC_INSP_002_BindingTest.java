@@ -9,10 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.plant.eam.authz.support.AuthzScenarioSupport;
 import com.plant.eam.inspection.domain.CheckRules;
 import com.plant.eam.support.DemoIntegrationTest;
-
-import org.junit.jupiter.api.*;
-
 import java.util.UUID;
+import org.junit.jupiter.api.*;
 
 @DemoIntegrationTest
 @DisplayName("AC-INSP-002 管理绑定前置，不能从 Web 或普通手机登记标签")

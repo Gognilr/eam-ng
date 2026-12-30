@@ -57,27 +57,26 @@ function apply() {
         class="inspection-line"
         @submit.prevent="apply"
       >
-        <label
-          >采集日期从
+        <label>采集日期从
           <input
             v-model="first"
             required
             type="date"
-        /></label>
-        <label
-          >至
+          ></label>
+        <label>至
           <input
             v-model="last"
             required
             type="date"
             :min="first || undefined"
-        /></label>
-        <button type="submit">查询记录</button>
+          ></label>
+        <button type="submit">
+          查询记录
+        </button>
         <span
           v-if="validation"
           role="alert"
-          >{{ validation }}</span
-        >
+        >{{ validation }}</span>
       </form>
     </template>
     <p
@@ -98,8 +97,12 @@ function apply() {
         重试
       </button>
     </p>
-    <p v-else-if="!records.data.value">请选择采集日期范围。</p>
-    <p v-else-if="!records.data.value.items?.length">该时段没有可见巡检记录。</p>
+    <p v-else-if="!records.data.value">
+      请选择采集日期范围。
+    </p>
+    <p v-else-if="!records.data.value.items?.length">
+      该时段没有可见巡检记录。
+    </p>
     <div
       v-else
       class="inspection-table"
@@ -107,11 +110,21 @@ function apply() {
       <table>
         <thead>
           <tr>
-            <th scope="col">检查项与测点编码</th>
-            <th scope="col">现场采集</th>
-            <th scope="col">服务器接收</th>
-            <th scope="col">记录值</th>
-            <th scope="col">原判</th>
+            <th scope="col">
+              检查项与测点编码
+            </th>
+            <th scope="col">
+              现场采集
+            </th>
+            <th scope="col">
+              服务器接收
+            </th>
+            <th scope="col">
+              记录值
+            </th>
+            <th scope="col">
+              原判
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -127,11 +140,14 @@ function apply() {
                   params: { recordId: reading.id },
                   query: route.query,
                 }"
-                >{{ readingName(undefined, reading) }}</RouterLink
               >
+                {{ readingName(undefined, reading) }}
+              </RouterLink>
               <span v-else>{{ readingName(undefined, reading) }}</span>
             </td>
-            <td :title="reading.recordAt">{{ formatDateTime(reading.recordAt, unconfirmed) }}</td>
+            <td :title="reading.recordAt">
+              {{ formatDateTime(reading.recordAt, unconfirmed) }}
+            </td>
             <td :title="reading.receivedAt">
               {{ formatDateTime(reading.receivedAt, unconfirmed) }}
             </td>

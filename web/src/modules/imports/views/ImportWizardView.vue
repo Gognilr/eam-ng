@@ -205,11 +205,22 @@ function pickAttachments(event: Event): void {
       当前账号没有可用的导入定义，请联系管理员核对授权后刷新。
     </p>
     <template v-else>
-      <div v-if="originalId && !job && !workbook && !readbackId" class="tool-toolbar">
+      <div
+        v-if="originalId && !job && !workbook && !readbackId"
+        class="tool-toolbar"
+      >
         <span>请核对原建库任务 {{ originalId }}</span>
-        <el-button :disabled="locked" @click="resume">重新读取原预览</el-button>
+        <el-button
+          :disabled="locked"
+          @click="resume"
+        >
+          重新读取原预览
+        </el-button>
       </div>
-      <section v-if="!job || workbook" class="panel setup">
+      <section
+        v-if="!job || workbook"
+        class="panel setup"
+      >
         <div class="tool-heading">
           <h2>1 · 准备工作簿</h2>
           <el-button
@@ -245,8 +256,16 @@ function pickAttachments(event: Event): void {
               />
             </el-select>
           </el-form-item>
-          <p v-if="unavailable && !selected" role="alert">未取得所选导入定义，请核对本机配置和当前账号权限。</p>
-          <p v-if="registration && !directory.isFetching.value && !kinds.length" role="alert">
+          <p
+            v-if="unavailable && !selected"
+            role="alert"
+          >
+            未取得所选导入定义，请核对本机配置和当前账号权限。
+          </p>
+          <p
+            v-if="registration && !directory.isFetching.value && !kinds.length"
+            role="alert"
+          >
             未取得启用的特种设备种类，请核对目录与权限。
           </p>
           <p v-if="code === 'T10_PIPELINE'">
@@ -279,23 +298,40 @@ function pickAttachments(event: Event): void {
               v-model="params.kindCode"
               :disabled="locked || !kinds.length"
             >
-              <el-option v-for="kind in kinds" :key="kind.code" :value="kind.code ?? ''" :label="kind.name" />
+              <el-option
+                v-for="kind in kinds"
+                :key="kind.code"
+                :value="kind.code ?? ''"
+                :label="kind.name"
+              />
             </el-select>
             <el-select
               v-else-if="code === 'T13_BOM' && param.code === 'ownerType'"
               v-model="params.ownerType"
               :disabled="locked"
             >
-              <el-option label="设备" value="EQUIPMENT" />
-              <el-option label="型号" value="MODEL" />
+              <el-option
+                label="设备"
+                value="EQUIPMENT"
+              />
+              <el-option
+                label="型号"
+                value="MODEL"
+              />
             </el-select>
             <el-select
               v-else-if="param.code === 'mode' && code === 'T09_SPECIAL_REGISTRATION'"
               v-model="params.mode"
               :disabled="locked"
             >
-              <el-option label="同批首次登记" value="INITIAL" />
-              <el-option label="按永久设备编码登记或更新" value="UPDATE" />
+              <el-option
+                label="同批首次登记"
+                value="INITIAL"
+              />
+              <el-option
+                label="按永久设备编码登记或更新"
+                value="UPDATE"
+              />
             </el-select>
             <el-switch
               v-else-if="param.type === 'BOOLEAN'"
@@ -428,13 +464,21 @@ function pickAttachments(event: Event): void {
           打开只读回执链接
         </router-link>
       </p>
-      <p v-if="job?.id && job.status === 'VALIDATED' && job.availableActions?.some(a => a.code === 'submit-review')
-        && [equipmentDefinition, 'T10_PIPELINE'].includes(code)">
+      <p
+        v-if="job?.id && job.status === 'VALIDATED' && job.availableActions?.some(a => a.code === 'submit-review')
+          && [equipmentDefinition, 'T10_PIPELINE'].includes(code)"
+      >
         <router-link :to="{ name: 'imports', query: { definition: code, resume: job.id } }">
           保留本任务链接，审批后由本人回到向导核对原件
         </router-link>
       </p>
-      <el-button v-if="job && !workbook" :disabled="busy" @click="reset">返回准备工作簿</el-button>
+      <el-button
+        v-if="job && !workbook"
+        :disabled="busy"
+        @click="reset"
+      >
+        返回准备工作簿
+      </el-button>
       <ImportReport
         v-if="job"
         :job="job"

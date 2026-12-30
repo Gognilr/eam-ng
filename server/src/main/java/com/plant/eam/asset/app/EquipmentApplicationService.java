@@ -175,14 +175,15 @@ public class EquipmentApplicationService {
     }
 
     public void withdraw(UUID id) {
-        var row=owned(id);
-        if(!actions(row).contains("withdraw"))throw conflict();
+        var row = owned(id);
+        if (!actions(row).contains("withdraw")) throw conflict();
         reviews.withdraw(id);
     }
 
     private List<String> actions(Entry row) {
         if (row.applied || row.replaced) return List.of();
-        if ("PENDING".equals(row.result) && reviews.withdrawable(row.id)) return List.of("withdraw");
+        if ("PENDING".equals(row.result) && reviews.withdrawable(row.id))
+            return List.of("withdraw");
         if ("RETURNED".equals(row.result) || "REJECTED".equals(row.result))
             return List.of("revise");
         if ("APPROVED".equals(row.result)

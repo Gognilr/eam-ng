@@ -86,9 +86,19 @@ internal class VerificationStore(
 
     fun resume(snapshot: String): VerificationForm? {
         guard()
-        val cached = rows.read(cache).singleOrNull()?.rowJson?.takeIf { it.isNotEmpty() } ?: return null
+        val cached =
+            rows
+                .read(cache)
+                .singleOrNull()
+                ?.rowJson
+                ?.takeIf { it.isNotEmpty() } ?: return null
         val saved = json.decodeFromString<CachedForm>(cached)
-        if (saved.owner != owner || saved.snapshot != snapshot || !saved.form.basis.availableActions.offers("confirm")) return null
+        if (saved.owner != owner || saved.snapshot != snapshot ||
+            !saved.form.basis.availableActions
+                .offers("confirm")
+        ) {
+            return null
+        }
         saved.form.basis.checked(saved.form.raw)
         guard()
         return saved.form

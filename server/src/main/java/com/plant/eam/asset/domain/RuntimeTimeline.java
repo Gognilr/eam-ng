@@ -101,7 +101,8 @@ public final class RuntimeTimeline {
         return false;
     }
 
-    public void requireRecordable(Point event, Instant cutoff, boolean confirmed, Instant inferred) {
+    public void requireRecordable(
+            Point event, Instant cutoff, boolean confirmed, Instant inferred) {
         if (event.at().isAfter(cutoff)) throw sequence();
         if (needsReview()) {
             // 作废可能留下断点。只接受能减少断点的补录，不以补录为由放过乱序。
@@ -119,25 +120,33 @@ public final class RuntimeTimeline {
         if (open && event.type() == START) {
             if (!confirmed || inferred == null)
                 throw new BizException(RUN_STOP_CONFIRMATION_REQUIRED);
-            if (!inferred.isAfter(previous.at()) || !inferred.isBefore(event.at())) throw sequence();
+            if (!inferred.isAfter(previous.at()) || !inferred.isBefore(event.at()))
+                throw sequence();
         } else if (confirmed || inferred != null || (!open && event.type() == STOP)) {
             throw sequence();
         }
     }
 
-    public record Segment(Instant start, Instant stop, Instant conflict, Instant from, Instant to) {}
+    public record Segment(
+            Instant start, Instant stop, Instant conflict, Instant from, Instant to) {}
 
     public List<Segment> segments(Instant from, Instant to) {
         var result = new ArrayList<Segment>();
-        for (int i=0; i<points.size(); i++) {
-            var p=points.get(i);
+        for (int i = 0; i < points.size(); i++) {
+            var p = points.get(i);
             if (!p.at().isBefore(to)) break;
-            if (p.type()!=START) continue;
-            var next=i+1<points.size() ? points.get(i+1) : null;
-            var end=next==null || next.at().isAfter(to) ? to : next.at();
-            var begin=p.at().isBefore(from) ? from : p.at();
-            if (begin.isBefore(end)) result.add(new Segment(p.at(),next!=null && next.type()==STOP ? next.at() : null,
-                    next!=null && next.type()==START ? next.at() : null,begin,end));
+            if (p.type() != START) continue;
+            var next = i + 1 < points.size() ? points.get(i + 1) : null;
+            var end = next == null || next.at().isAfter(to) ? to : next.at();
+            var begin = p.at().isBefore(from) ? from : p.at();
+            if (begin.isBefore(end))
+                result.add(
+                        new Segment(
+                                p.at(),
+                                next != null && next.type() == STOP ? next.at() : null,
+                                next != null && next.type() == START ? next.at() : null,
+                                begin,
+                                end));
         }
         return List.copyOf(result);
     }
@@ -176,7 +185,8 @@ public final class RuntimeTimeline {
             var day = begin.atZone(ZONE).toLocalDate();
             var midnight = day.plusDays(1).atStartOfDay(ZONE).toInstant();
             var until = end.isBefore(midnight) ? end : midnight;
-            days.merge(day, new Total(ChronoUnit.MICROS.between(begin, until), starts), Total::plus);
+            days.merge(
+                    day, new Total(ChronoUnit.MICROS.between(begin, until), starts), Total::plus);
             begin = until;
             starts = 0;
         }

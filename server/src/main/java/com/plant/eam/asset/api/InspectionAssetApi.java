@@ -28,14 +28,17 @@ public interface InspectionAssetApi {
 
     boolean lockLocation(UUID id, UUID owner, boolean unit);
 
-    UUID lockInstallation(UUID equipment,UUID location);
+    UUID lockInstallation(UUID equipment, UUID location);
 
     /** 只供交互式切换窗口判断是否有可办动作。异常时间线只撤下该实物动作。 */
-    boolean switchReady(UUID equipment,boolean outgoing);
+    boolean switchReady(UUID equipment, boolean outgoing);
 
     Optional<Use> lockUse(Machine reference);
 
     /** 供巡检按已有实物核对唯一当前安装，历史时刻须在该区间内。 */
-    record Placement(Machine machine,UUID installation,java.time.Instant since) {}
-    default Optional<Placement> placement(UUID equipment){return Optional.empty();}
+    record Placement(Machine machine, UUID installation, java.time.Instant since) {}
+
+    default Optional<Placement> placement(UUID equipment) {
+        return Optional.empty();
+    }
 }

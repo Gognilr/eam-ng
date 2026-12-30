@@ -5,9 +5,9 @@ import com.plant.eam.common.*;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.security.UserPrincipal;
 import com.plant.eam.org.api.OrgQueryApi;
+import com.plant.eam.spare.api.SideAvailabilityApi;
 import com.plant.eam.spare.api.SideStockApi;
 import com.plant.eam.spare.api.SideStockChoices;
-import com.plant.eam.spare.api.SideAvailabilityApi;
 import com.plant.eam.spare.domain.StockErrors;
 import java.math.BigDecimal;
 import java.time.*;
@@ -20,22 +20,33 @@ import org.springframework.transaction.annotation.*;
 @Service
 public class SideStockService implements SideStockApi, SideStockChoices, SideAvailabilityApi {
     @Override
-    @Transactional(readOnly=true)
+    @Transactional(readOnly = true)
     public List<StockPosition> positions() {
-        var u=actor();
-        var result=new ArrayList<StockPosition>();
-        for(var owner:new LinkedHashSet<>(org.currentPostOrgUnitIds(u.personId()))) {
+        var u = actor();
+        var result = new ArrayList<StockPosition>();
+        for (var owner : new LinkedHashSet<>(org.currentPostOrgUnitIds(u.personId()))) {
             if (!"ACTIVE".equals(org.unit(owner).status())) continue;
-            db.query("""
+            db.query(
+                    """
                     select s.location_id,s.id,s.name,i.id,i.inv_code,i.item_name,i.unit,i.qty,coalesce(i.updated_at,i.created_at)
                     from spare.side_store s join spare.side_item i on i.store_id=s.id
                     where s.enabled and s.owner_org_id=? order by s.name,s.id,i.item_name,i.id
-                    """, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
-                if (scope.canRead("ASSET_LOCATION",rs.getObject(1,UUID.class)))
-                    result.add(new StockPosition(rs.getObject(2,UUID.class),rs.getString(3),
-                            rs.getObject(4,UUID.class),rs.getString(5),rs.getString(6),rs.getString(7),
-                            rs.getBigDecimal(8),rs.getObject(9,OffsetDateTime.class)));
-            },owner);
+                    """,
+                    (org.springframework.jdbc.core.RowCallbackHandler)
+                            rs -> {
+                                if (scope.canRead("ASSET_LOCATION", rs.getObject(1, UUID.class)))
+                                    result.add(
+                                            new StockPosition(
+                                                    rs.getObject(2, UUID.class),
+                                                    rs.getString(3),
+                                                    rs.getObject(4, UUID.class),
+                                                    rs.getString(5),
+                                                    rs.getString(6),
+                                                    rs.getString(7),
+                                                    rs.getBigDecimal(8),
+                                                    rs.getObject(9, OffsetDateTime.class)));
+                            },
+                    owner);
         }
         return List.copyOf(result);
     }

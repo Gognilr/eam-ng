@@ -38,13 +38,29 @@ async function upload(event: Event) {
 
 <template>
   <div class="inspection-stack">
-    <label>{{ props.document ? "方案或评估原件" : "现场照片" }} <input type="file" multiple :accept="props.document ? 'application/pdf,image/jpeg,image/png' : 'image/jpeg,image/png,image/webp'"
-      :disabled="uploading" @change="upload" /></label>
-    <span v-if="uploading" role="status">照片上传中，请稍候…</span>
-    <span v-if="error" role="alert">{{ error }}</span>
+    <label>{{ props.document ? "方案或评估原件" : "现场照片" }} <input
+      type="file"
+      multiple
+      :accept="props.document ? 'application/pdf,image/jpeg,image/png' : 'image/jpeg,image/png,image/webp'"
+      :disabled="uploading"
+      @change="upload"
+    ></label>
+    <span
+      v-if="uploading"
+      role="status"
+    >照片上传中，请稍候…</span>
+    <span
+      v-if="error"
+      role="alert"
+    >{{ error }}</span>
     <div class="inspection-line">
-      <button v-for="(photo, i) in photos" :key="photo.fileId" type="button"
-        :disabled="uploading" @click="photos = photos.filter((_, index) => index !== i)">
+      <button
+        v-for="(photo, i) in photos"
+        :key="photo.fileId"
+        type="button"
+        :disabled="uploading"
+        @click="photos = photos.filter((_, index) => index !== i)"
+      >
         移除待提交附件 {{ i + 1 }}
       </button>
     </div>

@@ -27,9 +27,11 @@ final class VerifiedWorkEvidence implements WorkEvidence {
             FileApi files,
             SignatureApi signatures,
             Clock clock,
-            CompletionRecords records, WorkSignatures signed, WorkQuality quality) {
-        this.signed=signed;
-        this.quality=quality;
+            CompletionRecords records,
+            WorkSignatures signed,
+            WorkQuality quality) {
+        this.signed = signed;
+        this.quality = quality;
         this.sources = List.copyOf(sources);
         this.files = files;
         this.signatures = signatures;
@@ -65,9 +67,13 @@ final class VerifiedWorkEvidence implements WorkEvidence {
                             check.action(),
                             check.acceptanceRule(),
                             check.command() == null ? null : check.command().deepCopy());
-            var fact = (matched.isEmpty()
-                    ? kind==QUALITY ? quality.read(query) : signed.read(kind,query)
-                    : matched.getFirst().read(kind, query)).orElse(null);
+            var fact =
+                    (matched.isEmpty()
+                                    ? kind == QUALITY
+                                            ? quality.read(query)
+                                            : signed.read(kind, query)
+                                    : matched.getFirst().read(kind, query))
+                            .orElse(null);
             if (fact == null
                     || kind != fact.kind()
                     || !check.equals(fact.binding())

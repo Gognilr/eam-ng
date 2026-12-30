@@ -91,7 +91,9 @@ function labelAssessment(row: Schema["InspectionAssessment"]) {
         class="inspection-stack"
         aria-label="历次判定"
       >
-        <p v-if="!history.data.value.assessments?.length">当前未返回漏检或交单判定。</p>
+        <p v-if="!history.data.value.assessments?.length">
+          当前未返回漏检或交单判定。
+        </p>
         <div
           v-for="result in history.data.value.assessments"
           :key="result.id"
@@ -122,7 +124,9 @@ function labelAssessment(row: Schema["InspectionAssessment"]) {
                 </li>
               </ul>
             </li>
-            <li v-else>漏点 · {{ result.missedPoints ? "无" : unconfirmed }}</li>
+            <li v-else>
+              漏点 · {{ result.missedPoints ? "无" : unconfirmed }}
+            </li>
             <li v-if="result.missedItems?.length">
               <ul class="inspection-options">
                 <li
@@ -136,7 +140,9 @@ function labelAssessment(row: Schema["InspectionAssessment"]) {
                 </li>
               </ul>
             </li>
-            <li v-else>缺项 · {{ result.missedItems ? "无" : unconfirmed }}</li>
+            <li v-else>
+              缺项 · {{ result.missedItems ? "无" : unconfirmed }}
+            </li>
             <li>标签异常 {{ result.nfcAbnormalCount ?? unconfirmed }} 次</li>
           </ul>
         </div>
@@ -147,10 +153,18 @@ function labelAssessment(row: Schema["InspectionAssessment"]) {
           <table>
             <thead>
               <tr>
-                <th scope="col">操作</th>
-                <th scope="col">现场时间</th>
-                <th scope="col">服务器接收</th>
-                <th scope="col">时间判定与凭据</th>
+                <th scope="col">
+                  操作
+                </th>
+                <th scope="col">
+                  现场时间
+                </th>
+                <th scope="col">
+                  服务器接收
+                </th>
+                <th scope="col">
+                  时间判定与凭据
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -171,7 +185,9 @@ function labelAssessment(row: Schema["InspectionAssessment"]) {
                 <td>
                   {{ timingLabel(action.timing) }}
                   <span v-if="action.timeSuspect && action.timing !== 'SUSPECT'"> · 时钟存疑</span>
-                  <p v-if="action.reason">{{ action.reason }}</p>
+                  <p v-if="action.reason">
+                    {{ action.reason }}
+                  </p>
                   <PhotoEvidence
                     v-if="action.photoIds?.length"
                     :file-ids="action.photoIds"
@@ -182,7 +198,9 @@ function labelAssessment(row: Schema["InspectionAssessment"]) {
           </table>
         </div>
       </details>
-      <p v-else>当前未返回打卡或收件记录。</p>
+      <p v-else>
+        当前未返回打卡或收件记录。
+      </p>
     </template>
   </section>
 
@@ -223,11 +241,21 @@ function labelAssessment(row: Schema["InspectionAssessment"]) {
       <table>
         <thead>
           <tr>
-            <th scope="col">检查项与测点</th>
-            <th scope="col">设备</th>
-            <th scope="col">现场时间</th>
-            <th scope="col">记录值</th>
-            <th scope="col">原判</th>
+            <th scope="col">
+              检查项与测点
+            </th>
+            <th scope="col">
+              设备
+            </th>
+            <th scope="col">
+              现场时间
+            </th>
+            <th scope="col">
+              记录值
+            </th>
+            <th scope="col">
+              原判
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -249,7 +277,9 @@ function labelAssessment(row: Schema["InspectionAssessment"]) {
               <span v-else>{{ readingName(snapshot, row) }}</span>
             </td>
             <td>{{ machineName(snapshot, row.equipmentId) }}</td>
-            <td :title="row.recordAt">{{ formatDateTime(row.recordAt, unconfirmed) }}</td>
+            <td :title="row.recordAt">
+              {{ formatDateTime(row.recordAt, unconfirmed) }}
+            </td>
             <td>{{ readingValue(row) }} {{ readingUnit(snapshot, row) }}</td>
             <td>{{ levelLabel(row.level) }}<span v-if="row.timeSuspect"> · 时钟存疑</span></td>
           </tr>

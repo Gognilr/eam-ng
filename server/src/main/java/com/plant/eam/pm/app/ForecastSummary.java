@@ -9,16 +9,30 @@ import org.springframework.stereotype.Component;
 @Component
 class ForecastSummary implements DocSummaryProvider {
     private final ObjectProvider<ForecastDesk> forecasts;
-    ForecastSummary(ObjectProvider<ForecastDesk> forecasts){this.forecasts=forecasts;}
-    public String docType(){return "PM_FORECAST";}
-    public DocSummary summary(UUID id){
-        var row=forecasts.getObject().reference(id);
-        if(row==null)return null;
-        return new DocSummary(row.evidence().trace().key().code(),"状态预测",row.status(),null,null,"/pm/forecasts/"+id);
+
+    ForecastSummary(ObjectProvider<ForecastDesk> forecasts) {
+        this.forecasts = forecasts;
     }
-    public ApprovalCard approvalCard(UUID id){
-        var summary=summary(id);
-        if(summary==null)throw PmStore.absent();
-        return new ApprovalCard(List.of(new ApprovalField("检查项",summary.docNo())),List.of());
+
+    public String docType() {
+        return "PM_FORECAST";
+    }
+
+    public DocSummary summary(UUID id) {
+        var row = forecasts.getObject().reference(id);
+        if (row == null) return null;
+        return new DocSummary(
+                row.evidence().trace().key().code(),
+                "状态预测",
+                row.status(),
+                null,
+                null,
+                "/pm/forecasts/" + id);
+    }
+
+    public ApprovalCard approvalCard(UUID id) {
+        var summary = summary(id);
+        if (summary == null) throw PmStore.absent();
+        return new ApprovalCard(List.of(new ApprovalField("检查项", summary.docNo())), List.of());
     }
 }

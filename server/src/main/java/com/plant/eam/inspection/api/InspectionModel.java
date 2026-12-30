@@ -1,10 +1,8 @@
 package com.plant.eam.inspection.api;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
-
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
-
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.*;

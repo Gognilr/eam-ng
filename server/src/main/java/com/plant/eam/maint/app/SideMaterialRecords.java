@@ -152,8 +152,11 @@ public class SideMaterialRecords {
         var ref = proof.sources().get("MATERIALS");
         if (ref == null || proof.materials() == null) throw missing("原轮实耗依据");
         var saved = entries(order, ref.id());
-        if (saved.isEmpty() && proof.materials().isEmpty() && issued(order,prior.getFirst().version())
-                .filter(refId -> refId.id().equals(ref.id())).isPresent()) return Map.of();
+        if (saved.isEmpty()
+                && proof.materials().isEmpty()
+                && issued(order, prior.getFirst().version())
+                        .filter(refId -> refId.id().equals(ref.id()))
+                        .isPresent()) return Map.of();
         if (saved.isEmpty()
                 || !withReturns(order, prior.getFirst().version(), saved).equals(proof.materials()))
             throw missing("原轮机旁用料明细");
@@ -184,12 +187,15 @@ public class SideMaterialRecords {
 
     void save(State r, UUID actor, SideUsageLog input, OffsetDateTime now) {
         var old = new HashMap<>(posted(r.id()));
-        var draft = new HashMap<UUID,Entry>();
-        current(r.id(),r.device(),actor,r.version()).ifPresent(sheet -> {
-            for (var e : entries(r.id(),sheet.id())) {
-                if (!old.containsKey(e.line().lineId())) draft.put(e.line().lineId(),e);
-            }
-        });
+        var draft = new HashMap<UUID, Entry>();
+        current(r.id(), r.device(), actor, r.version())
+                .ifPresent(
+                        sheet -> {
+                            for (var e : entries(r.id(), sheet.id())) {
+                                if (!old.containsKey(e.line().lineId()))
+                                    draft.put(e.line().lineId(), e);
+                            }
+                        });
         var sheet =
                 db.queryForObject(
                         """
@@ -232,7 +238,7 @@ public class SideMaterialRecords {
                                 line.part().strip());
             } else {
                 var original = old.remove(id);
-                if (original==null) original=draft.remove(id);
+                if (original == null) original = draft.remove(id);
                 if (original == null
                         || !original.line.storeId().equals(line.storeId())
                         || !original.line.itemId().equals(line.itemId())
@@ -323,41 +329,57 @@ public class SideMaterialRecords {
     }
 
     // 先领后装用已按实领入账，留用料动作号，不再生成第二笔完工出库。
-    private Optional<Reference> issued(UUID order,int version) {
-        return db.query("""
+    private Optional<Reference> issued(UUID order, int version) {
+        return db
+                .query(
+                        """
                 select a.id,a.acted_at from maint.wo_action a where a.wo_id=? and a.version<=?
                 and a.action in ('use','reverse-use','return-stock','replace-part')
                 and exists(select 1 from maint.wo_action u where u.wo_id=a.wo_id and u.action='use' and u.version<=a.version)
                 order by a.version desc limit 1
-                """,(r,n)->new Reference(r.getObject(1,UUID.class),r.getObject(2,OffsetDateTime.class).toInstant(),
-                Instant.MAX),order,version).stream().findFirst();
+                """,
+                        (r, n) ->
+                                new Reference(
+                                        r.getObject(1, UUID.class),
+                                        r.getObject(2, OffsetDateTime.class).toInstant(),
+                                        Instant.MAX),
+                        order,
+                        version)
+                .stream()
+                .findFirst();
     }
 
     Optional<WorkFactSource.Fact> source(Check c) {
-        var sheetNow=current(c.order(), c.equipment(), c.actor(), c.version());
+        var sheetNow = current(c.order(), c.equipment(), c.actor(), c.version());
         if (sheetNow.isEmpty()) {
-            if (Boolean.TRUE.equals(db.queryForObject(
-                    "select exists(select 1 from maint.wo_side_posting where wo_id=?)",Boolean.class,c.order())))
-                return Optional.empty();
-            return issued(c.order(),c.version()).map(ref -> new WorkFactSource.Fact(
-                    WorkFactSource.Kind.MATERIALS,c,ref,new WorkFactSource.Consumption(List.of())));
-        }
-        if (!enabled(c.actor())) return Optional.empty();
-        return sheetNow
-                .flatMap(
-                        sheet -> {
-                            var lines = entries(c.order(), sheet.id());
-                            if (lines.isEmpty()) return Optional.empty();
-                            lines.forEach(this::verify);
-                            return Optional.of(
+            if (Boolean.TRUE.equals(
+                    db.queryForObject(
+                            "select exists(select 1 from maint.wo_side_posting where wo_id=?)",
+                            Boolean.class,
+                            c.order()))) return Optional.empty();
+            return issued(c.order(), c.version())
+                    .map(
+                            ref ->
                                     new WorkFactSource.Fact(
                                             WorkFactSource.Kind.MATERIALS,
                                             c,
-                                            new Reference(
-                                                    sheet.id(), sheet.createdAt(), Instant.MAX),
-                                            new WorkFactSource.Consumption(
-                                                    withReturns(c.order(), c.version(), lines))));
-                        });
+                                            ref,
+                                            new WorkFactSource.Consumption(List.of())));
+        }
+        if (!enabled(c.actor())) return Optional.empty();
+        return sheetNow.flatMap(
+                sheet -> {
+                    var lines = entries(c.order(), sheet.id());
+                    if (lines.isEmpty()) return Optional.empty();
+                    lines.forEach(this::verify);
+                    return Optional.of(
+                            new WorkFactSource.Fact(
+                                    WorkFactSource.Kind.MATERIALS,
+                                    c,
+                                    new Reference(sheet.id(), sheet.createdAt(), Instant.MAX),
+                                    new WorkFactSource.Consumption(
+                                            withReturns(c.order(), c.version(), lines))));
+                });
     }
 }
 

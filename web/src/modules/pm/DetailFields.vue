@@ -17,9 +17,19 @@ const text: Record<string,string> = {true:"是",false:"否",FIXED:"固定",FLOAT
   MINOR:"小修",ITEM:"项修",LUBE_CHANGE:"换油",LUBE_REFILL:"补油",UNIT:"装置停工",SWITCH:"切换备机",SKIP:"跳过",DEFER:"延期"};
 </script>
 <template>
-  <ol v-if="Array.isArray(value)"><li v-for="(v,i) in value" :key="i"><DetailFields :value="v" /></li></ol>
+  <ol v-if="Array.isArray(value)">
+    <li
+      v-for="(v,i) in value"
+      :key="i"
+    >
+      <DetailFields :value="v" />
+    </li>
+  </ol>
   <dl v-else-if="value && typeof value==='object'">
-    <template v-for="(v,k) in (value as Record<string,unknown>)" :key="k">
+    <template
+      v-for="(v,k) in (value as Record<string,unknown>)"
+      :key="k"
+    >
       <template v-if="v!=null && v!=='' && !(Array.isArray(v)&&!v.length)">
         <dt>{{ keys[k]??k }}</dt><dd><DetailFields :value="v" /></dd>
       </template>

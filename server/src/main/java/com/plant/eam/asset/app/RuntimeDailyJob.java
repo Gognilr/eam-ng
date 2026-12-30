@@ -19,7 +19,8 @@ class RuntimeDailyJob {
     @Bean
     RecurringTask<Void> assetQualitySnapshotTask(AssetQuality quality, Clock clock) {
         // hardcode-ok: B01 §11 上海时间每日 05:00。
-        return Tasks.recurring("asset.quality-snapshot",
+        return Tasks.recurring(
+                        "asset.quality-snapshot",
                         Schedules.daily(RuntimeTimeline.ZONE, LocalTime.of(5, 0)))
                 .execute((instance, context) -> quality.snapshot(OffsetDateTime.now(clock)));
     }
@@ -33,24 +34,37 @@ class RuntimeDailyJob {
             Clock clock) {
         var tx = new TransactionTemplate(manager);
         // hardcode-ok: B01 §11 登记的每日任务时刻。
-        return Tasks.recurring("asset.runtime-daily",
+        return Tasks.recurring(
+                        "asset.runtime-daily",
                         Schedules.daily(RuntimeTimeline.ZONE, LocalTime.of(0, 30)))
-                .execute((instance, context) -> {
-                    var now = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
-                    var yesterday = now.atZoneSameInstant(RuntimeTimeline.ZONE).toLocalDate().minusDays(1);
-                    var since = yesterday.atStartOfDay(RuntimeTimeline.ZONE).toOffsetDateTime();
-                    var ids = db.queryForList("""
+                .execute(
+                        (instance, context) -> {
+                            var now = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+                            var yesterday =
+                                    now.atZoneSameInstant(RuntimeTimeline.ZONE)
+                                            .toLocalDate()
+                                            .minusDays(1);
+                            var since =
+                                    yesterday.atStartOfDay(RuntimeTimeline.ZONE).toOffsetDateTime();
+                            var ids =
+                                    db.queryForList(
+                                            """
                             select id from asset.equipment
                             where running or last_run_event_at>=?
                             order by id
-                            """, UUID.class, since);
-                    for (var id : ids) {
-                        tx.executeWithoutResult(status -> {
-                            db.queryForObject("select id from asset.equipment where id=? for update",
-                                    UUID.class, id);
-                            daily.settle(id, events.timeline(id), yesterday, now);
+                            """,
+                                            UUID.class,
+                                            since);
+                            for (var id : ids) {
+                                tx.executeWithoutResult(
+                                        status -> {
+                                            db.queryForObject(
+                                                    "select id from asset.equipment where id=? for update",
+                                                    UUID.class,
+                                                    id);
+                                            daily.settle(id, events.timeline(id), yesterday, now);
+                                        });
+                            }
                         });
-                    }
-                });
     }
 }

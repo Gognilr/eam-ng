@@ -7,14 +7,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.plant.eam.authz.support.AuthzScenarioSupport;
 import com.plant.eam.support.DemoIntegrationTest;
-
+import java.util.*;
 import org.junit.jupiter.api.*;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-
 import tools.jackson.databind.JsonNode;
-
-import java.util.*;
 
 @DemoIntegrationTest
 @DisplayName("AC-INSP-002 路线重排不改旧版本，错误范围不返回点位")
@@ -46,7 +43,7 @@ class AC_INSP_002_RouteRevisionTest extends AuthzScenarioSupport {
         UUID team = UUID.randomUUID();
         authzJdbc.update(
                 "insert into sys.org_type(code,name) values('TEAM','班组') on conflict(code) do"
-                    + " nothing");
+                        + " nothing");
         authzJdbc.update(
                 """
                 insert into sys.org_unit(id,path,depth,code,name,type_code) values(?,?,1,?,'模拟班组','TEAM')

@@ -31,42 +31,65 @@ internal class ProfessionalStore(
     private val json = Serializer.kotlinxSerializationJson
     private val owner = "local/professional/$user|" + registration.deviceNo + "|" + registration.keyAlias
     private val offline = app.offlineGuard(user, registration)
+
     private fun epoch() = app.activeOfflineSnapshot()?.verificationSnapshot(user, app.clock.instant())
+
     private val bundle by lazy { app.learningApi(requireNotNull(session), registration) }
     private val api get() = bundle.inspection
+
     private fun key() = UuidV7Generator.generate(app.clock.instant())
 
     fun active(): Boolean =
         if (session == null) offline() && epoch() != null else session.userId == user && app.canScanAsset(session, registration)
 
     private fun <T> locked(body: () -> T): T =
-        db.runInTransaction(Callable {
-            check(active())
-            body().also { check(active()) }
-        })
+        db.runInTransaction(
+            Callable {
+                check(active())
+                body().also { check(active()) }
+            },
+        )
 
     private fun read(name: String) =
-        dao.rows(owner).filter { it.entityId.startsWith("$name/") }.sortedBy { it.entityId }.joinToString("") { it.rowJson }
+        dao
+            .rows(owner)
+            .filter { it.entityId.startsWith("$name/") }
+            .sortedBy { it.entityId }
+            .joinToString("") { it.rowJson }
 
-    private fun store(name: String, content: String) {
-        dao.rows(owner).map { it.entityId }.filter { it.startsWith("$name/") }.chunked(500).forEach { dao.deleteRows(owner, it) }
+    private fun store(
+        name: String,
+        content: String,
+    ) {
+        dao
+            .rows(owner)
+            .map { it.entityId }
+            .filter { it.startsWith("$name/") }
+            .chunked(500)
+            .forEach { dao.deleteRows(owner, it) }
         if (content.isNotEmpty()) {
-            dao.upsertRows(content.chunked(256 * 1024).mapIndexed { index, piece ->
-                DatasetRowEntity(owner, name + "/" + index.toString().padStart(6, '0'), 1L, null, piece, app.clock.instant())
-            })
+            dao.upsertRows(
+                content.chunked(256 * 1024).mapIndexed { index, piece ->
+                    DatasetRowEntity(owner, name + "/" + index.toString().padStart(6, '0'), 1L, null, piece, app.clock.instant())
+                },
+            )
         }
     }
 
-
     suspend fun compliance(): FieldWindow {
-        if (session == null) return locked {
-            check(read("complianceEpoch") == epoch())
-            json.decodeFromString<FieldWindow>(read("compliance")).also { check(it.actor == user) }
+        if (session == null) {
+            return locked {
+                check(read("complianceEpoch") == epoch())
+                json.decodeFromString<FieldWindow>(read("compliance")).also { check(it.actor == user) }
+            }
         }
         check(active())
         val response = api.inspectionComplianceTasks()
         if (!response.isSuccessful) {
-            locked { store("complianceEpoch", ""); store("compliance", "") }
+            locked {
+                store("complianceEpoch", "")
+                store("compliance", "")
+            }
             error("合规窗口已失效")
         }
         val page = requireNotNull(response.body())
@@ -78,26 +101,40 @@ internal class ProfessionalStore(
         return page
     }
 
-    fun saveCompliance(task: ComplianceTask, code: String, result: String, note: String) = locked {
+    fun saveCompliance(
+        task: ComplianceTask,
+        code: String,
+        result: String,
+        note: String,
+    ) = locked {
         val page = json.decodeFromString<FieldWindow>(read("compliance"))
         val id = requireNotNull(task.id)
         if (session == null) check(read("complianceEpoch") == epoch())
         check(page.actor == user && page.tasks.orEmpty().contains(task) && code == task.code && !note.isBlank())
         check(read("compliance-$id").isEmpty())
-        val data = FieldReading(
-            operation = key(), actor = user, device = requireNotNull(page.device), version = task.version,
-            code = code, observed = java.time.OffsetDateTime.now(app.clock), result = result, observation = note.trim(),
-        )
+        val data =
+            FieldReading(
+                operation = key(),
+                actor = user,
+                device = requireNotNull(page.device),
+                version = task.version,
+                code = code,
+                observed = java.time.OffsetDateTime.now(app.clock),
+                result = result,
+                observation = note.trim(),
+            )
         store("compliance-$id", json.encodeToString(data))
     }
 
-    fun openCompliance() = locked {
-        names("compliance-").map { UUID.fromString(it.removePrefix("compliance-")) }
-    }
+    fun openCompliance() =
+        locked {
+            names("compliance-").map { UUID.fromString(it.removePrefix("compliance-")) }
+        }
 
-    fun complianceReceipts() = locked {
-        names("complianceReceipt-").map { read(it) }
-    }
+    fun complianceReceipts() =
+        locked {
+            names("complianceReceipt-").map { read(it) }
+        }
 
     suspend fun sendCompliance(id: UUID): ComplianceTask {
         val original = locked { read("compliance-$id") }
@@ -105,12 +142,14 @@ internal class ProfessionalStore(
         check(active() && body.actor == user)
         val response = api.inspectionComplianceRecord(id, body)
         if (!response.isSuccessful) {
-            if (response.code() in setOf(400, 403, 404, 409, 422)) locked {
-                check(read("compliance-$id") == original)
-                store("complianceRejected-" + body.operation, original)
-                store("complianceReceipt-" + body.operation, body.code + " · 未受理，请复核原操作 " + body.operation)
-                store("complianceEpoch", "")
-                store("compliance-$id", "")
+            if (response.code() in setOf(400, 403, 404, 409, 422)) {
+                locked {
+                    check(read("compliance-$id") == original)
+                    store("complianceRejected-" + body.operation, original)
+                    store("complianceReceipt-" + body.operation, body.code + " · 未受理，请复核原操作 " + body.operation)
+                    store("complianceEpoch", "")
+                    store("compliance-$id", "")
+                }
             }
             error("原件待核")
         }
@@ -119,8 +158,11 @@ internal class ProfessionalStore(
         locked {
             check(read("compliance-$id") == original)
             store("complianceOriginal-" + body.operation, original)
-            store("complianceReceipt-" + body.operation, body.code + " · " + body.observed + " 采集 · " +
-                app.clock.instant() + " 回读 · " + result.status + " · 第 " + result.version + " 版")
+            store(
+                "complianceReceipt-" + body.operation,
+                body.code + " · " + body.observed + " 采集 · " +
+                    app.clock.instant() + " 回读 · " + result.status + " · 第 " + result.version + " 版",
+            )
             store("compliance-$id", "")
             store("complianceEpoch", "")
         }
@@ -128,16 +170,20 @@ internal class ProfessionalStore(
     }
 
     suspend fun tasks(): SpecWindow {
-        if (session == null) return locked {
-            check(read("epoch") == epoch())
-            json.decodeFromString<SpecWindow>(read("window")).also { check(it.actor == user) }
+        if (session == null) {
+            return locked {
+                check(read("epoch") == epoch())
+                json.decodeFromString<SpecWindow>(read("window")).also { check(it.actor == user) }
+            }
         }
         check(active())
         val response = api.inspectionProfessionalTasks()
         if (!response.isSuccessful) {
-            if (response.code() in setOf(401, 403, 404)) locked {
-                store("epoch", "")
-                store("window", "")
+            if (response.code() in setOf(401, 403, 404)) {
+                locked {
+                    store("epoch", "")
+                    store("window", "")
+                }
             }
             error("专业任务需重新核对")
         }
@@ -150,33 +196,52 @@ internal class ProfessionalStore(
         return data
     }
 
-    private fun names(prefix: String) = dao.rows(owner).map { it.entityId.substringBefore('/') }
-        .distinct().filter { it.startsWith(prefix) }
+    private fun names(prefix: String) =
+        dao
+            .rows(owner)
+            .map { it.entityId.substringBefore('/') }
+            .distinct()
+            .filter { it.startsWith(prefix) }
 
     fun pending(): List<UUID> = locked { names("pending-").map { UUID.fromString(it.removePrefix("pending-")) } }
 
-    data class Recorded(val receipt: SpecReceipt, val action: String, val input: SpecInput)
+    data class Recorded(
+        val receipt: SpecReceipt,
+        val action: String,
+        val input: SpecInput,
+    )
 
-    fun receipts(): List<Recorded> = locked {
-        names("receipt-").map { name ->
-            val proof = json.decodeFromString<SpecReceipt>(read(name))
-            val source = read("original-" + proof.operation)
-            val input = json.decodeFromString<SpecInput>(source.substringAfter('|'))
-            check(input.actor == user && input.operation == proof.operation)
-            Recorded(proof, source.substringBefore('|'), input)
-        }.sortedByDescending { it.receipt.recorded }
-    }
+    fun receipts(): List<Recorded> =
+        locked {
+            names("receipt-")
+                .map { name ->
+                    val proof = json.decodeFromString<SpecReceipt>(read(name))
+                    val source = read("original-" + proof.operation)
+                    val input = json.decodeFromString<SpecInput>(source.substringAfter('|'))
+                    check(input.actor == user && input.operation == proof.operation)
+                    Recorded(proof, source.substringBefore('|'), input)
+                }.sortedByDescending { it.receipt.recorded }
+        }
 
-    fun save(job: SpecJob, action: String, input: SpecInput) = locked {
+    fun save(
+        job: SpecJob,
+        action: String,
+        input: SpecInput,
+    ) = locked {
         val id = requireNotNull(job.id)
         val last = json.decodeFromString<SpecWindow>(read("window"))
         check(last.actor == user && last.device != null && last.tasks.orEmpty().contains(job))
         if (session == null) check(read("epoch") == epoch())
         check(action in job.availableActions.orEmpty() && read("pending-$id").isEmpty())
-        val command = input.copy(
-            actor = user, device = last.device, code = job.code, operation = key(),
-            version = job.version, observed = java.time.OffsetDateTime.now(app.clock),
-        )
+        val command =
+            input.copy(
+                actor = user,
+                device = last.device,
+                code = job.code,
+                operation = key(),
+                version = job.version,
+                observed = java.time.OffsetDateTime.now(app.clock),
+            )
         store("pending-$id", action + "|" + json.encodeToString(command))
     }
 
@@ -212,7 +277,8 @@ internal class ProfessionalStore(
         return proof
     }
 
-    fun rejected(): List<String> = locked {
-        names("rejected-").map { it.removePrefix("rejected-") }
-    }
+    fun rejected(): List<String> =
+        locked {
+            names("rejected-").map { it.removePrefix("rejected-") }
+        }
 }

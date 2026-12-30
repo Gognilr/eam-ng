@@ -61,21 +61,60 @@ async function submit(action: "preview" | "run" | "refresh") {
 }
 </script>
 <template>
-  <details v-if="prior.length" class="migration">
+  <details
+    v-if="prior.length"
+    class="migration"
+  >
     <summary>历史参数迁移 · 同类型顶层字段改名</summary>
     <fieldset :disabled="busy || started">
-      <label>原版本<select v-model="version"><option v-for="v in prior" :key="v.id" :value="v.id">{{ v.versionNo }}</option></select></label>
-      <label>原字段<select v-model="from"><option v-for="f in input" :key="f.code" :value="f.code">{{ f.name }} ({{ f.code }})</option></select></label>
-      <label>发布版字段<select v-model="to"><option v-for="f in output" :key="f.code" :value="f.code">{{ f.name }} ({{ f.code }})</option></select></label>
-      <button type="button" :disabled="!to" @click="submit('preview')">预览影响</button>
+      <label>原版本<select v-model="version"><option
+        v-for="v in prior"
+        :key="v.id"
+        :value="v.id"
+      >{{ v.versionNo }}</option></select></label>
+      <label>原字段<select v-model="from"><option
+        v-for="f in input"
+        :key="f.code"
+        :value="f.code"
+      >{{ f.name }} ({{ f.code }})</option></select></label>
+      <label>发布版字段<select v-model="to"><option
+        v-for="f in output"
+        :key="f.code"
+        :value="f.code"
+      >{{ f.name }} ({{ f.code }})</option></select></label>
+      <button
+        type="button"
+        :disabled="!to"
+        @click="submit('preview')"
+      >
+        预览影响
+      </button>
     </fieldset>
     <template v-if="preview?.id">
       <p>涉及 {{ preview.affectedCount }} 条 · 已处理 {{ status?.doneCount ?? preview.doneCount }} 条 · {{ status?.status ?? preview.status }}</p>
       <p>{{ status?.errorSummary ?? preview.errorSummary }}</p>
-      <button v-if="!started && !preview.errorSummary" type="button" :disabled="busy" @click="submit('run')">确认执行迁移</button>
-      <button type="button" :disabled="busy" @click="submit('refresh')">刷新任务</button>
+      <button
+        v-if="!started && !preview.errorSummary"
+        type="button"
+        :disabled="busy"
+        @click="submit('run')"
+      >
+        确认执行迁移
+      </button>
+      <button
+        type="button"
+        :disabled="busy"
+        @click="submit('refresh')"
+      >
+        刷新任务
+      </button>
     </template>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
   </details>
 </template>
 <style scoped>

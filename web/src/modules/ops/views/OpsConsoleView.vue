@@ -460,7 +460,12 @@ function downloadScreenshot(id: string): void {
     data-page-code="ops"
   >
     <header class="tool-heading">
-      <router-link v-if="auth.can('submission:log:view')" to="/submission">本地上报批次和回执</router-link>
+      <router-link
+        v-if="auth.can('submission:log:view')"
+        to="/submission"
+      >
+        本地上报批次和回执
+      </router-link>
       <h1 class="page-heading">
         运维与反馈
       </h1>
@@ -483,7 +488,10 @@ function downloadScreenshot(id: string): void {
         label="功能与集成开关"
         name="switches"
       >
-        <SwitchPanel v-if="tab === 'switches' && auth.user?.id" :key="auth.user.id + permissions.join(',')" />
+        <SwitchPanel
+          v-if="tab === 'switches' && auth.user?.id"
+          :key="auth.user.id + permissions.join(',')"
+        />
       </el-tab-pane>
       <el-tab-pane
         v-if="allowed('sync:review:propose') || allowed('sync:review:confirm')"

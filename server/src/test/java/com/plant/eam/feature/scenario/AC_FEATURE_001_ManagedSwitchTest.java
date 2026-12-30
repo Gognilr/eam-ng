@@ -25,7 +25,10 @@ class AC_FEATURE_001_ManagedSwitchTest extends DemoScenarioSupport {
     private static final String RISK = "hazard.risk";
 
     private FeatureManagementService.ModuleOption option(String code) {
-        return modules.options().stream().filter(o -> o.code().equals(code)).findFirst().orElseThrow();
+        return modules.options().stream()
+                .filter(o -> o.code().equals(code))
+                .findFirst()
+                .orElseThrow();
     }
 
     @Test
@@ -51,10 +54,12 @@ class AC_FEATURE_001_ManagedSwitchTest extends DemoScenarioSupport {
         modules.toggle(RISK, true, restart, actor);
         verify(plans).pauseRisk(false, actor);
         assertThat(option(RISK).enabled()).isTrue();
-        modules.toggle("hazard.act", false, new ModuleToggleCommand("虚构积分停用", act.version()), actor);
+        modules.toggle(
+                "hazard.act", false, new ModuleToggleCommand("虚构积分停用", act.version()), actor);
         assertThat(option("hazard.act").enabled()).isFalse();
         verifyNoMoreInteractions(plans);
-        assertThatThrownBy(() -> modules.toggle(RISK, false, stop, actor)).isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> modules.toggle(RISK, false, stop, actor))
+                .isInstanceOf(BizException.class);
     }
 
     @Test
@@ -70,9 +75,13 @@ class AC_FEATURE_001_ManagedSwitchTest extends DemoScenarioSupport {
                 .isInstanceOf(IllegalStateException.class);
         assertThat(option(RISK)).isEqualTo(before);
         assertThat(modules.logs(RISK)).isEqualTo(logs);
-        doNothing().doThrow(new BizException(com.plant.eam.common.CommonErrors.ACCESS_DENIED))
-                .doNothing().when(access).recheck(actor, RIGHT);
-        assertThatThrownBy(() -> modules.toggle(RISK, false, command, actor)).isInstanceOf(BizException.class);
+        doNothing()
+                .doThrow(new BizException(com.plant.eam.common.CommonErrors.ACCESS_DENIED))
+                .doNothing()
+                .when(access)
+                .recheck(actor, RIGHT);
+        assertThatThrownBy(() -> modules.toggle(RISK, false, command, actor))
+                .isInstanceOf(BizException.class);
         verify(plans, times(2)).pauseRisk(true, actor);
         assertThat(option(RISK)).isEqualTo(before);
         assertThat(modules.logs(RISK)).isEqualTo(logs);

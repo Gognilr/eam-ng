@@ -1,17 +1,14 @@
 package com.plant.eam.inspection.scenario;
 
 import static com.plant.eam.inspection.api.PlanModel.*;
-
 import static org.assertj.core.api.Assertions.*;
 
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.inspection.domain.InspectionWindows;
 import com.plant.eam.schedule.api.ScheduleCalendar;
-
-import org.junit.jupiter.api.*;
-
 import java.time.*;
 import java.util.*;
+import org.junit.jupiter.api.*;
 
 @DisplayName("AC-INSP-001 排程按工厂时区跨日连续计算，班次跨日且缺配置不补默认")
 class AC_INSP_001_WindowsTest {

@@ -265,9 +265,11 @@ public class VerificationCommandService {
         var canWrite =
                 !edits(row.input(), row.evidence().values()) || access.writable(user, row, EDIT);
         if (!pending) {
-            if (canWrite && user.equals(row.applicant()) && "PENDING".equals(row.result())
+            if (canWrite
+                    && user.equals(row.applicant())
+                    && "PENDING".equals(row.result())
                     && reviews.withdrawable(row.reviewId()))
-                return List.of(new ActionInfo("withdraw","撤回申请","撤回关联的重要申请，保留原核对记录",false));
+                return List.of(new ActionInfo("withdraw", "撤回申请", "撤回关联的重要申请，保留原核对记录", false));
             if (canWrite && user.equals(row.applicant()) && approved(row))
                 return List.of(new ActionInfo("complete", "办理", "按批准原件办理", false));
             return List.of();
@@ -405,15 +407,17 @@ public class VerificationCommandService {
         if (!access.writable(user, row, EDIT)) throw missing();
     }
 
-    public View withdraw(UUID id,int version,UUID reviewId) {
-        var user=actor(REVIEW);
-        var row=require(user,id,version,"REFERRED");
-        requireEdit(user,row);
-        if(!user.equals(row.reviewedBy()) || !user.equals(row.applicant())
-                || !row.reviewId().equals(reviewId) || !"PENDING".equals(row.result())) throw conflict();
+    public View withdraw(UUID id, int version, UUID reviewId) {
+        var user = actor(REVIEW);
+        var row = require(user, id, version, "REFERRED");
+        requireEdit(user, row);
+        if (!user.equals(row.reviewedBy())
+                || !user.equals(row.applicant())
+                || !row.reviewId().equals(reviewId)
+                || !"PENDING".equals(row.result())) throw conflict();
         reviews.withdraw(reviewId);
-        store.withdrawn(row,user,OffsetDateTime.now(clock));
-        return finish(user,id,"withdraw",REVIEW);
+        store.withdrawn(row, user, OffsetDateTime.now(clock));
+        return finish(user, id, "withdraw", REVIEW);
     }
 
     public View complete(UUID id, int version, UUID reviewId) {

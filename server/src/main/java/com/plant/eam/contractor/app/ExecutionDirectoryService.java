@@ -23,9 +23,15 @@ class ExecutionDirectoryService implements ExecutionDirectory {
     private final Clock clock;
     private final QualificationLedger ledger;
 
-    ExecutionDirectoryService(JdbcTemplate db, PermissionApi rights, DataScopeChecker access,
-            UserScopeApi scopes, OrgQueryApi org, Clock clock, QualificationLedger ledger) {
-        this.ledger=ledger;
+    ExecutionDirectoryService(
+            JdbcTemplate db,
+            PermissionApi rights,
+            DataScopeChecker access,
+            UserScopeApi scopes,
+            OrgQueryApi org,
+            Clock clock,
+            QualificationLedger ledger) {
+        this.ledger = ledger;
         this.db = db;
         this.rights = rights;
         this.access = access;
@@ -36,44 +42,77 @@ class ExecutionDirectoryService implements ExecutionDirectory {
 
     private UserPrincipal actor(UUID order) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof UserPrincipal u)
-                || !rights.has(u.userId(), "maint:wo:view") || !access.canRead("WO", order)) return null;
+        if (auth == null
+                || !auth.isAuthenticated()
+                || !(auth.getPrincipal() instanceof UserPrincipal u)
+                || !rights.has(u.userId(), "maint:wo:view")
+                || !access.canRead("WO", order)) return null;
         return u;
     }
 
     public List<CompanyChoice> choices(UUID order, UUID owner, String specialty) {
-        return companies(order,owner,specialty,"maint:wo:dispatch");
+        return companies(order, owner, specialty, "maint:wo:dispatch");
     }
 
-    public List<CompanyChoice> repairChoices(UUID order, UUID owner,String specialty) {
-        return companies(order,owner,specialty,"maint:wo:execute");
+    public List<CompanyChoice> repairChoices(UUID order, UUID owner, String specialty) {
+        return companies(order, owner, specialty, "maint:wo:execute");
     }
 
-    private List<CompanyChoice> companies(UUID order,UUID owner,String specialty,String required) {
+    private List<CompanyChoice> companies(
+            UUID order, UUID owner, String specialty, String required) {
         var user = actor(order);
-        if (user == null || !rights.has(user.userId(), required)
+        if (user == null
+                || !rights.has(user.userId(), required)
                 || !rights.has(user.userId(), "contractor:company:view")
                 || !scopes.scopeOf(user.userId(), "WO", true).includes(owner)) return List.of();
         var at = OffsetDateTime.now(clock);
-        return db.query("""
+        return db
+                .query(
+                        """
                 select id,name,linked_org_id from contractor.company
                 where enabled and owner_org_id=? and specialty_code=? and valid_from<=?
                   and (valid_to is null or valid_to>?) order by name,id
-                """, (r,n) -> new CompanyChoice(r.getObject(1, UUID.class), r.getString(2),
-                        r.getObject(3, UUID.class)), owner, specialty, at, at).stream()
-                .filter(c -> ledger.usable(c.id(),false))
-                .filter(c -> c.linkedOrgId() == null || "ACTIVE".equals(org.unit(c.linkedOrgId()).status())).toList();
+                """,
+                        (r, n) ->
+                                new CompanyChoice(
+                                        r.getObject(1, UUID.class),
+                                        r.getString(2),
+                                        r.getObject(3, UUID.class)),
+                        owner,
+                        specialty,
+                        at,
+                        at)
+                .stream()
+                .filter(c -> ledger.usable(c.id(), false))
+                .filter(
+                        c ->
+                                c.linkedOrgId() == null
+                                        || "ACTIVE".equals(org.unit(c.linkedOrgId()).status()))
+                .toList();
     }
 
-    public boolean assigned(UUID order, UUID company, UUID owner, String specialty, UUID organization) {
+    public boolean assigned(
+            UUID order, UUID company, UUID owner, String specialty, UUID organization) {
         var user = actor(order);
-        if (user == null || organization == null || user.personId() == null || !ledger.usable(company,false)
+        if (user == null
+                || organization == null
+                || user.personId() == null
+                || !ledger.usable(company, false)
                 || !org.currentPostOrgUnitIds(user.personId()).contains(organization)
                 || !"ACTIVE".equals(org.unit(organization).status())) return false;
         var at = OffsetDateTime.now(clock);
-        return Boolean.TRUE.equals(db.queryForObject("""
+        return Boolean.TRUE.equals(
+                db.queryForObject(
+                        """
                 select exists(select 1 from contractor.company where id=? and enabled and owner_org_id=?
                   and specialty_code=? and linked_org_id=? and valid_from<=? and (valid_to is null or valid_to>?))
-                """, Boolean.class, company, owner, specialty, organization, at, at));
+                """,
+                        Boolean.class,
+                        company,
+                        owner,
+                        specialty,
+                        organization,
+                        at,
+                        at));
     }
 }

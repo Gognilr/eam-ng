@@ -3,14 +3,11 @@ package com.plant.eam.inspection.app;
 import static com.plant.eam.inspection.domain.InspectionWindows.*;
 
 import com.plant.eam.common.security.UserPrincipal;
-
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.*;
-
-import tools.jackson.databind.ObjectMapper;
-
 import java.time.*;
 import java.util.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.*;
+import tools.jackson.databind.ObjectMapper;
 
 /** B03 §11。定时、手工重投与编辑即时补排共用计划锁、快照与窗口唯一键。 */
 @Service
@@ -81,7 +78,7 @@ public class InspectionGeneration {
                         .toList();
         if (windows.isEmpty()) return 0;
         var snapshot = material.freeze(plan, schedule.shifts());
-        plans.verifyRiskMaterial(plan.id(),snapshot);
+        plans.verifyRiskMaterial(plan.id(), snapshot);
         String payload = json.writeValueAsString(snapshot);
         int total = TaskMaterial.count(snapshot);
         var created = new ArrayList<UUID>();

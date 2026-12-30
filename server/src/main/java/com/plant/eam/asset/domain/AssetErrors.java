@@ -43,8 +43,7 @@ public enum AssetErrors implements ErrorCode {
     EQUIPMENT_CHANGE_FLOW_UNAVAILABLE("ASSET-031", "变动申请未能选定审批流，无法提交", HttpStatus.CONFLICT),
     RUN_STOP_CONFIRMATION_REQUIRED(
             "ASSET-033", "上次启动尚未停止，请核对两次启动之间的停止时刻并确认补记", HttpStatus.CONFLICT),
-    RUN_SEQUENCE_INVALID(
-            "ASSET-034", "启停时刻或顺序不一致，请核对原记录和作废原因", HttpStatus.CONFLICT),
+    RUN_SEQUENCE_INVALID("ASSET-034", "启停时刻或顺序不一致，请核对原记录和作废原因", HttpStatus.CONFLICT),
     RUN_ACTION_INVALID("ASSET-035", "当前设备状态或禁用标记不允许此启停动作", HttpStatus.CONFLICT);
 
     private final String code;

@@ -611,8 +611,10 @@ function perform() {
           {{ current.docNo }} · {{ current.equipmentCode }} ·
           {{ current.tagNo }}
         </h3>
-        <RouterLink v-if="current.id && $router?.hasRoute('maint.work-order.detail')"
-          :to="{ name: 'maint.work-order.detail', params: { id: current.id } }">
+        <RouterLink
+          v-if="current.id && $router?.hasRoute('maint.work-order.detail')"
+          :to="{ name: 'maint.work-order.detail', params: { id: current.id } }"
+        >
           查看报修原件、来源和派工记录
         </RouterLink>
         <p>{{ formatDateTime(current.occurredAt) }}　{{ current.symptom }}</p>
@@ -809,13 +811,28 @@ function perform() {
               </option>
               <option value="new">新处理，生成跟踪草稿</option>
             </select></label>
-            <p v-if="quick.failure.value" role="alert">{{ quick.failure.value }}</p>
-            <div v-for="field in quickFields" :key="field.key">
+            <p
+              v-if="quick.failure.value"
+              role="alert"
+            >
+              {{ quick.failure.value }}
+            </p>
+            <div
+              v-for="field in quickFields"
+              :key="field.key"
+            >
               <label v-if="candidates(field.key).length && !(selectedFact && ['part','measure'].includes(field.key))">
                 常用{{ field.name }}
-                <select :value="selectedPicks[field.key] ?? ''" @change="pick(field.key, $event)">
+                <select
+                  :value="selectedPicks[field.key] ?? ''"
+                  @change="pick(field.key, $event)"
+                >
                   <option value="">手工填写</option>
-                  <option v-for="c in candidates(field.key)" :key="c.code" :value="c.code">
+                  <option
+                    v-for="c in candidates(field.key)"
+                    :key="c.code"
+                    :value="c.code"
+                  >
                     {{ c.source === "BOM" ? "设备清单 · " : "" }}{{ c.parent ? c.parent + " · " : "" }}{{ c.name }}
                   </option>
                 </select>
@@ -823,26 +840,26 @@ function perform() {
             </div>
             <label>故障部位<input
               v-model="repair.part"
-              @input="selectedPicks.part = undefined"
               :readonly="!!selectedFact"
               maxlength="120"
+              @input="selectedPicks.part = undefined"
             ></label>
             <label>故障模式<input
               v-model="repair.mode"
-              @input="selectedPicks.mode = undefined"
               maxlength="120"
+              @input="selectedPicks.mode = undefined"
             ></label>
             <label>原因<textarea
               v-model="repair.cause"
-              @input="selectedPicks.cause = undefined"
               maxlength="500"
+              @input="selectedPicks.cause = undefined"
             />
             </label>
             <label>处理措施<textarea
               v-model="repair.measure"
-              @input="selectedPicks.measure = undefined"
               :readonly="!!selectedFact"
               maxlength="500"
+              @input="selectedPicks.measure = undefined"
             />
             </label>
             <label v-if="op === 'complete'">修复程度<select v-model="repair.repairResult">

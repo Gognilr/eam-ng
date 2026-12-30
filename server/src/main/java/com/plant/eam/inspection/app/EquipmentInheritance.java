@@ -6,13 +6,11 @@ import static com.plant.eam.inspection.app.InspectionAccess.*;
 import com.plant.eam.asset.api.*;
 import com.plant.eam.common.*;
 import com.plant.eam.common.security.*;
-
+import java.time.*;
+import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.*;
-
-import java.time.*;
-import java.util.*;
 
 @Component
 @NoDataScope(reason = "Q-545：仅在提交后消费建档事件，资产方锁定并核实设备、子类、创建时间；无用户查询入口")

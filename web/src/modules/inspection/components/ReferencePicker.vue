@@ -117,7 +117,7 @@ function goTo(row: Choice) {
             :aria-label="'查找' + caption"
             placeholder="按编码或名称查找"
             @keydown.enter.stop.prevent="filter"
-          />
+          >
           <button
             v-if="canSearchServer"
             type="button"
@@ -145,7 +145,9 @@ function goTo(row: Choice) {
           重试
         </button>
       </p>
-      <p v-else-if="!rows.length">没有可选{{ caption }}。</p>
+      <p v-else-if="!rows.length">
+        没有可选{{ caption }}。
+      </p>
       <ul
         v-else
         class="inspection-options"

@@ -50,61 +50,180 @@ function exportRows(){
 </script>
 <template>
   <div class="inspection-stack">
-    <RouterLink v-if="can('risk')" to="/hazard/risk">风险分级与排查</RouterLink>
-    <p v-if="write.failure.value" role="alert">{{ write.failure.value }}</p>
+    <RouterLink
+      v-if="can('risk')"
+      to="/hazard/risk"
+    >
+      风险分级与排查
+    </RouterLink>
+    <p
+      v-if="write.failure.value"
+      role="alert"
+    >
+      {{ write.failure.value }}
+    </p>
     <fieldset :disabled="write.busy.value || write.conflict.value">
       <details v-if="can('edit-criteria')">
         <summary>核对重大隐患判定标准</summary>
-        <button @click="criterion={enabled:false}">新增条目</button>
-        <div v-for="c in tools.criteria" :key="c.code" class="inspection-line">
-          <button @click="criterion={...c}">{{ c.code }} · {{ c.enabled?'已启用':'停用' }}</button>{{ c.standard }} · {{ c.content }}
+        <button @click="criterion={enabled:false}">
+          新增条目
+        </button>
+        <div
+          v-for="c in tools.criteria"
+          :key="c.code"
+          class="inspection-line"
+        >
+          <button @click="criterion={...c}">
+            {{ c.code }} · {{ c.enabled?'已启用':'停用' }}
+          </button>{{ c.standard }} · {{ c.content }}
         </div>
-        <form v-if="criterion" class="inspection-stack" @submit.prevent="save('major-criteria',criterion)">
-          <label>编码<input v-model.trim="criterion.code" required :readonly="criterion.version!=null"/></label>
-          <label>依据版本<input v-model.trim="criterion.standard" required /></label>
-          <label>核定原文<textarea v-model.trim="criterion.content" required /></label>
-          <label><input v-model="criterion.enabled" type="checkbox" />已核对原文并启用</label>
+        <form
+          v-if="criterion"
+          class="inspection-stack"
+          @submit.prevent="save('major-criteria',criterion)"
+        >
+          <label>编码<input
+            v-model.trim="criterion.code"
+            required
+            :readonly="criterion.version!=null"
+          ></label>
+          <label>依据版本<input
+            v-model.trim="criterion.standard"
+            required
+          ></label>
+          <label>核定原文<textarea
+            v-model.trim="criterion.content"
+            required
+          /></label>
+          <label><input
+            v-model="criterion.enabled"
+            type="checkbox"
+          >已核对原文并启用</label>
           <button>保存判定依据</button>
         </form>
       </details>
       <details v-if="can('create-inspection')">
         <summary>外部检查与整改反馈</summary>
-        <form class="inspection-line" @submit.prevent="save('ext-inspections',visit)">
-          <label>检查主题<input v-model.trim="visit.title" required /></label>
+        <form
+          class="inspection-line"
+          @submit.prevent="save('ext-inspections',visit)"
+        >
+          <label>检查主题<input
+            v-model.trim="visit.title"
+            required
+          ></label>
           <label>来源<select v-model="visit.kind"><option value="GOVERNMENT">政府</option><option value="PARK">园区</option><option value="GROUP">集团</option><option value="OTHER">其他</option></select></label>
-          <label>单位<input v-model.trim="visit.organization" required /></label>
-          <label>检查文号<input v-model.trim="visit.reference" required /></label>
-          <label>日期<input v-model="visit.date" type="date" required /></label>
-          <label>检查人<input v-model.trim="visit.inspectors" required /></label><button>登记检查</button>
+          <label>单位<input
+            v-model.trim="visit.organization"
+            required
+          ></label>
+          <label>检查文号<input
+            v-model.trim="visit.reference"
+            required
+          ></label>
+          <label>日期<input
+            v-model="visit.date"
+            type="date"
+            required
+          ></label>
+          <label>检查人<input
+            v-model.trim="visit.inspectors"
+            required
+          ></label><button>登记检查</button>
         </form>
-        <section v-for="item in tools.inspections" :key="item.id" class="inspection-stack">
+        <section
+          v-for="item in tools.inspections"
+          :key="item.id"
+          class="inspection-stack"
+        >
           <h3>{{ item.visit?.title }} · {{ item.visit?.reference }} · {{ item.visit?.date }}</h3>
           <div class="inspection-line">
-            <RouterLink v-for="(id,i) in item.issues" :key="id" :to="'/hazard/hazards/'+id">问题 {{ i+1 }}</RouterLink>
-            <button v-for="a in item.availableActions" :key="a" :disabled="uploading" @click="handle(item,a)">{{ names[a] }}</button>
+            <RouterLink
+              v-for="(id,i) in item.issues"
+              :key="id"
+              :to="'/hazard/hazards/'+id"
+            >
+              问题 {{ i+1 }}
+            </RouterLink>
+            <button
+              v-for="a in item.availableActions"
+              :key="a"
+              :disabled="uploading"
+              @click="handle(item,a)"
+            >
+              {{ names[a] }}
+            </button>
           </div>
         </section>
-        <form v-if="selected" class="inspection-stack" @submit.prevent="addIssue">
+        <form
+          v-if="selected"
+          class="inspection-stack"
+          @submit.prevent="addIssue"
+        >
           <h3>登记问题 · {{ selected.visit?.title }}</h3>
-          <label><input v-model="location" type="checkbox"/>按位置登记</label>
-          <label>{{ location?"位置位号":"设备编码" }}<input v-model.trim="code" required /></label>
-          <label>问题描述<textarea v-model.trim="issue" required /></label>
-          <AnomalyPhotos v-model="photos" v-model:uploading="uploading"/>
-          <button :disabled="uploading || !photos.length">作为外部检查隐患登记</button>
+          <label><input
+            v-model="location"
+            type="checkbox"
+          >按位置登记</label>
+          <label>{{ location?"位置位号":"设备编码" }}<input
+            v-model.trim="code"
+            required
+          ></label>
+          <label>问题描述<textarea
+            v-model.trim="issue"
+            required
+          /></label>
+          <AnomalyPhotos
+            v-model="photos"
+            v-model:uploading="uploading"
+          />
+          <button :disabled="uploading || !photos.length">
+            作为外部检查隐患登记
+          </button>
         </form>
-        <p v-if="feedback.failure.value" role="alert">{{ feedback.failure.value }}</p>
-        <article v-if="feedback.data.value" class="feedback">
+        <p
+          v-if="feedback.failure.value"
+          role="alert"
+        >
+          {{ feedback.failure.value }}
+        </p>
+        <article
+          v-if="feedback.data.value"
+          class="feedback"
+        >
           <h2>整改反馈报告 · {{ feedback.data.value.visit?.title }}</h2>
           <p>{{ feedback.data.value.visit?.organization }} · {{ feedback.data.value.visit?.reference }} · {{ feedback.data.value.visit?.date }}</p>
-          <section v-for="item in feedback.data.value.issues" :key="item.original?.id">
+          <section
+            v-for="item in feedback.data.value.issues"
+            :key="item.original?.id"
+          >
             <h3>{{ item.original?.no }} {{ item.original?.description }}</h3>
             <p>措施 {{ item.original?.measures }}</p>
-            <p v-for="step in item.history" :key="step.version">{{ formatDateTime(step.at) }} · {{ step.note }}</p>
+            <p
+              v-for="step in item.history"
+              :key="step.version"
+            >
+              {{ formatDateTime(step.at) }} · {{ step.note }}
+            </p>
             <div class="pair">
-              <div><GovernanceAttachment v-for="(file,n) in item.original?.photoIds" :key="file"
-                :id="file" :caption="'整改前 · '+(n+1)" inline /></div>
-              <div><GovernanceAttachment v-for="(file,n) in item.after" :key="file"
-                :id="file" :caption="'整改后 · '+(n+1)" inline /></div>
+              <div>
+                <GovernanceAttachment
+                  v-for="(file,n) in item.original?.photoIds"
+                  :id="file"
+                  :key="file"
+                  :caption="'整改前 · '+(n+1)"
+                  inline
+                />
+              </div>
+              <div>
+                <GovernanceAttachment
+                  v-for="(file,n) in item.after"
+                  :id="file"
+                  :key="file"
+                  :caption="'整改后 · '+(n+1)"
+                  inline
+                />
+              </div>
             </div>
           </section>
           <p>生成于 {{ formatDateTime(feedback.data.value.generatedAt) }}</p>
@@ -112,13 +231,34 @@ function exportRows(){
       </details>
       <details v-if="can('rankings')">
         <summary>上报评选 · 月度、季度、年度</summary>
-        <label>期间<input v-model.trim="period" placeholder="2026-12、2026-Q4 或 2026"/></label>
-        <button @click="periodKey=period; ranking.refresh()">查看排名</button>
-        <button v-if="can('generate-ranking')" @click="write.send('hazard/act/rankings/actions/generate-ranking?period='+encodeURIComponent(period),{},()=>{periodKey=period;ranking.refresh()})">归档已结束期间</button>
-        <p role="alert">{{ ranking.failure.value }}</p>
+        <label>期间<input
+          v-model.trim="period"
+          placeholder="2026-12、2026-Q4 或 2026"
+        ></label>
+        <button @click="periodKey=period; ranking.refresh()">
+          查看排名
+        </button>
+        <button
+          v-if="can('generate-ranking')"
+          @click="write.send('hazard/act/rankings/actions/generate-ranking?period='+encodeURIComponent(period),{},()=>{periodKey=period;ranking.refresh()})"
+        >
+          归档已结束期间
+        </button>
+        <p role="alert">
+          {{ ranking.failure.value }}
+        </p>
         <template v-if="ranking.data.value">
-          <button @click="exportRows">导出 {{ ranking.data.value.period }} 评选名单</button>
-          <ol><li v-for="r in ranking.data.value.rows" :key="r.user">{{ r.user }} · {{ r.points }} 分 · 有效 {{ r.valid }} / {{ r.reports }}</li></ol>
+          <button @click="exportRows">
+            导出 {{ ranking.data.value.period }} 评选名单
+          </button>
+          <ol>
+            <li
+              v-for="r in ranking.data.value.rows"
+              :key="r.user"
+            >
+              {{ r.user }} · {{ r.points }} 分 · 有效 {{ r.valid }} / {{ r.reports }}
+            </li>
+          </ol>
         </template>
       </details>
     </fieldset>

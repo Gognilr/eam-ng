@@ -75,6 +75,10 @@ public class FeatureModuleController {
 
     @GetMapping("/switches")
     @PreAuthorize("hasAuthority('ops:module:toggle')")
-    @io.swagger.v3.oas.annotations.Operation(operationId="feature_switches",summary="可选模块状态与启停影响")
-    public List<FeatureManagementService.ModuleOption> switches(){return service.options();}
+    @io.swagger.v3.oas.annotations.Operation(
+            operationId = "feature_switches",
+            summary = "可选模块状态与启停影响")
+    public List<FeatureManagementService.ModuleOption> switches() {
+        return service.options();
+    }
 }

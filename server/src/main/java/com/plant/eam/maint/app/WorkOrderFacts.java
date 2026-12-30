@@ -110,7 +110,9 @@ class WorkOrderFacts implements WorkFactSource {
                 check.equipment(),
                 check.actor(),
                 check.acceptanceRule().toString(),
-                check.version(),check.version(),check.version(),
+                check.version(),
+                check.version(),
+                check.version(),
                 check.command() == null ? null : check.command().toString());
     }
 

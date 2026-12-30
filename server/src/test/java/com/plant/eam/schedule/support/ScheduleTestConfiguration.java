@@ -118,9 +118,10 @@ public class ScheduleTestConfiguration {
     ScheduleScenarioFixtures scheduleScenarioFixtures(RuntimeProvider source) {
         // 运行模块已提供唯一的 RuntimeProvider，周期夹具只替换输入，保留生产唯一性约束。
         var fixtures = new ScheduleScenarioFixtures();
-        org.mockito.Mockito.when(source.cumulativeHours(
-                        org.mockito.ArgumentMatchers.any(UUID.class),
-                        org.mockito.ArgumentMatchers.any(OffsetDateTime.class)))
+        org.mockito.Mockito.when(
+                        source.cumulativeHours(
+                                org.mockito.ArgumentMatchers.any(UUID.class),
+                                org.mockito.ArgumentMatchers.any(OffsetDateTime.class)))
                 .thenAnswer(call -> fixtures.runtime.get());
         return fixtures;
     }

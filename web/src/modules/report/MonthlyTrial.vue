@@ -109,80 +109,264 @@ function exportRows() {
 </script>
 <template>
   <main class="trial">
-    <header><h1>设备月度试算</h1>
-      <router-link to="/report/manage">报表、月报与自助查询</router-link>
-      <router-link v-if="auth.can('report:dashboard:view')" to="/report/dashboard">管理看板</router-link><span>仅用于复算 · 未发布</span></header>
+    <header>
+      <h1>设备月度试算</h1>
+      <router-link to="/report/manage">
+        报表、月报与自助查询
+      </router-link>
+      <router-link
+        v-if="auth.can('report:dashboard:view')"
+        to="/report/dashboard"
+      >
+        管理看板
+      </router-link><span>仅用于复算 · 未发布</span>
+    </header>
     <form @submit.prevent="calculate">
-      <label>统计月<input v-model="filters.month" type="month" required></label>
-      <label>属地组织<input v-model.trim="filters.owner" placeholder="组织 ID"></label>
-      <label>装置<input v-model.trim="filters.unit" placeholder="装置 ID"></label>
-      <label>专业<input v-model.trim="filters.specialty" placeholder="专业编码"></label>
-      <label>资产域<input v-model.trim="filters.domain" placeholder="域编码"></label>
-      <label>单台追溯<input v-model.trim="filters.equipment" placeholder="实物 ID"></label>
-      <button :disabled="busy">按当前范围试算</button>
+      <label>统计月<input
+        v-model="filters.month"
+        type="month"
+        required
+      ></label>
+      <label>属地组织<input
+        v-model.trim="filters.owner"
+        placeholder="组织 ID"
+      ></label>
+      <label>装置<input
+        v-model.trim="filters.unit"
+        placeholder="装置 ID"
+      ></label>
+      <label>专业<input
+        v-model.trim="filters.specialty"
+        placeholder="专业编码"
+      ></label>
+      <label>资产域<input
+        v-model.trim="filters.domain"
+        placeholder="域编码"
+      ></label>
+      <label>单台追溯<input
+        v-model.trim="filters.equipment"
+        placeholder="实物 ID"
+      ></label>
+      <button :disabled="busy">
+        按当前范围试算
+      </button>
     </form>
-    <p v-if="busy">正在读取原件…</p><p v-if="message" role="alert">{{message}}</p>
+    <p v-if="busy">
+      正在读取原件…
+    </p><p
+      v-if="message"
+      role="alert"
+    >
+      {{ message }}
+    </p>
     <template v-if="data">
-      <p>{{data.edition}} · 截止 {{data.cutoff}} · 厂区时间</p>
-      <p v-for="n in data.exclusions" :key="n">{{n}}</p>
+      <p>{{ data.edition }} · 截止 {{ data.cutoff }} · 厂区时间</p>
+      <p
+        v-for="n in data.exclusions"
+        :key="n"
+      >
+        {{ n }}
+      </p>
       <div class="grid">
-        <section><h2>指标与依据</h2>
-          <div class="scroll"><table><thead><tr><th>指标</th><th>分子</th><th>分母</th><th>试算值</th><th>口径</th></tr></thead>
-            <tbody><tr v-for="m in data.metrics" :key="m.code" :class="{chosen:m.code===selected}">
-              <td><button @click="select(m)">{{m.name}}</button></td>
-              <td>{{m.contributions?.length?m.numerator:"—"}}</td><td>{{m.contributions?.length?m.denominator:"—"}}</td>
-              <td><button @click="select(m)">{{m.value==null?"—":m.value+(m.unit??"")}}</button></td><td>{{m.formula}} · {{m.note}}</td>
-            </tr></tbody></table></div>
+        <section>
+          <h2>指标与依据</h2>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>指标</th><th>分子</th><th>分母</th><th>试算值</th><th>口径</th></tr></thead>
+              <tbody>
+                <tr
+                  v-for="m in data.metrics"
+                  :key="m.code"
+                  :class="{chosen:m.code===selected}"
+                >
+                  <td>
+                    <button @click="select(m)">
+                      {{ m.name }}
+                    </button>
+                  </td>
+                  <td>{{ m.contributions?.length?m.numerator:"—" }}</td><td>{{ m.contributions?.length?m.denominator:"—" }}</td>
+                  <td>
+                    <button @click="select(m)">
+                      {{ m.value==null?"—":m.value+(m.unit??"") }}
+                    </button>
+                  </td><td>{{ m.formula }} · {{ m.note }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
-        <section><h2>{{metric?.name ?? "全部原件"}} · {{evidence.length}} 行</h2>
-          <div class="bar"><button @click="select()">全部来源</button>
-            <select v-model="family" aria-label="原件类型"><option value="">所有类型</option>
-              <option v-for="k in categories" :value="k" :key="k">{{names[k]??k}}</option></select>
-            <input v-model="text" placeholder="实物、源号或关联号" aria-label="明细检索">
-            <button @click="exportRows">导出当前明细</button><button @click="windowPrint">打印</button></div>
-          <div class="scroll"><table><thead><tr><th>来源与编号</th><th>发生 / 入库</th><th>状态与依据</th><th>贡献</th></tr></thead>
-            <tbody><tr v-for="({fact:f,line:p},i) in evidence" :key="i">
-              <td><RouterLink v-if="f && path(f)" :to="path(f)" target="_blank">{{names[f.kind??'']}} · {{f.reference}}</RouterLink>
-                <span v-else>{{names[f?.kind??'']}} · {{f?.reference}}</span>
-                <details><summary>追溯编号</summary>来源 {{f?.id}}<br>实物 {{f?.equipment}}<br>关联 {{f?.parent}}<br>属地 {{f?.owner}} · {{f?.specialty}} · {{f?.domain}}</details></td>
-              <td>{{f?.occurred}}<br>{{f?.received}}</td><td>{{f?.state}} {{f?.detail}} · {{f?.amount??"—"}}</td>
-              <td>{{p?.numerator??"—"}} / {{p?.denominator??"—"}}<br>{{p?.reason}}</td>
-            </tr></tbody></table></div>
+        <section>
+          <h2>{{ metric?.name ?? "全部原件" }} · {{ evidence.length }} 行</h2>
+          <div class="bar">
+            <button @click="select()">
+              全部来源
+            </button>
+            <select
+              v-model="family"
+              aria-label="原件类型"
+            >
+              <option value="">
+                所有类型
+              </option>
+              <option
+                v-for="k in categories"
+                :key="k"
+                :value="k"
+              >
+                {{ names[k]??k }}
+              </option>
+            </select>
+            <input
+              v-model="text"
+              placeholder="实物、源号或关联号"
+              aria-label="明细检索"
+            >
+            <button @click="exportRows">
+              导出当前明细
+            </button><button @click="windowPrint">
+              打印
+            </button>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>来源与编号</th><th>发生 / 入库</th><th>状态与依据</th><th>贡献</th></tr></thead>
+              <tbody>
+                <tr
+                  v-for="({fact:f,line:p},i) in evidence"
+                  :key="i"
+                >
+                  <td>
+                    <RouterLink
+                      v-if="f && path(f)"
+                      :to="path(f)"
+                      target="_blank"
+                    >
+                      {{ names[f.kind??''] }} · {{ f.reference }}
+                    </RouterLink>
+                    <span v-else>{{ names[f?.kind??''] }} · {{ f?.reference }}</span>
+                    <details><summary>追溯编号</summary>来源 {{ f?.id }}<br>实物 {{ f?.equipment }}<br>关联 {{ f?.parent }}<br>属地 {{ f?.owner }} · {{ f?.specialty }} · {{ f?.domain }}</details>
+                  </td>
+                  <td>{{ f?.occurred }}<br>{{ f?.received }}</td><td>{{ f?.state }} {{ f?.detail }} · {{ f?.amount??"—" }}</td>
+                  <td>{{ p?.numerator??"—" }} / {{ p?.denominator??"—" }}<br>{{ p?.reason }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
       </div>
       <h2>两率差异 · 虚构手算样本，仅本页保留</h2>
-      <form><label v-for="m in data.metrics?.filter(v=>sampleCodes.includes(v.code??''))" :key="m.code">
-        {{m.name}} · 自动分子 {{m.value==null?"—":m.numerator}} · 差额 {{diff(m)}}
-        <input v-model="samples[m.code??'']" type="number" min="0" placeholder="手算分子"></label></form>
+      <form>
+        <label
+          v-for="m in data.metrics?.filter(v=>sampleCodes.includes(v.code??''))"
+          :key="m.code"
+        >
+          {{ m.name }} · 自动分子 {{ m.value==null?"—":m.numerator }} · 差额 {{ diff(m) }}
+          <input
+            v-model="samples[m.code??'']"
+            type="number"
+            min="0"
+            placeholder="手算分子"
+          ></label>
+      </form>
       <details>
         <summary>虚构样本复算 · 不读取或写入业务数据</summary>
         <form @submit.prevent>
-          <label>静密封点总数<input type="number" min="0" v-model="example.points"></label>
-          <label>累计观察点次<input type="number" min="0" v-model="example.occurrences"></label>
-          <label>有确切点号的唯一点<input type="number" min="0" v-model="example.distinct"></label>
-          观察累计 {{ratio(example.occurrences,example.points,1000)}} ‰　按点候选 {{ratio(example.distinct,example.points,1000)}} ‰
+          <label>静密封点总数<input
+            v-model="example.points"
+            type="number"
+            min="0"
+          ></label>
+          <label>累计观察点次<input
+            v-model="example.occurrences"
+            type="number"
+            min="0"
+          ></label>
+          <label>有确切点号的唯一点<input
+            v-model="example.distinct"
+            type="number"
+            min="0"
+          ></label>
+          观察累计 {{ ratio(example.occurrences,example.points,1000) }} ‰　按点候选 {{ ratio(example.distinct,example.points,1000) }} ‰
         </form>
         <form @submit.prevent>
-          <label>运行小时<input type="number" min="0" v-model="example.hours"></label>
-          <label>专业工单数<input type="number" min="0" v-model="example.orders"></label>
-          <label>虚构事件数<input type="number" min="0" v-model="example.incidents"></label>
-          <label>逐单停机分钟合计<input type="number" min="0" v-model="example.minutes"></label>
-          <label>合并区间分钟<input type="number" min="0" v-model="example.union"></label>
+          <label>运行小时<input
+            v-model="example.hours"
+            type="number"
+            min="0"
+          ></label>
+          <label>专业工单数<input
+            v-model="example.orders"
+            type="number"
+            min="0"
+          ></label>
+          <label>虚构事件数<input
+            v-model="example.incidents"
+            type="number"
+            min="0"
+          ></label>
+          <label>逐单停机分钟合计<input
+            v-model="example.minutes"
+            type="number"
+            min="0"
+          ></label>
+          <label>合并区间分钟<input
+            v-model="example.union"
+            type="number"
+            min="0"
+          ></label>
         </form>
-        <p>按单间隔 {{ratio(example.hours,example.orders)}} 小时，平均停机 {{ratio(example.minutes,example.orders)}} 分钟。</p>
-        <p>按事件候选间隔 {{ratio(example.hours,example.incidents)}} 小时，平均停机 {{ratio(example.union,example.incidents)}} 分钟。</p>
+        <p>按单间隔 {{ ratio(example.hours,example.orders) }} 小时，平均停机 {{ ratio(example.minutes,example.orders) }} 分钟。</p>
+        <p>按事件候选间隔 {{ ratio(example.hours,example.incidents) }} 小时，平均停机 {{ ratio(example.union,example.incidents) }} 分钟。</p>
       </details>
       <h2>单位月度补录</h2>
-      <p v-if="!scopeReady">指定属地、专业和资产域，清空单台与装置筛选，再试算可查补录。</p>
+      <p v-if="!scopeReady">
+        指定属地、专业和资产域，清空单台与装置筛选，再试算可查补录。
+      </p>
       <template v-else>
-        <p v-for="v in data.manual" :key="v.id">第 {{v.version}} 版 · {{v.input?.kind}} · {{v.input?.reason}} · {{v.recorded}} {{v.locked?"已锁定":""}}</p>
-        <form v-if="auth.can('report:manual:fill')" @submit.prevent="submit">
-          <select v-model="manual.kind" aria-label="补录类型"><option value="INST_USAGE_RATE">仪表使用</option><option value="INST_CONTROL_RATE">回路控制</option><option value="TWO_RATES_NOTE">两率说明</option></select>
+        <p
+          v-for="v in data.manual"
+          :key="v.id"
+        >
+          第 {{ v.version }} 版 · {{ v.input?.kind }} · {{ v.input?.reason }} · {{ v.recorded }} {{ v.locked?"已锁定":"" }}
+        </p>
+        <form
+          v-if="auth.can('report:manual:fill')"
+          @submit.prevent="submit"
+        >
+          <select
+            v-model="manual.kind"
+            aria-label="补录类型"
+          >
+            <option value="INST_USAGE_RATE">
+              仪表使用
+            </option><option value="INST_CONTROL_RATE">
+              回路控制
+            </option><option value="TWO_RATES_NOTE">
+              两率说明
+            </option>
+          </select>
           <template v-if="manual.kind!=='TWO_RATES_NOTE'">
-            <label>投用 / 自动<input v-model="manual.numerator" required type="number" min="0"></label>
-            <label>在册 / 总数<input v-model="manual.denominator" required type="number" min="0"></label></template>
-          <label>补录依据<input v-model="manual.reason" maxlength="500" required></label>
-          <button :disabled="busy||current?.locked">保存新版本</button>
+            <label>投用 / 自动<input
+              v-model="manual.numerator"
+              required
+              type="number"
+              min="0"
+            ></label>
+            <label>在册 / 总数<input
+              v-model="manual.denominator"
+              required
+              type="number"
+              min="0"
+            ></label>
+          </template>
+          <label>补录依据<input
+            v-model="manual.reason"
+            maxlength="500"
+            required
+          ></label>
+          <button :disabled="busy||current?.locked">
+            保存新版本
+          </button>
         </form>
       </template>
     </template>
