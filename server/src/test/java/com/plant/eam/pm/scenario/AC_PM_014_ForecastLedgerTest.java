@@ -88,7 +88,21 @@ class AC_PM_014_ForecastLedgerTest extends PostgresTestSupport {
 
     @Test
     @DisplayName("AC-PM-014 加入真实停机待办后，来源为 PREDICTIVE，重复提交不新增")
-    void pool(@Autowired ShutdownBacklog pool, @Autowired PmStore store) {
+    void pool(@Autowired ShutdownBacklog pool, @Autowired PmStore store)
+            throws java.io.IOException {
+        // B05 停机待办用实际编号服务，本事务只装入该规则的发布默认值。
+        try (var in = getClass().getResourceAsStream("/db/seed/default/config/number-rules.json")) {
+            assertThat(in).isNotNull();
+            db.update(
+                    """
+                    insert into sys.cfg_number_rule(code,name,segments,enabled)
+                    select item->>'code',item->>'name',item#>'{content,segments}',(item#>>'{content,enabled}')::boolean
+                    from jsonb_array_elements(?::jsonb) item where item->>'code'=?
+                    on conflict(code) do nothing
+                    """,
+                    new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8),
+                    "PM_BACKLOG");
+        }
         var forecast = UUID.randomUUID();
         var actor = UUID.randomUUID();
         var trace = line(12, i -> 80 + 5 * i);
@@ -106,6 +120,7 @@ class AC_PM_014_ForecastLedgerTest extends PostgresTestSupport {
                                 List.of()),
                         "NORMAL");
         var first = pool.insert("PREDICTIVE", forecast, cmd, owner, actor);
+        assertThat(first.title()).endsWith(" · " + cmd.work().title()).doesNotStartWith(" · ");
         assertThat(pool.insert("PREDICTIVE", forecast, cmd, owner, actor).id())
                 .isEqualTo(first.id());
         assertThat(store.raw("BACKLOG", first.id(), false).key())
