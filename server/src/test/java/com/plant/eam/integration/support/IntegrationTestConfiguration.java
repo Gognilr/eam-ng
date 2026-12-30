@@ -1,10 +1,9 @@
 package com.plant.eam.integration.support;
 
-import com.plant.eam.integration.api.IntegrationConnectionResult;
+import com.plant.eam.contractor.app.IccPort;
 import com.plant.eam.integration.api.IntegrationDeliveryResult;
 import com.plant.eam.integration.api.IntegrationExecutionContext;
 import com.plant.eam.integration.api.IntegrationMessage;
-import com.plant.eam.integration.spi.ConnectionTester;
 import com.plant.eam.integration.spi.IntegrationMessageHandler;
 import java.util.List;
 import java.util.UUID;
@@ -13,7 +12,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
-import tools.jackson.databind.ObjectMapper;
 
 @TestConfiguration(proxyBeanMethods = false)
 public class IntegrationTestConfiguration {
@@ -68,20 +66,16 @@ public class IntegrationTestConfiguration {
         };
     }
 
+    // 生产 IccBridge 已提供 ACCESS_CONTROL 连接测试。仅在厂商边界返回虚构联通结果。
     @Bean
-    ConnectionTester accessControlScenarioTester(ObjectMapper objectMapper) {
-        return new ConnectionTester() {
-            @Override
-            public String integrationCode() {
-                return "ACCESS_CONTROL";
-            }
-
-            @Override
-            public IntegrationConnectionResult test(IntegrationExecutionContext context) {
-                return new IntegrationConnectionResult(
-                        true, objectMapper.createObjectNode().put("connected", true));
-            }
-        };
+    IccPort accessControlScenarioPort() {
+        var port = org.mockito.Mockito.mock(IccPort.class);
+        org.mockito.Mockito.when(
+                        port.test(
+                                org.mockito.ArgumentMatchers.any(
+                                        IntegrationExecutionContext.class)))
+                .thenReturn(true);
+        return port;
     }
 
     public static class IntegrationDeliveryFixtures {

@@ -112,7 +112,7 @@ class AC_INTEGRATION_001_OutboxDeliveryTest extends DemoScenarioSupport {
 
     private void resetAccessControl() {
         jdbcTemplate.update(
-                "update sys.itg_config set enabled = true, status = 'OK', consecutive_failures = 0, version = version + 1 where code = 'ACCESS_CONTROL'");
+                "update sys.itg_config set enabled = true, mode = 'ICC_API', status = 'OK', consecutive_failures = 0, version = version + 1 where code = 'ACCESS_CONTROL'");
     }
 
     private void makeEligible(UUID id) {
