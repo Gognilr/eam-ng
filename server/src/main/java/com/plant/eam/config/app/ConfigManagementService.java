@@ -1,6 +1,7 @@
 package com.plant.eam.config.app;
 
 import com.plant.eam.common.api.BizException;
+import com.plant.eam.common.security.SwitchAccess;
 import com.plant.eam.config.api.ConfigParameterView;
 import com.plant.eam.config.api.FeatureFlagApi;
 import com.plant.eam.config.api.FeatureFlagView;
@@ -23,12 +24,15 @@ public class ConfigManagementService implements FeatureFlagApi {
     private final ObjectMapper objectMapper;
     private final Clock clock;
     private final ConfigAuditWriter auditWriter;
+    private final SwitchAccess switches;
 
     public ConfigManagementService(
             JdbcTemplate jdbcTemplate,
             ObjectMapper objectMapper,
             Clock clock,
-            ConfigAuditWriter auditWriter) {
+            ConfigAuditWriter auditWriter,
+            SwitchAccess switches) {
+        this.switches = switches;
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
         this.clock = clock;
@@ -243,9 +247,6 @@ public class ConfigManagementService implements FeatureFlagApi {
     private org.springframework.beans.factory.ObjectProvider<
                     com.plant.eam.config.api.FlagRequirement>
             requirements;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.plant.eam.common.security.SwitchAccess switches;
 
     private static final String EDIT = "sys:config:edit";
     private static final java.util.Set<String> MANAGED =

@@ -41,6 +41,7 @@ public class EntryDesk {
     private final ContractorQualificationApi qualifications;
     private final ObjectMapper json;
     private final ObjectProvider<AccessLedger> grants;
+    private final InspectionAssetApi locationChecks;
 
     public EntryDesk(
             JdbcTemplate db,
@@ -53,7 +54,9 @@ public class EntryDesk {
             ParamApi params,
             ContractorQualificationApi qualifications,
             ObjectMapper json,
-            ObjectProvider<AccessLedger> grants) {
+            ObjectProvider<AccessLedger> grants,
+            InspectionAssetApi locationChecks) {
+        this.locationChecks = locationChecks;
         this.db = db;
         this.access = access;
         this.guard = guard;
@@ -66,9 +69,6 @@ public class EntryDesk {
         this.json = json;
         this.grants = grants;
     }
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private InspectionAssetApi locationChecks;
 
     Original original(Map<String, Object> row) {
         return json.readValue(row.get("original").toString(), Original.class);

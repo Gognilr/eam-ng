@@ -36,13 +36,16 @@ public class Procedures
     private final ObjectProvider<ReviewGate> review;
     private final ObjectProvider<SearchIndexApi> search;
     private final ObjectProvider<ReadCampaignApi> reading;
+    private final PermissionApi rights;
 
     public Procedures(
             PmStore s,
             AssetReferenceLockApi assets,
             ObjectProvider<ReviewGate> review,
             ObjectProvider<SearchIndexApi> search,
-            ObjectProvider<ReadCampaignApi> reading) {
+            ObjectProvider<ReadCampaignApi> reading,
+            PermissionApi rights) {
+        this.rights = rights;
         this.s = s;
         this.assets = assets;
         this.review = review;
@@ -229,8 +232,6 @@ public class Procedures
                 .map(this::index)
                 .toList();
     }
-
-    @org.springframework.beans.factory.annotation.Autowired private PermissionApi rights;
 
     public Map<UUID, SearchDocument> readableDocuments(UUID actor, Set<UUID> ids) {
         if (!actor.equals(s.actor())) return Map.of();

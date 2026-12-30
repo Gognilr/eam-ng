@@ -34,11 +34,11 @@ public class LibraryAccess implements com.plant.eam.file.spi.PrivateFileOwnerPro
     private final RoleMembershipApi roles;
     private final PermissionApi rights;
     private final DataScopeChecker access;
-    @org.springframework.beans.factory.annotation.Autowired private UserScopeApi delivery;
     private final Clock clock;
     private final AuditApi audit;
     private final NotifyApi notify;
     private final ObjectMapper json;
+    private final UserScopeApi delivery;
 
     public LibraryAccess(
             JdbcTemplate db,
@@ -51,7 +51,9 @@ public class LibraryAccess implements com.plant.eam.file.spi.PrivateFileOwnerPro
             Clock clock,
             AuditApi audit,
             NotifyApi notify,
-            ObjectMapper json) {
+            ObjectMapper json,
+            UserScopeApi delivery) {
+        this.delivery = delivery;
         this.db = db;
         this.current = current;
         this.users = users;

@@ -7,6 +7,7 @@ import com.plant.eam.common.Ids;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.api.ModuleStatusApi;
 import com.plant.eam.common.module.EamModule;
+import com.plant.eam.common.security.SwitchAccess;
 import com.plant.eam.feature.api.ModuleImpactItem;
 import com.plant.eam.feature.api.ModuleImpactView;
 import com.plant.eam.feature.api.ModuleStateView;
@@ -42,6 +43,7 @@ public class FeatureManagementService
     private final ApplicationEventPublisher eventPublisher;
     private final List<EamModule> modules;
     private final List<ModuleToggleImpactProvider> impactProviders;
+    private final SwitchAccess switches;
 
     public FeatureManagementService(
             JdbcTemplate jdbcTemplate,
@@ -51,7 +53,9 @@ public class FeatureManagementService
             AuditApi auditApi,
             ApplicationEventPublisher eventPublisher,
             List<EamModule> modules,
-            List<ModuleToggleImpactProvider> impactProviders) {
+            List<ModuleToggleImpactProvider> impactProviders,
+            SwitchAccess switches) {
+        this.switches = switches;
         this.jdbcTemplate = jdbcTemplate;
         this.ids = ids;
         this.clock = clock;
@@ -279,9 +283,6 @@ public class FeatureManagementService
     private static final String TOGGLE = "ops:module:toggle";
     private static final java.util.Set<String> MANAGED =
             java.util.Set.of("permit", "submission", "hazard.risk", "hazard.act");
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.plant.eam.common.security.SwitchAccess switches;
 
     public record ModuleOption(
             String code,

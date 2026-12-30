@@ -5,6 +5,7 @@ import com.plant.eam.audit.api.AuditCommand;
 import com.plant.eam.common.CommonErrors;
 import com.plant.eam.common.api.BizException;
 import com.plant.eam.common.api.SecretEnvelopeApi;
+import com.plant.eam.common.security.SwitchAccess;
 import com.plant.eam.integration.api.IntegrationConfigCommand;
 import com.plant.eam.integration.api.IntegrationConfigView;
 import com.plant.eam.integration.api.IntegrationConnectionResult;
@@ -53,6 +54,7 @@ public class IntegrationConfigurationService
     private final AuditApi auditApi;
     private final Clock clock;
     private final Map<String, ConnectionTester> testers;
+    private final SwitchAccess switches;
 
     public IntegrationConfigurationService(
             JdbcTemplate jdbcTemplate,
@@ -65,7 +67,9 @@ public class IntegrationConfigurationService
             IntegrationStatusService statusService,
             AuditApi auditApi,
             Clock clock,
-            List<ConnectionTester> connectionTesters) {
+            List<ConnectionTester> connectionTesters,
+            SwitchAccess switches) {
+        this.switches = switches;
         this.jdbcTemplate = jdbcTemplate;
         this.logService = logService;
         this.objectMapper = objectMapper;
@@ -310,9 +314,6 @@ public class IntegrationConfigurationService
             String code, boolean enabled, String mode, JsonNode params, boolean secretsReset) {}
 
     private static final String EDIT = "ops:integration:edit";
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.plant.eam.common.security.SwitchAccess switches;
 
     public record IntegrationOption(
             String code,

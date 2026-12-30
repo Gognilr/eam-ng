@@ -137,7 +137,14 @@ class AC_PM_007_MaintenanceLedgerTest extends PostgresTestSupport {
     @DisplayName("AC-PM-008 原版宣贯取已投递版本，岗位范围移除或撤权后不能复读")
     void reread() {
         var scope = mock(PmStore.class);
-        var source = new Procedures(scope, null, null, null, null);
+        var source =
+                new Procedures(
+                        scope,
+                        null,
+                        null,
+                        null,
+                        null,
+                        mock(com.plant.eam.authz.api.PermissionApi.class));
         var id = UUID.randomUUID();
         var doc =
                 new Row(

@@ -37,6 +37,7 @@ public class Plans {
     private final OrderGeneration generation;
     private final OrgQueryApi org;
     private final ReviewGate gate;
+    private final MaintenanceAssetApi background;
 
     public Plans(
             PmStore s,
@@ -47,7 +48,9 @@ public class Plans {
             MaintenanceOrderApi orders,
             OrderGeneration generation,
             OrgQueryApi org,
-            ReviewGate gate) {
+            ReviewGate gate,
+            MaintenanceAssetApi background) {
+        this.background = background;
         this.s = s;
         this.numbers = numbers;
         this.assets = assets;
@@ -272,8 +275,6 @@ public class Plans {
         }
         return row;
     }
-
-    @org.springframework.beans.factory.annotation.Autowired private MaintenanceAssetApi background;
 
     public Row submit(UUID id, int version) {
         s.require("plan:compile");
