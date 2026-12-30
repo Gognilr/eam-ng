@@ -100,7 +100,7 @@ class RunEventStore {
         return db.query(
                 """
                 select * from asset.run_event where equipment_id=?
-                order by occurred_at desc, id desc limit ? offset ?
+                order by voided asc, occurred_at desc, id desc limit ? offset ?
                 """,
                 this::row,
                 equipmentId,

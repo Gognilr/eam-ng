@@ -202,7 +202,22 @@ class AC_ASSET_008_RunEventTest extends AuthzScenarioSupport {
                                 .param("size", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(4))
+                .andExpect(jsonPath("$.items[0].id").value(newId.toString()))
                 .andExpect(jsonPath("$.items[1].source").value("INFERRED"));
+        mockMvc.perform(
+                        get(EVENTS)
+                                .session(session)
+                                .param("equipmentId", id.toString())
+                                .param("page", "2")
+                                .param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(4))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(first.toString()))
+                .andExpect(jsonPath("$.items[1].id").value(last.toString()))
+                .andExpect(jsonPath("$.items[1].voided").value(true))
+                .andExpect(jsonPath("$.items[1].voidReason").value("停止时间录错"))
+                .andExpect(jsonPath("$.items[1].availableActions.length()").value(0));
         assertThat(
                         authzJdbc.queryForObject(
                                 """

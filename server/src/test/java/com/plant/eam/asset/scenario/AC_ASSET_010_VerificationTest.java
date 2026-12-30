@@ -351,7 +351,16 @@ class AC_ASSET_010_VerificationTest extends EquipmentUpdateFixture {
         var b = service.apply(second.id(), 0, "另一次核对");
         assertThat(a.status()).isEqualTo("REFERRED");
         assertThat(a.reviewId()).isNotNull().isNotEqualTo(b.reviewId());
+        assertThat(a.version()).isOne();
+        assertThat(service.get(a.id()).approvalResult()).isEqualTo("PENDING");
+        assertThat(actions(a.id())).containsExactly("withdraw");
+        error(409, () -> service.withdraw(a.id(), 0, a.reviewId()));
+        error(409, () -> service.withdraw(a.id(), 1, b.reviewId()));
+        as(field);
         assertThat(actions(a.id())).isEmpty();
+        assertThat(service.get(a.id()).reviewId()).isNull();
+        error(403, () -> service.withdraw(a.id(), 1, a.reviewId()));
+        as(session);
         error(409, () -> service.complete(a.id(), 1, a.reviewId()));
         assertThat(device()).isEqualTo(before);
         as(reviewerSession);
@@ -363,7 +372,11 @@ class AC_ASSET_010_VerificationTest extends EquipmentUpdateFixture {
         as(session);
         assertThat(service.get(a.id()).approvalResult()).isEqualTo("APPROVED");
         assertThat(actions(a.id())).containsExactly("complete");
+        error(409, () -> service.withdraw(a.id(), 1, a.reviewId()));
+        assertThat(actions(b.id())).containsExactly("withdraw");
+        as(field);
         assertThat(actions(b.id())).isEmpty();
+        as(session);
         error(409, () -> service.complete(b.id(), 1, a.reviewId()));
         error(409, () -> service.complete(b.id(), 1, b.reviewId()));
         error(409, () -> service.complete(a.id(), 0, a.reviewId()));
@@ -394,6 +407,26 @@ class AC_ASSET_010_VerificationTest extends EquipmentUpdateFixture {
                                 a.reviewId(),
                                 b.reviewId()))
                 .containsExactly(a.reviewId());
+        assertThat(actions(b.id())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("AC-ASSET-010 仅原申请人能按原版撤回未办理的核对申请，保留原件且不能重办")
+    void withdrawUnprocessedReview() throws Exception {
+        prepareReview();
+        var v = submit(mixed);
+        var before = device();
+        var linked = service.apply(v.id(), 0, "复核编号");
+        assertThat(actions(v.id())).containsExactly("withdraw");
+        var result = service.withdraw(v.id(), 1, linked.reviewId());
+        assertThat(result.version()).isEqualTo(2);
+        assertThat(result.reviewId()).isEqualTo(linked.reviewId());
+        assertThat(result.approvalResult()).isEqualTo("WITHDRAWN");
+        assertThat(actions(v.id())).isEmpty();
+        error(409, () -> service.withdraw(v.id(), 2, linked.reviewId()));
+        error(409, () -> service.complete(v.id(), 2, linked.reviewId()));
+        assertThat(device()).isEqualTo(before);
+        assertThat(audits(v.id())).isEqualTo(3);
     }
 
     @Test

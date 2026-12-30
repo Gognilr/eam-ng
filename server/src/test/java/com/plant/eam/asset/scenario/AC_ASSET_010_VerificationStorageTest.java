@@ -42,10 +42,37 @@ class AC_ASSET_010_VerificationStorageTest extends AuthzScenarioSupport {
             var source = pg.getPostgresDatabase();
             var db = new org.springframework.jdbc.core.JdbcTemplate(source);
             db.execute("create role eam_app nologin nosuperuser nocreatedb nocreaterole noinherit");
+            // target 只限制版本脚本。两个历史版本均早于报表模块，使用当时已有的目录。
+            String[] historical = {
+                "classpath:db/migration/approval",
+                "classpath:db/migration/asset",
+                "classpath:db/migration/attr",
+                "classpath:db/migration/audit",
+                "classpath:db/migration/authz",
+                "classpath:db/migration/common",
+                "classpath:db/migration/config",
+                "classpath:db/migration/demo",
+                "classpath:db/migration/feature",
+                "classpath:db/migration/file",
+                "classpath:db/migration/iam",
+                "classpath:db/migration/imports",
+                "classpath:db/migration/integration",
+                "classpath:db/migration/lifecycle",
+                "classpath:db/migration/maint",
+                "classpath:db/migration/notify",
+                "classpath:db/migration/ops",
+                "classpath:db/migration/org",
+                "classpath:db/migration/print",
+                "classpath:db/migration/rule",
+                "classpath:db/migration/schedule",
+                "classpath:db/migration/search",
+                "classpath:db/migration/spare",
+                "classpath:db/migration/sync"
+            };
             var old =
                     org.flywaydb.core.Flyway.configure()
                             .dataSource(source)
-                            .locations("classpath:db/migration")
+                            .locations(historical)
                             .target("202612271010")
                             .load();
             old.migrate();
@@ -78,11 +105,26 @@ class AC_ASSET_010_VerificationStorageTest extends AuthzScenarioSupport {
             var upgrade =
                     org.flywaydb.core.Flyway.configure()
                             .dataSource(source)
-                            .locations("classpath:db/migration")
+                            .locations(historical)
                             .target("202612271205")
                             .load();
             assertThat(upgrade.migrate().migrationsExecuted).isOne();
             upgrade.validate();
+            assertThat(db.queryForObject(history, String.class, review)).isEqualTo(before);
+            assertThat(db.queryForObject("select to_regnamespace('report') is null", Boolean.class))
+                    .isTrue();
+            var current =
+                    org.flywaydb.core.Flyway.configure()
+                            .dataSource(source)
+                            .locations("classpath:db/migration")
+                            .load();
+            current.migrate();
+            current.validate();
+            assertThat(
+                            db.queryForObject(
+                                    "select to_regclass('report.v_equipment') is not null and to_regclass('report.v_equipment_attr') is not null",
+                                    Boolean.class))
+                    .isTrue();
             assertThat(db.queryForObject(history, String.class, review)).isEqualTo(before);
             try (var connection = source.getConnection();
                     var statement = connection.createStatement()) {
