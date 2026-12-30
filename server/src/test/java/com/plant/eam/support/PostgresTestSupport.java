@@ -5,16 +5,63 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.sql.SQLException;
 import java.util.Arrays;
-import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.core.annotation.Order;
+import org.springframework.test.annotation.DirtiesContext.HierarchyMode;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestContext;
+import org.springframework.test.context.TestContextAnnotationUtils;
+import org.springframework.test.context.TestExecutionListener;
+import org.springframework.test.context.TestExecutionListeners;
+import org.springframework.test.context.support.DirtiesContextTestExecutionListener;
 
-// 分叉进程结束时数据库钩子与 Spring 钩子并发。先让上下文中的调度器和监听完成，再交由嵌入库停机。
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@ContextConfiguration(classes = PostgresTestSupport.Database.class)
+@TestExecutionListeners(
+        listeners = PostgresTestSupport.CloseAfterOuterClass.class,
+        mergeMode = TestExecutionListeners.MergeMode.MERGE_WITH_DEFAULTS)
 public abstract class PostgresTestSupport {
 
-    private static final EmbeddedPostgres POSTGRES = startPostgres();
+    // AFTER_CLASS 也会被嵌套组继承。共享外层配置时，等最外层完成后再从缓存移除并关闭上下文。
+    @Order(DirtiesContextTestExecutionListener.ORDER)
+    static final class CloseAfterOuterClass implements TestExecutionListener {
+        @Override
+        public void afterTestClass(TestContext context) {
+            if (!TestContextAnnotationUtils.searchEnclosingClass(context.getTestClass())
+                    && context.hasApplicationContext()) {
+                context.markApplicationContextDirty(HierarchyMode.EXHAUSTIVE);
+            }
+        }
+    }
+
+    // 动态属性在普通单例前注册。每个上下文持有自己的库，关闭时先停调度和连接池，再停库并回收目录。
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Database {
+        @Bean(destroyMethod = "close")
+        EmbeddedPostgres embeddedPostgres() throws IOException {
+            return EmbeddedPostgres.builder().setPort(0).start();
+        }
+
+        @Bean
+        DynamicPropertyRegistrar datasource(EmbeddedPostgres postgres) throws SQLException {
+            try (var connection = postgres.getPostgresDatabase().getConnection();
+                    var statement = connection.createStatement()) {
+                statement.execute(
+                        "create role eam_app nologin nosuperuser nocreatedb nocreaterole noinherit");
+            }
+            return registry -> {
+                registry.add(
+                        "spring.datasource.url", () -> postgres.getJdbcUrl("postgres", "postgres"));
+                registry.add("spring.datasource.username", () -> "postgres");
+            };
+        }
+    }
+
     private static final Path MASTER_KEY = createMasterKey();
 
     static {
@@ -31,24 +78,8 @@ public abstract class PostgresTestSupport {
                                 "test-master-key-cleanup"));
     }
 
-    private static EmbeddedPostgres startPostgres() {
-        try {
-            EmbeddedPostgres postgres = EmbeddedPostgres.builder().setPort(0).start();
-            try (var connection = postgres.getPostgresDatabase().getConnection();
-                    var statement = connection.createStatement()) {
-                statement.execute(
-                        "create role eam_app nologin nosuperuser nocreatedb nocreaterole noinherit");
-            }
-            return postgres;
-        } catch (Exception exception) {
-            throw new IllegalStateException("启动测试用 PostgreSQL 失败", exception);
-        }
-    }
-
     @DynamicPropertySource
-    static void datasource(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", () -> POSTGRES.getJdbcUrl("postgres", "postgres"));
-        registry.add("spring.datasource.username", () -> "postgres");
+    static void masterKey(DynamicPropertyRegistry registry) {
         registry.add("eam.security.master-key-file", () -> MASTER_KEY.toString());
     }
 
