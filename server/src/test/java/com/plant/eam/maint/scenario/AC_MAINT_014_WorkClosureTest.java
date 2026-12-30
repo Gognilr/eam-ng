@@ -639,7 +639,25 @@ class AC_MAINT_014_WorkClosureTest extends MaintFixture {
                         List.of(
                                 Map.of("name", "初验", "signatureRequired", true),
                                 Map.of("name", "复验", "signatureRequired", true))));
-        UUID work = pending();
+        // B04：只有建单时计入故障统计的类型，关闭才生成案例候选。
+        var previous =
+                authzJdbc.queryForObject(
+                        "select failure_counted from maint.wo_type where code='FAULT'",
+                        Boolean.class);
+        UUID work;
+        try {
+            authzJdbc.update("update maint.wo_type set failure_counted=true where code='FAULT'");
+            work = pending();
+        } finally {
+            authzJdbc.update(
+                    "update maint.wo_type set failure_counted=? where code='FAULT'", previous);
+        }
+        assertThat(
+                        authzJdbc.queryForObject(
+                                "select failure_counted from maint.work_order where id=?",
+                                Boolean.class,
+                                work))
+                .isTrue();
         ok(work, "take", 4, Map.of());
         var worker = session;
         var feedback = local();

@@ -15,18 +15,47 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 public abstract class WorkEvidenceFixture extends MaintFixture {
     // 这些用例逐类模拟外部依据。机旁真实来源见 AC_MAINT_014_SideMaterialTest。
+    protected final WorkFactSource owner = mock(WorkFactSource.class);
+
     @MockitoBean(name = "materialSource")
-    protected WorkFactSource owner;
+    private WorkFactSource external;
+
+    @MockitoBean(
+            name = "workPermitGate",
+            extraInterfaces = com.plant.eam.specialty.spi.RecoveryGate.class)
+    private WorkFactSource permits;
 
     protected final UUID photo = UUID.randomUUID();
     protected final Map<Kind, UUID> refs = new EnumMap<>(Kind.class);
     protected UUID id;
 
     protected void supply() {
+        // 原场景可以逐项撤回依据。许可与其他外部原件各自申报，正式核验器仍拒绝同一类的重复来源。
+        var gates = EnumSet.of(Kind.START_GATE, Kind.RESUME_GATE, Kind.COMPLETE_GATE);
+        delegate(permits, gates);
+        delegate(external, EnumSet.complementOf(gates));
         when(owner.supports()).thenReturn(externalKinds());
         for (var kind : Kind.values()) refs.put(kind, UUID.randomUUID());
         when(owner.read(any(), any()))
                 .thenAnswer(call -> Optional.of(fact(call.getArgument(0), call.getArgument(1))));
+    }
+
+    private void delegate(WorkFactSource provider, Set<Kind> kinds) {
+        when(provider.supports())
+                .thenAnswer(
+                        call -> {
+                            var supported = EnumSet.noneOf(Kind.class);
+                            supported.addAll(owner.supports());
+                            supported.retainAll(kinds);
+                            return supported;
+                        });
+        when(provider.read(any(), any()))
+                .thenAnswer(
+                        call -> {
+                            Kind kind = call.getArgument(0);
+                            assertThat(kinds).contains(kind);
+                            return owner.read(kind, call.getArgument(1));
+                        });
     }
 
     protected Fact fact(Kind kind, Check check) {

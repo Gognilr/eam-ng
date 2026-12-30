@@ -19,7 +19,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @DemoIntegrationTest
 @DisplayName("AC-MAINT-014 机旁库真实实耗和完工同事务")
 class AC_MAINT_014_SideMaterialTest extends MaintFixture {
-    @MockitoBean(name = "otherSources")
+    // 本场景只隔离既有的许可、质量和费用依据。材料和完工原件仍走实际责任方。
+    @MockitoBean(
+            name = "workPermitGate",
+            extraInterfaces = com.plant.eam.specialty.spi.RecoveryGate.class)
     WorkFactSource other;
 
     UUID id, store = UUID.randomUUID(), item = UUID.randomUUID(), photo = UUID.randomUUID();

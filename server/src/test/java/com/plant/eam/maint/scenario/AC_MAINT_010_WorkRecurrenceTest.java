@@ -119,7 +119,7 @@ class AC_MAINT_010_WorkRecurrenceTest extends MaintFixture {
             grantUserPermission(users.authorUserId(), "maint:case:review");
             session = login(users.authorUsername(), users.authorPassword());
             var approve = Map.of("version", 0, "title", "机械密封", "tags", List.of("泵"));
-            var result =
+            var receipt =
                     read(
                             mockMvc.perform(
                                             org.springframework.test.web.servlet.request
@@ -139,7 +139,19 @@ class AC_MAINT_010_WorkRecurrenceTest extends MaintFixture {
                                             org.springframework.test.web.servlet.result
                                                     .MockMvcResultMatchers.status()
                                                     .isOk()));
-            assertThat(result.path("status").asText()).isEqualTo("APPROVED");
+            assertThat(receipt.path("status").asText()).isEqualTo("APPROVED");
+            // 审核动作返回摘要，原件及原因由有权详情回读。
+            var result =
+                    read(
+                            mockMvc.perform(
+                                            org.springframework.test.web.servlet.request
+                                                    .MockMvcRequestBuilders.get(path)
+                                                    .session(session))
+                                    .andExpect(
+                                            org.springframework.test.web.servlet.result
+                                                    .MockMvcResultMatchers.status()
+                                                    .isOk()));
+            assertThat(result.path("row")).isEqualTo(receipt);
             assertThat(result.path("cause").asText()).isEqualTo("磨损");
             assertThat(
                             authzJdbc.queryForObject(
