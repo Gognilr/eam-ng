@@ -171,8 +171,9 @@ function confirm() {
     <RouterLink
       :to="{ path: '/inspection/plans', query: route.query }"
       class="inspection-back"
-      >返回巡检计划列表</RouterLink
     >
+      返回巡检计划列表
+    </RouterLink>
     <section class="inspection-panel">
       <h1>{{ id ? ((missing ? undefined : definition?.name) ?? "巡检计划") : "新增巡检计划" }}</h1>
       <p
@@ -217,51 +218,53 @@ function confirm() {
       </template>
       <template v-else-if="data && definition && !missing">
         <div class="inspection-line">
-          <span>{{ definition.code }}</span
-          ><span>版本 {{ data.version }}</span
-          ><span>{{ definition.enabled ? "启用" : "停用" }}</span>
+          <span>{{ definition.code }}</span><span>版本 {{ data.version }}</span><span>{{ definition.enabled ? "启用" : "停用" }}</span>
           <span v-if="data.paused">单计划暂停</span><span v-if="data.unitPaused">装置暂停</span>
         </div>
-        <p v-if="definition.unitId">装置 · {{ unit.data.value?.name ?? "名称暂不可用" }}</p>
-        <p v-if="data.pauseReason">计划暂停原因 · {{ data.pauseReason }}</p>
-        <p v-if="data.unitPauseReason">装置暂停原因 · {{ data.unitPauseReason }}</p>
+        <p v-if="definition.unitId">
+          装置 · {{ unit.data.value?.name ?? "名称暂不可用" }}
+        </p>
+        <p v-if="data.pauseReason">
+          计划暂停原因 · {{ data.pauseReason }}
+        </p>
+        <p v-if="data.unitPauseReason">
+          装置暂停原因 · {{ data.unitPauseReason }}
+        </p>
         <p>
           {{ targetKinds[definition.targetKind] }} · {{ data.targetName }} · 版本
           {{ definition.targetVersion }} · {{ layers[definition.layer] }}
         </p>
         <p>
-          执行{{ definition.execPostId ? "岗位" : "班组" }} · {{ execName ?? "名称暂不可用" }} ·
+          执行{{ definition.execPostId ? "岗位" : "作业组" }} · {{ execName ?? "名称暂不可用" }} ·
           {{ definition.nfcRequired ? "要求 NFC" : "未要求 NFC" }}
         </p>
         <p>
           {{ frequencies[definition.frequency.kind] }} · 时间窗 {{ definition.windowMinutes }} 分钟
           <span v-if="definition.frequency.anchor"> · 起点 {{ definition.frequency.anchor }}</span>
           <span v-if="definition.frequency.hours">
-            · 间隔 {{ definition.frequency.hours }} 小时</span
-          >
+            · 间隔 {{ definition.frequency.hours }} 小时</span>
           <span v-if="definition.frequency.dayOfWeek">
-            · 周内第 {{ definition.frequency.dayOfWeek }} 天</span
-          >
+            · 周内第 {{ definition.frequency.dayOfWeek }} 天</span>
           <span v-if="definition.frequency.dayOfMonth">
-            · 月内第 {{ definition.frequency.dayOfMonth }} 天</span
-          >
+            · 月内第 {{ definition.frequency.dayOfMonth }} 天</span>
           <span v-if="definition.frequency.times">
-            · {{ definition.frequency.times.join("、") }}</span
-          >
+            · {{ definition.frequency.times.join("、") }}</span>
           <span v-if="definition.frequency.shiftOffsetsMinutes">
-            · 班首后 {{ definition.frequency.shiftOffsetsMinutes.join("、") }} 分钟</span
-          >
+            · 班首后 {{ definition.frequency.shiftOffsetsMinutes.join("、") }} 分钟</span>
           <span v-if="definition.frequency.event">
-            · {{ definition.frequency.event === "AFTER_START" ? "开车后" : "停车前" }}</span
-          >
+            · {{ definition.frequency.event === "AFTER_START" ? "开车后" : "停车前" }}</span>
         </p>
-        <p v-if="definition.frequency.kind === 'EVENT'">装置开停车登记窗口当前缺少已接入的来源。</p>
+        <p v-if="definition.frequency.kind === 'EVENT'">
+          装置开停车登记窗口当前缺少已接入的来源。
+        </p>
         <p>
           {{ definition.validFrom }} 起 ·
           {{ definition.validTo ? "截至 " + definition.validTo : "未设截止日期" }} · 未开始任务
           {{ data.pendingCount ?? "—" }}
         </p>
-        <p v-if="data.keepThrough">已保留旧计划窗口至 {{ formatDateTime(data.keepThrough) }}</p>
+        <p v-if="data.keepThrough">
+          已保留旧计划窗口至 {{ formatDateTime(data.keepThrough) }}
+        </p>
         <div class="inspection-line">
           <button
             v-if="actionsInclude(data, 'edit') && validVersion(data.version)"
@@ -287,8 +290,9 @@ function confirm() {
           <RouterLink
             v-if="canTasks && id"
             :to="{ path: '/inspection/tasks', query: { plan: id } }"
-            >查询该计划的任务</RouterLink
           >
+            查询该计划的任务
+          </RouterLink>
         </div>
         <form
           v-if="action"
@@ -303,7 +307,9 @@ function confirm() {
             <p v-if="action === 'pause' || action === 'pause-by-unit'">
               暂停将撤回符合条件的未开始任务。执行中和已结束任务保留。
             </p>
-            <p v-else-if="unitAction">恢复装置排程，保留单独暂停的计划。</p>
+            <p v-else-if="unitAction">
+              恢复装置排程，保留单独暂停的计划。
+            </p>
             <template v-if="unitAction">
               <p
                 v-if="affected.busy.value"
@@ -341,8 +347,7 @@ function confirm() {
                 </ul>
               </template>
             </template>
-            <label
-              >原因
+            <label>原因
               <textarea
                 v-model.trim="reason"
                 maxlength="200"

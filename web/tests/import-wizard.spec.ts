@@ -1,8 +1,11 @@
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import ElementPlus, { ElSelect } from "element-plus";
+import ElementPlus, { ElOption, ElSelect } from "element-plus";
+import { createMemoryHistory, createRouter } from "vue-router";
 import { createPinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { importsRoutes } from "@/modules/imports/routes";
+import { listDictionaries } from "@/api/attr";
 import { ApiError } from "@/api/problem";
 import { useAuthStore } from "@/app/stores/auth";
 import { downloadFile, uploadFile } from "@/api/client";
@@ -11,6 +14,7 @@ import {
 } from "@/api/imports";
 import ImportWizardView from "@/modules/imports/views/ImportWizardView.vue";
 
+vi.mock("@/api/attr", () => ({ listDictionaries: vi.fn() }));
 vi.mock("@/api/client", () => ({ downloadFile: vi.fn(), uploadFile: vi.fn() }));
 vi.mock("@/api/imports", () => ({
   importClasses: vi.fn(), importDefinitions: vi.fn(), createImport: vi.fn(),
@@ -35,6 +39,7 @@ const preview = {
   ],
 } satisfies ImportJob;
 
+let auth: ReturnType<typeof useAuthStore>;
 let app: VueWrapper;
 let cache: QueryClient;
 
@@ -100,9 +105,13 @@ beforeEach(async () => {
   vi.mocked(createImport).mockResolvedValue(preview);
   cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const pinia = createPinia();
-  useAuthStore(pinia).setUser({ id: "00000000-0000-4000-8000-000000000401", username: "虚构导入人" });
+  vi.mocked(listDictionaries).mockResolvedValue([
+    { code: "SE_CATALOG", items: [{ code: "DEMO", name: "虚构种类", enabled: true }] },
+  ]);
+  auth = useAuthStore(pinia);
+  auth.setUser({ id: "00000000-0000-4000-8000-000000000401", username: "虚构导入人" });
   app = mount(ImportWizardView, {
-    global: { plugins: [pinia, ElementPlus, [VueQueryPlugin, { queryClient: cache }]] },
+    global: { plugins: [pinia, createRouter({ history: createMemoryHistory(), routes: [{ path: "/", children: importsRoutes }] }), ElementPlus, [VueQueryPlugin, { queryClient: cache }]] },
   });
   await flushPromises();
   await vi.waitFor(() => expect(app.findComponent(ElSelect).exists()).toBe(true));
@@ -391,7 +400,7 @@ describe("AC-ASSET-004/006 T12 设备关键性评估", () => {
     await appendAssessment();
     expect(createImport).toHaveBeenCalledTimes(1);
     vi.mocked(importDefinitions).mockResolvedValue([]);
-    useAuthStore().setUser({ id: "operator-b", permissions: [] });
+    auth.setUser({ id: "operator-b", permissions: [] });
     finish(assessment);
     await flushPromises();
     await vi.waitFor(() => expect(app.text()).toContain("没有可用的导入定义"));
@@ -403,7 +412,7 @@ describe("AC-ASSET-004/006 T12 设备关键性评估", () => {
     await appendAssessment();
     await click("确认导入");
     vi.mocked(importDefinitions).mockResolvedValue([{ code: criticality, params: [modeFields[0]] }]);
-    useAuthStore().setUser({ id: "00000000-0000-4000-8000-000000000401", permissions: [] });
+    auth.setUser({ id: "00000000-0000-4000-8000-000000000401", permissions: [] });
     await vi.waitFor(() => expect(importDefinitions).toHaveBeenCalledTimes(2));
     await flushPromises();
     await choose(criticality);
@@ -418,8 +427,15 @@ describe("AC-ASSET-004/006 T12 设备关键性评估", () => {
     await appendAssessment();
     await choose(registration);
     expect(app.text()).not.toContain("P-117");
-    await app.get('input[aria-label="特种设备种类"]').setValue("DEMO");
-    await app.get('input[aria-label="导入方式"]').setValue("UPDATE");
+    await vi.waitFor(() => expect(listDictionaries).toHaveBeenCalledOnce());
+    await flushPromises();
+    const [, kind, mode] = app.findAllComponents(ElSelect);
+    expect(kind!.props("disabled")).toBe(false);
+    expect(kind!.findAllComponents(ElOption).map(item => item.props("value"))).toContain("DEMO");
+    kind!.vm.$emit("update:modelValue", "DEMO");
+    expect(mode!.findAllComponents(ElOption).map(item => item.props("value"))).toContain("UPDATE");
+    mode!.vm.$emit("update:modelValue", "UPDATE");
+    await flushPromises();
     await file("登记.xlsx");
     vi.mocked(createImport).mockResolvedValueOnce({ ...preview, defCode: registration });
     await click("预校验");

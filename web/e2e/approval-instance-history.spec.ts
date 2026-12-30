@@ -12,6 +12,10 @@ test("窄窗查看本人已办与抄送的指定审批轮次，撤权和关闭�
   await page.setViewportSize({ width: 420, height: 810 });
   await page.route(origin + "/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === "GET" && (
+      (path === "/api/v1/knowledge/help" && new URL(route.request().url()).searchParams.has("page")) ||
+      path === "/api/v1/knowledge/release-notes/unread"
+    )) return route.fulfill({ json: [] });
     if (route.request().method() !== "GET") writes.push(path);
     if (path === "/api/v1/iam/auth/me") return route.fulfill({ json: {
       id: id(5), username: "受控办理人", permissions: [],

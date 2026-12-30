@@ -4,7 +4,7 @@ import WorkOrders from "@/modules/maint/WorkOrders.vue";
 import EquipmentReplacement from "../components/EquipmentReplacement.vue";
 import EquipmentApplication from "../components/EquipmentApplication.vue";
 import { computed, shallowRef, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { getEquipment } from "@/api/asset";
 import { ApiError, httpStatus } from "@/api/problem";
@@ -35,6 +35,7 @@ import { assetLists, currentTag, useAssetAccess } from "../presentation";
 
 const route = useRoute();
 const auth = useAuthStore();
+const router = useRouter();
 const cache = useQueryClient();
 const id = computed(() => assetUuid(route.params.id) ?? "");
 const allowed = useAssetAccess("equipment");
@@ -379,7 +380,11 @@ function retry() {
           :equipment="id"
           :installation="installationId || undefined"
         />
-        <EquipmentDocuments v-if="id" :key="revision + id" :equipment-id="id" />
+        <EquipmentDocuments
+          v-if="id && router.hasRoute('knowledge.document.detail')"
+          :key="revision + id"
+          :equipment-id="id"
+        />
         <EquipmentParameters
           :archive="{ id, version: record.version, attrVersionId: record.attrVersionId, revision }"
           @refresh="detail.refetch()"

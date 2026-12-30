@@ -104,7 +104,7 @@ async function run(job:(valid:()=>boolean)=>Promise<void>,replace=false){
   busy.value=true;error.value="";notice.value="";
   try{await job(valid);}catch(e){
     if(valid()){
-      if(e instanceof ApiError&&(e.status===httpStatus.forbidden||e.status===httpStatus.notFound||e.status===401))reset();
+      if(e instanceof ApiError&&(e.status===httpStatus.forbidden||e.status===httpStatus.notFound||e.status===httpStatus.unauthorized))reset();
       else if(e instanceof ApiError&&e.status===httpStatus.conflict){mode.value="";selected.value=undefined;plan.value=undefined;items.value=[];history.value=[];}
       error.value=errorMessage(e);
     }
@@ -239,164 +239,578 @@ function confirmRead(id:string){
 }
 </script>
 <template>
-  <main class="pm" :aria-busy="busy">
+  <main
+    class="pm"
+    :aria-busy="busy"
+  >
     <h1>预防维护与检修</h1>
-    <nav class="bar"><RouterLink v-if="auth.can('pm:forecast:view') && auth.can('inspection:record:view') && auth.can('asset:equipment:view')"
-      to="/pm/forecasts">状态预测</RouterLink><RouterLink v-for="t in visible" :key="t[0]" :to="{path:'/pm',query:{tab:t[0]}}"
-      :aria-current="kind===t[0]?'page':undefined">{{ t[1] }}</RouterLink></nav>
-    <p role="alert" v-if="error">{{error}}</p><p role="status">{{ busy?'处理中…':notice }}</p>
+    <nav class="bar">
+      <RouterLink
+        v-if="auth.can('pm:forecast:view') && auth.can('inspection:record:view') && auth.can('asset:equipment:view')"
+        to="/pm/forecasts"
+      >
+        状态预测
+      </RouterLink><RouterLink
+        v-for="t in visible"
+        :key="t[0]"
+        :to="{path:'/pm',query:{tab:t[0]}}"
+        :aria-current="kind===t[0]?'page':undefined"
+      >
+        {{ t[1] }}
+      </RouterLink>
+    </nav>
+    <p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p><p role="status">
+      {{ busy?'处理中…':notice }}
+    </p>
     <div class="bar">
-      <h2>{{title||'计划项'}}</h2>
-      <label>查找 <input v-model.trim="query" type="search" placeholder="项目、状态、设备或单位编号"></label>
-      <label>日期 <input v-model="month" type="month"></label>
-      <button :disabled="busy" @click="run(valid=>load(kind,valid,selected?.id))">刷新</button>
-      <button v-for="k in actions" :key="k" :disabled="busy" @click="start(k)">{{ labels[k] }}</button>
-      <button v-if="kind==='BACKLOG'" :disabled="busy||!chosen.length" @click="start('demand')">已选 {{chosen.length}} 项备件</button>
+      <h2>{{ title||'计划项' }}</h2>
+      <label>查找 <input
+        v-model.trim="query"
+        type="search"
+        placeholder="项目、状态、设备或单位编号"
+      ></label>
+      <label>日期 <input
+        v-model="month"
+        type="month"
+      ></label>
+      <button
+        :disabled="busy"
+        @click="run(valid=>load(kind,valid,selected?.id))"
+      >
+        刷新
+      </button>
+      <button
+        v-for="k in actions"
+        :key="k"
+        :disabled="busy"
+        @click="start(k)"
+      >
+        {{ labels[k] }}
+      </button>
+      <button
+        v-if="kind==='BACKLOG'"
+        :disabled="busy||!chosen.length"
+        @click="start('demand')"
+      >
+        已选 {{ chosen.length }} 项备件
+      </button>
     </div>
-    <p v-if="chosen.length&&kind==='DUE'">勾选 {{chosen.length}} 项。打开其中一项可申请整单延期或跳过，审批期间保留原期限。<button @click="chosen=[]">清空勾选</button></p>
-    <div class="scroll"><table>
-      <thead><tr><th v-if="['BACKLOG','DUE'].includes(kind)">选择</th><th>项目</th><th>状态</th><th>原到期 / 小时</th><th>当前日期</th><th>设备</th><th>去向</th></tr></thead>
-      <tbody><tr v-for="r in filtered" :key="r.id" :class="{picked:r.id===selected?.id}">
-        <td v-if="['BACKLOG','DUE'].includes(kind)"><input type="checkbox" v-model="chosen" :value="r.id" :aria-label="r.title"></td>
-        <td><button @click="open(r)">{{r.title}}</button></td><td>{{states[r.status??'']??r.status}}</td>
-        <td>{{r.originalDate||'—'}} / {{r.originalHours??'—'}}</td><td>{{r.start||'—'}} {{r.end?' 至 '+r.end:''}}</td>
-        <td>{{r.equipment}}</td><td><RouterLink v-if="r.order" :to="'/maint/work-orders/'+r.order">查看工单</RouterLink>
-          <span v-else>{{r.destination||'—'}}</span></td>
-      </tr></tbody>
-    </table></div>
-    <p v-if="!filtered.length&&!busy">当前条件下没有记录</p>
-    <p v-for="t in totals" :key="t.name">{{t.name}} · 合计 {{Number(t.quantity.toFixed(4))}} · 按期 {{t.met}} / {{t.count}} 次</p>
+    <p v-if="chosen.length&&kind==='DUE'">
+      勾选 {{ chosen.length }} 项。打开其中一项可申请整单延期或跳过，审批期间保留原期限。<button @click="chosen=[]">
+        清空勾选
+      </button>
+    </p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th v-if="['BACKLOG','DUE'].includes(kind)">
+              选择
+            </th><th>项目</th><th>状态</th><th>原到期 / 小时</th><th>当前日期</th><th>设备</th><th>去向</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="r in filtered"
+            :key="r.id"
+            :class="{picked:r.id===selected?.id}"
+          >
+            <td v-if="['BACKLOG','DUE'].includes(kind)">
+              <input
+                v-model="chosen"
+                type="checkbox"
+                :value="r.id"
+                :aria-label="r.title"
+              >
+            </td>
+            <td>
+              <button @click="open(r)">
+                {{ r.title }}
+              </button>
+            </td><td>{{ states[r.status??'']??r.status }}</td>
+            <td>{{ r.originalDate||'—' }} / {{ r.originalHours??'—' }}</td><td>{{ r.start||'—' }} {{ r.end?' 至 '+r.end:'' }}</td>
+            <td>{{ r.equipment }}</td><td>
+              <RouterLink
+                v-if="r.order"
+                :to="'/maint/work-orders/'+r.order"
+              >
+                查看工单
+              </RouterLink>
+              <span v-else>{{ r.destination||'—' }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p v-if="!filtered.length&&!busy">
+      当前条件下没有记录
+    </p>
+    <p
+      v-for="t in totals"
+      :key="t.name"
+    >
+      {{ t.name }} · 合计 {{ Number(t.quantity.toFixed(4)) }} · 按期 {{ t.met }} / {{ t.count }} 次
+    </p>
     <section v-if="plan?.start&&plan.end">
-      <h3><button @click="open(plan)">{{plan.title}}</button> · {{items.length}} 项</h3>
-      <p role="alert" v-for="message in warnings" :key="message">{{message}}</p>
-      <PlanningChart :items="items" :start="plan.start" :end="plan.end" :editable="!!plan.availableActions?.includes('item')&&!busy" @move="move" @open="open" />
+      <h3>
+        <button @click="open(plan)">
+          {{ plan.title }}
+        </button> · {{ items.length }} 项
+      </h3>
+      <p
+        v-for="message in warnings"
+        :key="message"
+        role="alert"
+      >
+        {{ message }}
+      </p>
+      <PlanningChart
+        :items="items"
+        :start="plan.start"
+        :end="plan.end"
+        :editable="!!plan.availableActions?.includes('item')&&!busy"
+        @move="move"
+        @open="open"
+      />
     </section>
     <section v-if="selected">
       <h3>{{ selected.title }} · {{ states[selected.status??'']??selected.status }}</h3>
-      <p>编号 {{ selected.id }}　版本 {{ selected.version }}　所属单位 {{selected.unit}}</p>
+      <p>编号 {{ selected.id }}　版本 {{ selected.version }}　所属单位 {{ selected.unit }}</p>
       <div class="bar">
-        <button v-for="k in selected.availableActions?.filter(action => action !== 'to-project')" :key="k" :disabled="busy" @click="start(k)">{{ labels[k]??k }}</button>
-        <RouterLink v-if="selected.kind==='BACKLOG'&&selected.availableActions?.includes('to-project')&&auth.can('project:project:apply')"
-          :to="{path:'/project/projects',query:{backlog:selected.id,rev:selected.version,equipment:selected.equipment}}">从本待办立项</RouterLink>
-        <RouterLink v-if="selected.kind==='BACKLOG'&&selected.parent&&detail?.sourceType==='WO'" :to="'/maint/work-orders/'+selected.parent">来源工单</RouterLink>
-        <RouterLink v-if="selected.kind==='BACKLOG'&&selected.parent&&detail?.sourceType==='PREDICTIVE'" :to="'/pm/forecasts/'+selected.parent">来源预测预警</RouterLink>
-        <RouterLink v-if="selected.kind==='BACKLOG'&&selected.parent&&detail?.sourceType==='DUE'" :to="'/pm/due/'+selected.parent">来源到期项</RouterLink>
-        <RouterLink v-if="selected.kind==='DUE'&&detail?.backlog" :to="'/pm/backlog/'+detail.backlog">停机待办</RouterLink>
-        <RouterLink v-if="selected.kind==='ITEM'&&detail?.procedure" :to="'/pm/proc/'+detail.procedure">所用规程</RouterLink>
+        <button
+          v-for="k in selected.availableActions?.filter(action => action !== 'to-project')"
+          :key="k"
+          :disabled="busy"
+          @click="start(k)"
+        >
+          {{ labels[k]??k }}
+        </button>
+        <RouterLink
+          v-if="selected.kind==='BACKLOG'&&selected.availableActions?.includes('to-project')&&auth.can('project:project:apply')"
+          :to="{path:'/project/projects',query:{backlog:selected.id,rev:selected.version,equipment:selected.equipment}}"
+        >
+          从本待办立项
+        </RouterLink>
+        <RouterLink
+          v-if="selected.kind==='BACKLOG'&&selected.parent&&detail?.sourceType==='WO'"
+          :to="'/maint/work-orders/'+selected.parent"
+        >
+          来源工单
+        </RouterLink>
+        <RouterLink
+          v-if="selected.kind==='BACKLOG'&&selected.parent&&detail?.sourceType==='PREDICTIVE'"
+          :to="'/pm/forecasts/'+selected.parent"
+        >
+          来源预测预警
+        </RouterLink>
+        <RouterLink
+          v-if="selected.kind==='BACKLOG'&&selected.parent&&detail?.sourceType==='DUE'"
+          :to="'/pm/due/'+selected.parent"
+        >
+          来源到期项
+        </RouterLink>
+        <RouterLink
+          v-if="selected.kind==='DUE'&&detail?.backlog"
+          :to="'/pm/backlog/'+detail.backlog"
+        >
+          停机待办
+        </RouterLink>
+        <RouterLink
+          v-if="selected.kind==='ITEM'&&detail?.procedure"
+          :to="'/pm/proc/'+detail.procedure"
+        >
+          所用规程
+        </RouterLink>
       </div>
-      <p v-if="selected.status==='REVIEW'">该异常已有报修来源，保留本次到期，等待业务确认后处理。</p>
-      <p v-if="selected.kind==='DUE'&&detail?.statutory">法定日期按原计划保留。</p>
-      <p v-if="selected.kind==='DUE'&&detail?.request">申请审批中，当前到期项保留。</p>
-      <details :open="selected.kind==='PROC'"><summary>内容与依据</summary><DetailFields :value="detail" /></details>
-      <template v-for="task in reading" :key="task.id">
-        <button v-if="task.id&&task.availableActions?.includes('confirm')" :disabled="busy" @click="confirmRead(task.id)">确认已阅读并理解本版规程</button>
-        <span v-if="task.confirmedAt">已确认 {{task.confirmedAt}}</span>
+      <p v-if="selected.status==='REVIEW'">
+        该异常已有报修来源，保留本次到期，等待业务确认后处理。
+      </p>
+      <p v-if="selected.kind==='DUE'&&detail?.statutory">
+        法定日期按原计划保留。
+      </p>
+      <p v-if="selected.kind==='DUE'&&detail?.request">
+        申请审批中，当前到期项保留。
+      </p>
+      <details :open="selected.kind==='PROC'">
+        <summary>内容与依据</summary><DetailFields :value="detail" />
+      </details>
+      <template
+        v-for="task in reading"
+        :key="task.id"
+      >
+        <button
+          v-if="task.id&&task.availableActions?.includes('confirm')"
+          :disabled="busy"
+          @click="confirmRead(task.id)"
+        >
+          确认已阅读并理解本版规程
+        </button>
+        <span v-if="task.confirmedAt">已确认 {{ task.confirmedAt }}</span>
       </template>
-      <details><summary>历史版本（{{history.length}}）</summary>
-        <details v-for="h in history" :key="h.version"><summary>版本 {{h.version}} · {{h.at}} · {{states[h.status??'']??h.status}}</summary>
-          <DetailFields :value="h.detail" /></details>
+      <details>
+        <summary>历史版本（{{ history.length }}）</summary>
+        <details
+          v-for="h in history"
+          :key="h.version"
+        >
+          <summary>版本 {{ h.version }} · {{ h.at }} · {{ states[h.status??'']??h.status }}</summary>
+          <DetailFields :value="h.detail" />
+        </details>
       </details>
     </section>
     <section v-if="demand.length">
-      <div class="bar"><h3>备件需求</h3><button @click="excel">导出 Excel</button></div>
-      <table><thead><tr><th>编码</th><th>名称</th><th>用量</th><th>仓库</th><th>机旁</th><th>缺口</th></tr></thead>
-        <tbody><tr v-for="v in demand" :key="String(v.code)+v.unit"><td>{{v.code}}</td><td>{{v.name}}</td><td>{{v.quantity}} {{v.unit}}</td>
-          <td>{{v.warehouse}}</td><td><DetailFields :value="v.side" /></td><td>{{v.shortage}}</td></tr></tbody>
+      <div class="bar">
+        <h3>备件需求</h3><button @click="excel">
+          导出 Excel
+        </button>
+      </div>
+      <table>
+        <thead><tr><th>编码</th><th>名称</th><th>用量</th><th>仓库</th><th>机旁</th><th>缺口</th></tr></thead>
+        <tbody>
+          <tr
+            v-for="v in demand"
+            :key="String(v.code)+v.unit"
+          >
+            <td>{{ v.code }}</td><td>{{ v.name }}</td><td>{{ v.quantity }} {{ v.unit }}</td>
+            <td>{{ v.warehouse }}</td><td><DetailFields :value="v.side" /></td><td>{{ v.shortage }}</td>
+          </tr>
+        </tbody>
       </table>
     </section>
-    <form v-if="mode" @submit.prevent="save">
-      <h3>{{labels[mode]}} · {{selected?.title||title}}</h3>
-      <fieldset v-if="mode==='change'" class="bar">
+    <form
+      v-if="mode"
+      @submit.prevent="save"
+    >
+      <h3>{{ labels[mode] }} · {{ selected?.title||title }}</h3>
+      <fieldset
+        v-if="mode==='change'"
+        class="bar"
+      >
         <legend>变更申请</legend>
         <label>操作<select v-model="f.operation"><option value="ADD">增项</option><option value="EDIT">调整</option>
           <option value="DEFER">延期</option><option value="CANCEL">取消</option></select></label>
-        <label v-if="f.operation!=='ADD'">原计划项<select v-model="f.item" @change="selectItem" required>
-          <option v-for="r in items" :key="r.id" :value="r.id">{{r.title}} · {{r.start}}</option></select></label>
+        <label v-if="f.operation!=='ADD'">原计划项<select
+          v-model="f.item"
+          required
+          @change="selectItem"
+        >
+          <option
+            v-for="r in items"
+            :key="r.id"
+            :value="r.id"
+          >{{ r.title }} · {{ r.start }}</option></select></label>
       </fieldset>
-      <div v-if="planMode&&f.operation!=='CANCEL'" class="bar">
-        <label v-if="pool.length">停机待办<select v-model="f.backlog" @change="takeBacklog"><option value="">不引用</option>
-          <option v-for="r in pool" :key="r.id" :value="r.id">{{ r.title }}</option></select></label>
-        <label>年计划项编号<input v-model.trim="f.annual" placeholder="分解时沿用年度关联待办"></label>
-        <label>结束<input v-model="f.end" type="date" required></label>
+      <div
+        v-if="planMode&&f.operation!=='CANCEL'"
+        class="bar"
+      >
+        <label v-if="pool.length">停机待办<select
+          v-model="f.backlog"
+          @change="takeBacklog"
+        ><option value="">不引用</option>
+          <option
+            v-for="r in pool"
+            :key="r.id"
+            :value="r.id"
+          >{{ r.title }}</option></select></label>
+        <label>年计划项编号<input
+          v-model.trim="f.annual"
+          placeholder="分解时沿用年度关联待办"
+        ></label>
+        <label>结束<input
+          v-model="f.end"
+          type="date"
+          required
+        ></label>
       </div>
-      <div class="bar" v-if="formWork||mode==='create'">
-        <label v-if="planMode||['BACKLOG','STANDARD','POINT'].includes(kind)">设备编号<input v-model.trim="f.equipment"
-          :required="kind!=='STANDARD'" :placeholder="kind==='STANDARD'?'留空按设备类维护':''"></label>
-        <label v-if="['STANDARD','PROC'].includes(kind)">设备类编号<input v-model.trim="f.classification" required></label>
-        <label v-if="kind==='BACKLOG'">优先级编码<input v-model.trim="f.priority" required></label>
-        <label v-if="planMode||kind==='CAPACITY'">执行单位编号<input v-model.trim="f.executor" required></label>
-        <label v-if="kind==='CAPACITY'">日工时<input v-model="f.dailyHours" type="number" step="any" min="0" required></label>
+      <div
+        v-if="formWork||mode==='create'"
+        class="bar"
+      >
+        <label v-if="planMode||['BACKLOG','STANDARD','POINT'].includes(kind)">设备编号<input
+          v-model.trim="f.equipment"
+          :required="kind!=='STANDARD'"
+          :placeholder="kind==='STANDARD'?'留空按设备类维护':''"
+        ></label>
+        <label v-if="['STANDARD','PROC'].includes(kind)">设备类编号<input
+          v-model.trim="f.classification"
+          required
+        ></label>
+        <label v-if="kind==='BACKLOG'">优先级编码<input
+          v-model.trim="f.priority"
+          required
+        ></label>
+        <label v-if="planMode||kind==='CAPACITY'">执行单位编号<input
+          v-model.trim="f.executor"
+          required
+        ></label>
+        <label v-if="kind==='CAPACITY'">日工时<input
+          v-model="f.dailyHours"
+          type="number"
+          step="any"
+          min="0"
+          required
+        ></label>
         <template v-if="kind==='PLAN'&&!planMode">
-          <label>计划名称<input v-model.trim="f.title" required></label><label>周期<select v-model="f.type">
+          <label>计划名称<input
+            v-model.trim="f.title"
+            required
+          ></label><label>周期<select v-model="f.type">
             <option value="ANNUAL">年计划</option><option value="MONTHLY">月计划</option></select></label>
         </template>
-        <label v-if="planMode||['STANDARD','PROC','PLAN'].includes(kind)">{{kind==='PROC'?'生效日期':kind==='STANDARD'?'首次到期':planMode?'开始日期':'周期首日'}}
-          <input v-model="f.date" type="date" :required="kind!=='STANDARD'"></label>
-        <label v-if="['STANDARD','POINT'].includes(kind)">部位<input v-model.trim="f.point" required></label>
+        <label v-if="planMode||['STANDARD','PROC','PLAN'].includes(kind)">{{ kind==='PROC'?'生效日期':kind==='STANDARD'?'首次到期':planMode?'开始日期':'周期首日' }}
+          <input
+            v-model="f.date"
+            type="date"
+            :required="kind!=='STANDARD'"
+          ></label>
+        <label v-if="['STANDARD','POINT'].includes(kind)">部位<input
+          v-model.trim="f.point"
+          required
+        ></label>
         <label v-if="['STANDARD','POINT'].includes(kind)">执行岗位编号<input v-model.trim="f.post"></label>
       </div>
-      <WorkFields v-if="formWork" v-model="work" />
+      <WorkFields
+        v-if="formWork"
+        v-model="work"
+      />
       <template v-if="mode==='create'&&kind==='PROC'">
-        <div class="bar"><label>检修周期<input v-model.trim="f.cycle" required></label><label>适用范围<input v-model.trim="f.scope"></label></div>
-        <fieldset v-for="(v,n) in steps" :key="n" class="bar"><legend>步骤 {{n+1}}</legend>
-          <label>章节<input v-model.trim="v.section" required></label>
-          <label>操作<textarea v-model.trim="v.text" required /></label><label>标准<textarea v-model.trim="v.standard" /></label>
+        <div class="bar">
+          <label>检修周期<input
+            v-model.trim="f.cycle"
+            required
+          ></label><label>适用范围<input v-model.trim="f.scope"></label>
+        </div>
+        <fieldset
+          v-for="(v,n) in steps"
+          :key="n"
+          class="bar"
+        >
+          <legend>步骤 {{ n+1 }}</legend>
+          <label>章节<input
+            v-model.trim="v.section"
+            required
+          ></label>
+          <label>操作<textarea
+            v-model.trim="v.text"
+            required
+          /></label><label>标准<textarea v-model.trim="v.standard" /></label>
           <label>质控点<select v-model="v.control"><option :value="undefined">无</option><option>H</option><option>W</option><option>R</option></select></label>
-          <label><input type="checkbox" v-model="v.acceptance">验收项</label><label><input type="checkbox" v-model="v.measured">实测</label>
-          <template v-if="v.measured"><label>下限<input v-model.number="v.lower" type="number" step="any"></label>
-            <label>上限<input v-model.number="v.upper" type="number" step="any"></label></template>
-          <button type="button" :disabled="n===0" @click="rearrange(n)">上移</button>
-          <button type="button" :disabled="steps.length===1" @click="steps.splice(n,1)">移除</button>
+          <label><input
+            v-model="v.acceptance"
+            type="checkbox"
+          >验收项</label><label><input
+            v-model="v.measured"
+            type="checkbox"
+          >实测</label>
+          <template v-if="v.measured">
+            <label>下限<input
+              v-model.number="v.lower"
+              type="number"
+              step="any"
+            ></label>
+            <label>上限<input
+              v-model.number="v.upper"
+              type="number"
+              step="any"
+            ></label>
+          </template>
+          <button
+            type="button"
+            :disabled="n===0"
+            @click="rearrange(n)"
+          >
+            上移
+          </button>
+          <button
+            type="button"
+            :disabled="steps.length===1"
+            @click="steps.splice(n,1)"
+          >
+            移除
+          </button>
         </fieldset>
-        <button type="button" @click="steps.push(newStep())">增加步骤</button>
+        <button
+          type="button"
+          @click="steps.push(newStep())"
+        >
+          增加步骤
+        </button>
       </template>
-      <fieldset v-if="mode==='create'&&kind==='STANDARD'" class="bar">
+      <fieldset
+        v-if="mode==='create'&&kind==='STANDARD'"
+        class="bar"
+      >
         <legend>触发条件（日期与运行小时取先到）</legend>
         <label>周期方式<select v-model="f.mode"><option value="FLOATING">浮动</option><option value="FIXED">固定</option></select></label>
-        <label><input type="checkbox" v-model="f.statutory">法定日期</label>
-        <label>间隔<input v-model="f.interval" type="number" min="1"></label>
+        <label><input
+          v-model="f.statutory"
+          type="checkbox"
+        >法定日期</label>
+        <label>间隔<input
+          v-model="f.interval"
+          type="number"
+          min="1"
+        ></label>
         <label>单位<select v-model="f.unit"><option value="DAY">日</option><option value="WEEK">周</option><option value="MONTH">月</option><option value="YEAR">年</option></select></label>
-        <label>固定月份<input type="number" v-model="f.month" min="1" max="12"></label>
-        <label>首次小时<input v-model="f.firstHours" type="number" step="any" min="0"></label>
-        <label>小时间隔<input v-model="f.runtimeHours" type="number" step="any" min="0"></label>
+        <label>固定月份<input
+          v-model="f.month"
+          type="number"
+          min="1"
+          max="12"
+        ></label>
+        <label>首次小时<input
+          v-model="f.firstHours"
+          type="number"
+          step="any"
+          min="0"
+        ></label>
+        <label>小时间隔<input
+          v-model="f.runtimeHours"
+          type="number"
+          step="any"
+          min="0"
+        ></label>
         <label>监测项目编号<input v-model.trim="f.checkItem"></label><label>触发级别<select v-model="f.severity">
           <option value="WARN">预警</option><option value="ALARM">报警</option><option value="URGENT">紧急</option></select></label>
         <label>失效模式<input v-model.trim="f.failureMode"></label>
       </fieldset>
-      <div class="bar" v-if="mode==='create'&&kind==='OIL'">
-        <label>油品牌号<input v-model.trim="f.grade" required></label>
-        <label>类别<select v-model="f.category" required><option value="LUBE_OIL">润滑油</option><option value="GREASE">润滑脂</option>
+      <div
+        v-if="mode==='create'&&kind==='OIL'"
+        class="bar"
+      >
+        <label>油品牌号<input
+          v-model.trim="f.grade"
+          required
+        ></label>
+        <label>类别<select
+          v-model="f.category"
+          required
+        ><option value="LUBE_OIL">润滑油</option><option value="GREASE">润滑脂</option>
           <option value="HYDRAULIC">液压油</option><option value="TURBINE">透平油</option><option value="GEAR">齿轮油</option>
           <option value="COMPRESSOR">压缩机油</option><option value="TRANSFORMER">变压器油</option></select></label>
-        <label>存货编码<input v-model.trim="f.code" required></label><label>单位<input v-model.trim="f.oilUnit" required></label>
+        <label>存货编码<input
+          v-model.trim="f.code"
+          required
+        ></label><label>单位<input
+          v-model.trim="f.oilUnit"
+          required
+        ></label>
       </div>
-      <fieldset v-if="mode==='create'&&kind==='POINT'" class="bar"><legend>定点、定质、定人、定量、定期</legend>
-        <label>检查点编号<input v-model.trim="f.checkpoint" required></label>
-        <label>油品<select v-model="f.oil" required><option v-for="v in oils" :key="v.id" :value="v.id">{{v.title}}</option></select></label>
+      <fieldset
+        v-if="mode==='create'&&kind==='POINT'"
+        class="bar"
+      >
+        <legend>定点、定质、定人、定量、定期</legend>
+        <label>检查点编号<input
+          v-model.trim="f.checkpoint"
+          required
+        ></label>
+        <label>油品<select
+          v-model="f.oil"
+          required
+        ><option
+          v-for="v in oils"
+          :key="v.id"
+          :value="v.id"
+        >{{ v.title }}</option></select></label>
         <label>责任组织编号（与岗位二选一）<input v-model.trim="f.org"></label>
-        <label>换油量<input v-model="f.change" type="number" step="any" min="0" required></label>
-        <label>换油周期（天）<input v-model="f.changeDays" type="number" min="1" required></label>
-        <label>首次换油<input v-model="f.changeDate" type="date" required></label>
-        <label>补油量<input v-model="f.refill" type="number" step="any" min="0" required></label>
-        <label>补油周期（天）<input v-model="f.refillDays" type="number" min="1" required></label>
-        <label>首次补油<input v-model="f.refillDate" type="date" required></label>
+        <label>换油量<input
+          v-model="f.change"
+          type="number"
+          step="any"
+          min="0"
+          required
+        ></label>
+        <label>换油周期（天）<input
+          v-model="f.changeDays"
+          type="number"
+          min="1"
+          required
+        ></label>
+        <label>首次换油<input
+          v-model="f.changeDate"
+          type="date"
+          required
+        ></label>
+        <label>补油量<input
+          v-model="f.refill"
+          type="number"
+          step="any"
+          min="0"
+          required
+        ></label>
+        <label>补油周期（天）<input
+          v-model="f.refillDays"
+          type="number"
+          min="1"
+          required
+        ></label>
+        <label>首次补油<input
+          v-model="f.refillDate"
+          type="date"
+          required
+        ></label>
       </fieldset>
       <div class="bar">
         <label v-if="['copy','apply-to-equipments','announce'].includes(mode)">
-          {{mode==='copy'?'子类编号':mode==='announce'?'宣贯岗位编号（留空按专业）':'应用设备编号'}}
-          <input v-model.trim="f.target" :required="mode!=='announce'"></label>
-        <label v-if="mode==='copy'||mode==='announce'">{{mode==='copy'?'生效日期':'阅读期限'}}<input v-model="f.date" type="date" required></label>
+          {{ mode==='copy'?'子类编号':mode==='announce'?'宣贯岗位编号（留空按专业）':'应用设备编号' }}
+          <input
+            v-model.trim="f.target"
+            :required="mode!=='announce'"
+          ></label>
+        <label v-if="mode==='copy'||mode==='announce'">{{ mode==='copy'?'生效日期':'阅读期限' }}<input
+          v-model="f.date"
+          type="date"
+          required
+        ></label>
         <template v-if="mode==='defer'||mode==='skip'">
-          <span>当前到期项及勾选项共 {{new Set([...chosen,selected?.id]).size}} 项</span>
-          <label>原因分类<select v-model="f.reasonCode" required><option value="PRODUCTION">生产不允许停机</option><option value="SPARE">备件未到</option>
+          <span>当前到期项及勾选项共 {{ new Set([...chosen,selected?.id]).size }} 项</span>
+          <label>原因分类<select
+            v-model="f.reasonCode"
+            required
+          ><option value="PRODUCTION">生产不允许停机</option><option value="SPARE">备件未到</option>
             <option value="RESOURCE">人力不足</option><option value="CONDITION_OK">状态监测良好</option><option value="OTHER">其他</option></select></label>
-          <label v-if="mode==='defer'">延期至<input v-model="f.until" type="date" required></label>
+          <label v-if="mode==='defer'">延期至<input
+            v-model="f.until"
+            type="date"
+            required
+          ></label>
         </template>
-        <label v-if="['defer','skip','cancel','retire','change'].includes(mode)">原因<textarea v-model.trim="f.reason" required maxlength="230" /></label>
-        <template v-if="mode==='close'"><label v-for="row in items.filter(v=>v.status!=='DONE')" :key="row.id">
-          {{row.title}}未完成说明<textarea v-model.trim="explanations[row.id!]" required /></label></template>
+        <label v-if="['defer','skip','cancel','retire','change'].includes(mode)">原因<textarea
+          v-model.trim="f.reason"
+          required
+          maxlength="230"
+        /></label>
+        <template v-if="mode==='close'">
+          <label
+            v-for="row in items.filter(v=>v.status!=='DONE')"
+            :key="row.id"
+          >
+            {{ row.title }}未完成说明<textarea
+              v-model.trim="explanations[row.id!]"
+              required
+            /></label>
+        </template>
       </div>
-      <div class="bar"><button type="submit" :disabled="busy">确认{{labels[mode]}}</button><button type="button" @click="mode=''">返回</button></div>
+      <div class="bar">
+        <button
+          type="submit"
+          :disabled="busy"
+        >
+          确认{{ labels[mode] }}
+        </button><button
+          type="button"
+          @click="mode=''"
+        >
+          返回
+        </button>
+      </div>
     </form>
   </main>
 </template>

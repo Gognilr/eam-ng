@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { flattenMenuTree } from "@/app/router";
 import { useRoute } from "vue-router";
 import { useAuthStore } from "@/app/stores/auth";
 import { importJob, type ImportJob } from "@/api/imports";
@@ -11,6 +12,8 @@ import { requireImportWorkbook } from "../workbook-download";
 
 const route = useRoute();
 const auth = useAuthStore();
+const returnLabel = computed(() => flattenMenuTree(auth.user?.menus)
+  .find(item => item.routePath === "/imports")?.name || "导入任务");
 const id = computed(() => route.name === "import-receipt" ? importReceiptId(route.params.id) : undefined);
 const generation = ref(0);
 const state = shallowRef<ImportJob>();
@@ -89,7 +92,7 @@ async function download(kind: "errors" | "result"): Promise<void> {
         导入回执
       </h1>
       <router-link :to="{ name: 'imports' }">
-        返回导入任务
+        返回{{ returnLabel }}
       </router-link>
     </header>
     <p

@@ -189,10 +189,7 @@ test("AC-INSP-007/009 返回原筛选页，保留漏检原判和补交，按原�
     if (pathname === "/api/v1/file/files/" + photoId + "/content") {
       return request.fulfill({
         contentType: "image/png",
-        body: Buffer.from(
-          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=",
-          "base64",
-        ),
+        path: test.info().file.replace(/[^/\\]+$/, "fixtures/synthetic-inspection.png"),
       });
     }
     if (pathname === "/api/v1/notify/stream")

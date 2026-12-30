@@ -118,6 +118,7 @@ const listData = computed(() => {
     result.status === filter.value
   )
     return result;
+  return undefined;
 });
 watch(listData, (result) => {
   if (!result || result.items.length || page.value === 1) return;
@@ -148,6 +149,7 @@ const record = computed(() => {
     value.record.id === selected.value
   )
     return value.record;
+  return undefined;
 });
 const diffFields = ["name", "modelId", "serialNo", "useStatus", "techStatus"] as const;
 const differences = computed(() =>
@@ -320,7 +322,7 @@ async function submit(): Promise<void> {
         // hardcode-ok: HTTP 4xx 是明确的客户端错误响应，与未收到回执区分。
       } else if (
         error instanceof ApiError &&
-        error.status >= 400 &&
+        error.status >= httpStatus.badRequest &&
         error.status < httpStatus.internalServerError
       ) {
         uncertainVersions.delete(id);
@@ -372,7 +374,9 @@ async function submit(): Promise<void> {
       class="tool-toolbar"
       aria-label="返回入口"
     >
-      <router-link to="/">工作台</router-link>
+      <router-link to="/">
+        工作台
+      </router-link>
       <router-link
         v-if="ledger"
         :to="verificationLedgerPath"
@@ -465,11 +469,21 @@ async function submit(): Promise<void> {
         <table>
           <thead>
             <tr>
-              <th scope="col">实物或位置</th>
-              <th scope="col">位号</th>
-              <th scope="col">现场时间</th>
-              <th scope="col">核对结果</th>
-              <th scope="col">办理状态</th>
+              <th scope="col">
+                实物或位置
+              </th>
+              <th scope="col">
+                位号
+              </th>
+              <th scope="col">
+                现场时间
+              </th>
+              <th scope="col">
+                核对结果
+              </th>
+              <th scope="col">
+                办理状态
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -499,9 +513,13 @@ async function submit(): Promise<void> {
       class="panel verification-detail"
     >
       <header class="tool-toolbar">
-        <h1 class="page-heading">现场核对详情</h1>
+        <h1 class="page-heading">
+          现场核对详情
+        </h1>
         <div>
-          <el-button @click="leaveDetail">返回核对列表</el-button>
+          <el-button @click="leaveDetail">
+            返回核对列表
+          </el-button>
           <el-button
             v-if="live"
             :disabled="writing"
@@ -597,9 +615,15 @@ async function submit(): Promise<void> {
           <table>
             <thead>
               <tr>
-                <th scope="col">核对字段</th>
-                <th scope="col">原档</th>
-                <th scope="col">现场建议</th>
+                <th scope="col">
+                  核对字段
+                </th>
+                <th scope="col">
+                  原档
+                </th>
+                <th scope="col">
+                  现场建议
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -607,7 +631,9 @@ async function submit(): Promise<void> {
                 v-for="field in differences"
                 :key="field.key"
               >
-                <th scope="row">{{ field.label }}</th>
+                <th scope="row">
+                  {{ field.label }}
+                </th>
                 <td>{{ field.before }}</td>
                 <td>{{ field.after }}</td>
               </tr>
@@ -649,8 +675,12 @@ async function submit(): Promise<void> {
           <p v-if="choice.code === 'apply'">
             请确认已核对原档、现场建议和证据。重要变更会转交设备组审批。
           </p>
-          <p v-else-if="choice.code === 'withdraw'">撤回本人尚未办理的重要申请。核对原件仍保留，台账不变。</p>
-          <p v-else-if="choice.code === 'complete'">请确认按设备组批准的原件办理写回。</p>
+          <p v-else-if="choice.code === 'withdraw'">
+            撤回本人尚未办理的重要申请。核对原件仍保留，台账不变。
+          </p>
+          <p v-else-if="choice.code === 'complete'">
+            请确认按设备组批准的原件办理写回。
+          </p>
           <label
             v-if="choice.code !== 'complete' && choice.code !== 'withdraw'"
             class="verification-opinion"
@@ -665,7 +695,9 @@ async function submit(): Promise<void> {
             />
           </label>
           <div class="tool-toolbar">
-            <el-button @click="clearIntent">取消办理</el-button>
+            <el-button @click="clearIntent">
+              取消办理
+            </el-button>
             <el-button
               native-type="submit"
               type="primary"

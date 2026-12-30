@@ -190,7 +190,7 @@ function submit() {
     !stops.value.length ||
     stops.value.some((stop) => !stop.checkpoint || !stop.members.length)
   ) {
-    return invalid("请选择班组，且每个路线点必须选择打卡点和至少一台设备。");
+    return invalid("请选择作业组，且每个路线点必须选择打卡点和至少一台设备。");
   }
   const body: S["RouteWrite"] = {
     ...header,
@@ -221,8 +221,9 @@ function submit() {
     <RouterLink
       :to="back"
       class="inspection-back"
-      >返回{{ title }}列表</RouterLink
     >
+      返回{{ title }}列表
+    </RouterLink>
     <section class="inspection-panel">
       <h1>{{ id ? ((missing ? undefined : data?.row.name) ?? title) : "新增" + title }}</h1>
       <p
@@ -274,10 +275,9 @@ function submit() {
           <p>层次 · {{ data.row.layer ? layers[data.row.layer] : "—" }}</p>
           <template v-if="data.kind === 'route'">
             <p>
-              执行班组 · {{ data.row.teamName ?? "未返回名称"
+              执行作业组 · {{ data.row.teamName ?? "未返回名称"
               }}<span v-if="data.row.minPointIntervalSec != null">
-                · 点间最短 {{ data.row.minPointIntervalSec }} 秒</span
-              >
+                · 点间最短 {{ data.row.minPointIntervalSec }} 秒</span>
             </p>
             <ol>
               <li
@@ -286,8 +286,7 @@ function submit() {
               >
                 {{ point.checkpoint?.name ?? "点位名称暂不可用" }}
                 <span v-if="point.minSecFromPrev != null">
-                  · 距上一点至少 {{ point.minSecFromPrev }} 秒</span
-                >
+                  · 距上一点至少 {{ point.minSecFromPrev }} 秒</span>
                 <ul>
                   <li
                     v-for="item in point.equipments"
@@ -322,20 +321,17 @@ function submit() {
           class="inspection-stack"
         >
           <div class="inspection-grid">
-            <label
-              >编码<input
-                v-model.trim="code"
-                maxlength="40"
-                required
-            /></label>
-            <label
-              >名称<input
-                v-model.trim="name"
-                maxlength="100"
-                required
-            /></label>
-            <label v-if="kind !== 'checkpoint'"
-              >层次
+            <label>编码<input
+              v-model.trim="code"
+              maxlength="40"
+              required
+            ></label>
+            <label>名称<input
+              v-model.trim="name"
+              maxlength="100"
+              required
+            ></label>
+            <label v-if="kind !== 'checkpoint'">层次
               <select v-model="layer">
                 <option
                   v-for="(labelText, value) in layers"
@@ -380,17 +376,16 @@ function submit() {
             <template v-else>
               <ReferencePicker
                 kind="team"
-                caption="执行班组"
+                caption="执行作业组"
                 :selected="team"
                 @select="team = $event"
               />
-              <label
-                >路线最短点间隔（秒）<input
-                  v-model.number="minimum"
-                  type="number"
-                  min="0"
-                  step="1"
-              /></label>
+              <label>路线最短点间隔（秒）<input
+                v-model.number="minimum"
+                type="number"
+                min="0"
+                step="1"
+              ></label>
               <fieldset
                 v-for="(stop, index) in stops"
                 :key="stop.key"
@@ -425,13 +420,12 @@ function submit() {
                   :selected="stop.checkpoint"
                   @select="stop.checkpoint = $event"
                 />
-                <label
-                  >距上一点最短间隔（秒）<input
-                    v-model.number="stop.minSec"
-                    type="number"
-                    min="0"
-                    step="1"
-                /></label>
+                <label>距上一点最短间隔（秒）<input
+                  v-model.number="stop.minSec"
+                  type="number"
+                  min="0"
+                  step="1"
+                ></label>
                 <EquipmentMembers v-model="stop.members" />
               </fieldset>
               <button
@@ -442,12 +436,10 @@ function submit() {
               </button>
             </template>
           </template>
-          <label
-            ><input
-              v-model="enabled"
-              type="checkbox"
-            />启用</label
-          >
+          <label><input
+            v-model="enabled"
+            type="checkbox"
+          >启用</label>
           <button
             type="submit"
             class="inspection-primary"

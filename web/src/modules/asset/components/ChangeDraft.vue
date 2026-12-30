@@ -4,7 +4,7 @@ import { useRouter } from "vue-router";
 import { useQueryClient } from "@tanstack/vue-query";
 import { client, unwrap } from "@/api/client";
 import { getEquipment } from "@/api/asset";
-import { ApiError, errorMessage } from "@/api/problem";
+import { ApiError, errorMessage, httpStatus } from "@/api/problem";
 import type { components } from "@/api/generated/schema";
 import { localRegisteredRoute } from "@/app/router";
 import { useAuthStore } from "@/app/stores/auth";
@@ -90,44 +90,121 @@ async function save() {
     await router.push(path);
   } catch (e) {
     if (signal.aborted) return;
-    if (sent && !(e instanceof ApiError && e.status >= 400 && e.status < 500)) verifyList.value = true;
+    if (sent && !(e instanceof ApiError && e.status >= httpStatus.badRequest && e.status < httpStatus.internalServerError)) verifyList.value = true;
     else notice.value = !sent && e instanceof Error && !(e instanceof ApiError) ? e.message : errorMessage(e);
   } finally { if (!signal.aborted) busy.value = false; }
 }
 </script>
 <template>
-  <section v-if="allowed" class="change" aria-label="新建设备变动申请">
-    <p v-if="verifyList" role="alert">
+  <section
+    v-if="allowed"
+    class="change"
+    aria-label="新建设备变动申请"
+  >
+    <p
+      v-if="verifyList"
+      role="alert"
+    >
       请先核对申请记录，避免重复保存。
-      <router-link :to="assetLists.change.path">变动申请</router-link>
+      <router-link :to="assetLists.change.path">
+        变动申请
+      </router-link>
     </p>
-    <el-button v-else-if="!editing" v-auth="'asset:change:apply'" @click="open">申请拆装、调拨、封存或启封</el-button>
-    <form v-else @submit.prevent="save">
+    <el-button
+      v-else-if="!editing"
+      v-auth="'asset:change:apply'"
+      @click="open"
+    >
+      申请拆装、调拨、封存或启封
+    </el-button>
+    <form
+      v-else
+      @submit.prevent="save"
+    >
       <fieldset :disabled="busy">
         <legend>{{ equipment.equipCode }} · {{ currentTag(equipment) }} · 保存草稿后再核对提交</legend>
-        <label>变动类型<select v-model="type" required>
+        <label>变动类型<select
+          v-model="type"
+          required
+        >
           <option value="">请选择</option>
-          <option v-for="key in ['INSTALL','REMOVE','TRANSFER','SEAL','UNSEAL']" :key="key" :value="key">{{ changeTypes.get(key) }}</option>
+          <option
+            v-for="key in ['INSTALL','REMOVE','TRANSFER','SEAL','UNSEAL']"
+            :key="key"
+            :value="key"
+          >{{ changeTypes.get(key) }}</option>
         </select></label>
-        <label v-if="type === 'UNSEAL'">启封后状态<select v-model="status" required>
-          <option v-for="key in unsealTargets" :key="key" :value="key">{{ useStates.get(key) }}</option>
+        <label v-if="type === 'UNSEAL'">启封后状态<select
+          v-model="status"
+          required
+        >
+          <option
+            v-for="key in unsealTargets"
+            :key="key"
+            :value="key"
+          >{{ useStates.get(key) }}</option>
         </select></label>
-        <div v-if="needLocation && auth.can('asset:location:view')" class="positions">
+        <div
+          v-if="needLocation && auth.can('asset:location:view')"
+          class="positions"
+        >
           选择目标位号，审批执行时再核对占用情况。
-          <LedgerTree kind="location" :selected="target" @select="target = $event" />
-          <button v-if="target" type="button" @click="target = undefined">清除目标位号</button>
+          <LedgerTree
+            kind="location"
+            :selected="target"
+            @select="target = $event"
+          />
+          <button
+            v-if="target"
+            type="button"
+            @click="target = undefined"
+          >
+            清除目标位号
+          </button>
         </div>
-        <p v-else-if="needLocation">当前账号没有位置查看权限。</p>
-        <label v-if="chooseOwner">保管单位<select v-model="owner" :required="type === 'TRANSFER'">
+        <p v-else-if="needLocation">
+          当前账号没有位置查看权限。
+        </p>
+        <label v-if="chooseOwner">保管单位<select
+          v-model="owner"
+          :required="type === 'TRANSFER'"
+        >
           <option value="">{{ type === 'REMOVE' ? '保留原单位' : '请选择保管单位或目标位号' }}</option>
-          <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }} · {{ unit.code }}</option>
+          <option
+            v-for="unit in units"
+            :key="unit.id"
+            :value="unit.id"
+          >{{ unit.name }} · {{ unit.code }}</option>
         </select></label>
-        <label>变动原因<textarea v-model="reason" required rows="3" /></label>
-        <label>计划日期（选填）<input v-model="date" type="date"></label>
-        <p v-if="notice" role="alert">{{ notice }}</p>
+        <label>变动原因<textarea
+          v-model="reason"
+          required
+          rows="3"
+        /></label>
+        <label>计划日期（选填）<input
+          v-model="date"
+          type="date"
+        ></label>
+        <p
+          v-if="notice"
+          role="alert"
+        >
+          {{ notice }}
+        </p>
         <div>
-          <el-button native-type="submit" type="primary" :loading="busy">保存草稿并核对</el-button>
-          <el-button :disabled="busy" @click="reset">取消</el-button>
+          <el-button
+            native-type="submit"
+            type="primary"
+            :loading="busy"
+          >
+            保存草稿并核对
+          </el-button>
+          <el-button
+            :disabled="busy"
+            @click="reset"
+          >
+            取消
+          </el-button>
         </div>
       </fieldset>
     </form>

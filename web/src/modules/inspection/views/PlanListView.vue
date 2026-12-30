@@ -62,7 +62,9 @@ function reset() {
     @page-change="router.replace({ query: { ...route.query, page: $event } })"
   >
     <template #toolbar>
-      <RouterLink :to="{ path: '/inspection/plans/new', query: route.query }">新增计划</RouterLink>
+      <RouterLink :to="{ path: '/inspection/plans/new', query: route.query }">
+        新增计划
+      </RouterLink>
     </template>
     <template #filters>
       <form
@@ -70,17 +72,15 @@ function reset() {
         @submit.prevent="filter"
       >
         <div class="inspection-line">
-          <label>编码或名称 <input v-model="search" /></label>
-          <label
-            >启用状态
+          <label>编码或名称 <input v-model="search"></label>
+          <label>启用状态
             <select v-model="enabled">
               <option value="">全部</option>
               <option value="yes">启用</option>
               <option value="no">停用</option>
             </select>
           </label>
-          <label
-            >排程状态
+          <label>排程状态
             <select v-model="paused">
               <option value="">全部</option>
               <option value="yes">暂停</option>
@@ -100,7 +100,7 @@ function reset() {
           />
           <ReferencePicker
             kind="team"
-            caption="班组"
+            caption="作业组"
             :selected="team"
             clearable
             @select="
@@ -133,7 +133,9 @@ function reset() {
           />
         </details>
         <div class="inspection-line">
-          <button type="submit">查询</button>
+          <button type="submit">
+            查询
+          </button>
           <button
             type="button"
             @click="reset"
@@ -161,7 +163,9 @@ function reset() {
         重试
       </button>
     </p>
-    <p v-else-if="!data?.items?.length">当前条件没有巡检计划。</p>
+    <p v-else-if="!data?.items?.length">
+      当前条件没有巡检计划。
+    </p>
     <div
       v-else
       class="inspection-table"
@@ -169,11 +173,21 @@ function reset() {
       <table>
         <thead>
           <tr>
-            <th scope="col">计划</th>
-            <th scope="col">排程对象</th>
-            <th scope="col">频次 / 时间窗</th>
-            <th scope="col">状态</th>
-            <th scope="col">未开始任务</th>
+            <th scope="col">
+              计划
+            </th>
+            <th scope="col">
+              排程对象
+            </th>
+            <th scope="col">
+              频次 / 时间窗
+            </th>
+            <th scope="col">
+              状态
+            </th>
+            <th scope="col">
+              未开始任务
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -185,19 +199,21 @@ function reset() {
               <RouterLink
                 v-if="row.id"
                 :to="{ path: '/inspection/plans/' + row.id, query: route.query }"
-                >{{ row.definition?.code }} {{ row.definition?.name }}</RouterLink
               >
+                {{ row.definition?.code }} {{ row.definition?.name }}
+              </RouterLink>
             </td>
             <td>{{ row.targetName ?? "—" }}</td>
             <td v-if="row.definition">
               {{ frequencies[row.definition.frequency.kind] }} /
               {{ row.definition.windowMinutes }} 分钟
             </td>
-            <td v-else>—</td>
+            <td v-else>
+              —
+            </td>
             <td>
               {{ row.definition?.enabled ? "启用" : "停用"
-              }}<span v-if="row.paused"> · 单计划暂停</span
-              ><span v-if="row.unitPaused"> · 装置暂停</span>
+              }}<span v-if="row.paused"> · 单计划暂停</span><span v-if="row.unitPaused"> · 装置暂停</span>
             </td>
             <td>{{ row.pendingCount ?? "—" }}</td>
           </tr>

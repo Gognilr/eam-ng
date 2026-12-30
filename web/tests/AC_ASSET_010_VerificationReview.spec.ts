@@ -219,7 +219,7 @@ it("AC-ASSET-010 切单清空照片预览，换人丢弃迟到详情和文件回
     if (url.pathname === base + "/" + second.id) return oldDetail.response;
     expect(url.pathname).toBe("/api/v1/file/files/" + photo.fileId + "/content");
     return ++photoReads === 1
-      ? new Response(new Blob(["fixture"], { type: "image/jpeg" }))
+      ? new Response(Uint8Array.of(0xff, 0xd8, 0xff, 0xd9), { headers: { "Content-Type": "image/jpeg" } })
       : anotherActorPhoto.response;
   });
   async function openPhoto() {
@@ -241,7 +241,7 @@ it("AC-ASSET-010 切单清空照片预览，换人丢弃迟到详情和文件回
   await vi.waitFor(() => expect(photoReads).toBe(2));
   ui.auth.setUser({ id: uid(2), menus, permissions: [] });
   oldDetail.finish(Response.json({ ...second, original: { name: "迟到的旧单内容" } }));
-  anotherActorPhoto.finish(new Response(new Blob(["fixture"], { type: "image/jpeg" })));
+  anotherActorPhoto.finish(new Response(Uint8Array.of(0xff, 0xd8, 0xff, 0xd9), { headers: { "Content-Type": "image/jpeg" } }));
   await flushPromises();
   expect(ui.view.text()).toContain("无权读取现场核对记录");
   expect(ui.view.text()).not.toMatch(/虚构原档泵|迟到的旧单内容/);

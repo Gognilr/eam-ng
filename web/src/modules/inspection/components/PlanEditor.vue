@@ -169,7 +169,7 @@ function submit() {
     return invalid("请选择主备组所属装置。强制 NFC 时须选择同组位号上已绑标签的打卡点。");
   }
   if (assignment.value === "team" ? !team.value : !post.value || !postOrg.value)
-    return invalid("请选择执行班组或岗位。");
+    return invalid("请选择执行作业组或岗位。");
   if (!from.value || (to.value && to.value < from.value)) return invalid("请核对生效日期范围。");
   const rule = frequency();
   if (rule.kind === "EVENT" && (!rule.event || !unit.value))
@@ -225,28 +225,25 @@ function submit() {
     <fieldset class="inspection-stack">
       <legend>计划与排程对象</legend>
       <div class="inspection-grid">
-        <label
-          >计划编码<input
-            v-model.trim="code"
-            required
-            maxlength="40"
-        /></label>
-        <label
-          >计划名称<input
-            v-model.trim="name"
-            required
-            maxlength="100"
-        /></label>
-        <label
-          >对象类型
+        <label>计划编码<input
+          v-model.trim="code"
+          required
+          maxlength="40"
+        ></label>
+        <label>计划名称<input
+          v-model.trim="name"
+          required
+          maxlength="100"
+        ></label>
+        <label>对象类型
           <select
             v-model="targetKind"
             @change="changeTargetKind"
           >
             <option
               v-for="(title, value) in targetKinds"
-              :disabled="props.riskDraft && value === 'SWITCH'"
               :key="value"
+              :disabled="props.riskDraft && value === 'SWITCH'"
               :value="value"
             >
               {{ title }}
@@ -264,8 +261,7 @@ function submit() {
         目标版本 {{ target.version ?? "—"
         }}<span v-if="target.layer && targetKind !== 'SWITCH'"> · {{ layers[target.layer] }}</span>
       </p>
-      <label v-if="targetKind === 'SWITCH'"
-        >巡检层次
+      <label v-if="targetKind === 'SWITCH'">巡检层次
         <select v-model="layer">
           <option
             v-for="(title, value) in layers"
@@ -276,7 +272,9 @@ function submit() {
           </option>
         </select>
       </label>
-      <p v-if="owner">属地 · {{ orgChoice(owner)?.label }}</p>
+      <p v-if="owner">
+        属地 · {{ orgChoice(owner)?.label }}
+      </p>
       <ReferencePicker
         kind="unit"
         caption="装置"
@@ -285,31 +283,34 @@ function submit() {
         @select="selectUnit"
         @clear="unit = undefined"
       />
-      <ReferencePicker v-if="targetKind === 'SWITCH'" kind="checkpoint" caption="主备组打卡点"
-        clearable :selected="switchPoint" @select="switchPoint = $event" @clear="switchPoint = undefined" />
+      <ReferencePicker
+        v-if="targetKind === 'SWITCH'"
+        kind="checkpoint"
+        caption="主备组打卡点"
+        clearable
+        :selected="switchPoint"
+        @select="switchPoint = $event"
+        @clear="switchPoint = undefined"
+      />
     </fieldset>
     <fieldset class="inspection-stack">
       <legend>执行分派</legend>
       <div class="inspection-line">
-        <label
-          ><input
-            v-model="assignment"
-            type="radio"
-            value="team"
-          />班组</label
-        >
-        <label
-          ><input
-            v-model="assignment"
-            type="radio"
-            value="post"
-          />岗位</label
-        >
+        <label><input
+          v-model="assignment"
+          type="radio"
+          value="team"
+        >作业组</label>
+        <label><input
+          v-model="assignment"
+          type="radio"
+          value="post"
+        >岗位</label>
       </div>
       <ReferencePicker
         v-if="assignment === 'team'"
         kind="team"
-        caption="执行班组"
+        caption="执行作业组"
         :selected="orgChoice(team)"
         @select="team = $event"
       />
@@ -336,8 +337,7 @@ function submit() {
     <fieldset class="inspection-stack">
       <legend>频次、窗口与有效期（工厂时间）</legend>
       <div class="inspection-grid">
-        <label
-          >频次
+        <label>频次
           <select v-model="kind">
             <option
               v-for="(title, value) in frequencies"
@@ -348,22 +348,19 @@ function submit() {
             </option>
           </select>
         </label>
-        <label v-if="anchored"
-          >起点时刻<input
-            v-model="anchor"
-            type="time"
-            required
-        /></label>
-        <label v-if="kind === 'EVERY_N_HOURS'"
-          >间隔小时<input
-            v-model.number="hours"
-            type="number"
-            min="1"
-            step="1"
-            required
-        /></label>
-        <label v-if="kind === 'WEEKLY'"
-          >执行日
+        <label v-if="anchored">起点时刻<input
+          v-model="anchor"
+          type="time"
+          required
+        ></label>
+        <label v-if="kind === 'EVERY_N_HOURS'">间隔小时<input
+          v-model.number="hours"
+          type="number"
+          min="1"
+          step="1"
+          required
+        ></label>
+        <label v-if="kind === 'WEEKLY'">执行日
           <select
             v-model="weekday"
             required
@@ -378,17 +375,15 @@ function submit() {
             </option>
           </select>
         </label>
-        <label v-if="kind === 'MONTHLY'"
-          >执行日（短月按月末）<input
-            v-model.number="monthDay"
-            type="number"
-            min="1"
-            max="31"
-            step="1"
-            required
-        /></label>
-        <label v-if="kind === 'EVENT'"
-          >触发事件
+        <label v-if="kind === 'MONTHLY'">执行日（短月按月末）<input
+          v-model.number="monthDay"
+          type="number"
+          min="1"
+          max="31"
+          step="1"
+          required
+        ></label>
+        <label v-if="kind === 'EVENT'">触发事件
           <select
             v-model="event"
             required
@@ -398,26 +393,23 @@ function submit() {
             <option value="BEFORE_STOP">装置停车前</option>
           </select>
         </label>
-        <label
-          >时间窗（分钟）<input
-            v-model.number="windowMinutes"
-            type="number"
-            min="1"
-            step="1"
-            required
-        /></label>
-        <label
-          >生效日期<input
-            v-model="from"
-            type="date"
-            required
-        /></label>
-        <label
-          >截止日期<input
-            v-model="to"
-            type="date"
-            :min="from || undefined"
-        /></label>
+        <label>时间窗（分钟）<input
+          v-model.number="windowMinutes"
+          type="number"
+          min="1"
+          step="1"
+          required
+        ></label>
+        <label>生效日期<input
+          v-model="from"
+          type="date"
+          required
+        ></label>
+        <label>截止日期<input
+          v-model="to"
+          type="date"
+          :min="from || undefined"
+        ></label>
       </div>
       <p
         v-if="kind === 'EVENT'"
@@ -431,13 +423,12 @@ function submit() {
           :key="index"
           class="inspection-line"
         >
-          <label
-            >执行时刻 {{ index + 1 }}
+          <label>执行时刻 {{ index + 1 }}
             <input
               v-model="times[index]"
               type="time"
               required
-          /></label>
+            ></label>
           <button
             type="button"
             @click="times.splice(index, 1)"
@@ -453,7 +444,9 @@ function submit() {
         </button>
       </template>
       <template v-if="kind === 'PER_SHIFT'">
-        <p v-if="!owner">请先选择具有属地的对象。</p>
+        <p v-if="!owner">
+          请先选择具有属地的对象。
+        </p>
         <p
           v-else-if="shifts.busy.value"
           role="status"
@@ -472,21 +465,22 @@ function submit() {
             重新读取
           </button>
         </p>
-        <p v-else>生效班首 · {{ shifts.data.value?.starts?.join("、") || "缺少配置" }}</p>
+        <p v-else>
+          生效班首 · {{ shifts.data.value?.starts?.join("、") || "缺少配置" }}
+        </p>
         <div
           v-for="(_, index) in offsets"
           :key="index"
           class="inspection-line"
         >
-          <label
-            >第 {{ index + 1 }} 次距班首（分钟）
+          <label>第 {{ index + 1 }} 次距班首（分钟）
             <input
               v-model.number="offsets[index]"
               type="number"
               min="0"
               step="1"
               required
-          /></label>
+            ></label>
           <button
             type="button"
             @click="offsets.splice(index, 1)"
@@ -502,19 +496,15 @@ function submit() {
         </button>
       </template>
       <div class="inspection-line">
-        <label
-          ><input
-            v-model="nfc"
-            type="checkbox"
-          />要求 NFC 打卡</label
-        >
-        <label
-          ><input
-            v-model="enabled"
-            :disabled="props.riskDraft"
-            type="checkbox"
-          />启用计划</label
-        >
+        <label><input
+          v-model="nfc"
+          type="checkbox"
+        >要求 NFC 打卡</label>
+        <label><input
+          v-model="enabled"
+          :disabled="props.riskDraft"
+          type="checkbox"
+        >启用计划</label>
       </div>
     </fieldset>
     <fieldset
@@ -525,22 +515,18 @@ function submit() {
       <p v-if="props.original?.pendingCount !== undefined">
         当前可处理的未开始任务 · {{ props.original.pendingCount }} 项（以提交时回执为准）
       </p>
-      <label
-        ><input
-          v-model="pending"
-          type="radio"
-          value="KEEP"
-          required
-        />保留未开始任务，新排程从保留窗口之后接续</label
-      >
-      <label
-        ><input
-          v-model="pending"
-          type="radio"
-          value="REGENERATE"
-          required
-        />撤回未开始任务并按新计划重排</label
-      >
+      <label><input
+        v-model="pending"
+        type="radio"
+        value="KEEP"
+        required
+      >保留未开始任务，新排程从保留窗口之后接续</label>
+      <label><input
+        v-model="pending"
+        type="radio"
+        value="REGENERATE"
+        required
+      >撤回未开始任务并按新计划重排</label>
       <p>执行中和已结束任务保留原计划版本。</p>
     </fieldset>
     <p

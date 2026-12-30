@@ -1,3 +1,6 @@
+// 编码格式与已发布的短视频接收约束一致。
+const videoLimits = { seconds: 120, longEdge: 1280, shortEdge: 720 };
+
 /** 只在编制人的浏览器解码本地文件，不生成外部链接。 */
 export async function videoPoster(file: File): Promise<File> {
   const video = document.createElement("video");
@@ -13,8 +16,8 @@ export async function videoPoster(file: File): Promise<File> {
     });
     const width = video.videoWidth;
     const height = video.videoHeight;
-    if (!Number.isFinite(video.duration) || video.duration > 120 || !width || !height ||
-        Math.max(width, height) > 1280 || Math.min(width, height) > 720) {
+    if (!Number.isFinite(video.duration) || video.duration > videoLimits.seconds || !width || !height ||
+        Math.max(width, height) > videoLimits.longEdge || Math.min(width, height) > videoLimits.shortEdge) {
       throw new Error("短视频应为 720p 以内的 H.264 MP4，时长不超过 2 分钟。");
     }
     const canvas = document.createElement("canvas");

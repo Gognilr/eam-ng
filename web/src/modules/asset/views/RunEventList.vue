@@ -52,11 +52,12 @@ const query = useQuery({
   retry: false,
 });
 const view = computed(() => {
-  if (!mayRead.value || !query.isSuccess.value || query.isFetching.value || query.isPaused.value) return;
+  if (!mayRead.value || !query.isSuccess.value || query.isFetching.value || query.isPaused.value) return undefined;
   const result = query.data.value;
   if (result?.snapshot.equipment.id === id.value && result.revision === sessionRevision.value
     && result.range.from === period.value.from && result.range.to === period.value.to
     && result.requestedPage === page.value) return result.snapshot;
+  return undefined;
 });
 
 function searchPeriod() {
@@ -234,10 +235,17 @@ const sources: Record<RunEvent["source"], string> = {
             <table>
               <thead><tr><th>启动原件</th><th>停止或冲突原件</th><th>本区间计时</th></tr></thead>
               <tbody>
-                <tr v-for="part in view.runtime.segments" :key="part.startId">
-                  <td>{{ formatDateTime(part.start) }}<br /><small>{{ part.startId }}</small></td>
-                  <td v-if="part.conflict">连续启动 · {{ formatDateTime(part.conflict) }}<br /><small>{{ part.conflictId }}</small></td>
-                  <td v-else>{{ part.stop ? formatDateTime(part.stop) : "尚未停止" }}<br /><small>{{ part.stopId }}</small></td>
+                <tr
+                  v-for="part in view.runtime.segments"
+                  :key="part.startId"
+                >
+                  <td>{{ formatDateTime(part.start) }}<br><small>{{ part.startId }}</small></td>
+                  <td v-if="part.conflict">
+                    连续启动 · {{ formatDateTime(part.conflict) }}<br><small>{{ part.conflictId }}</small>
+                  </td>
+                  <td v-else>
+                    {{ part.stop ? formatDateTime(part.stop) : "尚未停止" }}<br><small>{{ part.stopId }}</small>
+                  </td>
                   <td>{{ part.conflict ? "断点待核，未计时" : formatDateTime(part.from) + " 至 " + formatDateTime(part.to) }}</td>
                 </tr>
               </tbody>
@@ -250,7 +258,17 @@ const sources: Record<RunEvent["source"], string> = {
                 v-if="view.runtime.days.length"
                 aria-label="按日汇总"
               >
-                <thead><tr><th scope="col">日期</th><th scope="col">运行小时</th><th scope="col">启动次数</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th scope="col">
+                      日期
+                    </th><th scope="col">
+                      运行小时
+                    </th><th scope="col">
+                      启动次数
+                    </th>
+                  </tr>
+                </thead>
                 <tbody>
                   <tr
                     v-for="day in view.runtime.days"
@@ -260,7 +278,9 @@ const sources: Record<RunEvent["source"], string> = {
                   </tr>
                 </tbody>
               </table>
-              <p v-else>该区间无日汇总。</p>
+              <p v-else>
+                该区间无日汇总。
+              </p>
             </section>
             <section>
               <h3>按月汇总</h3>
@@ -268,7 +288,17 @@ const sources: Record<RunEvent["source"], string> = {
                 v-if="view.runtime.months.length"
                 aria-label="按月汇总"
               >
-                <thead><tr><th scope="col">月份</th><th scope="col">运行小时</th><th scope="col">启动次数</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th scope="col">
+                      月份
+                    </th><th scope="col">
+                      运行小时
+                    </th><th scope="col">
+                      启动次数
+                    </th>
+                  </tr>
+                </thead>
                 <tbody>
                   <tr
                     v-for="month in view.runtime.months"
@@ -278,7 +308,9 @@ const sources: Record<RunEvent["source"], string> = {
                   </tr>
                 </tbody>
               </table>
-              <p v-else>该区间无月汇总。</p>
+              <p v-else>
+                该区间无月汇总。
+              </p>
             </section>
           </div>
         </section>
@@ -286,8 +318,12 @@ const sources: Record<RunEvent["source"], string> = {
           class="panel runtime-panel"
           aria-labelledby="events-title"
         >
-          <h2 id="events-title">启停原件</h2>
-          <p class="runtime-note">按所选实物列出全部启停记录，包括作废及补记。</p>
+          <h2 id="events-title">
+            启停原件
+          </h2>
+          <p class="runtime-note">
+            按所选实物列出全部启停记录，包括作废及补记。
+          </p>
           <div
             v-if="view.items.length"
             class="runtime-table"
@@ -295,8 +331,22 @@ const sources: Record<RunEvent["source"], string> = {
             <table aria-label="启停原件">
               <thead>
                 <tr>
-                  <th scope="col">发生时刻</th><th scope="col">事件</th><th scope="col">来源</th>
-                  <th scope="col">登记时刻</th><th scope="col">备注</th><th scope="col">作废记录</th><th scope="col">操作</th>
+                  <th scope="col">
+                    发生时刻
+                  </th><th scope="col">
+                    事件
+                  </th><th scope="col">
+                    来源
+                  </th>
+                  <th scope="col">
+                    登记时刻
+                  </th><th scope="col">
+                    备注
+                  </th><th scope="col">
+                    作废记录
+                  </th><th scope="col">
+                    操作
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -345,7 +395,9 @@ const sources: Record<RunEvent["source"], string> = {
               </tbody>
             </table>
           </div>
-          <p v-else>{{ view.total ? '本页无启停记录，可返回前页。' : '该实物暂无启停记录。' }}</p>
+          <p v-else>
+            {{ view.total ? '本页无启停记录，可返回前页。' : '该实物暂无启停记录。' }}
+          </p>
           <el-pagination
             v-if="view.total > assetPageSize || page > 1"
             :current-page="page"

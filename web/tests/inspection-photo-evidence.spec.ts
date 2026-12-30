@@ -14,8 +14,8 @@ it("切换和离开时终止旧照片请求，迟到响应不显示，已读的�
   vi.stubGlobal(
     "URL",
     class extends URL {
-      static createObjectURL = create;
-      static revokeObjectURL = revoke;
+      static override createObjectURL = create;
+      static override revokeObjectURL = revoke;
     },
   );
   const image = new Blob(["synthetic"], { type: "image/png" });

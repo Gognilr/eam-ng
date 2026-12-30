@@ -1,5 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin, onlineManager } from "@tanstack/vue-query";
+import { createMemoryHistory, createRouter } from "vue-router";
 import { createPinia } from "pinia";
 import ElementPlus from "element-plus";
 import { expect, it, vi } from "vitest";
@@ -30,7 +31,7 @@ it("AC-ATTR-007：已有模板离线读取不显示新建表单，重连只保�
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const pinia = createPinia();
   useAuthStore(pinia).setUser({ id: "editor", permissions: ["sys:attr:edit"] });
-  const app = mount(TemplateDesignerView, { global: { plugins: [pinia, ElementPlus, [VueQueryPlugin, { queryClient: cache }]] } });
+  const app = mount(TemplateDesignerView, { global: { plugins: [pinia, createRouter({ history: createMemoryHistory(), routes: [{ path: "/", component: { template: "<div />" } }] }), ElementPlus, [VueQueryPlugin, { queryClient: cache }]] } });
   const editor = () => app.get("main");
   try {
     await vi.waitFor(() => expect(editor().text()).toContain(a.name));

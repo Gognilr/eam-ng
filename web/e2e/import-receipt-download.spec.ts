@@ -21,10 +21,14 @@ test("AC-IMP：只下载当前回执的 XLSX，不保存换页后迟到的旧文
   await page.route(origin + "/api/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    if (route.request().method() === "GET" && (
+      (path === "/api/v1/knowledge/help" && new URL(route.request().url()).searchParams.has("page")) ||
+      path === "/api/v1/knowledge/release-notes/unread"
+    )) return route.fulfill({ json: [] });
     expect(request.method()).toBe("GET");
     if (path === "/api/v1/iam/auth/me") return route.fulfill({ json: {
       id: id(400), username: "虚构导入人", permissions: [],
-      menus: [{ code: "imports", name: "导入", routePath: "/imports", children: [] }],
+      menus: [{ code: "imports", name: "导入中心", routePath: "/imports", children: [] }],
     } });
     if (path === "/api/v1/ops/maintenance-notices/current") return route.fulfill({ json: { current: null } });
     if (path === "/api/v1/notify/stream") return route.fulfill({ contentType: "text/event-stream", body: ": ok\n\n" });

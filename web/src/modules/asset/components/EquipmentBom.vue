@@ -82,8 +82,8 @@ const modelNumber = computed(() => canReadModel.value && modelName.isSuccess.val
   ? modelName.data.value?.number : undefined);
 
 const columns = [
-  { key: "version", label: "明细版本" }, { key: "partName", label: "部件" }, { key: "qty", label: "用量" }, { key: "keySpare", label: "关键备件" },
-  { key: "minStockQty", label: "最低储备量" }, { key: "u8InvCode", label: "U8 存货编码" }, { key: "remark", label: "备注" },
+  { key: "partName", label: "部件" }, { key: "qty", label: "用量" }, { key: "keySpare", label: "关键备件" },
+  { key: "minStockQty", label: "最低储备量" }, { key: "u8InvCode", label: "U8 存货编码" }, { key: "remark", label: "备注" }, { key: "version", label: "明细版本" },
 ];
 </script>
 

@@ -41,21 +41,24 @@ it("AC-MAINT-001 从历史安装发起报修，只按服务端回读动作办理
           ],
         });
       if (request.method === "POST") {
-        expect(await request.json()).toEqual({
+        expect(path).toBe("/maint/desk");
+        expect(await request.json()).toEqual({ report: {
           equipmentId: "old",
           locationId: "place",
           installationId: "hist",
           occurredAt: "2020-01-01T23:59:00+08:00",
           symptom: "异响",
-        });
+        }, photos: [] });
+        expect(request.headers.get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/i);
         writes++;
-        return Response.json(saved);
+        return Response.json({ id: saved.id, appliedVersion: saved.version });
       }
-      if (path.endsWith("/doc")) {
+      if (request.method === "GET" && path === "/maint/work-orders/doc") {
         reads++;
         return Response.json(saved);
       }
-      return Response.json([]);
+      if (request.method === "GET" && path === "/maint/work-orders") return Response.json([]);
+      throw new Error("未约定的工单请求 " + request.method + " " + path);
     }),
   );
   const w = mount(WorkOrders, {

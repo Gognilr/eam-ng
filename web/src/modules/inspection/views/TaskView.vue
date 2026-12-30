@@ -124,7 +124,7 @@ function apply(reset = false) {
 <template>
   <div class="inspection-stack">
     <PageList
-      title="班组巡检进度"
+      title="作业组巡检进度"
       :page="page"
       :page-size="pageSize"
       :total="list.data.value?.total ?? 0"
@@ -148,25 +148,23 @@ function apply(reset = false) {
             <RouterLink
               v-if="planMenu"
               :to="{ path: '/inspection/plans/' + plan }"
-              >返回该计划</RouterLink
             >
+              返回该计划
+            </RouterLink>
           </p>
           <div class="inspection-line">
-            <label
-              >窗口起始日从
+            <label>窗口起始日从
               <input
                 v-model="from"
                 type="date"
-            /></label>
-            <label
-              >至
+              ></label>
+            <label>至
               <input
                 v-model="to"
                 type="date"
                 :min="from || undefined"
-            /></label>
-            <label
-              >任务状态
+              ></label>
+            <label>任务状态
               <select v-model="status">
                 <option value="">全部</option>
                 <option
@@ -214,7 +212,7 @@ function apply(reset = false) {
             </div>
             <ReferencePicker
               kind="team"
-              caption="班组"
+              caption="作业组"
               :selected="team"
               clearable
               @select="
@@ -253,7 +251,9 @@ function apply(reset = false) {
             {{ validation }}
           </p>
           <div class="inspection-line">
-            <button type="submit">查询</button>
+            <button type="submit">
+              查询
+            </button>
             <button
               type="button"
               @click="apply(true)"
@@ -265,14 +265,14 @@ function apply(reset = false) {
       </template>
       <section
         class="inspection-stack"
-        aria-label="班组汇总"
+        aria-label="作业组汇总"
       >
         <p>进度来自服务器已接收的数据。终端待同步数量暂不可见。</p>
         <p
           v-if="summary.busy.value"
           role="status"
         >
-          正在读取班组汇总…
+          正在读取作业组汇总…
         </p>
         <p
           v-else-if="summary.failure.value"
@@ -323,7 +323,9 @@ function apply(reset = false) {
           重试
         </button>
       </p>
-      <p v-else-if="!list.data.value?.items?.length">当前条件没有巡检任务。</p>
+      <p v-else-if="!list.data.value?.items?.length">
+        当前条件没有巡检任务。
+      </p>
       <div
         v-else
         class="inspection-table"
@@ -331,10 +333,18 @@ function apply(reset = false) {
         <table>
           <thead>
             <tr>
-              <th scope="col">来源计划</th>
-              <th scope="col">时间窗口</th>
-              <th scope="col">状态</th>
-              <th scope="col">打卡 / 检查进度</th>
+              <th scope="col">
+                来源计划
+              </th>
+              <th scope="col">
+                时间窗口
+              </th>
+              <th scope="col">
+                状态
+              </th>
+              <th scope="col">
+                打卡 / 检查进度
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -346,11 +356,12 @@ function apply(reset = false) {
                 <RouterLink
                   v-if="row.id"
                   :to="{ path: '/inspection/tasks/' + row.id, query: route.query }"
-                  >{{ row.planName ?? "巡检任务" }}</RouterLink
                 >
+                  {{ row.planName ?? "巡检任务" }}
+                </RouterLink>
               </td>
               <td>
-                <span v-if="row.shift">班次 {{ row.shift.code }} 至 {{ formatDateTime(row.shift.end) }}<br /></span>
+                <span v-if="row.shift">班次 {{ row.shift.code }} 至 {{ formatDateTime(row.shift.end) }}<br></span>
                 {{ formatDateTime(row.windowStart, "—") }} 至
                 {{ formatDateTime(row.windowEnd, "—") }}
               </td>

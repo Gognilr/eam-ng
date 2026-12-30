@@ -1,5 +1,7 @@
 // HTTP 响应状态，仅用于区分错误回执，不决定业务动作。
 export const httpStatus = {
+  badRequest: 400,
+  unauthorized: 401,
   forbidden: 403,
   notFound: 404,
   conflict: 409,

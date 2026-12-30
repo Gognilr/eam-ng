@@ -7,7 +7,7 @@ import { getAttrTemplate, listAttrTemplates, listDictionaries } from "@/api/attr
 import { parseAttributeDefinition, type AttributeDefinition } from "@/modules/attr/types";
 import DynamicAttributeForm from "@/modules/attr/components/DynamicAttributeForm.vue";
 import { getSpecialEquipmentRegistration } from "@/api/equipment-special-registration";
-import { ApiError, errorMessage } from "@/api/problem";
+import { ApiError, errorMessage, httpStatus } from "@/api/problem";
 import { useAuthStore } from "@/app/stores/auth";
 
 const props = defineProps<{ equipmentId: string; version?: number; kind?: string }>();
@@ -141,7 +141,7 @@ async function read(): Promise<void> {
     if (data.nextDateManual && data.nextInspectionDate) fields.value.push({ label: "下次日期来源", value: "人工登记" });
   } catch (error) {
     if (current === request) {
-      ready.value = error instanceof ApiError && error.status === 404;
+      ready.value = error instanceof ApiError && error.status === httpStatus.notFound;
       failure.value = error instanceof ApiError && [401, 403, 404].includes(error.status)
         ? "当前没有可读取的登记记录。" : errorMessage(error);
     }
@@ -187,22 +187,63 @@ async function read(): Promise<void> {
     </p>
     <p v-if="ready && version != null">
       设备版本 {{ version }} · 登记版本 {{ original?.version ?? '未取得' }}
-      <el-button :disabled="loading" @click="edit">{{ original ? '维护登记' : '新建登记' }}</el-button>
-      <router-link v-if="localRegisteredRoute('/imports')" :to="{ path: '/imports', query: { definition: 'T09_SPECIAL_REGISTRATION' } }">
+      <el-button
+        :disabled="loading"
+        @click="edit"
+      >
+        {{ original ? '维护登记' : '新建登记' }}
+      </el-button>
+      <router-link
+        v-if="localRegisteredRoute('/imports')"
+        :to="{ path: '/imports', query: { definition: 'T09_SPECIAL_REGISTRATION' } }"
+      >
         按原件批量登记
       </router-link>
     </p>
-    <form v-if="draft" @submit.prevent="save">
+    <form
+      v-if="draft"
+      @submit.prevent="save"
+    >
       <fieldset :disabled="loading">
         <legend>登记资料 · 原附件与引用保留</legend>
-        <label v-for="(label, key) in fixed" :key="key">{{ label }}<input v-model="draft[key]"></label>
-        <label>上次检验<input v-model="draft.lastInspectionDate" type="date"></label>
-        <label>周期（月）<input v-model.number="draft.inspectionCycleMonths" type="number" min="1" step="1"></label>
-        <label><input v-model="draft.nextDateManual" type="checkbox">手工指定下次日期</label>
-        <label v-if="draft.nextDateManual">下次检验<input v-model="draft.nextInspectionDate" required type="date"></label>
-        <DynamicAttributeForm v-if="dynamic" v-model="values" :definition="dynamic" :dictionaries="dicts" />
-        <button type="submit">按设备原版保存登记</button>
-        <button type="button" @click="draft = undefined">取消</button>
+        <label
+          v-for="(label, key) in fixed"
+          :key="key"
+        >{{ label }}<input v-model="draft[key]"></label>
+        <label>上次检验<input
+          v-model="draft.lastInspectionDate"
+          type="date"
+        ></label>
+        <label>周期（月）<input
+          v-model.number="draft.inspectionCycleMonths"
+          type="number"
+          min="1"
+          step="1"
+        ></label>
+        <label><input
+          v-model="draft.nextDateManual"
+          type="checkbox"
+        >手工指定下次日期</label>
+        <label v-if="draft.nextDateManual">下次检验<input
+          v-model="draft.nextInspectionDate"
+          required
+          type="date"
+        ></label>
+        <DynamicAttributeForm
+          v-if="dynamic"
+          v-model="values"
+          :definition="dynamic"
+          :dictionaries="dicts"
+        />
+        <button type="submit">
+          按设备原版保存登记
+        </button>
+        <button
+          type="button"
+          @click="draft = undefined"
+        >
+          取消
+        </button>
       </fieldset>
     </form>
     <dl

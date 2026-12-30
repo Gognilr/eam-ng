@@ -125,68 +125,168 @@ const stages = [
     <h1>新厂初始化</h1>
     <p>按现有权限逐步建库。离开后可从当前步骤继续，未提交的选择需重新预览。</p>
     <nav aria-label="建库步骤">
-      <button v-for="(name, i) in steps" :key="name" :disabled="busy" :aria-current="i === step ? 'step' : undefined" @click="go(i)">
+      <button
+        v-for="(name, i) in steps"
+        :key="name"
+        :disabled="busy"
+        :aria-current="i === step ? 'step' : undefined"
+        @click="go(i)"
+      >
         {{ i + 1 }}　{{ name }}
       </button>
     </nav>
     <h2>{{ steps[step] }}</h2>
     <template v-if="step === 0">
       <p>先核对企业根组织、单位简称、编码、属地、岗位与任职。按企业确认结果分配职责，逐岗核实角色与数据范围。</p>
-      <router-link v-if="localRegisteredRoute('/imports')" to="/imports">查看已授权的组织和人员模板</router-link>
-      <p v-else>当前账号无导入中心入口，请由有权人员准备基础资料。</p>
+      <router-link
+        v-if="localRegisteredRoute('/imports')"
+        to="/imports"
+      >
+        查看已授权的组织和人员模板
+      </router-link>
+      <p v-else>
+        当前账号无导入功能入口，请由有权人员准备基础资料。
+      </p>
     </template>
     <template v-if="step === 1">
-      <el-button :disabled="busy" @click="compare">读取本机版本和差异</el-button>
+      <el-button
+        :disabled="busy"
+        @click="compare"
+      >
+        读取本机版本和差异
+      </el-button>
       <template v-if="preview">
         <p>配置包 {{ preview.systemVersion }}　只补新增项，保留企业已有值。</p>
         <table>
           <thead><tr><th>选择</th><th>内容</th><th>编码</th><th>名称</th><th>差异</th></tr></thead>
           <tbody>
-            <tr v-for="row in preview.diff" :key="key(row)">
-              <td><input v-model="selected" type="checkbox" :disabled="busy || row.changeType !== 'NEW'" :value="key(row)" :aria-label="row.name"></td>
+            <tr
+              v-for="row in preview.diff"
+              :key="key(row)"
+            >
+              <td>
+                <input
+                  v-model="selected"
+                  type="checkbox"
+                  :disabled="busy || row.changeType !== 'NEW'"
+                  :value="key(row)"
+                  :aria-label="row.name"
+                >
+              </td>
               <td>{{ sections[row.section ?? ''] }}</td><td>{{ row.code }}</td><td>{{ row.name }}</td>
               <td>{{ row.changeType && states[row.changeType] }}</td>
             </tr>
           </tbody>
         </table>
-        <el-button type="primary" :disabled="busy || !selected.length" @click="apply">确认导入 {{ selected.length }} 项</el-button>
+        <el-button
+          type="primary"
+          :disabled="busy || !selected.length"
+          @click="apply"
+        >
+          确认导入 {{ selected.length }} 项
+        </el-button>
       </template>
     </template>
     <template v-if="step === 2">
-      <router-link v-if="localRegisteredRoute('/asset/classes')" to="/asset/classes">维护分类、核对模板版本和型号</router-link>
+      <router-link
+        v-if="localRegisteredRoute('/asset/classes')"
+        to="/asset/classes"
+      >
+        维护分类、核对模板版本和型号
+      </router-link>
       <p>先按模板下载原表。建库批次用于首次映射，调拨或换装请另办变动申请。</p>
       <div v-if="localRegisteredRoute('/imports')">
-        <el-button :disabled="busy" @click="inspectImports">查当前账号可用模板</el-button>
+        <el-button
+          :disabled="busy"
+          @click="inspectImports"
+        >
+          查当前账号可用模板
+        </el-button>
         <ul>
-          <li v-for="[code, name] in stages" :key="code">
-            <router-link v-if="available?.has(code)" :to="{ path: '/imports', query: { definition: code } }">
+          <li
+            v-for="[code, name] in stages"
+            :key="code"
+          >
+            <router-link
+              v-if="available?.has(code)"
+              :to="{ path: '/imports', query: { definition: code } }"
+            >
               {{ code.slice(0, 3) }}　{{ name }}
             </router-link>
             <span v-else>{{ code.slice(0, 3) }}　{{ name }} · {{ available ? '未授权或尚未配置' : '待查询' }}</span>
           </li>
         </ul>
         <p>首建后请保留原批次与结果文件。补登记、评估和配件前先核对原安装与最新版本。</p>
-        <router-link v-if="localRegisteredRoute('/asset/quality')" to="/asset/quality">查建库缺项</router-link>
+        <router-link
+          v-if="localRegisteredRoute('/asset/quality')"
+          to="/asset/quality"
+        >
+          查建库缺项
+        </router-link>
       </div>
-      <p v-else>导入中心未授权，请核对岗位权限。</p>
+      <p v-else>
+        导入功能未授权，请核对岗位权限。
+      </p>
     </template>
     <template v-if="step === 3">
-      <el-button :disabled="busy" @click="inspect">检查当前配置</el-button>
-      <p v-for="line in checks" :key="line">{{ line }}</p>
-      <router-link v-if="localRegisteredRoute('/rule/sets')" to="/rule/sets">核对规则版本</router-link>
-      <router-link v-if="localRegisteredRoute('/approval/flows')" to="/approval/flows">试算审批人</router-link>
+      <el-button
+        :disabled="busy"
+        @click="inspect"
+      >
+        检查当前配置
+      </el-button>
+      <p
+        v-for="line in checks"
+        :key="line"
+      >
+        {{ line }}
+      </p>
+      <router-link
+        v-if="localRegisteredRoute('/rule/sets')"
+        to="/rule/sets"
+      >
+        核对规则版本
+      </router-link>
+      <router-link
+        v-if="localRegisteredRoute('/approval/flows')"
+        to="/approval/flows"
+      >
+        试算审批人
+      </router-link>
       <p>请确认实际岗位、逐节点试算和发布结果。缺少主档确认流程或人员时，首建与重要修改不能办理。</p>
     </template>
     <template v-if="step === 4">
       <p>用授权现场终端逐台核对。先回查实物和安装履历，再按装置检查差异与缺项。</p>
-      <router-link v-for="target in ['/asset/equipments','/asset/verify-records','/asset/quality'].filter(path => localRegisteredRoute(path))" :key="target" :to="target">
+      <router-link
+        v-for="target in ['/asset/equipments','/asset/verify-records','/asset/quality'].filter(path => localRegisteredRoute(path))"
+        :key="target"
+        :to="target"
+      >
         {{ target.endsWith('quality') ? '主数据完整度' : target.endsWith('records') ? '专业复核' : '查询台账' }}
       </router-link>
       <p>签名策略、集成开关、备份恢复、证书、管理员和审计员须另行核定。此页不执行发布或投产签收。</p>
     </template>
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <footer><el-button v-if="step > 0" :disabled="busy" @click="go(step - 1)">上一步</el-button>
-      <el-button v-if="step + 1 < steps.length" :disabled="busy" @click="go(step + 1)">下一步</el-button>
+    <p
+      v-if="notice"
+      role="status"
+    >
+      {{ notice }}
+    </p>
+    <footer>
+      <el-button
+        v-if="step > 0"
+        :disabled="busy"
+        @click="go(step - 1)"
+      >
+        上一步
+      </el-button>
+      <el-button
+        v-if="step + 1 < steps.length"
+        :disabled="busy"
+        @click="go(step + 1)"
+      >
+        下一步
+      </el-button>
     </footer>
   </section>
 </template>

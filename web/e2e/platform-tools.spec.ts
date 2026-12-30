@@ -47,6 +47,10 @@ for (const viewport of [
     const menus = [{ code: "platform", name: "平台", children: menuItems }];
     await page.route("http://127.0.0.1:5174/api/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
+      if (route.request().method() === "GET" && (
+        (path === "/api/v1/knowledge/help" && new URL(route.request().url()).searchParams.has("page")) ||
+        path === "/api/v1/knowledge/release-notes/unread"
+      )) return route.fulfill({ json: [] });
       let data: unknown;
       if (path === "/api/v1/iam/auth/me")
         data = {

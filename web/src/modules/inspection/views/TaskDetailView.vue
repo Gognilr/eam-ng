@@ -78,8 +78,9 @@ const boardQuery = computed(() => {
     <RouterLink
       :to="{ path: '/inspection/tasks', query: boardQuery }"
       class="inspection-back"
-      >返回巡检任务列表</RouterLink
     >
+      返回巡检任务列表
+    </RouterLink>
     <section class="inspection-panel">
       <h1>{{ task?.planName ?? "巡检任务详情" }}</h1>
       <p
@@ -110,8 +111,9 @@ const boardQuery = computed(() => {
           <RouterLink
             v-if="planMenu && task.planId"
             :to="{ path: '/inspection/plans/' + task.planId }"
-            >查看来源计划</RouterLink
           >
+            查看来源计划
+          </RouterLink>
         </div>
         <p>
           工厂时间 · {{ formatDateTime(task.windowStart, "—") }} 至
@@ -124,20 +126,23 @@ const boardQuery = computed(() => {
           <RouterLink
             v-if="task.targetKind === 'ROUTE' && task.targetId"
             :to="{ path: '/inspection/tasks', query: { route: task.targetId } }"
-            >查询原路线的任务</RouterLink
           >
+            查询原路线的任务
+          </RouterLink>
           <RouterLink
             v-if="task.execOrgId"
             :to="{ path: '/inspection/tasks', query: { team: task.execOrgId } }"
-            >查询原班组的任务</RouterLink
           >
+            查询原作业组的任务
+          </RouterLink>
           <RouterLink
             v-if="task.execPostId"
             :to="{ path: '/inspection/tasks', query: { post: task.execPostId } }"
-            >查询原岗位的任务</RouterLink
           >
+            查询原岗位的任务
+          </RouterLink>
         </nav>
-        <p>原分派{{ task.execPostId ? "岗位" : "班组" }} · {{ assignee ?? "名称暂不可用" }}</p>
+        <p>原分派{{ task.execPostId ? "岗位" : "作业组" }} · {{ assignee ?? "名称暂不可用" }}</p>
         <p v-if="task.startedAt || task.completedAt">
           开始 · {{ formatDateTime(task.startedAt, "—") }} / 完成 ·
           {{ formatDateTime(task.completedAt, "—") }}
@@ -146,7 +151,9 @@ const boardQuery = computed(() => {
           撤回 · {{ formatDateTime(task.withdrawnAt) }} ·
           {{ task.withdrawReason ?? "未返回原因" }}
         </p>
-        <p v-if="task.suspicious">服务端已标记为可疑任务。</p>
+        <p v-if="task.suspicious">
+          服务端已标记为可疑任务。
+        </p>
         <p v-if="originalPlan">
           原目标 · {{ detail.data.value?.snapshot?.target?.name ?? "名称暂不可用" }} · 版本
           {{ originalPlan.targetVersion }} · {{ frequencies[originalPlan.frequency.kind] }} ·
@@ -194,18 +201,36 @@ const boardQuery = computed(() => {
         </fieldset>
       </template>
     </section>
-    <section v-if="task?.targetKind === 'SWITCH'" class="inspection-panel">
+    <section
+      v-if="task?.targetKind === 'SWITCH'"
+      class="inspection-panel"
+    >
       <h2>主备切换 · {{ switched.data.value?.checkpoint ?? "未指定打卡点" }}</h2>
-      <p v-if="switched.failure.value" role="alert">{{ switched.failure.value }}</p>
+      <p
+        v-if="switched.failure.value"
+        role="alert"
+      >
+        {{ switched.failure.value }}
+      </p>
       <template v-else-if="receipt">
         <p>现场 {{ formatDateTime(receipt.occurredAt) }} · 接收 {{ formatDateTime(receipt.receivedAt) }} · 操作人 {{ receipt.personId }}</p>
-        <p v-for="machine in switched.data.value?.machines?.filter(m => m.equipmentId === receipt?.outgoing || m.equipmentId === receipt?.incoming)" :key="machine.equipmentId">
+        <p
+          v-for="machine in switched.data.value?.machines?.filter(m => m.equipmentId === receipt?.outgoing || m.equipmentId === receipt?.incoming)"
+          :key="machine.equipmentId"
+        >
           {{ machine.equipmentId === receipt.outgoing ? "切出 · 运行 → 备用" : "切入 · 备用 → 运行" }} · {{ machine.equipCode }} {{ machine.name }}
-          <RouterLink v-if="machine.equipmentId && auth.can('asset:equipment:view')" :to="'/asset/equipments/' + machine.equipmentId + '/run-events'">运行履历</RouterLink>
+          <RouterLink
+            v-if="machine.equipmentId && auth.can('asset:equipment:view')"
+            :to="'/asset/equipments/' + machine.equipmentId + '/run-events'"
+          >
+            运行履历
+          </RouterLink>
         </p>
         <p>操作号 {{ receipt.operationId }} · {{ receipt.timing === 'LATE' ? "超时完成" : receipt.timing === 'DELAYED_UPLOAD' ? "迟传" : "窗内完成" }}</p>
       </template>
-      <p v-else>尚无切换回执</p>
+      <p v-else>
+        尚无切换回执
+      </p>
     </section>
     <TaskExecutionPanel
       v-if="id && task && task.targetKind !== 'SWITCH' && task.id === id && auth.can('inspection:record:view')"

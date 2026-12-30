@@ -1,3 +1,4 @@
+const localMinuteLength = "YYYY-MM-DDTHH:mm".length;
 import { rawRequest } from "@/api/client";
 import type { InspectionSchema as S } from "@/api/inspection";
 import { useInspectionWrite } from "./requests";
@@ -17,5 +18,5 @@ export function fieldWrite() {
 }
 
 export function factoryTime(value: string) {
-  return value ? value + (value.length === 16 ? ":00" : "") + "+08:00" : undefined;
+  return value ? value + (value.length === localMinuteLength ? ":00" : "") + "+08:00" : undefined;
 }

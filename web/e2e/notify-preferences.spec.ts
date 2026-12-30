@@ -8,6 +8,10 @@ test("通知偏好只保存亲自改动的项；读失败、取消和写失败�
   let gate: Promise<void> | undefined = new Promise<void>((resolve) => { releaseRead = resolve; });
   await page.route("http://127.0.0.1:5174/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === "GET" && (
+      (path === "/api/v1/knowledge/help" && new URL(route.request().url()).searchParams.has("page")) ||
+      path === "/api/v1/knowledge/release-notes/unread"
+    )) return route.fulfill({ json: [] });
     if (path === "/api/v1/iam/auth/me") return route.fulfill({ json: {
       id: "00000000-0000-4000-8000-000000000011", username: "受控用户", menus: [
         { code: "notify.messages", name: "消息", routePath: "/notify/messages", children: [] },

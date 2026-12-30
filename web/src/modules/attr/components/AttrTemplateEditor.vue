@@ -24,7 +24,7 @@ const props = withDefaults(
     canPublish: boolean;
     saving?: boolean;
   }>(),
-  { detail: undefined, version: undefined, dictionaries: () => [], saving: false },
+  { detail: undefined, selectedClass: undefined, version: undefined, dictionaries: () => [], saving: false },
 );
 const emit = defineEmits<{
   save: [value: { metadata: TemplateMetadata; definition: AttributeDefinition }];
@@ -352,9 +352,21 @@ function updateOptions(field: AttributeField, value: string): void {
                 >
               </td>
               <td>
-                <label><input v-model="field.importable" type="checkbox" :disabled="!editable || field.type === 'FILE'">导入</label>
-                <label><input v-model="field.searchable" type="checkbox" :disabled="!editable">筛选</label>
-                <label><input v-model="field.listable" type="checkbox" :disabled="!editable">列表</label>
+                <label><input
+                  v-model="field.importable"
+                  type="checkbox"
+                  :disabled="!editable || field.type === 'FILE'"
+                >导入</label>
+                <label><input
+                  v-model="field.searchable"
+                  type="checkbox"
+                  :disabled="!editable"
+                >筛选</label>
+                <label><input
+                  v-model="field.listable"
+                  type="checkbox"
+                  :disabled="!editable"
+                >列表</label>
               </td>
               <td>
                 <div class="compact-pair">
