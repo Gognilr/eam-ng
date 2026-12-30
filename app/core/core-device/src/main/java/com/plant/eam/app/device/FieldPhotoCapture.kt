@@ -42,6 +42,9 @@ import java.time.Instant
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+private const val QUARTER_TURN = 90
+private const val THREE_QUARTER_TURN = 270
+
 // 06 §9。没有路径、相册或文件队列，页面关闭后丢弃迟到的拍照结果。
 @Composable
 fun FieldPhotoCapture(
@@ -139,7 +142,7 @@ private fun render(
     val scale = minOf(1f, plan.maximumLongEdgePixels.toFloat() / maxOf(source.width, source.height))
     val width = (source.width * scale).toInt()
     val height = (source.height * scale).toInt()
-    val portrait = rotation == 90 || rotation == 270
+    val portrait = rotation == QUARTER_TURN || rotation == THREE_QUARTER_TURN
     val output =
         Bitmap.createBitmap(if (portrait) height else width, if (portrait) width else height, Bitmap.Config.ARGB_8888)
     try {

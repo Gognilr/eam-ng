@@ -1,7 +1,18 @@
 package com.plant.eam.app.feature.specialty
 
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import com.plant.eam.app.device.CameraQrScanner
 import com.plant.eam.app.device.QrRoute
 import com.plant.eam.app.feature.scan.data.assetRoute
@@ -15,7 +26,10 @@ import java.util.UUID
 internal fun scannedEquipment(raw: String): String? = (assetRoute(raw) as? QrRoute.Equipment)?.code
 
 @Composable
-internal fun ComplianceRecords(store: ProfessionalStore, online: Boolean) {
+internal fun complianceRecords(
+    store: ProfessionalStore,
+    online: Boolean,
+) {
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -25,6 +39,7 @@ internal fun ComplianceRecords(store: ProfessionalStore, online: Boolean) {
     var message by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<ComplianceTask?>(null) }
     var scan by remember { mutableStateOf(false) }
+
     fun run(operation: suspend () -> Unit = {}) {
         if (busy) return
         busy = true
@@ -69,7 +84,10 @@ internal fun ComplianceRecords(store: ProfessionalStore, online: Boolean) {
     receipts.forEach { Text(it) }
     for (v in tasks) {
         Text(v.name + " · " + v.definition?.basis + " · 到期 " + v.due)
-        Button(enabled = !busy && v.id !in pending, onClick = { selected = v; scan = false }) { Text("核对设备并记录") }
+        Button(enabled = !busy && v.id !in pending, onClick = {
+            selected = v
+            scan = false
+        }) { Text("核对设备并记录") }
     }
     val row = selected ?: return
     key(row.id, row.version) {
@@ -85,7 +103,10 @@ internal fun ComplianceRecords(store: ProfessionalStore, online: Boolean) {
                         message = if (code.isEmpty()) "请扫描有效设备码" else ""
                         scan = false
                     },
-                    onError = { scan = false; message = "未读到设备编码" },
+                    onError = {
+                        scan = false
+                        message = "未读到设备编码"
+                    },
                 )
             }
             TextButton(onClick = { scan = false }) { Text("取消扫码") }

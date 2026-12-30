@@ -24,8 +24,7 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
 
-@DisplayName("AC-INSP-003 原版状态、测点、限值与逐项确认")
-class AC_INSP_003_FieldReadingTest {
+abstract class FieldReadingChecks {
     private val vibration =
         FieldItem(
             id = "sample",
@@ -40,6 +39,7 @@ class AC_INSP_003_FieldReadingTest {
         )
 
     @Test
+    @DisplayName("AC-INSP-003 原版状态、测点、限值与逐项确认")
     fun thresholdsAndPrecision() {
         assertFalse(vibration.applies("UNDER_REPAIR"))
         assertFalse(vibration.applies("STANDBY"))
@@ -69,7 +69,12 @@ class AC_INSP_003_FieldReadingTest {
         val complete = one.record(rows.last(), FieldAnswer("1.125"))
         val body = fieldPayload(sheet, SUBMIT, 1, complete, at)
         assertFalse("taskPointId" in body)
-        val result = body.getValue("machines").jsonArray.single().jsonObject
+        val result =
+            body
+                .getValue("machines")
+                .jsonArray
+                .single()
+                .jsonObject
         val run = result.getValue("runEvent").jsonObject
         assertEquals("START", run.getValue("type").jsonPrimitive.content)
         assertEquals("true", run.getValue("confirmed").toString())

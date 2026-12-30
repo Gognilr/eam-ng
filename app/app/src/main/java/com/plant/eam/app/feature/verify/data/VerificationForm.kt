@@ -15,6 +15,11 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.UUID
 
+private const val VERIFICATION_TEXT_LIMIT = 100
+private const val TIME_ORDERED_UUID_VERSION = 7
+private const val IETF_UUID_VARIANT = 2
+private const val UUID_TIME_SHIFT = 16
+
 internal fun OfflineCredentialSnapshot.verificationSnapshot(
     user: UUID,
     now: Instant,
@@ -89,7 +94,7 @@ internal data class VerificationForm(
             require(result == Result.MISMATCH && basis.target.equipmentId != null && proposal.modelId != old?.modelId)
         }
         for (text in listOfNotNull(proposal.name, proposal.serialNo)) {
-            require(text.isNotBlank() && text == text.trim() && text.length <= 100 && '\u0000' !in text)
+            require(text.isNotBlank() && text == text.trim() && text.length <= VERIFICATION_TEXT_LIMIT && '\u0000' !in text)
         }
         require(proposal.name == null || proposal.name != old?.name)
         require(proposal.serialNo == null || proposal.serialNo != old?.serialNo)
@@ -126,7 +131,10 @@ internal class PlateShot private constructor(
     }
 }
 
-internal fun digest(content: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(content).joinToString("") { "%02x".format(it) }
+internal fun digest(content: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(content).joinToString("") {
+        "%02x".format(it)
+    }
 
 internal fun newId(at: Instant): String = UuidV7Generator.generate(at).toString()
 
@@ -171,8 +179,10 @@ internal data class VerificationRecord(
             at: Instant? = null,
         ) {
             val id = UUID.fromString(value)
-            check(id.version() == 7 && id.variant() == 2 && id.toString() == value && ids.add(value))
-            if (at != null) check(id.mostSignificantBits ushr 16 == at.toEpochMilli())
+            check(
+                id.version() == TIME_ORDERED_UUID_VERSION && id.variant() == IETF_UUID_VARIANT && id.toString() == value && ids.add(value),
+            )
+            if (at != null) check(id.mostSignificantBits ushr UUID_TIME_SHIFT == at.toEpochMilli())
         }
         unique(form.entityId)
         val filled = Instant.parse(filledAt)

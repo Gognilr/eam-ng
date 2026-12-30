@@ -96,7 +96,12 @@ internal fun FieldText(
 }
 
 @Composable
-internal fun InspectionScreen(app: EamApplication, ticket: InspectionTicket, admin: Boolean, exit: () -> Unit) {
+internal fun InspectionScreen(
+    app: EamApplication,
+    ticket: InspectionTicket,
+    admin: Boolean,
+    exit: () -> Unit,
+) {
     val activity = LocalContext.current as Activity
     val lifecycle = (activity as LifecycleOwner).lifecycle
     val scope = rememberCoroutineScope()
@@ -122,12 +127,19 @@ internal fun InspectionScreen(app: EamApplication, ticket: InspectionTicket, adm
                         model.resume()
                         foreground = true
                     }
+
                     Lifecycle.Event.ON_PAUSE -> {
                         foreground = false
                         model.pause()
                     }
-                    Lifecycle.Event.ON_STOP -> leave()
-                    else -> Unit
+
+                    Lifecycle.Event.ON_STOP -> {
+                        leave()
+                    }
+
+                    else -> {
+                        Unit
+                    }
                 }
             }
         lifecycle.addObserver(observer)
@@ -174,18 +186,32 @@ internal fun InspectionScreen(app: EamApplication, ticket: InspectionTicket, adm
                 HorizontalDivider()
                 key(view) {
                     when (view) {
-                        FieldPage.Busy -> FieldText("正在核对本人、本机资料和操作进度…")
+                        FieldPage.Busy -> {
+                            FieldText("正在核对本人、本机资料和操作进度…")
+                        }
+
                         is FieldPage.Notice -> {
                             FieldText(view.text, warning = true)
                             FieldButton("重新读取本人资料") { model.start() }
                         }
-                        is FieldPage.Home -> Tasks(view, model, now)
-                        is FieldPage.Admin -> Tags(view, model)
-                        is FieldPage.Route -> Stops(view, model, now)
+
+                        is FieldPage.Home -> {
+                            Tasks(view, model, now)
+                        }
+
+                        is FieldPage.Admin -> {
+                            Tags(view, model)
+                        }
+
+                        is FieldPage.Route -> {
+                            Stops(view, model, now)
+                        }
+
                         is FieldPage.Editor -> {
                             Window(view.route.sheet, now)
                             PointEditor(view, model)
                         }
+
                         is FieldPage.Camera -> {
                             var failed by remember { mutableStateOf(false) }
                             if (failed) {
@@ -204,10 +230,14 @@ internal fun InspectionScreen(app: EamApplication, ticket: InspectionTicket, adm
                                 }
                             }
                         }
+
                         is FieldPage.Preview -> {
                             val bitmap = remember(view) { BitmapFactory.decodeByteArray(view.jpeg, 0, view.jpeg.size) }
-                            if (bitmap == null) FieldText("照片无法读取", warning = true)
-                            else Image(bitmap.asImageBitmap(), "现场水印照片", Modifier.fillMaxSize())
+                            if (bitmap == null) {
+                                FieldText("照片无法读取", warning = true)
+                            } else {
+                                Image(bitmap.asImageBitmap(), "现场水印照片", Modifier.fillMaxSize())
+                            }
                         }
                     }
                 }
@@ -217,7 +247,10 @@ internal fun InspectionScreen(app: EamApplication, ticket: InspectionTicket, adm
 }
 
 @Composable
-private fun Window(sheet: RouteSheet, now: Instant) {
+private fun Window(
+    sheet: RouteSheet,
+    now: Instant,
+) {
     val status =
         when (sheet.status) {
             "PENDING" -> "○ 待开始"
@@ -241,7 +274,11 @@ private fun Window(sheet: RouteSheet, now: Instant) {
 }
 
 @Composable
-private fun Receipt(entry: InspectionEntry, model: InspectionViewModel, now: Instant) {
+private fun Receipt(
+    entry: InspectionEntry,
+    model: InspectionViewModel,
+    now: Instant,
+) {
     val name =
         when (entry.action) {
             START -> "开始"
@@ -262,7 +299,11 @@ private fun Receipt(entry: InspectionEntry, model: InspectionViewModel, now: Ins
 }
 
 @Composable
-private fun Tasks(view: FieldPage.Home, model: InspectionViewModel, now: Instant) {
+private fun Tasks(
+    view: FieldPage.Home,
+    model: InspectionViewModel,
+    now: Instant,
+) {
     val online = model.connected
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -270,7 +311,7 @@ private fun Tasks(view: FieldPage.Home, model: InspectionViewModel, now: Instant
                 FieldText("未能联网核对身份，仅可存本机采集稿", warning = true)
                 FieldButton("恢复联网核对") { model.start() }
             }
-            FieldText("本人班组或岗位 · ${date.format(model.ticket.pulledAt)} 下发", strong = true)
+            FieldText("本人所在作业组或岗位 · ${date.format(model.ticket.pulledAt)} 下发", strong = true)
             FieldText("仅显示授权窗口。改派、撤回、转移或滑出窗口后移除，未决操作保留。")
             FieldText("本机采集稿待核对，不会自动补传。")
             view.message?.let { FieldText(it, warning = true) }
@@ -285,7 +326,7 @@ private fun Tasks(view: FieldPage.Home, model: InspectionViewModel, now: Instant
             val last = view.entries.firstOrNull { it.entity == sheet.id }
             if (last != null) Receipt(last, model, now)
             if (view.entries.any { it.entity == sheet.id && it !== last && it.notice.contains("时间存疑") }) {
-                FieldText("曾有终端时间存疑，须核对原班组记录", warning = true)
+                FieldText("曾有终端时间存疑，须核对原执行组记录", warning = true)
             }
             val drafts = view.drafts.filter { it.task == sheet.id }
             if (drafts.isNotEmpty()) FieldText("待核对采集稿 ${drafts.size} 份 · 仅本机")
@@ -335,7 +376,11 @@ internal fun ReadTag(onUid: (String) -> Unit) {
 }
 
 @Composable
-private fun Stops(view: FieldPage.Route, model: InspectionViewModel, now: Instant) {
+private fun Stops(
+    view: FieldPage.Route,
+    model: InspectionViewModel,
+    now: Instant,
+) {
     val sheet = view.sheet
     val pending = view.last?.pending == true
     val local = view.local
@@ -363,9 +408,18 @@ private fun Stops(view: FieldPage.Route, model: InspectionViewModel, now: Instan
             val saved = view.drafts.firstOrNull { it.matches(sheet, stop) }
             val prior = view.drafts.any { it.seq == stop.seq }
             when {
-                stop.submitted -> FieldText("■ 本点已交")
-                pending -> FieldText("原号未决，请先核对")
-                local && stop.machines.isEmpty() -> FieldText("当前无可采集资料")
+                stop.submitted -> {
+                    FieldText("■ 本点已交")
+                }
+
+                pending -> {
+                    FieldText("原号未决，请先核对")
+                }
+
+                local && stop.machines.isEmpty() -> {
+                    FieldText("当前无可采集资料")
+                }
+
                 local -> {
                     if (saved != null) FieldText("采集于 ${date.format(Instant.parse(saved.collected))} · 待核对")
                     if (saved == null && prior) FieldText("原版本或实物已变化，旧稿已隔离")
@@ -380,9 +434,18 @@ private fun Stops(view: FieldPage.Route, model: InspectionViewModel, now: Instan
                         FieldText("无本人打卡依据，不能填写")
                     }
                 }
-                SUBMIT in stop.actions -> FieldButton("填写 ${stop.machines.size} 台设备", main = true) { model.edit(view, stop) }
-                DAMAGE in stop.actions -> FieldButton("标签异常 · 拍照说明") { model.edit(view, stop, damage = true) }
-                else -> FieldText("当前没有本人本机可办动作")
+
+                SUBMIT in stop.actions -> {
+                    FieldButton("填写 ${stop.machines.size} 台设备", main = true) { model.edit(view, stop) }
+                }
+
+                DAMAGE in stop.actions -> {
+                    FieldButton("标签异常 · 拍照说明") { model.edit(view, stop, damage = true) }
+                }
+
+                else -> {
+                    FieldText("当前没有本人本机可办动作")
+                }
             }
         }
         if (!local && !pending && FINISH in sheet.actions) {
@@ -401,7 +464,10 @@ private fun Stops(view: FieldPage.Route, model: InspectionViewModel, now: Instan
 }
 
 @Composable
-private fun Tags(view: FieldPage.Admin, model: InspectionViewModel) {
+private fun Tags(
+    view: FieldPage.Admin,
+    model: InspectionViewModel,
+) {
     val result = view.list
     var query by remember { mutableStateOf(result.query) }
     var selected by remember { mutableStateOf<CheckpointView?>(null) }

@@ -33,9 +33,9 @@ import com.plant.eam.app.feature.inspection.data.WORK_CREATE
 import com.plant.eam.app.feature.inspection.data.WORK_EXECUTE
 import com.plant.eam.app.feature.inspection.data.WORK_VIEW
 import com.plant.eam.app.feature.inspection.ui.AnomalyScreen
-import com.plant.eam.app.feature.inspection.ui.RepairScreen
 import com.plant.eam.app.feature.inspection.ui.FieldWorkScreen
 import com.plant.eam.app.feature.inspection.ui.InspectionScreen
+import com.plant.eam.app.feature.inspection.ui.RepairScreen
 import com.plant.eam.app.feature.learning.LearningScreen
 import com.plant.eam.app.feature.learning.ScreenHelp
 import com.plant.eam.app.feature.scan.ui.AssetScanButton
@@ -91,10 +91,21 @@ fun EamAppShell(
     var workId by remember(ticket) { mutableStateOf<UUID?>(null) }
     var anomalyId by remember(ticket) { mutableStateOf<UUID?>(null) }
     val onRepair: (() -> Unit)? =
-        if (ticket != null && (if (ticket.epoch == null) WORK_VIEW in ticket.repairRights
-                else WORK_CREATE in ticket.repairRights || WORK_EXECUTE in ticket.repairRights)) {
-            { workId = null; repairing = true }
-        } else null
+        if (ticket != null && (
+                if (ticket.epoch == null) {
+                    WORK_VIEW in ticket.repairRights
+                } else {
+                    WORK_CREATE in ticket.repairRights || WORK_EXECUTE in ticket.repairRights
+                }
+            )
+        ) {
+            {
+                workId = null
+                repairing = true
+            }
+        } else {
+            null
+        }
     var urgent by remember(ticket) { mutableStateOf<Boolean?>(null) }
     val anomalyRights = ticket?.anomalyRights.orEmpty()
     val onAnomalies: (() -> Unit)? =
@@ -106,14 +117,22 @@ fun EamAppShell(
     val onVerify: (() -> Unit)? = if (canVerify) ({ verifying = true }) else null
     var showingExample by remember(offline, registration, login, allowExample) { mutableStateOf(false) }
     var atGate by remember(login, registration, offline) { mutableStateOf(false) }
-    val onGate: (() -> Unit)? = if (registration != null && registration.deviceKind in setOf("EX_PAD", "EX_PHONE") &&
-        verifyUser != null && app.requiredAppVersion == null) ({ atGate = true }) else null
+    val onGate: (() -> Unit)? =
+        if (registration != null && registration.deviceKind in setOf("EX_PAD", "EX_PHONE") &&
+            verifyUser != null && app.requiredAppVersion == null
+        ) {
+            ({ atGate = true })
+        } else {
+            null
+        }
     var permits by remember(login, registration, offline) { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(session, registration) {
         if (session != null && registration != null && app.canScanAsset(session, registration)) {
             try {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    com.plant.eam.app.feature.permit.PermitStore(app, registration, session, session.userId).flushStops()
+                    com.plant.eam.app.feature.permit
+                        .PermitStore(app, registration, session, session.userId)
+                        .flushStops()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -129,7 +148,11 @@ fun EamAppShell(
     val onProject: (() -> Unit)? =
         if (registration != null && verifyUser != null && app.requiredAppVersion == null &&
             registration.deviceKind in setOf("EX_PAD", "EX_PHONE")
-        ) ({ project = true }) else null
+        ) {
+            ({ project = true })
+        } else {
+            null
+        }
     var learning by remember(login, registration, offline) { mutableStateOf(false) }
     var showingLicenses by remember { mutableStateOf(false) }
     var scanTarget by remember { mutableStateOf<ScanTarget?>(null) }
@@ -144,29 +167,47 @@ fun EamAppShell(
                 when {
                     permits && registration != null && verifyUser != null && onPermit != null -> {
                         key(login, verifyUser, registration) {
-                            com.plant.eam.app.feature.permit.PermitScreen(
-                                app, registration, session, verifyUser,
+                            com.plant.eam.app.feature.permit.permitScreen(
+                                app,
+                                registration,
+                                session,
+                                verifyUser,
                                 if (ticket != null && com.plant.eam.app.feature.inspection.data.HAZARD_REPORT in ticket.fieldRights) {
-                                    { note -> patrolNote = note; permits = false; fieldWork = true }
-                                } else null,
+                                    { note ->
+                                        patrolNote = note
+                                        permits = false
+                                        fieldWork = true
+                                    }
+                                } else {
+                                    null
+                                },
                             ) { permits = false }
                         }
                     }
+
                     atGate && registration != null && verifyUser != null && onGate != null -> {
                         key(login, verifyUser, registration) {
-                            com.plant.eam.app.feature.gate.GateScreen(app, registration, session, verifyUser) { atGate = false }
+                            com.plant.eam.app.feature.gate
+                                .gateScreen(app, registration, session, verifyUser) { atGate = false }
                         }
                     }
+
                     professional && registration != null && verifyUser != null && onProject != null -> {
                         key(login, verifyUser, registration) {
-                            com.plant.eam.app.feature.specialty.ProfessionalScreen(app, registration, session, verifyUser) { professional = false }
+                            com.plant.eam.app.feature.specialty.professionalScreen(app, registration, session, verifyUser) {
+                                professional =
+                                    false
+                            }
                         }
                     }
+
                     project && registration != null && verifyUser != null && onProject != null -> {
                         key(login, verifyUser, registration) {
-                            com.plant.eam.app.feature.project.ProjectScreen(app, registration, session, verifyUser) { project = false }
+                            com.plant.eam.app.feature.project
+                                .projectScreen(app, registration, session, verifyUser) { project = false }
                         }
                     }
+
                     learning && registration != null && verifyUser != null -> {
                         key(login, verifyUser, registration) {
                             LearningScreen(app, registration, session, verifyUser) { learning = false }
@@ -202,7 +243,12 @@ fun EamAppShell(
                     }
 
                     fieldWork && ticket != null -> {
-                        key(ticket) { FieldWorkScreen(app, ticket, patrolNote) { fieldWork = false; patrolNote = null } }
+                        key(ticket) {
+                            FieldWorkScreen(app, ticket, patrolNote) {
+                                fieldWork = false
+                                patrolNote = null
+                            }
+                        }
                     }
 
                     repairing && ticket != null -> {
@@ -325,21 +371,24 @@ fun EamAppShell(
                         )
                     }
                 }
-                if (registration != null && verifyUser != null && scanTarget == null && !showingLicenses && app.requiredAppVersion == null) {
-                    val page = when {
-                        permits -> "app.permit.operation"
-                        atGate -> "app.contractor.gate"
-                        professional -> "app.specialty.records"
-                        project -> "app.project.progress"
-                        learning -> "app.contractor.exam"
-                        fieldWork -> "app.field"
-                        repairing -> "app.maint.repair"
-                        urgent != null -> "app.hazard"
-                        inspecting != null -> "app.inspection.execute"
-                        verifying -> "app.verify"
-                        scanOwner != null -> "app.scan"
-                        else -> "app.home"
-                    }
+                if (registration != null && verifyUser != null && scanTarget == null && !showingLicenses &&
+                    app.requiredAppVersion == null
+                ) {
+                    val page =
+                        when {
+                            permits -> "app.permit.operation"
+                            atGate -> "app.contractor.gate"
+                            professional -> "app.specialty.records"
+                            project -> "app.project.progress"
+                            learning -> "app.contractor.exam"
+                            fieldWork -> "app.field"
+                            repairing -> "app.maint.repair"
+                            urgent != null -> "app.hazard"
+                            inspecting != null -> "app.inspection.execute"
+                            verifying -> "app.verify"
+                            scanOwner != null -> "app.scan"
+                            else -> "app.home"
+                        }
                     key(page, session, registration, verifyUser) {
                         Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
                             ScreenHelp(app, registration, session, verifyUser, page)
@@ -414,7 +463,7 @@ private fun DashboardShell(
         minimumVersion?.let { Text("请升级到 $it 或更高版本；升级信息暂不可用", color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
         if (onPermit != null) AssetScanButton("作业许可、现场公示与专业联系单", onPermit)
-        if (onGate != null) AssetScanButton("门卫核验与进出登记", onGate)
+        if (onGate != null) AssetScanButton("出入核验与进出登记", onGate)
         if (onProfessional != null) AssetScanButton("合规任务、专业检测与焊接", onProfessional)
         if (onProject != null) AssetScanButton("工程进度、交底、盲板与审查", onProject)
         AssetScanButton("学习、考试与人员建档", onLearn)
@@ -459,7 +508,7 @@ private fun OfflineShell(
     ) {
         Text("EAM 离线终端", style = MaterialTheme.typography.headlineMedium)
         if (onPermit != null) AssetScanButton("作业许可、现场公示与专业联系单", onPermit)
-        if (onGate != null) AssetScanButton("门卫核验与进出登记", onGate)
+        if (onGate != null) AssetScanButton("出入核验与进出登记", onGate)
         if (onProfessional != null) AssetScanButton("合规任务、专业检测与焊接", onProfessional)
         if (onProject != null) AssetScanButton("工程进度、交底、盲板与审查", onProject)
         AssetScanButton("学习、考试与人员建档", onLearn)

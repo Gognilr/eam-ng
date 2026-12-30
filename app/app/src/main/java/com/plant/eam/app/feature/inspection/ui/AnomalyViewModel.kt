@@ -54,7 +54,9 @@ internal sealed interface AnomalyPage {
         val offline: Boolean,
     ) : AnomalyPage
 
-    class Detail(val data: AnomalyDetail) : AnomalyPage
+    class Detail(
+        val data: AnomalyDetail,
+    ) : AnomalyPage
 
     data class Editor(
         val level: String = "WARN",
@@ -77,11 +79,26 @@ internal sealed interface AnomalyPage {
         val subject get() = detail?.anomaly?.targetLabel ?: target?.name ?: document
     }
 
-    class Scan(val editor: Editor) : AnomalyPage
-    class Camera(val editor: Editor) : AnomalyPage
-    class Preview(val from: AnomalyPage, val bytes: ByteArray) : AnomalyPage
-    class Receipt(val entry: InspectionEntry) : AnomalyPage
-    class Notice(val message: String) : AnomalyPage
+    class Scan(
+        val editor: Editor,
+    ) : AnomalyPage
+
+    class Camera(
+        val editor: Editor,
+    ) : AnomalyPage
+
+    class Preview(
+        val from: AnomalyPage,
+        val bytes: ByteArray,
+    ) : AnomalyPage
+
+    class Receipt(
+        val entry: InspectionEntry,
+    ) : AnomalyPage
+
+    class Notice(
+        val message: String,
+    ) : AnomalyPage
 }
 
 internal class AnomalyViewModel(
@@ -119,29 +136,30 @@ internal class AnomalyViewModel(
         warning = ""
         page = AnomalyPage.Busy
         scope.launch {
-            val next = try {
-                withContext(Dispatchers.IO) {
-                    check(current())
-                    block()
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (http: MobileHttpResponseException) {
-                if (http.statusCode in setOf(401, 403, 426)) {
+            val next =
+                try {
                     withContext(Dispatchers.IO) {
-                        if (current()) runCatching { app.revokeInspection(ticket) }
-                        if (ticket.valid()) app.handleHttpFailure(http)
+                        check(current())
+                        block()
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (http: MobileHttpResponseException) {
+                    if (http.statusCode in setOf(401, 403, 426)) {
+                        withContext(Dispatchers.IO) {
+                            if (current()) runCatching { app.revokeInspection(ticket) }
+                            if (ticket.valid()) app.handleHttpFailure(http)
+                        }
+                    }
+                    AnomalyPage.Notice("对象、资料或权限无法确认。请核对编号并重新同步，已发起的操作请按原号核对。")
+                } catch (_: InspectionChanged) {
+                    withContext(Dispatchers.IO) { if (current()) runCatching { app.revokeInspection(ticket) } }
+                    AnomalyPage.Notice("对象、版本或权限已变化，请重新同步核对")
+                } catch (_: IOException) {
+                    AnomalyPage.Notice("联网中断。提交结果未确认，请在本机回执中核对原号。紧急情况须同时电话通知。")
+                } catch (_: Exception) {
+                    AnomalyPage.Notice("请核对资料、时间、照片及本机未决操作。没有回执前请勿重复上报。")
                 }
-                AnomalyPage.Notice("对象、资料或权限无法确认。请核对编号并重新同步，已发起的操作请按原号核对。")
-            } catch (_: InspectionChanged) {
-                withContext(Dispatchers.IO) { if (current()) runCatching { app.revokeInspection(ticket) } }
-                AnomalyPage.Notice("对象、版本或权限已变化，请重新同步核对")
-            } catch (_: IOException) {
-                AnomalyPage.Notice("联网中断。提交结果未确认，请在本机回执中核对原号。紧急情况须同时电话通知。")
-            } catch (_: Exception) {
-                AnomalyPage.Notice("请核对资料、时间、照片及本机未决操作。没有回执前请勿重复上报。")
-            }
             if (active()) page = next
         }
     }
@@ -151,7 +169,12 @@ internal class AnomalyViewModel(
         val snapshot = if (ticket.registration.mode == TerminalMode.SHARED) app.activeOfflineSnapshot() else null
         val epoch = snapshot?.verificationSnapshot(ticket.user, app.clock.instant())
         if (ticket.epoch != null) check(epoch == ticket.epoch)
-        val employee = snapshot?.credentials?.singleOrNull { it.userId == ticket.user }?.name?.takeIf { epoch != null && it.isNotBlank() }
+        val employee =
+            snapshot
+                ?.credentials
+                ?.singleOrNull { it.userId == ticket.user }
+                ?.name
+                ?.takeIf { epoch != null && it.isNotBlank() }
         person = employee.orEmpty()
         if (ticket.epoch != null) return false
         return try {
@@ -162,13 +185,17 @@ internal class AnomalyViewModel(
         }
     }
 
-    fun home(filter: String? = null, number: Int = 1) {
+    fun home(
+        filter: String? = null,
+        number: Int = 1,
+    ) {
         load {
             val online = identify(if (view) ANOMALY_VIEW else ANOMALY_REPORT)
-            val entries = store.entries().filter {
-                val permission = anomalyPermission(it.action)
-                permission != null && permission in ticket.anomalyRights && (permission != ANOMALY_HANDLE || view)
-            }
+            val entries =
+                store.entries().filter {
+                    val permission = anomalyPermission(it.action)
+                    permission != null && permission in ticket.anomalyRights && (permission != ANOMALY_HANDLE || view)
+                }
             val hints =
                 if (view && ticket.execute) {
                     app.currentInspectionPackets().flatMap { it.openFindings(it.sheet()) }.distinctBy { it.id }
@@ -185,7 +212,14 @@ internal class AnomalyViewModel(
                 } else {
                     null
                 }
-            AnomalyPage.Home(list, filter, hints, if (report) store.anomalyDrafts() else emptyList(), entries, !online || view && list == null)
+            AnomalyPage.Home(
+                list,
+                filter,
+                hints,
+                if (report) store.anomalyDrafts() else emptyList(),
+                entries,
+                !online || (view && list == null),
+            )
         }
     }
 
@@ -197,15 +231,25 @@ internal class AnomalyViewModel(
         }
     }
 
-    fun begin(urgent: Boolean, local: Boolean = false) {
+    fun begin(
+        urgent: Boolean,
+        local: Boolean = false,
+    ) {
         load {
             val connected = identify(ANOMALY_REPORT)
             AnomalyPage.Editor(if (urgent) "URGENT" else "WARN", local || !connected)
         }
     }
 
-    fun act(detail: AnomalyPage.Detail, action: String) {
-        if (!current() || page !== detail || !handle || action !in mobileHandling || action !in detail.data.availableActions.orEmpty()) return
+    fun act(
+        detail: AnomalyPage.Detail,
+        action: String,
+    ) {
+        if (!current() || page !== detail || !handle || action !in mobileHandling ||
+            action !in detail.data.availableActions.orEmpty()
+        ) {
+            return
+        }
         page = AnomalyPage.Editor(detail = detail.data, action = action)
     }
 
@@ -220,13 +264,14 @@ internal class AnomalyViewModel(
         if (page !== editor || editor.local || editor.target != null || editor.code.isBlank()) return
         load {
             repository.identity(false, ANOMALY_REPORT)
-            val target = try {
-                repository.anomalyTarget(editor.code.trim(), editor.location)
-            } catch (http: MobileHttpResponseException) {
-                if (http.statusCode != 404) throw http
-                warning = "未找到可上报对象，请核对设备编码或位号"
-                return@load editor
-            }
+            val target =
+                try {
+                    repository.anomalyTarget(editor.code.trim(), editor.location)
+                } catch (http: MobileHttpResponseException) {
+                    if (http.statusCode != java.net.HttpURLConnection.HTTP_NOT_FOUND) throw http
+                    warning = "未找到可上报对象，请核对设备编码或位号"
+                    return@load editor
+                }
             check(target.code == editor.code.trim() && (target.equipmentId == null) == editor.location)
             editor.copy(target = target)
         }
@@ -236,18 +281,28 @@ internal class AnomalyViewModel(
         if (current() && page === editor) page = AnomalyPage.Scan(editor)
     }
 
-    fun scanned(scan: AnomalyPage.Scan, raw: String?) {
+    fun scanned(
+        scan: AnomalyPage.Scan,
+        raw: String?,
+    ) {
         if (!current() || page !== scan) return
         val editor = scan.editor
         val route = raw?.let(::assetRoute)
-        page = when {
-            route is QrRoute.Equipment -> editor.copy(code = route.code, location = false)
-            route is QrRoute.Location && editor.level == "URGENT" -> editor.copy(code = route.code, location = true)
-            else -> {
-                warning = "未取得可用设备码，紧急上报也可用位号"
-                editor
+        page =
+            when {
+                route is QrRoute.Equipment -> {
+                    editor.copy(code = route.code, location = false)
+                }
+
+                route is QrRoute.Location && editor.level == "URGENT" -> {
+                    editor.copy(code = route.code, location = true)
+                }
+
+                else -> {
+                    warning = "未取得可用设备码，紧急上报也可用位号"
+                    editor
+                }
             }
-        }
     }
 
     fun camera(editor: AnomalyPage.Editor) {
@@ -256,7 +311,11 @@ internal class AnomalyViewModel(
         }
     }
 
-    fun capture(camera: AnomalyPage.Camera, at: Instant, jpeg: ByteArray) {
+    fun capture(
+        camera: AnomalyPage.Camera,
+        at: Instant,
+        jpeg: ByteArray,
+    ) {
         if (page !== camera) return
         load {
             val shot = PlateShot.capture(at, jpeg)
@@ -270,7 +329,10 @@ internal class AnomalyViewModel(
         load { AnomalyPage.Preview(from, store.photo(photo)) }
     }
 
-    fun thumbnail(detail: AnomalyPage.Detail, file: UUID) {
+    fun thumbnail(
+        detail: AnomalyPage.Detail,
+        file: UUID,
+    ) {
         if (page !== detail) return
         load {
             repository.identity(false, ANOMALY_VIEW)
@@ -294,8 +356,13 @@ internal class AnomalyViewModel(
                     fieldHandling(editor.detail, checkNotNull(editor.action), editor.description, editor.until, editor.photos)
                 } else {
                     fieldReport(
-                        checkNotNull(editor.target), editor.level, editor.item, editor.point, editor.phenomenon,
-                        editor.description, editor.photos,
+                        checkNotNull(editor.target),
+                        editor.level,
+                        editor.item,
+                        editor.point,
+                        editor.phenomenon,
+                        editor.description,
+                        editor.photos,
                     )
                 }
             AnomalyPage.Receipt(repository.submitAnomaly(input, at))

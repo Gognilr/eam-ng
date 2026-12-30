@@ -5,7 +5,14 @@ import com.plant.eam.app.database.DatasetRowEntity
 import com.plant.eam.app.database.EamDatabase
 import com.plant.eam.app.feature.verify.data.verificationSnapshot
 import com.plant.eam.app.generated.infrastructure.Serializer
-import com.plant.eam.app.generated.model.*
+import com.plant.eam.app.generated.model.EnergyCommand
+import com.plant.eam.app.generated.model.EnergyView
+import com.plant.eam.app.generated.model.PermitCommand
+import com.plant.eam.app.generated.model.PermitDeskView
+import com.plant.eam.app.generated.model.PermitInput
+import com.plant.eam.app.generated.model.PermitScan
+import com.plant.eam.app.generated.model.PermitView
+import com.plant.eam.app.generated.model.ProjectIdentity
 import com.plant.eam.app.security.ActiveMobileSession
 import com.plant.eam.app.security.TerminalRegistration
 import com.plant.eam.app.sync.ApiFileUploadUploader
@@ -29,50 +36,81 @@ internal class PermitStore(
     private val json = Serializer.kotlinxSerializationJson
     private val owner = "local/permit/$user|" + registration.deviceNo + "|" + registration.keyAlias
     private val offline = app.offlineGuard(user, registration)
+
     private fun epoch() = app.activeOfflineSnapshot()?.verificationSnapshot(user, app.clock.instant())
+
     private val bundle by lazy { app.learningApi(requireNotNull(session), registration) }
     private val api get() = bundle.inspection
+
     private fun key() = UuidV7Generator.generate(app.clock.instant())
 
     fun active(): Boolean =
         if (session == null) offline() && epoch() != null else session.userId == user && app.canScanAsset(session, registration)
 
     private fun <T> locked(body: () -> T): T =
-        db.runInTransaction(Callable {
-            check(active())
-            body().also { check(active()) }
-        })
+        db.runInTransaction(
+            Callable {
+                check(active())
+                body().also { check(active()) }
+            },
+        )
 
     private fun read(name: String) =
-        dao.rows(owner).filter { it.entityId.startsWith("$name/") }.sortedBy { it.entityId }.joinToString("") { it.rowJson }
+        dao
+            .rows(owner)
+            .filter { it.entityId.startsWith("$name/") }
+            .sortedBy { it.entityId }
+            .joinToString("") { it.rowJson }
 
-    private fun store(name: String, content: String) {
-        dao.rows(owner).map { it.entityId }.filter { it.startsWith("$name/") }.chunked(500).forEach { dao.deleteRows(owner, it) }
+    private fun store(
+        name: String,
+        content: String,
+    ) {
+        dao
+            .rows(owner)
+            .map { it.entityId }
+            .filter { it.startsWith("$name/") }
+            .chunked(500)
+            .forEach { dao.deleteRows(owner, it) }
         if (content.isNotEmpty()) {
-            dao.upsertRows(content.chunked(256 * 1024).mapIndexed { index, piece ->
-                DatasetRowEntity(owner, name + "/" + index.toString().padStart(6, '0'), 1L, null, piece, app.clock.instant())
-            })
+            dao.upsertRows(
+                content.chunked(256 * 1024).mapIndexed { index, piece ->
+                    DatasetRowEntity(owner, name + "/" + index.toString().padStart(6, '0'), 1L, null, piece, app.clock.instant())
+                },
+            )
         }
     }
 
     fun now(): java.time.OffsetDateTime = app.clock.instant().atOffset(java.time.ZoneOffset.UTC)
+
     fun next(): UUID = key()
 
-    private fun cache(view: PermitView) = locked {
-        val f = requireNotNull(view.file)
-        val record = view.copy(
-            file = f.copy(recipients = emptyList(), history = emptyList(), readings = emptyList(), roster = emptyList(),
-                plan = f.plan?.copy(people = emptyList(), machines = emptyList())),
-            qr = null, links = emptyList(),
-            availableActions = view.availableActions.orEmpty().filter { it.action in setOf("gas", "patrol", "stop") },
-        )
-        store("ticket-" + f.id, json.encodeToString(record))
-    }
+    private fun cache(view: PermitView) =
+        locked {
+            val f = requireNotNull(view.file)
+            val record =
+                view.copy(
+                    file =
+                        f.copy(
+                            recipients = emptyList(),
+                            history = emptyList(),
+                            readings = emptyList(),
+                            roster = emptyList(),
+                            plan = f.plan?.copy(people = emptyList(), machines = emptyList()),
+                        ),
+                    qr = null,
+                    links = emptyList(),
+                    availableActions = view.availableActions.orEmpty().filter { it.action in setOf("gas", "patrol", "stop") },
+                )
+            store("ticket-" + f.id, json.encodeToString(record))
+        }
 
     suspend fun board(): PermitDeskView {
-        if (session == null) return locked {
-            check(read("epoch") == epoch())
-            json.decodeFromString<PermitDeskView>(read("board"))
+        if (session == null) {
+            return locked {
+                check(read("epoch") == epoch())
+                json.decodeFromString<PermitDeskView>(read("board"))
+            }
         }
         check(active())
         val response = api.inspectionPermitList()
@@ -83,8 +121,12 @@ internal class PermitStore(
         val board = requireNotNull(response.body())
         locked {
             if (read("epoch") != epoch()) {
-                dao.rows(owner).map { it.entityId.substringBefore('/') }.distinct()
-                    .filter { it.startsWith("ticket-") }.forEach { store(it, "") }
+                dao
+                    .rows(owner)
+                    .map { it.entityId.substringBefore('/') }
+                    .distinct()
+                    .filter { it.startsWith("ticket-") }
+                    .forEach { store(it, "") }
             }
             store("epoch", epoch().orEmpty())
             store("board", json.encodeToString(board))
@@ -93,12 +135,14 @@ internal class PermitStore(
     }
 
     suspend fun detail(id: UUID): PermitView {
-        if (session == null) return locked {
-            check(epoch() == read("epoch"))
-            val rows = json.decodeFromString<PermitDeskView>(read("board")).rows.orEmpty()
-            val view = json.decodeFromString<PermitView>(read("ticket-$id"))
-            check(rows.any { it.id == id } && view.file?.id == id)
-            view
+        if (session == null) {
+            return locked {
+                check(epoch() == read("epoch"))
+                val rows = json.decodeFromString<PermitDeskView>(read("board")).rows.orEmpty()
+                val view = json.decodeFromString<PermitView>(read("ticket-$id"))
+                check(rows.any { it.id == id } && view.file?.id == id)
+                view
+            }
         }
         check(active())
         val result = api.inspectionPermitDetail(id)
@@ -106,10 +150,17 @@ internal class PermitStore(
             locked { store("ticket-$id", "") }
             error("未取得实时状态")
         }
-        return requireNotNull(result.body()).also { check(it.file?.id == id); cache(it) }
+        return requireNotNull(result.body()).also {
+            check(it.file?.id == id)
+            cache(it)
+        }
     }
 
-    fun saveDraft(id: UUID, action: String, input: PermitInput) = locked {
+    fun saveDraft(
+        id: UUID,
+        action: String,
+        input: PermitInput,
+    ) = locked {
         check(action in setOf("patrol", "gas", "stop") && input.image == null && input.ink == null && input.pass == null)
         val name = "pending-$action-$id-" + input.operation
         val payload = json.encodeToString(input)
@@ -117,16 +168,29 @@ internal class PermitStore(
         store(name, payload)
     }
 
-    fun drafts(id: UUID, action: String): List<PermitInput> = locked {
-        dao.rows(owner).map { it.entityId.substringBefore('/') }.distinct().filter { it.startsWith("pending-$action-$id-") }
-            .map { json.decodeFromString<PermitInput>(read(it)) }
-    }
+    fun drafts(
+        id: UUID,
+        action: String,
+    ): List<PermitInput> =
+        locked {
+            dao
+                .rows(owner)
+                .map { it.entityId.substringBefore('/') }
+                .distinct()
+                .filter { it.startsWith("pending-$action-$id-") }
+                .map { json.decodeFromString<PermitInput>(read(it)) }
+        }
 
     suspend fun flushStops(): Int {
         if (session == null) return 0
-        val pending = locked {
-            dao.rows(owner).map { it.entityId.substringBefore('/') }.distinct().filter { it.startsWith("pending-stop-") }
-        }
+        val pending =
+            locked {
+                dao
+                    .rows(owner)
+                    .map { it.entityId.substringBefore('/') }
+                    .distinct()
+                    .filter { it.startsWith("pending-stop-") }
+            }
         var sent = 0
         for (name in pending) {
             val id = UUID.fromString(name.removePrefix("pending-stop-").take(36))
@@ -143,11 +207,21 @@ internal class PermitStore(
         return pending.size - sent
     }
 
-    suspend fun submit(id: UUID, action: String, cmd: PermitCommand): PermitView {
+    suspend fun submit(
+        id: UUID,
+        action: String,
+        cmd: PermitCommand,
+    ): PermitView {
         check(active() && session != null)
         val input = requireNotNull(cmd.input)
         val result = requireNotNull(api.inspectionPermitAct(id, action, cmd).body())
-        check(result.file?.id == id && result.file?.history.orEmpty().any { it.operation == input.operation && it.action == action })
+        check(
+            result.file?.id == id &&
+                result.file
+                    ?.history
+                    .orEmpty()
+                    .any { it.operation == input.operation && it.action == action },
+        )
         locked {
             store("pending-$action-$id-" + input.operation, "")
             store("receipt-" + input.operation, id.toString() + "/" + result.file?.version + "/" + result.asOf)
@@ -161,26 +235,50 @@ internal class PermitStore(
         return requireNotNull(api.inspectionEnergyList().body()).also { check(active()) }
     }
 
-    suspend fun energy(id: UUID, action: String, cmd: EnergyCommand): EnergyView {
+    suspend fun energy(
+        id: UUID,
+        action: String,
+        cmd: EnergyCommand,
+    ): EnergyView {
         check(active() && session != null)
         val data = requireNotNull(api.inspectionEnergyAct(id, action, cmd).body())
-        check(active() && data.file?.id == id && data.file?.log.orEmpty().any { it.result?.operation == cmd.input?.operation })
+        check(
+            active() && data.file?.id == id &&
+                data.file
+                    ?.log
+                    .orEmpty()
+                    .any { it.result?.operation == cmd.input?.operation },
+        )
         return data
     }
 
-    suspend fun inspect(id: UUID, scan: PermitScan): ProjectIdentity {
+    suspend fun inspect(
+        id: UUID,
+        scan: PermitScan,
+    ): ProjectIdentity {
         check(active() && registration.deviceKind == "EX_PAD")
         val badge = requireNotNull(api.inspectionPermitIdentity(id, scan).body())
         check(badge.person == scan.person && badge.photo != null && active())
         return badge
     }
 
-    fun uploadInk(image: UUID, ink: UUID, png: ByteArray, strokes: ByteArray) {
+    fun uploadInk(
+        image: UUID,
+        ink: UUID,
+        png: ByteArray,
+        strokes: ByteArray,
+    ) {
         check(active() && registration.deviceKind == "EX_PAD")
         val root = File(app.noBackupFilesDir, "permit-ink")
         check(root.mkdirs() || root.isDirectory)
         val uploader = ApiFileUploadUploader(bundle.files, InMemoryFileUploadProgressStore(), root)
-        fun upload(fileId: UUID, bytes: ByteArray, category: String, suffix: String) {
+
+        fun upload(
+            fileId: UUID,
+            bytes: ByteArray,
+            category: String,
+            suffix: String,
+        ) {
             check(active())
             val file = File.createTempFile("ink-", suffix, root)
             try {

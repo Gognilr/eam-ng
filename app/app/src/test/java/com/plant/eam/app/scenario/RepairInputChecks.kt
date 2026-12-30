@@ -9,9 +9,9 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
-@DisplayName("AC-MAINT-019 现场报修选项与离线边界")
-class AC_MAINT_019_RepairInputTest {
+abstract class RepairInputChecks {
     @Test
+    @DisplayName("AC-MAINT-019 现场报修选项与离线边界")
     fun offlineIsCollectionOnly() {
         val time = Instant.parse("2026-12-27T01:00:00Z")
         val raw = RepairInput("TEST-PUMP", "create", "异常声音")
@@ -19,6 +19,8 @@ class AC_MAINT_019_RepairInputTest {
         assertNull(local.attempt)
         assertFalse(local.pending)
         assertThrows(IllegalArgumentException::class.java) { repairEntry("fixture", raw.copy(action = "take"), false, time, 2) }
-        assertThrows(IllegalArgumentException::class.java) { repairEntry("fixture", raw.copy(action = "refuse", text = "", version = 1), true, time, 3) }
+        assertThrows(IllegalArgumentException::class.java) {
+            repairEntry("fixture", raw.copy(action = "refuse", text = "", version = 1), true, time, 3)
+        }
     }
 }

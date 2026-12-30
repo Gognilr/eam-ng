@@ -1,17 +1,48 @@
 package com.plant.eam.app.feature.project
 
 import android.app.Activity
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -19,51 +50,69 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.plant.eam.app.EamApplication
 import com.plant.eam.app.device.CameraQrScanner
-import com.plant.eam.app.generated.model.*
+import com.plant.eam.app.generated.model.ProjectCommand
+import com.plant.eam.app.generated.model.ProjectFile
+import com.plant.eam.app.generated.model.ProjectIdentity
+import com.plant.eam.app.generated.model.ProjectScan
+import com.plant.eam.app.generated.model.ProjectView
 import com.plant.eam.app.security.ActiveMobileSession
 import com.plant.eam.app.security.TerminalRegistration
 import com.plant.eam.feature.login.CameraPermissionGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.util.UUID
-
-import android.graphics.Bitmap
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 
+private const val COMPLETE_PERCENT = 100
+
 @Composable
-internal fun Ink(enabled: Boolean, submit: (ByteArray, ByteArray) -> Unit) {
+internal fun signatureInk(
+    enabled: Boolean,
+    submit: (ByteArray, ByteArray) -> Unit,
+) {
     val segments = remember { mutableStateListOf<Pair<Offset, Offset>>() }
     val strokes = remember { org.json.JSONArray() }
     var previous by remember { mutableStateOf(Offset.Zero) }
     Text("本人已核对上方内容，请在白色区域手写签名。")
-    Canvas(Modifier.fillMaxWidth().height(160.dp).background(Color.White).pointerInput(enabled) {
-        fun point(p: Offset) = org.json.JSONObject().put("x", p.x.toDouble()).put("y", p.y.toDouble())
-            .put("t", android.os.SystemClock.elapsedRealtime())
-        if (enabled) detectDragGestures(
-            onDragStart = {
-                previous = Offset(it.x / size.width, it.y / size.height)
-                strokes.put(org.json.JSONArray().put(point(previous)))
-            },
-            onDrag = { event, _ ->
-                event.consume()
-                val next = Offset(event.position.x / size.width, event.position.y / size.height)
-                strokes.getJSONArray(strokes.length() - 1).put(point(next))
-                segments.add(previous to next)
-                previous = next
-            },
-        )
-    }) {
-        for ((a, b) in segments) drawLine(Color.Black, Offset(a.x * size.width, a.y * size.height), Offset(b.x * size.width, b.y * size.height), 5f)
+    Canvas(
+        Modifier.fillMaxWidth().height(160.dp).background(Color.White).pointerInput(enabled) {
+            fun point(p: Offset) =
+                org.json
+                    .JSONObject()
+                    .put("x", p.x.toDouble())
+                    .put("y", p.y.toDouble())
+                    .put("t", android.os.SystemClock.elapsedRealtime())
+            if (enabled) {
+                detectDragGestures(
+                    onDragStart = {
+                        previous = Offset(it.x / size.width, it.y / size.height)
+                        strokes.put(org.json.JSONArray().put(point(previous)))
+                    },
+                    onDrag = { event, _ ->
+                        event.consume()
+                        val next = Offset(event.position.x / size.width, event.position.y / size.height)
+                        strokes.getJSONArray(strokes.length() - 1).put(point(next))
+                        segments.add(previous to next)
+                        previous = next
+                    },
+                )
+            }
+        },
+    ) {
+        for ((a, b) in segments) {
+            drawLine(
+                Color.Black,
+                Offset(a.x * size.width, a.y * size.height),
+                Offset(
+                    b.x * size.width,
+                    b.y * size.height,
+                ),
+                5f,
+            )
+        }
     }
     Row {
         Button(enabled = enabled, onClick = {
@@ -80,36 +129,49 @@ internal fun Ink(enabled: Boolean, submit: (ByteArray, ByteArray) -> Unit) {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, image)
             bitmap.recycle()
             val data = ByteArrayOutputStream()
-            GZIPOutputStream(data).use { it.write(org.json.JSONObject().put("strokes", strokes).toString().toByteArray()) }
+            GZIPOutputStream(data).use {
+                it.write(
+                    org.json
+                        .JSONObject()
+                        .put("strokes", strokes)
+                        .toString()
+                        .toByteArray(),
+                )
+            }
             submit(image.toByteArray(), data.toByteArray())
         }) { Text("确认签署") }
     }
 }
 
-private data class IntentRow(val target: UUID, val person: UUID, val title: String)
+private data class IntentRow(
+    val target: UUID,
+    val person: UUID,
+    val title: String,
+)
 
-private fun intents(file: ProjectFile): List<IntentRow> = buildList {
-    for (b in file.briefings.orEmpty()) {
-        if (b.revision != file.reviews?.size) continue
-        val id = b.id ?: continue
-        for (person in b.attendees.orEmpty() - b.signed.orEmpty().toSet()) {
-            val kind = if (b.kind == "TECH") "技术交底" else "安全交底"
-            add(IntentRow(id, person, "$kind · 第 ${b.revision} 版\n${b.content}"))
+private fun intents(file: ProjectFile): List<IntentRow> =
+    buildList {
+        for (b in file.briefings.orEmpty()) {
+            if (b.revision != file.reviews?.size) continue
+            val id = b.id ?: continue
+            for (person in b.attendees.orEmpty() - b.signed.orEmpty().toSet()) {
+                val kind = if (b.kind == "TECH") "技术交底" else "安全交底"
+                add(IntentRow(id, person, "$kind · 第 ${b.revision} 版\n${b.content}"))
+            }
+        }
+        for (v in file.changes.orEmpty()) {
+            if (v.kind != "VISA" || v.status != "DRAFT" || v.signature != null) continue
+            add(IntentRow(v.id ?: continue, v.person ?: continue, "现场签证 ${v.no} · ${v.amount} 元\n${v.note}"))
+        }
+        for (r in file.acceptance.orEmpty()) {
+            if (r.signature != null) continue
+            val item = file.items.orEmpty().firstOrNull { it.id == r.item }
+            add(IntentRow(r.id ?: continue, r.person ?: continue, "验收 ${item?.title} · ${r.kind} · ${r.result}\n${r.note}"))
         }
     }
-    for (v in file.changes.orEmpty()) {
-        if (v.kind != "VISA" || v.status != "DRAFT" || v.signature != null) continue
-        add(IntentRow(v.id ?: continue, v.person ?: continue, "现场签证 ${v.no} · ${v.amount} 元\n${v.note}"))
-    }
-    for (r in file.acceptance.orEmpty()) {
-        if (r.signature != null) continue
-        val item = file.items.orEmpty().firstOrNull { it.id == r.item }
-        add(IntentRow(r.id ?: continue, r.person ?: continue, "验收 ${item?.title} · ${r.kind} · ${r.result}\n${r.note}"))
-    }
-}
 
 @Composable
-internal fun ProjectScreen(
+internal fun projectScreen(
     app: EamApplication,
     registration: TerminalRegistration,
     session: ActiveMobileSession?,
@@ -143,6 +205,7 @@ internal fun ProjectScreen(
             if (!prior) activity.window.clearFlags(flag)
         }
     }
+
     fun runAction(body: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -162,18 +225,29 @@ internal fun ProjectScreen(
             }
         }
     }
-    fun refresh() = runAction {
-        detail = null
-        rows = emptyList()
-        rows = withContext(Dispatchers.IO) { store.board().rows.orEmpty() }
-        if (rows.isEmpty()) notice = "当前没有可见项目"
-    }
-    fun sign(id: UUID, input: PendingSignature) = runAction {
+
+    fun refresh() =
+        runAction {
+            detail = null
+            rows = emptyList()
+            rows = withContext(Dispatchers.IO) { store.board().rows.orEmpty() }
+            if (rows.isEmpty()) notice = "当前没有可见项目"
+        }
+
+    fun sign(
+        id: UUID,
+        input: PendingSignature,
+    ) = runAction {
         retry = input
         detail = withContext(Dispatchers.IO) { store.sign(id, input) }
         notice = "签认已回读，请核对签认人数。"
     }
-    fun write(id: UUID, action: String? = null, command: ProjectCommand? = null) = runAction {
+
+    fun write(
+        id: UUID,
+        action: String? = null,
+        command: ProjectCommand? = null,
+    ) = runAction {
         if (action != null) withContext(Dispatchers.IO) { store.queue(id, action, requireNotNull(command)) }
         pending = true
         if (session == null) {
@@ -189,7 +263,13 @@ internal fun ProjectScreen(
     }
     LaunchedEffect(Unit) { refresh() }
     BackHandler {
-        if (camera) camera = false else if (detail != null && !busy) refresh() else if (!busy) exit()
+        if (camera) {
+            camera = false
+        } else if (detail != null && !busy) {
+            refresh()
+        } else if (!busy) {
+            exit()
+        }
     }
     val file = detail?.file
     val id = file?.id
@@ -205,7 +285,10 @@ internal fun ProjectScreen(
                         scan = request
                     }
                 },
-                onError = { camera = false; notice = "未读到准入证" },
+                onError = {
+                    camera = false
+                    notice = "未读到准入证"
+                },
             )
         }
         return
@@ -238,10 +321,17 @@ internal fun ProjectScreen(
             Text("现场开工须另核人员、机具、票据及隔离。")
             for (r in detail?.readiness.orEmpty()) Text("${r.state}　${r.missing.orEmpty().joinToString("、")}")
             key(id, file.version) {
-                SiteRecords(app, store, requireNotNull(detail), session != null, busy || pending,
-                    { waiting = it }, { version ->
+                siteRecords(
+                    app,
+                    store,
+                    requireNotNull(detail),
+                    session != null,
+                    busy || pending,
+                    { waiting = it },
+                    { version ->
                         runAction { detail = withContext(Dispatchers.IO) { store.detail(id, version) } }
-                    })
+                    },
+                )
             }
             if (pending) Button(enabled = !busy && session != null, onClick = { write(id) }) { Text("续传原操作") }
             for (item in file.items.orEmpty()) {
@@ -253,7 +343,16 @@ internal fun ProjectScreen(
                         var percent by remember { mutableStateOf((item.percent ?: 0).toFloat()) }
                         Slider(percent, { percent = it }, valueRange = 0f..99f)
                         Button(enabled = !busy, onClick = {
-                            write(id, "progress", ProjectCommand(version = file.version, item = item.id, percent = percent.toInt(), sourceVersion = order.version))
+                            write(
+                                id,
+                                "progress",
+                                ProjectCommand(
+                                    version = file.version,
+                                    item = item.id,
+                                    percent = percent.toInt(),
+                                    sourceVersion = order.version,
+                                ),
+                            )
                         }) { Text("填报 ${percent.toInt()}%") }
                     }
                 }
@@ -265,13 +364,34 @@ internal fun ProjectScreen(
                         var pct by remember { mutableStateOf((m.percent ?: 0).toFloat()) }
                         Slider(pct, { pct = it }, valueRange = 0f..100f)
                         Button(enabled = !busy, onClick = {
-                            write(id, "milestone", ProjectCommand(version = file.version, target = m.id, note = m.title,
-                                date = m.planned, actual = if (pct.toInt() == 100) LocalDate.now(app.clock) else null, percent = pct.toInt()))
+                            write(
+                                id,
+                                "milestone",
+                                ProjectCommand(
+                                    version = file.version,
+                                    target = m.id,
+                                    note = m.title,
+                                    date = m.planned,
+                                    actual =
+                                        if (pct.toInt() ==
+                                            COMPLETE_PERCENT
+                                        ) {
+                                            LocalDate.now(app.clock)
+                                        } else {
+                                            null
+                                        },
+                                    percent = pct.toInt(),
+                                ),
+                            )
                         }) { Text("更新里程碑 ${pct.toInt()}%") }
                     }
                 }
             }
-            for (b in file.briefings.orEmpty()) Text("第 ${b.revision} 版 · 已签 ${b.signed.orEmpty().size}/${b.attendees.orEmpty().size} 人　${b.content}")
+            for (b in file.briefings.orEmpty()) {
+                Text(
+                    "第 ${b.revision} 版 · 已签 ${b.signed.orEmpty().size}/${b.attendees.orEmpty().size} 人　${b.content}",
+                )
+            }
             if (session != null && "sign" in actions && !waiting && !pending) {
                 for (row in intents(file)) {
                     Button(enabled = !busy, onClick = {
@@ -288,10 +408,11 @@ internal fun ProjectScreen(
             val request = scan
             if (target != null && identity != null && request != null) {
                 Text(target.title)
-                val photo = remember(identity) {
-                    val bytes = Base64.decode(identity.photo, Base64.DEFAULT)
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                }
+                val photo =
+                    remember(identity) {
+                        val bytes = Base64.decode(identity.photo, Base64.DEFAULT)
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    }
                 if (photo != null) {
                     Image(photo.asImageBitmap(), "准入证照片", Modifier.fillMaxWidth().height(160.dp))
                     Row {
@@ -303,7 +424,9 @@ internal fun ProjectScreen(
                         Button(enabled = !busy, onClick = { sign(id, previous) }) { Text("原号续传签认") }
                     } else if (matched) {
                         key(identity) {
-                            Ink(!busy) { image, data -> sign(id, store.capture(request, identity, requireNotNull(file.version), image, data)) }
+                            signatureInk(
+                                !busy,
+                            ) { image, data -> sign(id, store.capture(request, identity, requireNotNull(file.version), image, data)) }
                         }
                     }
                 }

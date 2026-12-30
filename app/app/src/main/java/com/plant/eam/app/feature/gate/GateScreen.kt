@@ -5,11 +5,28 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import android.view.WindowManager
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -34,7 +51,7 @@ import java.time.OffsetDateTime
 import java.util.UUID
 
 @Composable
-internal fun GateScreen(
+internal fun gateScreen(
     app: EamApplication,
     registration: TerminalRegistration,
     session: ActiveMobileSession?,
@@ -73,17 +90,21 @@ internal fun GateScreen(
             if (!prior) activity.window.clearFlags(flag)
         }
     }
+
     fun refresh(write: GateWrite? = null) {
         if (busy || !store.active()) return
         busy = true
         notice = ""
         scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    if (write != null) store.enqueue(write)
-                    if (session != null) store.synchronize() else store.state()
-                }
-                if (!store.active()) exit() else {
+                val result =
+                    withContext(Dispatchers.IO) {
+                        if (write != null) store.enqueue(write)
+                        if (session != null) store.synchronize() else store.state()
+                    }
+                if (!store.active()) {
+                    exit()
+                } else {
                     data = result
                     if (write != null) code = ""
                     if (result.pending.isNotEmpty()) notice = "仍有未确认操作，不能据此放行。"
@@ -100,7 +121,7 @@ internal fun GateScreen(
     LaunchedEffect(Unit) { refresh() }
     val labels = mapOf("IN" to "进厂", "OUT" to "出厂", "RETURN" to "返厂核对", "ANOMALY" to "记录异常")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("门卫核验", style = MaterialTheme.typography.titleLarge)
+        Text("出入核验", style = MaterialTheme.typography.titleLarge)
         Row {
             OutlinedButton(onClick = exit) { Text("返回") }
             Button(onClick = { refresh() }, enabled = !busy && session != null) { Text("同步与重试") }
@@ -111,15 +132,19 @@ internal fun GateScreen(
         if (window != null) {
             Text("${window.mode} · ${if (window.manual == true) "扫码登记" else "闸机记录进出"} · 未确认 ${data?.pending?.size}")
             OutlinedTextField(point, { point = it }, label = { Text("岗亭") })
-            Button(onClick = { code = ""; camera = true }, enabled = !busy) { Text("扫描准入证或物资单") }
+            Button(onClick = {
+                code = ""
+                camera = true
+            }, enabled = !busy) { Text("扫描准入证或物资单") }
             if (code.isNotEmpty() && badge == null && material == null) Text("本机无对应授权记录，请联网核实。")
             if (badge != null) {
                 Text("${badge.name} · ${badge.company} · ${badge.number}")
                 badge.photo?.let { encoded ->
-                    val bitmap = remember(encoded) {
-                        val bytes = Base64.decode(encoded, Base64.DEFAULT)
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap().also { bytes.fill(0) }
-                    }
+                    val bitmap =
+                        remember(encoded) {
+                            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap().also { bytes.fill(0) }
+                        }
                     bitmap?.let { Image(it, "本人照片", Modifier.size(128.dp)) }
                 }
                 Text("${badge.validFrom} 至 ${badge.validTo} · 陪同 ${badge.escort ?: "未指定"}")
@@ -150,22 +175,37 @@ internal fun GateScreen(
             (badge?.availableActions ?: material?.availableActions).orEmpty().forEach { action ->
                 val exception = action == "ANOMALY"
                 Button(
-                    enabled = !busy && !queued && point.isNotBlank() && (badge == null || area != null) &&
-                        (if (exception) note.isNotBlank() && photo != null else note.isBlank() && photo == null),
+                    enabled =
+                        !busy && !queued && point.isNotBlank() && (badge == null || area != null) &&
+                            (if (exception) note.isNotBlank() && photo != null else note.isBlank() && photo == null),
                     onClick = {
-                        val request = runCatching {
-                            val lines = if (exception) emptyList() else material?.lines.orEmpty().mapNotNull { line ->
-                                val id = requireNotNull(line.id)
-                                val count = qty[id]?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                                Pick(id, count.toBigDecimal(), serial[id]?.trim())
+                        val request =
+                            runCatching {
+                                val lines =
+                                    if (exception) {
+                                        emptyList()
+                                    } else {
+                                        material?.lines.orEmpty().mapNotNull { line ->
+                                            val id = requireNotNull(line.id)
+                                            val count = qty[id]?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                                            Pick(id, count.toBigDecimal(), serial[id]?.trim())
+                                        }
+                                    }
+                                check(material == null || exception || lines.isNotEmpty())
+                                GateWrite(
+                                    UuidV7Generator.generate(app.clock.instant()),
+                                    requireNotNull(badge?.version ?: material?.version),
+                                    code,
+                                    action,
+                                    point.trim(),
+                                    lines,
+                                    OffsetDateTime.now(app.clock),
+                                    area,
+                                    note.takeIf { exception },
+                                    photo,
+                                    requireNotNull(window.deviceId),
+                                )
                             }
-                            check(material == null || exception || lines.isNotEmpty())
-                            GateWrite(
-                                UuidV7Generator.generate(app.clock.instant()), requireNotNull(badge?.version ?: material?.version),
-                                code, action, point.trim(), lines, OffsetDateTime.now(app.clock), area,
-                                note.takeIf { exception }, photo, requireNotNull(window.deviceId),
-                            )
-                        }
                         request.onSuccess { refresh(it) }.onFailure { notice = "请核对原件、数量和实物号" }
                     },
                 ) { Text((if (session == null) "采集" else "登记") + labels[action].orEmpty()) }
@@ -176,18 +216,34 @@ internal fun GateScreen(
     if (camera) {
         CameraPermissionGate {
             CameraQrScanner(
-                onPayload = { code = it.trim(); camera = false },
-                onError = { notice = "未读到核验码"; camera = false },
+                onPayload = {
+                    code = it.trim()
+                    camera = false
+                },
+                onError = {
+                    notice = "未读到核验码"
+                    camera = false
+                },
             )
         }
     }
     if (capture && material != null) {
         CameraPermissionGate {
             FieldPhotoCapture(
-                app.clock, WatermarkLocation.Gate(point, material.number.orEmpty()), user.toString(),
-                requireNotNull(material.id).toString(), "核验",
-                { _, bytes -> photo = Base64.encodeToString(bytes, Base64.NO_WRAP); bytes.fill(0); capture = false },
-                { notice = "未取得异常照片"; capture = false },
+                app.clock,
+                WatermarkLocation.Gate(point, material.number.orEmpty()),
+                user.toString(),
+                requireNotNull(material.id).toString(),
+                "核验",
+                { _, bytes ->
+                    photo = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    bytes.fill(0)
+                    capture = false
+                },
+                {
+                    notice = "未取得异常照片"
+                    capture = false
+                },
             )
         }
     }

@@ -3,11 +3,33 @@ package com.plant.eam.app.feature.specialty
 import android.app.Activity
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -26,16 +48,31 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
-private val titles = mapOf(
-    "ELEC" to "电气预试", "LIGHTNING" to "防雷检测", "UPS" to "放电试验", "INTERLOCK" to "联锁试验",
-    "TML" to "测厚", "LDAR" to "泄漏检测", "RAD" to "辐射监测", "WELD" to "焊口", "NDT" to "无损检测",
-    "record" to "记录检测", "recheck" to "复验", "weld" to "记录焊接", "repair" to "修复",
-    "battery" to "电池更换", "heat" to "热处理", "PASS" to "合格", "FAIL" to "不合格",
-    "WARN" to "预警", "ALARM" to "报警",
-)
+private val titles =
+    mapOf(
+        "ELEC" to "电气预试",
+        "LIGHTNING" to "防雷检测",
+        "UPS" to "放电试验",
+        "INTERLOCK" to "联锁试验",
+        "TML" to "测厚",
+        "LDAR" to "泄漏检测",
+        "RAD" to "辐射监测",
+        "WELD" to "焊口",
+        "NDT" to "无损检测",
+        "record" to "记录检测",
+        "recheck" to "复验",
+        "weld" to "记录焊接",
+        "repair" to "修复",
+        "battery" to "电池更换",
+        "heat" to "热处理",
+        "PASS" to "合格",
+        "FAIL" to "不合格",
+        "WARN" to "预警",
+        "ALARM" to "报警",
+    )
 
 @Composable
-internal fun ProfessionalScreen(
+internal fun professionalScreen(
     app: EamApplication,
     registration: TerminalRegistration,
     session: ActiveMobileSession?,
@@ -67,6 +104,7 @@ internal fun ProfessionalScreen(
             if (!prior) activity.window.clearFlags(flag)
         }
     }
+
     fun refresh(operation: suspend () -> String = { "" }) {
         if (busy) return
         busy = true
@@ -82,7 +120,11 @@ internal fun ProfessionalScreen(
                 try {
                     withContext(Dispatchers.IO) {
                         Triple(store.pending(), store.receipts(), store.rejected())
-                    }.also { pending = it.first; receipts = it.second; rejected = it.third }
+                    }.also {
+                        pending = it.first
+                        receipts = it.second
+                        rejected = it.third
+                    }
                 } catch (e: Exception) {
                     exit()
                 }
@@ -92,7 +134,15 @@ internal fun ProfessionalScreen(
         }
     }
     LaunchedEffect(Unit) { refresh() }
-    BackHandler { if (scanning) scanning = false else if (current != null) current = null else exit() }
+    BackHandler {
+        if (scanning) {
+            scanning = false
+        } else if (current != null) {
+            current = null
+        } else {
+            exit()
+        }
+    }
     if (scanning) {
         CameraPermissionGate {
             CameraQrScanner(
@@ -106,7 +156,10 @@ internal fun ProfessionalScreen(
                     }
                     scanning = false
                 },
-                onError = { scanning = false; message = "未读到对象编号" },
+                onError = {
+                    scanning = false
+                    message = "未读到对象编号"
+                },
             )
         }
         return
@@ -116,7 +169,7 @@ internal fun ProfessionalScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         TextButton(onClick = { if (current != null) current = null else exit() }) { Text("返回") }
-        ComplianceRecords(store, session != null)
+        complianceRecords(store, session != null)
         Text("专业检测与焊接", style = MaterialTheme.typography.titleLarge)
         if (session == null) Text("离线记录仅保存在本机，联网后需本人续传。")
         if (message.isNotBlank()) Text(message)
@@ -126,9 +179,11 @@ internal fun ProfessionalScreen(
             Button(onClick = { refresh() }, enabled = !busy) { Text("刷新任务与回执") }
             pending.forEach { id ->
                 Text("待传任务 $id")
-                if (session != null) Button(onClick = {
-                    refresh { "原号已确认 · 第 " + store.send(id).version + " 版" }
-                }, enabled = !busy) { Text("按原号续传") }
+                if (session != null) {
+                    Button(onClick = {
+                        refresh { "原号已确认 · 第 " + store.send(id).version + " 版" }
+                    }, enabled = !busy) { Text("按原号续传") }
+                }
             }
             rejected.forEach { Text("需复核的原操作号 $it") }
             OutlinedTextField(value = filter, onValueChange = { filter = it }, label = { Text("点位、焊口或设备编号") })
@@ -156,11 +211,14 @@ internal fun ProfessionalScreen(
             }
         } else {
             key(selected.id, selected.version) {
-                ReadingForm(selected, busy) { action, input ->
+                readingForm(selected, busy) { action, input ->
                     refresh {
                         store.save(selected, action, input)
-                        if (session == null) "已保存在本机，等待续传"
-                        else "已回读第 " + store.send(requireNotNull(selected.id)).version + " 版"
+                        if (session == null) {
+                            "已保存在本机，等待续传"
+                        } else {
+                            "已回读第 " + store.send(requireNotNull(selected.id)).version + " 版"
+                        }
                     }
                 }
             }
@@ -169,13 +227,22 @@ internal fun ProfessionalScreen(
 }
 
 @Composable
-private fun ReadingForm(job: SpecJob, busy: Boolean, save: (String, SpecInput) -> Unit) {
+private fun readingForm(
+    job: SpecJob,
+    busy: Boolean,
+    save: (String, SpecInput) -> Unit,
+) {
     var chosen by remember { mutableStateOf(job.availableActions.orEmpty().firstOrNull()) }
     Text(job.code + " · " + job.part + " · " + job.equipment)
     if (job.kind == "TML" || job.kind == "LDAR") {
         val previous = job.previous
-        Text(if (previous == null) "暂无可比的上次读数" else
-            "上次 " + job.previousDate + " · " + previous.toPlainString() + " " + job.unit.orEmpty())
+        Text(
+            if (previous == null) {
+                "暂无可比的上次读数"
+            } else {
+                "上次 " + job.previousDate + " · " + previous.toPlainString() + " " + job.unit.orEmpty()
+            },
+        )
         if (job.kind == "LDAR") {
             job.threshold?.let { Text("本轮判定限 " + it.toPlainString() + " " + job.unit.orEmpty()) }
             job.firstDue?.let { Text("首次修复期限 $it") }
@@ -196,12 +263,20 @@ private fun ReadingForm(job: SpecJob, busy: Boolean, save: (String, SpecInput) -
         val numeric = measuring && job.kind in setOf("TML", "LDAR", "RAD")
         val report = measuring && job.kind == "LIGHTNING"
         val radiation = measuring && job.kind == "RAD"
+
         fun id(name: String) = values[name]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+
         @Composable
-        fun field(name: String, title: String) {
+        fun field(
+            name: String,
+            title: String,
+        ) {
             OutlinedTextField(
-                value = values[name].orEmpty(), onValueChange = { values[name] = it },
-                label = { Text(title) }, enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                value = values[name].orEmpty(),
+                onValueChange = { values[name] = it },
+                label = { Text(title) },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         if (meter) field("meter", "检定项目 ID")
@@ -242,25 +317,46 @@ private fun ReadingForm(job: SpecJob, busy: Boolean, save: (String, SpecInput) -
         }
         if (action == "battery") field("point", "电池编号")
         field("note", "现场记录、异常或修复情况")
-        val readings = job.standards.orEmpty().indices.mapNotNull { values["r$it"]?.toBigDecimalOrNull() }
-        val complete = !values["note"].isNullOrBlank() && (!meter || id("meter") != null) &&
-            (!weld || id("welder") != null) && (!numeric || values["value"]?.toBigDecimalOrNull() != null) &&
-            (!report || id("file") != null && !values["report"].isNullOrBlank()) &&
-            (!radiation || !values["unit"].isNullOrBlank() && !values["point"].isNullOrBlank() && values["result"] != null) &&
-            (action != "battery" || !values["point"].isNullOrBlank()) &&
-            (!measuring || readings.size == job.standards.orEmpty().size && checks.size == job.checklist.orEmpty().size)
+        val readings =
+            job.standards
+                .orEmpty()
+                .indices
+                .mapNotNull { values["r$it"]?.toBigDecimalOrNull() }
+        val complete =
+            !values["note"].isNullOrBlank() && (!meter || id("meter") != null) &&
+                (!weld || id("welder") != null) && (!numeric || values["value"]?.toBigDecimalOrNull() != null) &&
+                (!report || (id("file") != null && !values["report"].isNullOrBlank())) &&
+                (!radiation || (!values["unit"].isNullOrBlank() && !values["point"].isNullOrBlank() && values["result"] != null)) &&
+                (action != "battery" || !values["point"].isNullOrBlank()) &&
+                (!measuring || (readings.size == job.standards.orEmpty().size && checks.size == job.checklist.orEmpty().size))
         if (!complete) Text("请补齐记录、逐项读数及适用凭据")
         Button(
             enabled = complete && !busy,
             onClick = {
-                save(action, SpecInput(
-                    instrument = id("meter"), person = id("welder"), note = values["note"],
-                    method = job.method, segment = job.segment, unit = if (radiation) values["unit"] else job.unit,
-                    value = values["value"]?.toBigDecimalOrNull(), swell = values["swell"]?.toBigDecimalOrNull(),
-                    point = values["point"], report = values["report"], attachment = id("file"),
-                    conclusion = values["result"], readings = readings.takeIf { it.isNotEmpty() },
-                    checks = checks.toSortedMap().values.toList().takeIf { it.isNotEmpty() },
-                ))
+                save(
+                    action,
+                    SpecInput(
+                        instrument = id("meter"),
+                        person = id("welder"),
+                        note = values["note"],
+                        method = job.method,
+                        segment = job.segment,
+                        unit = if (radiation) values["unit"] else job.unit,
+                        value = values["value"]?.toBigDecimalOrNull(),
+                        swell = values["swell"]?.toBigDecimalOrNull(),
+                        point = values["point"],
+                        report = values["report"],
+                        attachment = id("file"),
+                        conclusion = values["result"],
+                        readings = readings.takeIf { it.isNotEmpty() },
+                        checks =
+                            checks
+                                .toSortedMap()
+                                .values
+                                .toList()
+                                .takeIf { it.isNotEmpty() },
+                    ),
+                )
             },
         ) { Text("保存现场记录") }
     }

@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
 
-@DisplayName("AC-MAINT-018 本机采集不进入提交队列，开工与恢复必须联网")
-class AC_MAINT_018_ExecutionInputTest {
+abstract class ExecutionInputChecks {
     @Test
+    @DisplayName("AC-MAINT-018 本机采集不进入提交队列，开工与恢复必须联网")
     fun onlyLocalNotesWhenDisconnected() {
         val time = Instant.parse("2026-01-01T00:00:00Z")
         val input = RepairInput(UUID.randomUUID().toString(), "collect-work", "更换密封")

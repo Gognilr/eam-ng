@@ -11,6 +11,8 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.time.Instant
 
+private const val FIELD_TEXT_LIMIT = 500
+
 internal const val START = "insp.task.start"
 internal const val CHECK_IN = "insp.point.checkin"
 internal const val DAMAGE = "insp.nfc.abnormal"
@@ -52,23 +54,29 @@ internal data class FieldItem(
     fun level(answer: FieldAnswer): String? {
         val value = answer.value
         return when (type) {
-            "OBSERVE" ->
+            "OBSERVE" -> {
                 when (value) {
                     "NORMAL" -> "NORMAL".takeIf { answer.finding == null }
                     "ABNORMAL" -> findings.singleOrNull { it.code == answer.finding }?.level
                     else -> null
                 }
+            }
+
             "MEASURE" -> {
                 if (!decimal.matches(value)) return null
                 val number = value.toBigDecimal()
-                fun outside(low: String?, high: String?) =
-                    (low != null && number < low.toBigDecimal()) || (high != null && number > high.toBigDecimal())
+
+                fun outside(
+                    low: String?,
+                    high: String?,
+                ) = (low != null && number < low.toBigDecimal()) || (high != null && number > high.toBigDecimal())
                 when {
                     outside(alarmLow, alarmHigh) -> "ALARM"
                     outside(warnLow, warnHigh) -> "WARN"
                     else -> "NORMAL"
                 }
             }
+
             "COUNT" -> {
                 if (value.isEmpty() || value.any { it !in '0'..'9' }) return null
                 when (value.toIntOrNull()) {
@@ -77,9 +85,18 @@ internal data class FieldItem(
                     else -> countLevel
                 }
             }
-            "TEXT" -> "NORMAL".takeIf { value.isNotBlank() && value.length <= 500 }
-            "PHOTO" -> "NORMAL"
-            else -> null
+
+            "TEXT" -> {
+                "NORMAL".takeIf { value.isNotBlank() && value.length <= FIELD_TEXT_LIMIT }
+            }
+
+            "PHOTO" -> {
+                "NORMAL"
+            }
+
+            else -> {
+                null
+            }
         }
     }
 
@@ -101,8 +118,10 @@ internal data class FieldAnswer(
     override fun toString() = "测点采集"
 }
 
-internal fun markNormal(item: FieldItem, answer: FieldAnswer): FieldAnswer =
-    if (item.type == "OBSERVE" && answer.value.isEmpty()) answer.copy(value = "NORMAL") else answer
+internal fun markNormal(
+    item: FieldItem,
+    answer: FieldAnswer,
+): FieldAnswer = if (item.type == "OBSERVE" && answer.value.isEmpty()) answer.copy(value = "NORMAL") else answer
 
 internal data class FieldRow(
     val machine: String,
@@ -142,7 +161,10 @@ internal data class FieldCapture(
 ) {
     fun answer(row: FieldRow) = answers[row.key] ?: FieldAnswer()
 
-    fun record(row: FieldRow, value: FieldAnswer) = copy(answers = answers + (row.key to value))
+    fun record(
+        row: FieldRow,
+        value: FieldAnswer,
+    ) = copy(answers = answers + (row.key to value))
 
     fun photos() = evidence + answers.values.flatMap { it.photos }
 
@@ -155,43 +177,55 @@ private fun photoRef(photo: PlateMeta) =
         put("sha256", photo.sha256)
     }
 
-private fun machinePayload(machine: FieldEquipment, input: FieldCapture, at: Instant) =
-    buildJsonObject {
-        put("equipmentId", machine.id)
-        val state = input.states[machine.id] ?: machine.state
-        put("state", state)
-        if (state != machine.state) {
-            check(setOf(machine.state, state) == setOf("RUNNING", "STANDBY"))
-            putJsonObject("runEvent") {
-                put("type", if (state == "RUNNING") "START" else "STOP")
-                put("version", machine.version)
-                put("confirmed", true)
-            }
-        }
-        putJsonArray("readings") {
-            for (row in machine.selected(input)) {
-                val answer = input.answer(row)
-                check(row.missing(answer) == null)
-                add(
-                    buildJsonObject {
-                        put("id", newId(at))
-                        put("checkItemId", row.item.id)
-                        row.point.code?.let { put("pointCode", it) }
-                        when (row.item.type) {
-                            "OBSERVE" -> {
-                                put("observeResult", answer.value)
-                                answer.finding?.let { put("phenomenonCode", it) }
-                            }
-                            "MEASURE" -> put("valueNum", JsonPrimitive(answer.value.toBigDecimal()))
-                            "COUNT" -> put("valueInt", answer.value.toInt())
-                            "TEXT" -> put("valueText", answer.value.trim())
-                        }
-                        if (answer.photos.isNotEmpty()) putJsonArray("photos") { answer.photos.forEach { add(photoRef(it)) } }
-                    },
-                )
-            }
+private fun machinePayload(
+    machine: FieldEquipment,
+    input: FieldCapture,
+    at: Instant,
+) = buildJsonObject {
+    put("equipmentId", machine.id)
+    val state = input.states[machine.id] ?: machine.state
+    put("state", state)
+    if (state != machine.state) {
+        check(setOf(machine.state, state) == setOf("RUNNING", "STANDBY"))
+        putJsonObject("runEvent") {
+            put("type", if (state == "RUNNING") "START" else "STOP")
+            put("version", machine.version)
+            put("confirmed", true)
         }
     }
+    putJsonArray("readings") {
+        for (row in machine.selected(input)) {
+            val answer = input.answer(row)
+            check(row.missing(answer) == null)
+            add(
+                buildJsonObject {
+                    put("id", newId(at))
+                    put("checkItemId", row.item.id)
+                    row.point.code?.let { put("pointCode", it) }
+                    when (row.item.type) {
+                        "OBSERVE" -> {
+                            put("observeResult", answer.value)
+                            answer.finding?.let { put("phenomenonCode", it) }
+                        }
+
+                        "MEASURE" -> {
+                            put("valueNum", JsonPrimitive(answer.value.toBigDecimal()))
+                        }
+
+                        "COUNT" -> {
+                            put("valueInt", answer.value.toInt())
+                        }
+
+                        "TEXT" -> {
+                            put("valueText", answer.value.trim())
+                        }
+                    }
+                    if (answer.photos.isNotEmpty()) putJsonArray("photos") { answer.photos.forEach { add(photoRef(it)) } }
+                },
+            )
+        }
+    }
+}
 
 // 仅构造 63 的白名单。整点所用编号、状态、时间和附件顺序随后与原操作一起冻结。
 internal fun fieldPayload(
@@ -216,12 +250,17 @@ internal fun fieldPayload(
                 check(stop.point != null && input.tag != null && stop.tag == input.tag && input.photos().isEmpty())
                 put("nfcUid", input.tag)
             }
+
             DAMAGE -> {
-                check(stop.point != null && input.reason.isNotBlank() && input.reason.length <= 500 && input.evidence.isNotEmpty())
+                check(
+                    stop.point != null && input.reason.isNotBlank() && input.reason.length <= FIELD_TEXT_LIMIT &&
+                        input.evidence.isNotEmpty(),
+                )
                 check(input.tag == null && input.answers.isEmpty())
                 put("reason", input.reason.trim())
                 putJsonArray("photos") { input.evidence.forEach { add(photoRef(it)) } }
             }
+
             SUBMIT -> {
                 check(stop.machines.isNotEmpty() && input.evidence.isEmpty() && input.tag == null && input.scannedAt == null)
                 check(input.states.keys.all { key -> stop.machines.any { it.id == key } })
@@ -229,6 +268,9 @@ internal fun fieldPayload(
                 check(keys.distinct().size == keys.size && keys.containsAll(input.answers.keys))
                 putJsonArray("machines") { stop.machines.forEach { add(machinePayload(it, input, at)) } }
             }
-            else -> error("当前没有该巡检操作")
+
+            else -> {
+                error("当前没有该巡检操作")
+            }
         }
     }

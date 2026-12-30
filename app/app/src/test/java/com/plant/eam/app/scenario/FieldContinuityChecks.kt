@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
 
-class AC_SYNC_002_FieldContinuityTest {
+abstract class FieldContinuityChecks {
     private val id = UUID.randomUUID().toString()
     private val pending = VerificationAttempt(id, Instant.EPOCH.toString(), 1L, VerificationStep.PUSH)
 

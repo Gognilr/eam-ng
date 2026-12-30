@@ -34,6 +34,8 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+private const val VERIFICATION_INPUT_LIMIT = 100
+
 private val format = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss XXX").withZone(ZoneId.systemDefault())
 
 internal fun displayTime(value: String) = format.format(OffsetDateTime.parse(value).toInstant())
@@ -149,14 +151,14 @@ private fun Differences(
         }
         OutlinedTextField(
             value = editor.name,
-            onValueChange = { if (it.length <= 100 && '\u0000' !in it) editor.name = it },
+            onValueChange = { if (it.length <= VERIFICATION_INPUT_LIMIT && '\u0000' !in it) editor.name = it },
             label = { Text("现场设备名称") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = editor.serial,
-            onValueChange = { if (it.length <= 100 && '\u0000' !in it) editor.serial = it },
+            onValueChange = { if (it.length <= VERIFICATION_INPUT_LIMIT && '\u0000' !in it) editor.serial = it },
             label = { Text("现场出厂编号") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -194,7 +196,9 @@ internal fun VerificationEditor(
     val location = editor.form.basis.target.equipmentId == null
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Original(editor.form) }
-        if (!location && model.online && model.modelAccess && editor.form.basis.original?.modelId != null) {
+        if (!location && model.online && model.modelAccess && editor.form.basis.original
+                ?.modelId != null
+        ) {
             item {
                 val source = editor.originalModel
                 if (source != null) Text("原制造商和型号  ${source.manufacturer}  ${source.modelNo}", fontSize = 18.sp)
@@ -244,11 +248,26 @@ internal fun VerificationReadback(detail: VerificationDetail) {
     val view = detail.remote
     val label =
         when (record.attempt?.step) {
-            null -> "仅存本机，尚未上传"
-            VerificationStep.PARTS, VerificationStep.COMPLETE -> "照片尚未确认完成"
-            VerificationStep.RETRY -> "服务器要求原号重试"
-            VerificationStep.PUSH, VerificationStep.REVIEW -> "原回执待核实，请勿重新建单"
-            VerificationStep.REJECTED -> "服务器拒绝原操作，不可重新提交"
+            null -> {
+                "仅存本机，尚未上传"
+            }
+
+            VerificationStep.PARTS, VerificationStep.COMPLETE -> {
+                "照片尚未确认完成"
+            }
+
+            VerificationStep.RETRY -> {
+                "服务器要求原号重试"
+            }
+
+            VerificationStep.PUSH, VerificationStep.REVIEW -> {
+                "原回执待核实，请勿重新建单"
+            }
+
+            VerificationStep.REJECTED -> {
+                "服务器拒绝原操作，不可重新提交"
+            }
+
             VerificationStep.APPLIED -> {
                 when (view?.status) {
                     Status.DRAFT -> "服务器草稿，尚未提交核对"

@@ -32,11 +32,21 @@ import com.plant.eam.app.feature.inspection.data.markNormal
 import com.plant.eam.app.feature.verify.data.PlateMeta
 import com.plant.eam.app.feature.verify.data.useLabels
 
+private const val READING_INPUT_LENGTH = 20
+
 @Composable
-internal fun PointEditor(editor: FieldPage.Editor, model: InspectionViewModel) {
+internal fun PointEditor(
+    editor: FieldPage.Editor,
+    model: InspectionViewModel,
+) {
     val stop = editor.point
     FieldText("第 ${stop.seq} 点 · ${stop.name}", strong = true)
-    if (editor.route.last?.notice?.contains("时间存疑") == true) FieldText("终端时间存疑，请核对原记录", warning = true)
+    if (editor.route.last
+            ?.notice
+            ?.contains("时间存疑") == true
+    ) {
+        FieldText("终端时间存疑，请核对原记录", warning = true)
+    }
     if (editor.route.local) FieldText("仅保存本机采集稿 · 未办理", warning = true)
     if (editor.damage) {
         Damage(editor, model)
@@ -103,7 +113,11 @@ internal fun PointEditor(editor: FieldPage.Editor, model: InspectionViewModel) {
 }
 
 @Composable
-private fun StateConfirmation(editor: FieldPage.Editor, machine: FieldEquipment, canRun: Boolean) {
+private fun StateConfirmation(
+    editor: FieldPage.Editor,
+    machine: FieldEquipment,
+    canRun: Boolean,
+) {
     val input = editor.capture
     val state = input.states[machine.id] ?: machine.state
     FieldText("系统状态 · ${useLabels[machine.state] ?: machine.state}，一致时无需更改")
@@ -128,7 +142,10 @@ private fun StateConfirmation(editor: FieldPage.Editor, machine: FieldEquipment,
 }
 
 @Composable
-private fun Damage(editor: FieldPage.Editor, model: InspectionViewModel) {
+private fun Damage(
+    editor: FieldPage.Editor,
+    model: InspectionViewModel,
+) {
     val input = editor.capture
     var other by remember { mutableStateOf(input.reason.isNotEmpty() && input.reason !in listOf("标签损坏", "标签丢失")) }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -136,7 +153,7 @@ private fun Damage(editor: FieldPage.Editor, model: InspectionViewModel) {
             FieldText("标签异常 · 现场照片和说明均必填", strong = true)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (reason in listOf("标签损坏", "标签丢失", "其他")) {
-                    FieldButton(reason, Modifier.weight(1f), main = input.reason == reason || other && reason == "其他") {
+                    FieldButton(reason, Modifier.weight(1f), main = input.reason == reason || (other && reason == "其他")) {
                         other = reason == "其他"
                         editor.capture = input.copy(reason = if (other) "" else reason)
                         editor.warning = null
@@ -160,7 +177,11 @@ private fun Damage(editor: FieldPage.Editor, model: InspectionViewModel) {
 }
 
 @Composable
-private fun Reading(row: FieldRow, editor: FieldPage.Editor, model: InspectionViewModel) {
+private fun Reading(
+    row: FieldRow,
+    editor: FieldPage.Editor,
+    model: InspectionViewModel,
+) {
     val answer = editor.capture.answer(row)
     val item = row.item
     val level = item.level(answer)
@@ -170,6 +191,7 @@ private fun Reading(row: FieldRow, editor: FieldPage.Editor, model: InspectionVi
             "ALARM", "URGENT" -> Color(0xFFB3261E).copy(alpha = 0.09f)
             else -> Color.Transparent
         }
+
     fun change(next: FieldAnswer) {
         editor.capture = editor.capture.record(row, next)
         editor.warning = null
@@ -179,7 +201,10 @@ private fun Reading(row: FieldRow, editor: FieldPage.Editor, model: InspectionVi
         FieldText("${row.label} · v${item.version}", strong = true)
         if (item.hint.isNotBlank()) FieldText(item.hint)
         when (item.type) {
-            "OBSERVE" -> Observation(item, answer, ::change)
+            "OBSERVE" -> {
+                Observation(item, answer, ::change)
+            }
+
             "MEASURE", "COUNT" -> {
                 FieldText("上次 · ${row.previous ?: "暂无可见读数"}")
                 if (item.type == "MEASURE") {
@@ -189,22 +214,34 @@ private fun Reading(row: FieldRow, editor: FieldPage.Editor, model: InspectionVi
                     Counter(answer.value, item.unit) { change(answer.copy(value = it)) }
                 }
             }
-            "TEXT" ->
+
+            "TEXT" -> {
                 OutlinedTextField(
                     value = answer.value,
                     onValueChange = { change(answer.copy(value = it.take(500))) },
                     label = { Text("本次记录") },
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
         }
         when (level) {
-            "WARN" -> Text("△ 预警 · 请复核现场", color = Color(0xFF8A5A00), fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            "ALARM" -> FieldText("▲ 报警 · 请核对并按现场规定处置", warning = true)
-            "URGENT" -> FieldText("▲ 紧急 · 请按现场规定立即通知，记录不能替代上报", warning = true)
-            null ->
+            "WARN" -> {
+                Text("△ 预警 · 请复核现场", color = Color(0xFF8A5A00), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            }
+
+            "ALARM" -> {
+                FieldText("▲ 报警 · 请核对并按现场规定处置", warning = true)
+            }
+
+            "URGENT" -> {
+                FieldText("▲ 紧急 · 请按现场规定立即通知，记录不能替代上报", warning = true)
+            }
+
+            null -> {
                 if (answer.value.isNotEmpty()) {
                     FieldText(if (item.type == "OBSERVE") "请选择异常现象" else "请核实读数、精度或内容", warning = true)
                 }
+            }
         }
         if (item.needsPhoto(answer) || answer.photos.isNotEmpty()) {
             FieldText(if (item.needsPhoto(answer)) "需拍照留据" else "已附现场照片")
@@ -214,7 +251,11 @@ private fun Reading(row: FieldRow, editor: FieldPage.Editor, model: InspectionVi
 }
 
 @Composable
-private fun Observation(item: FieldItem, answer: FieldAnswer, change: (FieldAnswer) -> Unit) {
+private fun Observation(
+    item: FieldItem,
+    answer: FieldAnswer,
+    change: (FieldAnswer) -> Unit,
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FieldButton("正常", Modifier.weight(1f), main = answer.value == "NORMAL") {
             change(answer.copy(value = "NORMAL", finding = null))
@@ -233,7 +274,11 @@ private fun Observation(item: FieldItem, answer: FieldAnswer, change: (FieldAnsw
 
 @Composable
 private fun Limits(item: FieldItem) {
-    fun range(label: String, low: String?, high: String?): String? =
+    fun range(
+        label: String,
+        low: String?,
+        high: String?,
+    ): String? =
         when {
             low != null && high != null -> "$label $low 至 $high 之外"
             low != null -> "$label 低于 $low"
@@ -246,7 +291,11 @@ private fun Limits(item: FieldItem) {
 }
 
 @Composable
-private fun Counter(value: String, unit: String, change: (String) -> Unit) {
+private fun Counter(
+    value: String,
+    unit: String,
+    change: (String) -> Unit,
+) {
     val number = value.toIntOrNull() ?: 0
     ValuePad(value, unit, decimal = false, change = change)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -257,7 +306,12 @@ private fun Counter(value: String, unit: String, change: (String) -> Unit) {
 }
 
 @Composable
-private fun ValuePad(value: String, unit: String, decimal: Boolean, change: (String) -> Unit) {
+private fun ValuePad(
+    value: String,
+    unit: String,
+    decimal: Boolean,
+    change: (String) -> Unit,
+) {
     var show by remember { mutableStateOf(false) }
     val display = if (decimal) "未填写" else "0 · 待确认"
     Text("${value.ifEmpty { display }} $unit", fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -271,7 +325,7 @@ private fun ValuePad(value: String, unit: String, decimal: Boolean, change: (Str
                     when {
                         digit == '-' -> change(if (value.startsWith("-")) value.drop(1) else "-$value")
                         digit == '.' && '.' !in value -> change(if (value.isEmpty() || value == "-") "${value}0." else "$value.")
-                        digit.isDigit() && value.length < 20 -> change(value + digit)
+                        digit.isDigit() && value.length < READING_INPUT_LENGTH -> change(value + digit)
                     }
                 }
             }

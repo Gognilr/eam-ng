@@ -38,6 +38,8 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
+private const val MIN_JPEG_MARKER_BYTES = 4
+
 internal sealed interface VerificationPage {
     data object Loading : VerificationPage
 
@@ -179,7 +181,12 @@ internal class VerificationViewModel(
             store = app.verificationStore(user, registration, current)
             val credentials = if (registration.mode == TerminalMode.SHARED) app.activeOfflineSnapshot() else null
             snapshot = credentials?.verificationSnapshot(user, app.clock.instant())
-            val member = credentials?.credentials?.singleOrNull { it.userId == user }?.name?.takeIf { snapshot != null && it.isNotBlank() }
+            val member =
+                credentials
+                    ?.credentials
+                    ?.singleOrNull { it.userId == user }
+                    ?.name
+                    ?.takeIf { snapshot != null && it.isNotBlank() }
             if (session == null) {
                 val form = checkNotNull(store.resume(checkNotNull(snapshot)))
                 val local = store.records().singleOrNull { it.form == form }
@@ -244,7 +251,12 @@ internal class VerificationViewModel(
             try {
                 val result = withContext(Dispatchers.IO) { checkNotNull(repo).models(editor.form, query) }
                 if (!current() || page !== editor || editor.query.trim() != query) return@launch
-                val source = result.items.firstOrNull { it.id == editor.form.basis.original?.modelId }
+                val source =
+                    result.items.firstOrNull {
+                        it.id ==
+                            editor.form.basis.original
+                                ?.modelId
+                    }
                 if (query.isEmpty() || source != null) editor.originalModel = source
                 editor.choices = result.items
                 editor.hint =
@@ -321,7 +333,7 @@ internal class VerificationViewModel(
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         check(bounds.outMimeType == "image/jpeg" && bounds.outWidth > 0 && bounds.outHeight > 0)
-        check(bytes.size >= 4 && bytes[bytes.size - 2] == 0xff.toByte() && bytes.last() == 0xd9.toByte())
+        check(bytes.size >= MIN_JPEG_MARKER_BYTES && bytes[bytes.size - 2] == 0xff.toByte() && bytes.last() == 0xd9.toByte())
         val options = BitmapFactory.Options().apply { inSampleSize = 4 }
         checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)).recycle()
         return bytes

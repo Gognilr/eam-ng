@@ -25,6 +25,8 @@ import java.time.OffsetDateTime
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
+private const val TIME_ORDERED_UUID_VERSION = 7
+
 internal class VerificationDetail(
     val record: VerificationRecord,
     val remote: VerificationMobileView?,
@@ -121,7 +123,7 @@ internal class VerificationRepository(
         guard()
         val basis = record.form.basis
         check(view.entityId == id && view.target == basis.target && view.original == basis.original)
-        check(view.id.version() == 7 && view.id != id && view.version >= 0)
+        check(view.id.version() == TIME_ORDERED_UUID_VERSION && view.id != id && view.version >= 0)
         check(view.result == record.result && view.proposed == record.proposal)
         check(OffsetDateTime.parse(view.filledAt).toInstant() == Instant.parse(record.filledAt))
         check(view.photos == record.photos.map { VerificationPhoto(UUID.fromString(it.fileId), it.capturedAt) })
@@ -231,9 +233,18 @@ internal class VerificationRepository(
         }
         val step =
             when (result.status) {
-                OperationResultStatus.APPLIED -> VerificationStep.APPLIED
-                OperationResultStatus.REJECTED -> VerificationStep.REJECTED
-                OperationResultStatus.PENDING_REVIEW -> VerificationStep.REVIEW
+                OperationResultStatus.APPLIED -> {
+                    VerificationStep.APPLIED
+                }
+
+                OperationResultStatus.REJECTED -> {
+                    VerificationStep.REJECTED
+                }
+
+                OperationResultStatus.PENDING_REVIEW -> {
+                    VerificationStep.REVIEW
+                }
+
                 OperationResultStatus.DUPLICATE -> {
                     when (result.originalStatus) {
                         "APPLIED" -> VerificationStep.APPLIED

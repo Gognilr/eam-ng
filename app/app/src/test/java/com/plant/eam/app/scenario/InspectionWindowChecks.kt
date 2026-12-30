@@ -17,8 +17,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import java.util.UUID
 
-@DisplayName("AC-INSP-015 巡检窗口按原人原机整轮收齐，换班和撤权隔离")
-class AC_INSP_015_InspectionWindowTest {
+abstract class InspectionWindowChecks {
     private val codes = setOf("insp.task", "insp.route", "insp.equip-item", "insp.last-value", "insp.anomaly-open")
     private val id = UUID.randomUUID().toString()
     private val request = MobilePullRequest("1.0.0", emptyMap(), emptyMap())
@@ -66,6 +65,7 @@ class AC_INSP_015_InspectionWindowTest {
     )
 
     @Test
+    @DisplayName("AC-INSP-015 巡检窗口按原人原机整轮收齐，换班和撤权隔离")
     fun removalOnFollowingPageWins() {
         val source =
             gateway {
@@ -74,7 +74,15 @@ class AC_INSP_015_InspectionWindowTest {
                     page(true)
                 } else {
                     assertEquals(codes, it.datasets)
-                    codes.forEach { code -> assertEquals(15L, it.windowed.getValue(code).single().version) }
+                    codes.forEach { code ->
+                        assertEquals(
+                            15L,
+                            it.windowed
+                                .getValue(code)
+                                .single()
+                                .version,
+                        )
+                    }
                     page(false, remove = true)
                 }
             }
@@ -120,22 +128,42 @@ class AC_INSP_015_InspectionWindowTest {
         val base = page(false)
         val special = "insp.special-subtask"
         val hazard = "hazard.my-tasks"
-        fun extra(code: String, key: String): DownloadedDatasetPage {
-            val json = """{"$key":"$id","version":0}"""
+
+        fun extra(
+            code: String,
+            key: String,
+        ): DownloadedDatasetPage {
+            val json = """{"$key":"$id","version":1}"""
             return DownloadedDatasetPage(code, listOf(DownloadedDatasetRow(id, 1, 1, json)), emptyList(), null, false)
         }
         val switch = UUID.randomUUID().toString()
         val contents = """{"taskId":"$switch","taskVersion":1,"planVersion":0,"targetKind":"SWITCH","hasMaterials":false}"""
         val task = DownloadedDatasetRow(switch, 1, 1, contents)
-        val next = base.copy(
-            modules = base.modules + ("hazard" to true),
-            permissions = base.permissions + "hazard:hazard:view",
-            datasets = base.datasets.map { if (it.code == "insp.task") it.copy(rows = it.rows + task) else it } +
-                extra(special, "subtaskId") + extra(hazard, "hazardId"),
-        )
+        val next =
+            base.copy(
+                modules = base.modules + ("hazard" to true),
+                permissions = base.permissions + "hazard:hazard:view",
+                datasets =
+                    base.datasets.map { if (it.code == "insp.task") it.copy(rows = it.rows + task) else it } +
+                        extra(special, "subtaskId") + extra(hazard, "hazardId"),
+            )
+        val stale =
+            next.copy(
+                datasets =
+                    next.datasets.map { page ->
+                        if (page.code == hazard) page.copy(rows = listOf(page.rows.single().copy(version = 2))) else page
+                    },
+            )
+        assertThrows(IllegalStateException::class.java) { InspectionWindow(gateway { stale }, rows) { current }.pull(request) }
+        assertEquals(0, writes)
         val response = InspectionWindow(gateway { next }, rows) { current }.pull(request)
         assertTrue(response.datasets.isEmpty())
-        assertEquals(1, com.plant.eam.app.feature.inspection.data.inspectionPackets(held).size)
+        assertEquals(
+            1,
+            com.plant.eam.app.feature.inspection.data
+                .inspectionPackets(held)
+                .size,
+        )
         assertEquals(id, held.getValue(special).single().id)
         assertEquals(id, held.getValue(hazard).single().id)
         val onlyHazard = next.copy(permissions = setOf("hazard:hazard:view"))

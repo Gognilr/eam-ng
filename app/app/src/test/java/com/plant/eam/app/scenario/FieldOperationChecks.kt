@@ -23,8 +23,7 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
 
-@DisplayName("AC-INSP-002 现场准入、真实标签与原号回执")
-class AC_INSP_002_FieldOperationTest {
+abstract class FieldOperationChecks {
     private val point = UUID.randomUUID().toString()
     private val stop = RouteStop(1, point, "点一", false, listOf(CHECK_IN, DAMAGE), "0A01", emptyList())
     private val task = UUID.randomUUID().toString()
@@ -32,6 +31,7 @@ class AC_INSP_002_FieldOperationTest {
     private val sheet = RouteSheet(task, 4, 6, "路线", at, at.plusSeconds(60), "IN_PROGRESS", true, listOf(stop), emptyList())
 
     @Test
+    @DisplayName("AC-INSP-002 现场准入、真实标签与原号回执")
     fun deviceAndTag() {
         assertFalse(InspectionAccess.controlled("PHONE", TerminalMode.PERSONAL))
         assertFalse(InspectionAccess.controlled("EX_PAD", TerminalMode.PERSONAL))

@@ -32,8 +32,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 
-@DisplayName("AC-INSP-015 断网采集、进程恢复、换班及原人核对")
-class AC_INSP_015_FieldRecoveryTest {
+abstract class FieldRecoveryChecks {
     private val at = Instant.parse("2026-12-27T00:00:00Z")
     private val clock = Clock.fixed(at, ZoneOffset.UTC)
     private val point = RouteStop(1, UUID.randomUUID().toString(), "模拟点", false, listOf(CHECK_IN), "0A01", emptyList())
@@ -46,7 +45,7 @@ class AC_INSP_015_FieldRecoveryTest {
             override fun read(code: String) = rows.values.filter { it.datasetCode == code }.sortedBy { it.entityId }
 
             override fun write(rows: List<DatasetRowEntity>) {
-                rows.forEach { this@AC_INSP_015_FieldRecoveryTest.rows[it.datasetCode to it.entityId] = it }
+                rows.forEach { this@FieldRecoveryChecks.rows[it.datasetCode to it.entityId] = it }
             }
 
             override fun <T> transaction(block: () -> T) = block()
@@ -79,12 +78,26 @@ class AC_INSP_015_FieldRecoveryTest {
         assertEquals(location, input.entity)
         assertEquals(URGENT, input.operation)
         assertFalse(input.payload.keys.any { it in setOf("foundAt", "taskPointId", "nfcUid", "equipmentId") })
-        val ref = input.payload.getValue("photos").jsonArray.single().jsonObject
+        val ref =
+            input.payload
+                .getValue("photos")
+                .jsonArray
+                .single()
+                .jsonObject
         assertEquals(shot.meta.fileId, ref.getValue("fileId").jsonPrimitive.content)
         assertEquals(shot.meta.sha256, ref.getValue("sha256").jsonPrimitive.content)
-        val frozen = store().freeze(
-            input.entity.toString(), input.version, input.operation, 0, input.payload, input.photos, emptyMap(), at, input.code,
-        )
+        val frozen =
+            store().freeze(
+                input.entity.toString(),
+                input.version,
+                input.operation,
+                0,
+                input.payload,
+                input.photos,
+                emptyMap(),
+                at,
+                input.code,
+            )
         assertEquals(frozen, store().entries().single())
         assertTrue(frozen.sameTarget(target))
         assertFalse(frozen.sameTarget(target.copy(locationId = UUID.randomUUID())))
@@ -96,10 +109,11 @@ class AC_INSP_015_FieldRecoveryTest {
     @Test
     @DisplayName("AC-INSP-011 现场处置按服务器动作和原版本，空说明、无照片和越权动作均不能冻结")
     fun onsiteEvidence() {
-        val detail = AnomalyDetail(
-            anomaly = AnomalySummary(id = UUID.randomUUID(), version = 8),
-            availableActions = listOf("onsite-fixed"),
-        )
+        val detail =
+            AnomalyDetail(
+                anomaly = AnomalySummary(id = UUID.randomUUID(), version = 8),
+                availableActions = listOf("onsite-fixed"),
+            )
         val photos = listOf(PlateShot.capture(at, ByteArray(64) { 8 }).meta)
         val entry = fieldHandling(detail, "onsite-fixed", "模拟处理完成", null, photos)
         assertEquals(8, entry.version)
@@ -133,6 +147,7 @@ class AC_INSP_015_FieldRecoveryTest {
     fun keepOriginalNumberBodyAndTerminalResult() {
         val input = FieldCapture(tag = point.tag, scannedAt = at.toString())
         val body = fieldPayload(sheet, CHECK_IN, 1, input, at)
+
         fun freeze() = store().freeze(sheet.id, sheet.version, CHECK_IN, 1, body, emptyList(), emptyMap(), at)
         val ready = freeze()
         assertThrows(IllegalStateException::class.java) { ready.operation() }
@@ -147,6 +162,12 @@ class AC_INSP_015_FieldRecoveryTest {
         assertEquals(initial.operation(), again.operation())
         store().advance(again, op.copy(step = VerificationStep.REJECTED))
         assertThrows(IllegalStateException::class.java) { store().advance(again, op.copy(step = VerificationStep.APPLIED)) }
-        assertEquals(VerificationStep.REJECTED, store().entries().single().attempt.step)
+        assertEquals(
+            VerificationStep.REJECTED,
+            store()
+                .entries()
+                .single()
+                .attempt.step,
+        )
     }
 }
