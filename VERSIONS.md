@@ -80,8 +80,8 @@
 | openapi-fetch | `openapi-fetch` | 0.17.0 | spike 1 后锁定 |
 | Vitest | `vitest` | 5.0.3 | Q-675 |
 | Vue Test Utils | `@vue/test-utils` | 2.5.1 | spike 1 后锁定 |
-| Vue 测试工具文件匹配（间接依赖） | `glob`、`path-scurry` | 15.0.5、4.1.2 | Q-710 |
-| 文件名匹配（间接依赖） | `minimatch` | 11.0.25，Redocly 保留 5.1.9 | Q-710 |
+| Vue 测试工具文件匹配（间接依赖） | `glob`、`path-scurry` | 15.0.14、4.1.5 | Q-710 |
+| 文件名匹配（间接依赖） | `minimatch` | 11.0.26，Redocly 保留 5.1.9 | Q-710 |
 | Redocly 的 YAML 解析（间接依赖） | `js-yaml` | 4.3.3 | Q-710 |
 | jsdom | `jsdom` | 30.1.1 | spike 1 后锁定 |
 | jsdom 的 HTML 解析（间接依赖） | `parse5`、`entities` | 8.1.1、9.0.0 | Q-679 |
@@ -121,3 +121,4 @@
 | 2026-12-26 | Q-675、Q-676 按 npm 官方发行版更新 Web 工具链。ESLint、typescript-eslint 与 @eslint/config-array 使用支持 minimatch 11 的首个同系列稳定版。editorconfig 3.0.2 限定使用 minimatch 11.0.10，@redocly/openapi-core 保留 5.1.9。 |
 | 2026-12-26 | Q-679 仅将 js-beautify 2.0.3 的 glob 13 依赖覆盖为 14.0.6，移除旧 glob 的 minimatch 覆盖。glob 14 原生支持已锁定的 minimatch 11.0.10。jsdom 按原声明范围锁定 parse5 8.1.1，Vue 编译器仍使用 entities 7.0.1。 |
 | 2026-12-31 | Q-710 按推送检查的 7 条报告更新 Web 工具链。js-beautify 2.0.3 使用 glob 15.0.5，editorconfig 3.0.2 使用 minimatch 11.0.25。仅将 @redocly/openapi-core 1.34.20 固定的 js-yaml 4.3.2 覆盖为 4.3.3。minimatch 11 所需的 @isaacs/nonrecursive-glob-match 和 brace-expansion 分别锁定 1.1.13、5.1.6。 |
+| 2026-12-31 | Q-710 跟进推送检查报告 GHSA-w4g8-mp59-hhc3。js-beautify 2.0.3 使用 glob 15.0.14，按其依赖范围锁定 minimatch 11.0.26 和 path-scurry 4.1.5。editorconfig 3.0.2 共用 minimatch 11.0.26，Redocly 保留 5.1.9。 |

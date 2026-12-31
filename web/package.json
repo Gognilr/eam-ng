@@ -41,8 +41,8 @@
   "pnpm": {
     "overrides": {
       "@redocly/openapi-core@1.34.20>js-yaml@4.3.2": "4.3.3",
-      "editorconfig@3.0.2>minimatch@10": "11.0.25",
-      "js-beautify@2.0.3>glob@13": "15.0.5"
+      "editorconfig@3.0.2>minimatch@10": "11.0.26",
+      "js-beautify@2.0.3>glob@13": "15.0.14"
     }
   }
 }
