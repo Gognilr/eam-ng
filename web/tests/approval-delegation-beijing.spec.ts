@@ -6,7 +6,12 @@ import { expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import TodoListView from "@/modules/approval/views/TodoListView.vue";
 
-it("QA-05 委托按北京时间输入及回填，不因浏览器 +09 时区提前一小时，未改字段保留原瞬间", async () => {
+it("QA-05 委托按北京时间输入及回填，不因浏览器 +09 时区提前一小时，未改字段保留原瞬间", async ({ onTestFinished }) => {
+  vi.stubEnv("TZ", "Asia/Tokyo");
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+  });
+
   const old = {
     id: "00000000-0000-4000-8000-000000001001",
     toUserId: "00000000-0000-4000-8000-000000001002",
